@@ -20,15 +20,18 @@ RippleButton {
             color: Appearance.colors.colOnLayer1
         }
     }
-    implicitHeight: 35
-    horizontalPadding: 10
-    buttonRadius: Appearance.rounding.container
-    colBackground: glass ? Appearance.colors.colWellRowHover : Appearance.m3colors.m3surfaceContainerHigh
-    colBackgroundHover: glass ? Appearance.colors.colWellRowActive : Appearance.m3colors.m3surfaceContainerHighest
+    implicitHeight: glass ? 38 : 35
+    horizontalPadding: glass ? 14 : 10
+    // In a glass window (W4a): a glass capsule, the icon in the accent
+    buttonRadius: glass ? height / 2 : Appearance.rounding.container
+    colBackground: glass ? Qt.rgba(1, 1, 1, 0.04) : Appearance.m3colors.m3surfaceContainerHigh
+    colBackgroundHover: glass ? Qt.rgba(1, 1, 1, 0.09) : Appearance.m3colors.m3surfaceContainerHighest
     colRipple: glass ? Appearance.colors.colWellRowActive : Appearance.m3colors.m3surfaceContainerHighest
     GlassFinish {
         visible: buttonWithIconRoot.glass
         radius: buttonWithIconRoot.buttonRadius
+        leftRadius: radius
+        rightRadius: radius
         hovered: buttonWithIconRoot.hovered
     }
     contentItem: RowLayout {
@@ -42,7 +45,7 @@ RippleButton {
                 sourceComponent: MaterialSymbol {
                     text: buttonWithIconRoot.materialIcon
                     iconSize: Appearance.font.pixelSize.larger
-                    color: Appearance.colors.colOnLayer1
+                    color: buttonWithIconRoot.glass ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
                     fill: buttonWithIconRoot.materialIconFill ? 1 : 0
                 }
             }

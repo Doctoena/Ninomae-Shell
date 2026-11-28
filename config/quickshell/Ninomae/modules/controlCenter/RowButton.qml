@@ -1,19 +1,17 @@
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
-import Quickshell
 import QtQuick
 import QtQuick.Layouts
 
 /**
- * A control centre row you click (a device to use, a network to join, a link out): a card of its own, the name
- * and the line about it on the left, `trailing` on the right (a check, a lock, a switch), and `below` under it
- * (a password box) while `expanded`, `leading` before the name (RowSquircle). `current` puts the name in accent. Rows next to each other join into one group.
+ * A control centre row you click (a device to use, a network to join, a link out), a glass capsule of its own (C1a):
+ * the name and the line about it on the left, `trailing` on the right (a check, a lock, a switch), and `below` under
+ * it (a password box) while `expanded`, `leading` before the name (RowSquircle). `current` (the network in use) tints
+ * it in the accent with an accent rim, the name in accent.
  */
 RippleButton {
     id: root
-    // In a glass window (`glass: true`: Settings, the control centre): clear on its section's well, a soft card when pointed at
-    readonly property bool glass: QsWindow.window?.glass ?? Window.window?.glass ?? false
     property string description
     property bool current: false
     default property alias trailing: trailingRow.data
@@ -26,14 +24,20 @@ RippleButton {
     topPadding: 12
     bottomPadding: 12
     implicitHeight: Math.max(52, contentItem.implicitHeight + topPadding + bottomPadding)
-    buttonRadius: Appearance.rounding.normal
-    readonly property bool settingsRow: true // Joins the rows next to it into one group (GroupCorners)
-    GroupCorners { id: corners; item: root }
-    buttonRadiusTop: glass ? Appearance.rounding.inWell : corners.top
-    buttonRadiusBottom: glass ? Appearance.rounding.inWell : corners.bottom
-    colBackground: glass ? ColorUtils.transparentize(Appearance.colors.colOnLayer0, 1) : Appearance.m3colors.m3surfaceContainer
-    colBackgroundHover: glass ? Appearance.colors.colWellRowHover : Appearance.m3colors.m3surfaceContainerHigh
-    colRipple: glass ? Appearance.colors.colWellRowActive : Appearance.m3colors.m3surfaceContainerHighest
+    // Round ends while it's one line; softer corners once it opens (the password box under it)
+    readonly property real capsuleRadius: Math.min(height / 2, 26)
+    buttonRadius: capsuleRadius
+    buttonRadiusTop: capsuleRadius
+    buttonRadiusBottom: capsuleRadius
+    colBackground: current ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84) : Qt.rgba(1, 1, 1, 0.04)
+    colBackgroundHover: current ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78) : Qt.rgba(1, 1, 1, 0.08)
+    colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.75)
+    Rectangle { // Its rim: glass, or the accent for the one in use
+        anchors.fill: parent
+        radius: root.capsuleRadius
+        color: "transparent"
+        border { width: 1; color: root.current ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : Qt.rgba(1, 1, 1, 0.1) }
+    }
     contentItem: ColumnLayout {
         spacing: 10
         RowLayout {

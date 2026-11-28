@@ -384,333 +384,355 @@ Item { // Wrapper
                     }
                 }
 
-                RowLayout { // The shell's own pages, a click away: one line of parts with dots between, as the bar's right side
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.topMargin: 2
-                    Layout.bottomMargin: 2
-                    spacing: 6
-                    Repeater {
-                        model: root.shellEntries
-                        delegate: RowLayout {
-                            id: shellPart
-                            required property var modelData
-                            required property int index
-                            readonly property real enter: root.entrance(index * 0.6)
-                            opacity: enter
-                            transform: Translate { y: (1 - shellPart.enter) * 10 }
-                            spacing: 6
-                            Rectangle { // The dot before each but the first
-                                visible: shellPart.index > 0
-                                Layout.alignment: Qt.AlignVCenter
-                                implicitWidth: 3
-                                implicitHeight: 3
-                                radius: 1.5
-                                color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.6)
-                            }
-                            RippleButton { // Its symbol on a squircle and its name, the accent line under while pointed at
+                Item { // The shell's own pages (B2a): one glass capsule split into equal segments, the pointed-at one lit
+                    Layout.fillWidth: true
+                    Layout.topMargin: 6
+                    Layout.bottomMargin: 6
+                    implicitHeight: 42
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: height / 2
+                        color: Qt.rgba(1, 1, 1, 0.04)
+                        border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+                    }
+                    Row { // Equal segments, a fading divider between each
+                        id: shellRow
+                        anchors.fill: parent
+                        property int hoveredIndex: -1
+                        Repeater {
+                            model: root.shellEntries
+                            delegate: RippleButton {
                                 id: shellButton
-                                implicitWidth: shellRow.implicitWidth + 16
-                                implicitHeight: 40
-                                buttonRadius: Appearance.rounding.segment
+                                required property var modelData
+                                required property int index
+                                readonly property real enter: root.entrance(index * 0.6)
+                                opacity: enter
+                                transform: Translate { y: (1 - shellButton.enter) * 10 }
+                                width: shellRow.width / root.shellEntries.length
+                                implicitHeight: 42
+                                buttonRadius: height / 2
                                 colBackground: "transparent"
                                 colBackgroundHover: "transparent"
-                                colRipple: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.9)
+                                colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+                                onHoveredChanged: {
+                                    if (hovered) shellRow.hoveredIndex = index;
+                                    else if (shellRow.hoveredIndex === index) shellRow.hoveredIndex = -1;
+                                }
                                 onClicked: {
                                     GlobalStates.overviewOpen = false;
-                                    shellPart.modelData.execute();
+                                    shellButton.modelData.execute();
+                                }
+                                LitCapsule { // Pointed at: lit, a light along its top
+                                    anchors { fill: parent; margins: 3 }
+                                    opacity: shellButton.hovered ? 1 : 0
+                                    Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
+                                    EdgeLight {
+                                        anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 18; rightMargin: 18 }
+                                        strength: 0.4
+                                    }
+                                }
+                                Rectangle { // The divider before it, fading at its ends (not beside the lit one)
+                                    visible: shellButton.index > 0 && shellRow.hoveredIndex !== shellButton.index
+                                        && shellRow.hoveredIndex !== shellButton.index - 1
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 1
+                                    height: parent.height - 14
+                                    gradient: Gradient {
+                                        GradientStop { position: 0; color: "transparent" }
+                                        GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.14) }
+                                        GradientStop { position: 1; color: "transparent" }
+                                    }
                                 }
                                 contentItem: Item {
                                     RowLayout {
-                                        id: shellRow
                                         anchors.centerIn: parent
                                         spacing: 8
-                                        Rectangle {
-                                            implicitWidth: 28
-                                            implicitHeight: 28
-                                            radius: 9
-                                            color: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.9)
-                                            MaterialSymbol {
-                                                anchors.centerIn: parent
-                                                text: shellPart.modelData.shellSymbol
-                                                iconSize: 17
-                                                fill: 1
-                                                color: Appearance.colors.colPrimary
-                                            }
+                                        MaterialSymbol {
+                                            text: shellButton.modelData.shellSymbol
+                                            iconSize: 17
+                                            fill: 1
+                                            color: Appearance.colors.colPrimary
                                         }
                                         StyledText {
-                                            text: shellPart.modelData.shortName
+                                            text: shellButton.modelData.shortName
                                             font.pixelSize: Appearance.font.pixelSize.smallie
-                                            color: Appearance.colors.colOnLayer3
+                                            color: shellButton.hovered ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
                                         }
                                     }
                                 }
-                                HoverLine { shown: shellButton.hovered }
                             }
                         }
                     }
                 }
 
-                ListView { // Results (all apps, most used first, when the query is empty)
-                    id: appResults
-                    visible: count > 0
+                Item { // The results, in a well
+                    visible: appResults.count > 0
                     Layout.fillWidth: true
-                    // The chosen result's card and up to maxShown rows under it
-                    readonly property real maxHeight: 140 + (root.itemHeight + spacing) * root.maxShown
-                    implicitHeight: Math.min(contentHeight, maxHeight)
-                    Behavior on implicitHeight { // The drawer resizes smoothly as results come and go
-                        enabled: GlobalStates.overviewOpen && root.windowReady
-                        NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel }
+                    implicitHeight: appResults.implicitHeight + 12
+                    GlassWell {
+                        anchors.fill: parent
                     }
-                    clip: true
-                    spacing: 4
-                    // No add/move transitions: they work out where each row goes when they start, and the chosen card
-                    // growing at the same moment left rows stranded on top of each other while typing fast
-                    highlightFollowsCurrentItem: false
-                    onCurrentIndexChanged: positionTimer.restart()
-                    // Hovering chooses a result. Only after the pointer itself moves and settles: the chosen card
-                    // grows, so rows slide under a still pointer, and those slides mustn't choose anything
-                    HoverHandler {
-                        id: listHover
-                        property point lastScenePos: Qt.point(-1, -1)
-                        property bool armed: false // The first event after opening only notes where the pointer is
-                        onPointChanged: {
-                            const p = point.scenePosition;
-                            if (!hovered || (p.x === lastScenePos.x && p.y === lastScenePos.y)) return;
-                            lastScenePos = p;
-                            if (!armed) { armed = true; return; }
-                            hoverChoose.restart();
+                    ListView { // Results (all apps, most used first, when the query is empty)
+                        id: appResults
+                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 6 }
+                        // The chosen result's lit row and up to maxShown rows under it
+                        readonly property real maxHeight: 70 + (root.itemHeight + spacing) * root.maxShown
+                        implicitHeight: Math.min(contentHeight, maxHeight)
+                        Behavior on implicitHeight { // The drawer resizes smoothly as results come and go
+                            enabled: GlobalStates.overviewOpen && root.windowReady
+                            NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel }
                         }
-                    }
-                    Timer {
-                        id: hoverChoose
-                        interval: 80
-                        onTriggered: {
-                            // indexAt wants the list's content coordinates: mapped from the pointer's place on screen
-                            // (adding contentY to a position isn't enough: rows of different heights move the content's origin)
-                            const sp = listHover.point.scenePosition;
-                            const p = appResults.contentItem.mapFromItem(null, sp.x, sp.y);
-                            const i = appResults.indexAt(p.x, p.y);
-                            if (listHover.hovered && i >= 0) appResults.currentIndex = i;
+                        clip: true
+                        spacing: 4
+                        // No add/move transitions: they work out where each row goes when they start, and the chosen card
+                        // growing at the same moment left rows stranded on top of each other while typing fast
+                        highlightFollowsCurrentItem: false
+                        onCurrentIndexChanged: positionTimer.restart()
+                        // Hovering chooses a result. Only after the pointer itself moves and settles: the chosen card
+                        // grows, so rows slide under a still pointer, and those slides mustn't choose anything
+                        HoverHandler {
+                            id: listHover
+                            property point lastScenePos: Qt.point(-1, -1)
+                            property bool armed: false // The first event after opening only notes where the pointer is
+                            onPointChanged: {
+                                const p = point.scenePosition;
+                                if (!hovered || (p.x === lastScenePos.x && p.y === lastScenePos.y)) return;
+                                lastScenePos = p;
+                                if (!armed) { armed = true; return; }
+                                hoverChoose.restart();
+                            }
                         }
-                    }
-                    Timer { // Once the chosen card has grown, so it fits whole
-                        id: positionTimer
-                        interval: 230
-                        onTriggered: { // Glides there rather than jumping
-                            const from = appResults.contentY;
-                            appResults.positionViewAtIndex(appResults.currentIndex, ListView.Contain);
-                            const to = appResults.contentY;
-                            if (from === to) return;
-                            appResults.contentY = from;
-                            scrollAnim.to = to;
-                            scrollAnim.restart();
+                        Timer {
+                            id: hoverChoose
+                            interval: 80
+                            onTriggered: {
+                                // indexAt wants the list's content coordinates: mapped from the pointer's place on screen
+                                // (adding contentY to a position isn't enough: rows of different heights move the content's origin)
+                                const sp = listHover.point.scenePosition;
+                                const p = appResults.contentItem.mapFromItem(null, sp.x, sp.y);
+                                const i = appResults.indexAt(p.x, p.y);
+                                if (listHover.hovered && i >= 0) appResults.currentIndex = i;
+                            }
                         }
-                    }
-                    NumberAnimation {
-                        id: scrollAnim
-                        target: appResults
-                        property: "contentY"
-                        duration: 260
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Appearance.animationCurves.emphasizedDecel
-                    }
-                    model: ScriptModel {
-                        id: model
-                        objectProp: "key"
-                        // New results: the top one is chosen. The list would otherwise follow the chosen row as rows are
-                        // inserted above it, leaving the card on an old result halfway down
-                        onValuesChanged: {
-                            appResults.currentIndex = 0;
-                            hoverChoose.stop();
-                            scrollAnim.stop();
-                            appResults.positionViewAtBeginning();
+                        Timer { // Once the chosen card has grown, so it fits whole
+                            id: positionTimer
+                            interval: 230
+                            onTriggered: { // Glides there rather than jumping
+                                const from = appResults.contentY;
+                                appResults.positionViewAtIndex(appResults.currentIndex, ListView.Contain);
+                                const to = appResults.contentY;
+                                if (from === to) return;
+                                appResults.contentY = from;
+                                scrollAnim.to = to;
+                                scrollAnim.restart();
+                            }
                         }
-                        values: {
-                            // Search results are handled here
-                            ////////////////// Skip? //////////////////
-                            if (root.searchingText == "") // Like caelestia: show every app right away, the most used first (then A–Z)
-                                return AppSearch.list.filter(e => !root.isGameShortcut(e))
-                                    .map(entry => ({ entry: entry, score: AppSearch.usageScore(entry) }))
-                                    .sort((a, b) => b.score - a.score || a.entry.name.localeCompare(b.entry.name))
-                                    .map(({ entry }) => {
+                        NumberAnimation {
+                            id: scrollAnim
+                            target: appResults
+                            property: "contentY"
+                            duration: 260
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: Appearance.animationCurves.emphasizedDecel
+                        }
+                        model: ScriptModel {
+                            id: model
+                            objectProp: "key"
+                            // New results: the top one is chosen. The list would otherwise follow the chosen row as rows are
+                            // inserted above it, leaving the card on an old result halfway down
+                            onValuesChanged: {
+                                appResults.currentIndex = 0;
+                                hoverChoose.stop();
+                                scrollAnim.stop();
+                                appResults.positionViewAtBeginning();
+                            }
+                            values: {
+                                // Search results are handled here
+                                ////////////////// Skip? //////////////////
+                                if (root.searchingText == "") // Like caelestia: show every app right away, the most used first (then A–Z)
+                                    return AppSearch.list.filter(e => !root.isGameShortcut(e))
+                                        .map(entry => ({ entry: entry, score: AppSearch.usageScore(entry) }))
+                                        .sort((a, b) => b.score - a.score || a.entry.name.localeCompare(b.entry.name))
+                                        .map(({ entry }) => {
+                                        entry.clickActionName = Translation.tr("Launch");
+                                        entry.type = Translation.tr("App");
+                                        entry.key = entry.execute;
+                                        return entry;
+                                    });
+                                ///////////// Special cases ///////////////
+                                if (root.searchingText.startsWith(Config.options.search.prefix.clipboard)) {
+                                    // Clipboard
+                                    const searchString = StringUtils.cleanPrefix(root.searchingText, Config.options.search.prefix.clipboard);
+                                    return Cliphist.fuzzyQuery(searchString).map(entry => {
+                                        const type = `#${entry.match(/^\s*(\S+)/)?.[1] || ""}`
+                                        return {
+                                            key: type,
+                                            cliphistRawString: entry,
+                                            name: StringUtils.cleanCliphistEntry(entry),
+                                            clickActionName: "",
+                                            type: type,
+                                            execute: () => {
+                                                Cliphist.copy(entry)
+                                            },
+                                            actions: [
+                                                {
+                                                    name: "Copy",
+                                                    materialIcon: "content_copy",
+                                                    execute: () => {
+                                                        Cliphist.copy(entry);
+                                                    }
+                                                },
+                                                {
+                                                    name: "Delete",
+                                                    materialIcon: "delete",
+                                                    execute: () => {
+                                                        Cliphist.deleteEntry(entry);
+                                                    }
+                                                }
+                                            ]
+                                        };
+                                    }).filter(Boolean);
+                                }
+                                else if (root.searchingText.startsWith(Config.options.search.prefix.emojis)) {
+                                    // Clipboard
+                                    const searchString = StringUtils.cleanPrefix(root.searchingText, Config.options.search.prefix.emojis);
+                                    return Emojis.fuzzyQuery(searchString).map(entry => {
+                                        const emoji = entry.match(/^\s*(\S+)/)?.[1] || ""
+                                        return {
+                                            key: emoji,
+                                            cliphistRawString: entry,
+                                            bigText: emoji,
+                                            name: entry.replace(/^\s*\S+\s+/, ""),
+                                            clickActionName: "",
+                                            type: "Emoji",
+                                            execute: () => {
+                                                Quickshell.clipboardText = entry.match(/^\s*(\S+)/)?.[1];
+                                            }
+                                        };
+                                    }).filter(Boolean);
+                                }
+                                ////////////////// Init ///////////////////
+                                // qalc only when the result is shown (a number or the maths prefix), not on every keystroke
+                                if (/^\d/.test(root.searchingText) || root.searchingText.startsWith(Config.options.search.prefix.math))
+                                    nonAppResultsTimer.restart();
+                                const mathResultObject = {
+                                    key: `Math result: ${root.mathResult}`,
+                                    name: root.mathResult,
+                                    clickActionName: Translation.tr("Copy"),
+                                    type: Translation.tr("Math result"),
+                                    fontType: "monospace",
+                                    materialSymbol: 'calculate',
+                                    execute: () => {
+                                        Quickshell.clipboardText = root.mathResult;
+                                    }
+                                };
+                                const appQuery = StringUtils.cleanPrefix(root.searchingText, Config.options.search.prefix.app);
+                                const appResultObjects = AppSearch.fuzzyQuery(appQuery).filter(e => !root.isGameShortcut(e) && e.id !== root.pavucontrolId).map(entry => {
                                     entry.clickActionName = Translation.tr("Launch");
                                     entry.type = Translation.tr("App");
-                                    entry.key = entry.execute;
+                                    entry.key = entry.execute
                                     return entry;
-                                });
-                            ///////////// Special cases ///////////////
-                            if (root.searchingText.startsWith(Config.options.search.prefix.clipboard)) {
-                                // Clipboard
-                                const searchString = StringUtils.cleanPrefix(root.searchingText, Config.options.search.prefix.clipboard);
-                                return Cliphist.fuzzyQuery(searchString).map(entry => {
-                                    const type = `#${entry.match(/^\s*(\S+)/)?.[1] || ""}`
-                                    return {
-                                        key: type,
-                                        cliphistRawString: entry,
-                                        name: StringUtils.cleanCliphistEntry(entry),
-                                        clickActionName: "",
-                                        type: type,
-                                        execute: () => {
-                                            Cliphist.copy(entry)
-                                        },
-                                        actions: [
-                                            {
-                                                name: "Copy",
-                                                materialIcon: "content_copy",
-                                                execute: () => {
-                                                    Cliphist.copy(entry);
-                                                }
-                                            },
-                                            {
-                                                name: "Delete",
-                                                materialIcon: "delete",
-                                                execute: () => {
-                                                    Cliphist.deleteEntry(entry);
-                                                }
+                                })
+                                const shellObjects = root.shellEntries.filter(e => Fuzzy.go(appQuery, e.targets).length > 0);
+                                const pavucontrol = DesktopEntries.byId(root.pavucontrolId);
+                                const pavucontrolObjects = pavucontrol && Fuzzy.go(appQuery, [root.pavucontrolTarget]).length > 0 ? [{
+                                    key: "pavucontrol",
+                                    name: "pavucontrol",
+                                    comment: pavucontrol.comment,
+                                    icon: pavucontrol.icon,
+                                    clickActionName: Translation.tr("Launch"),
+                                    type: Translation.tr("App"),
+                                    execute: () => pavucontrol.execute()
+                                }] : [];
+                                const commandResultObject = {
+                                    key: `cmd ${root.searchingText}`,
+                                    name: StringUtils.cleanPrefix(root.searchingText, Config.options.search.prefix.shellCommand).replace("file://", ""),
+                                    clickActionName: Translation.tr("Run"),
+                                    type: Translation.tr("Run command"),
+                                    fontType: "monospace",
+                                    materialSymbol: 'terminal',
+                                    execute: () => {
+                                        let cleanedCommand = root.searchingText.replace("file://", "");
+                                        cleanedCommand = StringUtils.cleanPrefix(cleanedCommand, Config.options.search.prefix.shellCommand);
+                                        if (cleanedCommand.startsWith(Config.options.search.prefix.shellCommand)) {
+                                            cleanedCommand = cleanedCommand.slice(Config.options.search.prefix.shellCommand.length);
+                                        }
+                                        // sudo needs a terminal for the password; the command goes in as an argument so
+                                        // quotes in it reach fish intact
+                                        if (cleanedCommand.trim().startsWith("sudo"))
+                                            Quickshell.execDetached(["bash", "-c", `${Config.options.apps.terminal} fish -C "$1"`, "run-in-terminal", cleanedCommand]);
+                                        else
+                                            Quickshell.execDetached(["bash", "-c", cleanedCommand]);
+                                    }
+                                };
+                                const webSearchResultObject = {
+                                    key: `website ${root.searchingText}`,
+                                    name: StringUtils.cleanPrefix(root.searchingText, Config.options.search.prefix.webSearch),
+                                    clickActionName: Translation.tr("Search"),
+                                    type: Translation.tr("Search the web"),
+                                    materialSymbol: 'travel_explore',
+                                    execute: () => {
+                                        let query = StringUtils.cleanPrefix(root.searchingText, Config.options.search.prefix.webSearch);
+                                        for (let site of Config.options.search.excludedSites) {
+                                            query += ` -site:${site}`;
+                                        }
+                                        // Encoded, so "c++", "a & b" or "#tag" reach the search engine as typed
+                                        Qt.openUrlExternally(Config.options.search.engineBaseUrl + encodeURIComponent(query));
+                                    }
+                                }
+                                const launcherActionObjects = root.searchActions.map(action => {
+                                    const actionString = `${Config.options.search.prefix.action}${action.action}`;
+                                    if (actionString.startsWith(root.searchingText) || root.searchingText.startsWith(actionString)) {
+                                        return {
+                                            key: `Action ${actionString}`,
+                                            name: root.searchingText.startsWith(actionString) ? root.searchingText : actionString,
+                                            clickActionName: Translation.tr("Run"),
+                                            type: Translation.tr("Action"),
+                                            materialSymbol: 'settings_suggest',
+                                            execute: () => {
+                                                action.execute(root.searchingText.split(" ").slice(1).join(" "));
                                             }
-                                        ]
-                                    };
-                                }).filter(Boolean);
-                            }
-                            else if (root.searchingText.startsWith(Config.options.search.prefix.emojis)) {
-                                // Clipboard
-                                const searchString = StringUtils.cleanPrefix(root.searchingText, Config.options.search.prefix.emojis);
-                                return Emojis.fuzzyQuery(searchString).map(entry => {
-                                    const emoji = entry.match(/^\s*(\S+)/)?.[1] || ""
-                                    return {
-                                        key: emoji,
-                                        cliphistRawString: entry,
-                                        bigText: emoji,
-                                        name: entry.replace(/^\s*\S+\s+/, ""),
-                                        clickActionName: "",
-                                        type: "Emoji",
-                                        execute: () => {
-                                            Quickshell.clipboardText = entry.match(/^\s*(\S+)/)?.[1];
-                                        }
-                                    };
-                                }).filter(Boolean);
-                            }
-                            ////////////////// Init ///////////////////
-                            // qalc only when the result is shown (a number or the maths prefix), not on every keystroke
-                            if (/^\d/.test(root.searchingText) || root.searchingText.startsWith(Config.options.search.prefix.math))
-                                nonAppResultsTimer.restart();
-                            const mathResultObject = {
-                                key: `Math result: ${root.mathResult}`,
-                                name: root.mathResult,
-                                clickActionName: Translation.tr("Copy"),
-                                type: Translation.tr("Math result"),
-                                fontType: "monospace",
-                                materialSymbol: 'calculate',
-                                execute: () => {
-                                    Quickshell.clipboardText = root.mathResult;
-                                }
-                            };
-                            const appQuery = StringUtils.cleanPrefix(root.searchingText, Config.options.search.prefix.app);
-                            const appResultObjects = AppSearch.fuzzyQuery(appQuery).filter(e => !root.isGameShortcut(e) && e.id !== root.pavucontrolId).map(entry => {
-                                entry.clickActionName = Translation.tr("Launch");
-                                entry.type = Translation.tr("App");
-                                entry.key = entry.execute
-                                return entry;
-                            })
-                            const shellObjects = root.shellEntries.filter(e => Fuzzy.go(appQuery, e.targets).length > 0);
-                            const pavucontrol = DesktopEntries.byId(root.pavucontrolId);
-                            const pavucontrolObjects = pavucontrol && Fuzzy.go(appQuery, [root.pavucontrolTarget]).length > 0 ? [{
-                                key: "pavucontrol",
-                                name: "pavucontrol",
-                                comment: pavucontrol.comment,
-                                icon: pavucontrol.icon,
-                                clickActionName: Translation.tr("Launch"),
-                                type: Translation.tr("App"),
-                                execute: () => pavucontrol.execute()
-                            }] : [];
-                            const commandResultObject = {
-                                key: `cmd ${root.searchingText}`,
-                                name: StringUtils.cleanPrefix(root.searchingText, Config.options.search.prefix.shellCommand).replace("file://", ""),
-                                clickActionName: Translation.tr("Run"),
-                                type: Translation.tr("Run command"),
-                                fontType: "monospace",
-                                materialSymbol: 'terminal',
-                                execute: () => {
-                                    let cleanedCommand = root.searchingText.replace("file://", "");
-                                    cleanedCommand = StringUtils.cleanPrefix(cleanedCommand, Config.options.search.prefix.shellCommand);
-                                    if (cleanedCommand.startsWith(Config.options.search.prefix.shellCommand)) {
-                                        cleanedCommand = cleanedCommand.slice(Config.options.search.prefix.shellCommand.length);
+                                        };
                                     }
-                                    // sudo needs a terminal for the password; the command goes in as an argument so
-                                    // quotes in it reach fish intact
-                                    if (cleanedCommand.trim().startsWith("sudo"))
-                                        Quickshell.execDetached(["bash", "-c", `${Config.options.apps.terminal} fish -C "$1"`, "run-in-terminal", cleanedCommand]);
-                                    else
-                                        Quickshell.execDetached(["bash", "-c", cleanedCommand]);
+                                    return null;
+                                }).filter(Boolean);
+                                //////// Prioritized by prefix /////////
+                                let result = [];
+                                const startsWithNumber = /^\d/.test(root.searchingText);
+                                const startsWithMathPrefix = root.searchingText.startsWith(Config.options.search.prefix.math);
+                                const startsWithShellCommandPrefix = root.searchingText.startsWith(Config.options.search.prefix.shellCommand);
+                                const startsWithWebSearchPrefix = root.searchingText.startsWith(Config.options.search.prefix.webSearch);
+                                if (startsWithNumber || startsWithMathPrefix) {
+                                    result.push(mathResultObject);
+                                } else if (startsWithShellCommandPrefix) {
+                                    result.push(commandResultObject);
+                                } else if (startsWithWebSearchPrefix) {
+                                    result.push(webSearchResultObject);
                                 }
-                            };
-                            const webSearchResultObject = {
-                                key: `website ${root.searchingText}`,
-                                name: StringUtils.cleanPrefix(root.searchingText, Config.options.search.prefix.webSearch),
-                                clickActionName: Translation.tr("Search"),
-                                type: Translation.tr("Search the web"),
-                                materialSymbol: 'travel_explore',
-                                execute: () => {
-                                    let query = StringUtils.cleanPrefix(root.searchingText, Config.options.search.prefix.webSearch);
-                                    for (let site of Config.options.search.excludedSites) {
-                                        query += ` -site:${site}`;
-                                    }
-                                    // Encoded, so "c++", "a & b" or "#tag" reach the search engine as typed
-                                    Qt.openUrlExternally(Config.options.search.engineBaseUrl + encodeURIComponent(query));
+                                //////////////// Apps //////////////////
+                                result = result.concat(shellObjects, pavucontrolObjects, appResultObjects);
+                                ////////// Launcher actions ////////////
+                                result = result.concat(launcherActionObjects);
+                                /// Math result, command, web search ///
+                                if (Config.options.search.prefix.showDefaultActionsWithoutPrefix) {
+                                    if (!startsWithShellCommandPrefix) result.push(commandResultObject);
+                                    if (!startsWithNumber && !startsWithMathPrefix) result.push(mathResultObject);
+                                    if (!startsWithWebSearchPrefix) result.push(webSearchResultObject);
                                 }
+                                return result;
                             }
-                            const launcherActionObjects = root.searchActions.map(action => {
-                                const actionString = `${Config.options.search.prefix.action}${action.action}`;
-                                if (actionString.startsWith(root.searchingText) || root.searchingText.startsWith(actionString)) {
-                                    return {
-                                        key: `Action ${actionString}`,
-                                        name: root.searchingText.startsWith(actionString) ? root.searchingText : actionString,
-                                        clickActionName: Translation.tr("Run"),
-                                        type: Translation.tr("Action"),
-                                        materialSymbol: 'settings_suggest',
-                                        execute: () => {
-                                            action.execute(root.searchingText.split(" ").slice(1).join(" "));
-                                        }
-                                    };
-                                }
-                                return null;
-                            }).filter(Boolean);
-                            //////// Prioritized by prefix /////////
-                            let result = [];
-                            const startsWithNumber = /^\d/.test(root.searchingText);
-                            const startsWithMathPrefix = root.searchingText.startsWith(Config.options.search.prefix.math);
-                            const startsWithShellCommandPrefix = root.searchingText.startsWith(Config.options.search.prefix.shellCommand);
-                            const startsWithWebSearchPrefix = root.searchingText.startsWith(Config.options.search.prefix.webSearch);
-                            if (startsWithNumber || startsWithMathPrefix) {
-                                result.push(mathResultObject);
-                            } else if (startsWithShellCommandPrefix) {
-                                result.push(commandResultObject);
-                            } else if (startsWithWebSearchPrefix) {
-                                result.push(webSearchResultObject);
-                            }
-                            //////////////// Apps //////////////////
-                            result = result.concat(shellObjects, pavucontrolObjects, appResultObjects);
-                            ////////// Launcher actions ////////////
-                            result = result.concat(launcherActionObjects);
-                            /// Math result, command, web search ///
-                            if (Config.options.search.prefix.showDefaultActionsWithoutPrefix) {
-                                if (!startsWithShellCommandPrefix) result.push(commandResultObject);
-                                if (!startsWithNumber && !startsWithMathPrefix) result.push(mathResultObject);
-                                if (!startsWithWebSearchPrefix) result.push(webSearchResultObject);
-                            }
-                            return result;
                         }
-                    }
-                    delegate: SearchItem {
-                        required property var modelData
-                        required property int index
-                        anchors.left: parent?.left
-                        anchors.right: parent?.right
-                        entry: modelData
-                        grown: ListView.isCurrentItem
-                        enter: root.entrance(index)
-                        onBackRequested: root.focusSearchInput()
-                        query: root.matchQuery
+                        delegate: SearchItem {
+                            required property var modelData
+                            required property int index
+                            anchors.left: parent?.left
+                            anchors.right: parent?.right
+                            entry: modelData
+                            grown: ListView.isCurrentItem
+                            enter: root.entrance(index)
+                            onBackRequested: root.focusSearchInput()
+                            query: root.matchQuery
+                        }
                     }
                 }
 

@@ -4,7 +4,7 @@ import qs.modules.common.functions
 import qs.services
 import QtQuick
 import QtQuick.Layouts
-// The bar clock's drawer (N1d): a small clock face on the left, its hands in the accent, with the next six hours'
+// The bar clock's drawer (N1d), in one well: a small clock face on the left, its hands in the accent, with the next six hours'
 // weather sitting at their own hours round it and that stretch of the face lit; beside it the greeting, the time, the
 // date and the weather now; then four facts on one line with dots between (wind, humidity, the next sunrise or sunset,
 // and rain or UV), each naming itself when pointed at
@@ -58,11 +58,15 @@ BarDrawerPopup {
     onWantedChanged: if (wanted) Weather.getData()
 
     Item { // Fixed-width wrapper: the drawer sizes itself from this (a layout ignores a set implicitWidth)
-        implicitWidth: 320
-        implicitHeight: mainCol.implicitHeight + 6 // Bottom breathing room
+        implicitWidth: 344
+        implicitHeight: mainCol.implicitHeight + 24 + 6 // The well's padding, then bottom breathing room
+        GlassWell { // Everything in one well, as the battery drawer
+            anchors { left: parent.left; right: parent.right; top: parent.top }
+            height: mainCol.implicitHeight + 24
+        }
         ColumnLayout {
             id: mainCol
-            anchors { left: parent.left; right: parent.right; top: parent.top }
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
             spacing: 12
 
             RowLayout {

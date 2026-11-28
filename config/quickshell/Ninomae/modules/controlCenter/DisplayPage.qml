@@ -29,6 +29,7 @@ ColumnLayout {
                 leading: RowSquircle { symbol: screenRow.modelData.isDdc ? "desktop_windows" : "laptop" }
                 enabled: modelData.ready
                 level: modelData.brightness
+                symbol: "light_mode"
                 onMoved: value => screenRow.modelData.setBrightness(value)
             }
         }

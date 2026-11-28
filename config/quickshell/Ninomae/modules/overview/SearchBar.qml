@@ -4,7 +4,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import QtQuick
-// The search field: a soft card at the top of the drawer, over the shell's shortcuts and the results
+// The search field (A1a): a capsule lit in the accent, a light along its top, over the shell's shortcuts and the results
 Rectangle {
     id: root
     property alias searchInput: searchInput
@@ -25,17 +25,27 @@ Rectangle {
     }
 
     property int resultCount: 0
-    implicitHeight: 42
-    topLeftRadius: Appearance.rounding.normal
-    topRightRadius: Appearance.rounding.normal
-    bottomLeftRadius: Appearance.rounding.normal
-    bottomRightRadius: Appearance.rounding.normal
-    // A soft card (it's where you type) on the glass, the only one besides the chosen result's
-    color: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHigh, 0.4)
+    implicitHeight: 48
+    radius: height / 2
+    color: Qt.rgba(1, 1, 1, 0.04)
+    border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) }
+    Rectangle { // The accent's light, strongest at the left end
+        anchors { fill: parent; margins: 1 }
+        radius: height / 2
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.86) }
+            GradientStop { position: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.96) }
+        }
+    }
+    EdgeLight {
+        anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 30; rightMargin: 30 }
+        strength: 0.35
+    }
 
     MaterialSymbol {
         id: searchIcon
-        anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
+        anchors { left: parent.left; leftMargin: 18; verticalCenter: parent.verticalCenter }
         iconSize: Appearance.font.pixelSize.larger
         color: Appearance.colors.colPrimary
         animateChange: true
@@ -64,7 +74,7 @@ Rectangle {
         padding: 4
         colBackground: "transparent"
         focus: GlobalStates.overviewOpen
-        font.pixelSize: Appearance.font.pixelSize.small
+        font.pixelSize: Appearance.font.pixelSize.normal
         placeholderText: Translation.tr("Search apps and settings")
         onTextChanged: root.searchingText = text
         onAccepted: {
@@ -101,7 +111,7 @@ Rectangle {
 
     Row { // How many results, and clear: only while there's text
         id: trailing
-        anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+        anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
         spacing: 12
         visible: searchInput.text.length > 0
         StyledText {

@@ -15,6 +15,7 @@ SettingRow {
     StyledComboBox {
         id: comboBox
         Layout.fillWidth: false
+        minimumWidth: 260 // The controls' column
         onSelected: newValue => root.selected(newValue)
     }
 }

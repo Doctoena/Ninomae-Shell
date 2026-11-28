@@ -3,7 +3,8 @@ import QtQuick
 import QtQuick.Layouts
 
 /**
- * A settings row with a few choices on the right. `option` and `options` as ConfigSelectionArray's.
+ * A settings row with a few choices on the right, at least the controls' column wide (260). `option` and `options`
+ * as ConfigSelectionArray's.
  */
 SettingRow {
     id: root
@@ -12,5 +13,6 @@ SettingRow {
     ConfigSelectionArray {
         id: choices
         Layout.fillWidth: false
+        minimumWidth: 260
     }
 }

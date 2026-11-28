@@ -80,7 +80,7 @@ ColumnLayout {
         }
     }
 
-    // The device in use: its squircle is Mute (accent while it's on), its volume, the slider under
+    // The device in use: its name and the device, the slider under (its symbol is Mute)
     component VolumeRow: SliderRow {
         id: volumeRow
         required property var node
@@ -92,26 +92,11 @@ ColumnLayout {
         level: node?.audio?.volume ?? 0
         dimmed: muted
         onMoved: value => { if (volumeRow.node?.audio) volumeRow.node.audio.volume = value; }
-        leading: RippleButton { // Mute: the row's squircle, accent while the sound is on
-            implicitWidth: 36
-            implicitHeight: 36
-            buttonRadius: 11
-            toggled: !volumeRow.muted
-            colBackground: volumeRow.glass ? ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.9) : Appearance.m3colors.m3surfaceContainerHighest
-            colBackgroundHover: volumeRow.glass ? ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.84) : Appearance.colors.colLayer4Hover
-            onClicked: if (volumeRow.node?.audio) volumeRow.node.audio.muted = !volumeRow.node.audio.muted
-            contentItem: MaterialSymbol {
-                anchors.centerIn: parent
-                horizontalAlignment: Text.AlignHCenter
-                text: volumeRow.muted ? (volumeRow.isOutput ? "volume_off" : "mic_off") : (volumeRow.isOutput ? "volume_up" : "mic")
-                iconSize: 20
-                fill: 1
-                color: volumeRow.muted ? Appearance.colors.colOnLayer1 : Appearance.colors.colOnPrimary
-            }
-            StyledToolTip {
-                text: volumeRow.muted ? Translation.tr("Unmute") : Translation.tr("Mute")
-            }
-        }
+        // The symbol on the fill is Mute
+        symbol: muted ? (isOutput ? "volume_off" : "mic_off") : (isOutput ? "volume_up" : "mic")
+        canMute: true
+        tip: muted ? Translation.tr("Unmute") : Translation.tr("Mute")
+        onMuteClicked: if (volumeRow.node?.audio) volumeRow.node.audio.muted = !volumeRow.node.audio.muted
     }
 
     // An app: its icon, name and what it's playing (its media player's track and artist in the accent, when one
@@ -133,6 +118,10 @@ ColumnLayout {
         level: node?.audio?.volume ?? 0
         dimmed: node?.audio?.muted ?? false
         onMoved: value => { if (appRow.node?.audio) appRow.node.audio.volume = value; }
+        symbol: dimmed ? "volume_off" : "volume_up"
+        canMute: true
+        tip: dimmed ? Translation.tr("Unmute") : Translation.tr("Mute")
+        onMuteClicked: if (appRow.node?.audio) appRow.node.audio.muted = !appRow.node.audio.muted
         PwObjectTracker { objects: [appRow.node] }
         leading: RowSquircle { // Its app icon on the squircle
           Image {
@@ -151,7 +140,7 @@ ColumnLayout {
         }
     }
 
-    // Click one to use it; the one in use has its name in accent and a check
+    // The devices as capsule chips: click one to use it; the one in use is lit, its name in the accent
     component DeviceList: ContentSection {
         id: deviceList
         required property var devices
@@ -159,20 +148,53 @@ ColumnLayout {
         readonly property var inUse: isOutput ? Pipewire.defaultAudioSink : Pipewire.defaultAudioSource
         Layout.preferredWidth: 1 // Two equal halves
         Layout.alignment: Qt.AlignTop
-        Repeater {
-            model: ScriptModel { values: deviceList.devices }
-            delegate: RowButton {
-                id: deviceRow
-                required property var modelData
-                current: modelData.id === deviceList.inUse?.id
-                text: modelData.description || modelData.name
-                leading: RowSquircle {
-                    accent: deviceRow.current
-                    symbol: deviceList.isOutput ? (/blue/i.test(deviceRow.modelData.name) ? "headphones" : "speaker") : "mic"
-                }
-                onClicked: {
-                    if (deviceList.isOutput) Pipewire.preferredDefaultAudioSink = modelData;
-                    else Pipewire.preferredDefaultAudioSource = modelData;
+        Flow {
+            Layout.fillWidth: true
+            spacing: 6
+            Repeater {
+                model: ScriptModel { values: deviceList.devices }
+                delegate: RippleButton {
+                    id: chip
+                    required property var modelData
+                    readonly property bool current: modelData.id === deviceList.inUse?.id
+                    implicitHeight: 36
+                    implicitWidth: Math.min(chipRow.implicitWidth + 28, deviceList.width)
+                    buttonRadius: height / 2
+                    colBackground: current ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82) : Qt.rgba(1, 1, 1, 0.04)
+                    colBackgroundHover: current ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.76) : Qt.rgba(1, 1, 1, 0.09)
+                    colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7)
+                    onClicked: {
+                        if (deviceList.isOutput) Pipewire.preferredDefaultAudioSink = modelData;
+                        else Pipewire.preferredDefaultAudioSource = modelData;
+                    }
+                    Rectangle { // Its rim, in the accent when it's the one in use
+                        anchors.fill: parent
+                        radius: height / 2
+                        color: "transparent"
+                        border { width: 1; color: chip.current ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : Qt.rgba(1, 1, 1, 0.1) }
+                    }
+                    contentItem: Item {
+                        RowLayout {
+                            id: chipRow
+                            anchors.centerIn: parent
+                            width: Math.min(implicitWidth, parent.width)
+                            spacing: 7
+                            MaterialSymbol {
+                                text: deviceList.isOutput ? (/blue/i.test(chip.modelData.name) ? "headphones" : "speaker") : "mic"
+                                iconSize: 17
+                                fill: chip.current ? 1 : 0
+                                color: chip.current ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
+                            }
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: chip.modelData.description || chip.modelData.name
+                                elide: Text.ElideRight
+                                font.pixelSize: Appearance.font.pixelSize.smallie
+                                font.weight: chip.current ? Font.DemiBold : Font.Normal
+                                color: chip.current ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
+                            }
+                        }
+                    }
                 }
             }
         }

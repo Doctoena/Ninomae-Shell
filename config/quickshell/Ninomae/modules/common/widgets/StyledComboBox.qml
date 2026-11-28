@@ -8,7 +8,7 @@ import qs.modules.common.functions
 import qs.modules.common.widgets
 
 /**
- * A dropdown in the shell's squircle style: a neutral squircle button, and a list of neutral rows on a raised
+ * A dropdown (W4a): a glass capsule with ⇕ in the accent, and a list of neutral rows on a raised
  * surface where the current option is the accent one (its name in accent, a check in an accent squircle),
  * as active items are everywhere else. options: [{ displayName, value }]. value picks the one shown (numbers match within
  * 0.001, so a scale of 1.0 finds 1); fallbackText shows when none matches, e.g. a scale Hyprland rounded.
@@ -32,39 +32,30 @@ ComboBox {
     // One width for every menu in a section (so they line up), wider when the text needs it
     property real minimumWidth: 160
     implicitWidth: Math.max(minimumWidth, contentItem.implicitWidth + 8)
-    implicitHeight: 35 // Same as the spin boxes
+    implicitHeight: 38
     readonly property int rowHeight: 34 // A row of the list (2 px apart)
 
     indicator: MaterialSymbol {
         x: root.width - width - 12
         y: (root.availableHeight - height) / 2
-        text: "expand_more"
+        text: "unfold_more"
         color: Appearance.colors.colPrimary
         iconSize: 18
-        rotation: root.popup.visible ? 180 : 0
         Behavior on rotation { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
     }
     contentItem: StyledText {
-        leftPadding: 14
-        rightPadding: 34
+        leftPadding: 16
+        rightPadding: 36
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
         text: root.displayText
         color: Appearance.colors.colOnLayer2
         font.pixelSize: Appearance.font.pixelSize.small
     }
-    // In a glass window (Settings): the soft card with a rim and a top light (GlassFinish, B2)
-    readonly property bool glass: QsWindow.window?.glass ?? Window.window?.glass ?? false
-    background: Rectangle { // The option buttons' surface: the spin boxes' colLayer2 barely shows on a card
-        radius: Appearance.rounding.small
-        color: root.glass ? (root.down || root.popup.visible || root.hovered ? Appearance.colors.colWellRowActive : Appearance.colors.colWellRowHover)
-            : root.down || root.popup.visible || root.hovered ? Appearance.m3colors.m3surfaceContainerHighest
-            : Appearance.m3colors.m3surfaceContainerHigh
-        GlassFinish {
-            visible: root.glass
-            radius: parent.radius
-            hovered: root.hovered || root.popup.visible
-        }
+    background: Rectangle { // A glass capsule, a shade lighter when pointed at or open
+        radius: height / 2
+        color: Qt.rgba(1, 1, 1, root.down || root.popup.visible || root.hovered ? 0.08 : 0.04)
+        border { width: 1; color: root.popup.visible ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : Qt.rgba(1, 1, 1, 0.1) }
         Behavior on color {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
         }

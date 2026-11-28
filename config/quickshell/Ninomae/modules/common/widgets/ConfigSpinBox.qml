@@ -1,12 +1,11 @@
 import qs.modules.common.widgets
 import qs.modules.common
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 
 /**
- * A settings row with a number on a slider: a card of its own, the name and the line about it on the left, the
- * value top right in a box you can type in (NumberField), the slider across under. Give it
+ * A settings row with a number on a slider (W4a): the name and the line about it on the left, the thick capsule slider
+ * (LitSlider) in the controls' column on the right with the value on it, which can be typed in. Give it
  * `option: "dock.height"` to read and write that option (times `factor`: 100 shows a 0–1 option as a percentage, 0.001 shows milliseconds as seconds), or bind `value` and
  * handle `onValueChanged` yourself. `suffix` is the unit, in the name: "Height (px)". It saves when you let go,
  * not at every step of a drag. (Named for the number box it used to be.)
@@ -37,44 +36,32 @@ SettingsCard {
         Config.set(root.option, root.factor < 1 ? Math.round(root.value / root.factor) // 7 / 0.001 can be 6999.99…
             : root.value / root.factor);
     }
-    content: ColumnLayout {
+    content: RowLayout {
         Layout.fillWidth: true
-        spacing: 6
+        spacing: 14
         opacity: root.enabled ? 1 : 0.4
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 14
-            RowText {
-                text: root.suffix !== "" ? `${root.text} (${root.suffix})` : root.text
-                description: root.description !== "" ? root.description : root.tooltip
-                color: root.lit ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
-            }
-            NumberField { // Type it, or slide it below
-                Layout.alignment: Qt.AlignTop
-                plain: true
-                value: root.value
-                from: root.from
-                to: root.to
-                decimals: root.decimals
-                stepSize: root.stepSize
-                onAccepted: newValue => { root.value = newValue; root.commit(); }
-            }
+        RowText {
+            text: root.suffix !== "" ? `${root.text} (${root.suffix})` : root.text
+            description: root.description !== "" ? root.description : root.tooltip
+            color: root.lit ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
         }
-        SlimSlider {
-            Layout.fillWidth: true
-            Layout.leftMargin: -4 // The knob's own room: the track lines up with the text
-            Layout.rightMargin: -4
-            ringColor: root.color
-            filledBar: true
+        LitSlider { // In the controls' column: drag, click or type the figure on it
+            id: slider
+            Layout.fillWidth: false
+            Layout.preferredWidth: 260
+            Layout.alignment: Qt.AlignVCenter
+            implicitHeight: 40
+            factor: 1
+            unit: ""
             from: root.from
             to: root.to
             stepSize: root.stepSize
-            snapMode: Slider.SnapAlways
+            decimals: root.decimals
             wheelEnabled: false // The wheel scrolls the page: a slider under the pointer mustn't take it
             level: root.value
-            onMoved: {
-                root.value = Math.round(value / root.stepSize) * root.stepSize;
-                if (!pressed) root.commit(); // A click on the track: done
+            onMoved: value => {
+                root.value = value;
+                if (!slider.pressed) root.commit(); // A click, or a typed figure: done
             }
             onPressedChanged: if (!pressed) root.commit() // The end of a drag
         }

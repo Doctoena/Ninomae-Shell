@@ -16,7 +16,7 @@ Rectangle {
     border { width: 1; color: ColorUtils.transparentize(capsule.colour, 1 - 0.25 * capsule.strength) }
     Rectangle {
         anchors { fill: parent; margins: 1 }
-        radius: height / 2
+        radius: Math.max(0, capsule.radius - 1) // Follows a set radius too (the app search's chosen row)
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0; color: ColorUtils.transparentize(capsule.colour, 1 - 0.28 * capsule.strength) }

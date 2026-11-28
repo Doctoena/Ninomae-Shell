@@ -24,7 +24,8 @@ Rectangle {
     property real topRadius: -1 // -1: as `radius`
     property real bottomRadius: -1
     implicitHeight: root.hasLabel ? 52 : 40
-    radius: Appearance.rounding.container
+    // In a glass window: a capsule (rounder corners for a labelled box)
+    radius: root.glass ? (root.hasLabel ? 20 : height / 2) : Appearance.rounding.container
     topLeftRadius: topRadius >= 0 ? topRadius : radius
     topRightRadius: topRadius >= 0 ? topRadius : radius
     bottomLeftRadius: bottomRadius >= 0 ? bottomRadius : radius
@@ -32,9 +33,9 @@ Rectangle {
     readonly property bool lifted: root.field.hovered && !root.field.activeFocus
     color: !root.glass ? (lifted ? root.hoverColor : root.restColor)
         : root.asRow ? (lifted ? Appearance.colors.colWellRowHover : "transparent")
-        : lifted ? ColorUtils.transparentize(Appearance.m3colors.m3background, 0.45) : Appearance.colors.colGlassField
+        : Qt.rgba(1, 1, 1, lifted ? 0.08 : 0.04)
     border.width: root.field.activeFocus ? 2 : root.glass && !root.asRow ? 1 : 0
-    border.color: root.field.activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) : Appearance.colors.colGlassFieldRim
+    border.color: root.field.activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) : root.glass ? Qt.rgba(1, 1, 1, 0.1) : Appearance.colors.colGlassFieldRim
     Behavior on color {
         animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
     }

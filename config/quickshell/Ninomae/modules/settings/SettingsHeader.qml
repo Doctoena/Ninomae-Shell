@@ -19,6 +19,8 @@ Item {
     // In a glass window (`glass: true`: Settings, the control centre): Appearance's colWindowGlass* shades
     readonly property bool glass: QsWindow.window?.glass ?? Window.window?.glass ?? false
     readonly property bool titled: glass && (QsWindow.window?.titledWells ?? Window.window?.titledWells ?? false)
+    // The control centre's (`litCapsules`): the icon on a glowing accent squircle, the name in the main font
+    readonly property bool lit: glass && (QsWindow.window?.litCapsules ?? Window.window?.litCapsules ?? false)
     required property var page // { name, group, icon, iconRotation, description }
     property alias searchField: field
     property alias searchBox: searchBox // The results panel hangs just under it
@@ -49,12 +51,21 @@ Item {
         spacing: 16
 
         Rectangle {
-            Layout.alignment: header.titled ? Qt.AlignVCenter : Qt.AlignBottom
-            Layout.bottomMargin: header.titled ? 0 : 4
-            implicitWidth: header.titled ? 44 : 52
+            Layout.alignment: header.titled || header.lit ? Qt.AlignVCenter : Qt.AlignBottom
+            Layout.bottomMargin: header.titled || header.lit ? 0 : 4
+            implicitWidth: header.titled || header.lit ? 46 : 52
             implicitHeight: implicitWidth
-            radius: header.titled ? 14 : Appearance.rounding.normal
+            radius: header.titled ? 14 : header.lit ? 16 : Appearance.rounding.normal
             color: Appearance.colors.colPrimary
+            Rectangle { // Lit: a soft glow round it
+                visible: header.lit
+                z: -1
+                anchors.centerIn: parent
+                width: parent.width + 10
+                height: width
+                radius: parent.radius + 4
+                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
+            }
             EdgeLight { // Glass: a light along its top, as the shell's other accent squircles
                 visible: header.glass
                 anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 8; rightMargin: 8; topMargin: 1 }
@@ -82,9 +93,9 @@ Item {
             StyledText {
                 Layout.fillWidth: true
                 text: header.page.name
-                font.family: Appearance.font.family.title
-                font.pixelSize: header.titled ? 26 : 34
-                font.weight: Font.Black
+                font.family: header.lit ? Appearance.font.family.main : Appearance.font.family.title
+                font.pixelSize: header.titled ? 26 : header.lit ? 28 : 34
+                font.weight: header.lit ? Font.Bold : Font.Black
                 color: Appearance.colors.colOnLayer0
                 elide: Text.ElideRight
             }

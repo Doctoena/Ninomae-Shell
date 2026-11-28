@@ -22,6 +22,7 @@ Rectangle {
     // pointed at or typed in
     property bool plain: false
     property string unit: ""
+    property bool onFill: false // Sitting on an accent fill (LitSlider nearly full): dark text, to read
     signal accepted(real newValue)
     readonly property string shown: value.toFixed(decimals)
     implicitWidth: plain ? Math.max(36, input.contentWidth + (unitLabel.visible ? unitLabel.implicitWidth + 3 : 0) + 16)
@@ -75,6 +76,7 @@ Rectangle {
         font.hintingPreference: Font.PreferDefaultHinting
         font.pixelSize: root.plain ? 20 : Appearance.font.pixelSize.small
         font.weight: Font.Medium
+        color: root.onFill ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
         selectByMouse: true
         inputMethodHints: Qt.ImhFormattedNumbersOnly
         validator: RegularExpressionValidator { regularExpression: /^-?\d*[.,]?\d*$/ }
@@ -94,6 +96,6 @@ Rectangle {
         anchors { left: input.right; leftMargin: 3; baseline: input.baseline }
         text: root.unit
         font.pixelSize: Appearance.font.pixelSize.smaller
-        color: root.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
+        color: root.onFill ? ColorUtils.transparentize(Appearance.colors.colOnPrimary, 0.3) : root.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
     }
 }

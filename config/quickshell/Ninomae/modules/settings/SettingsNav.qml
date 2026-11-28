@@ -20,6 +20,8 @@ Rectangle {
     readonly property bool glass: QsWindow.window?.glass ?? Window.window?.glass ?? false
     // Settings' glass (`titledWells`): straight on the glass, the open page marked by an accent bar (NavRow.marked)
     readonly property bool titled: glass && (QsWindow.window?.titledWells ?? Window.window?.titledWells ?? false)
+    // The control centre's (`litCapsules`): the list in a glass capsule, its rows round, the open one lit (NavRow.lit)
+    readonly property bool lit: glass && (QsWindow.window?.litCapsules ?? Window.window?.litCapsules ?? false)
     required property var pages
     required property int currentPage
     required property string stateFile
@@ -49,8 +51,15 @@ Rectangle {
         onLoaded: ready = true
     }
 
+    Rectangle { // Lit: a glass capsule
+        visible: nav.lit
+        anchors.fill: parent
+        radius: nav.expanded ? 26 : width / 2
+        color: Qt.rgba(1, 1, 1, 0.04)
+        border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+    }
     GlassWell { // With glass: the list in a well (not in Settings', where it's straight on the glass)
-        visible: nav.glass && !nav.titled
+        visible: nav.glass && !nav.titled && !nav.lit
         anchors.fill: parent
         radius: nav.radius
     }
@@ -109,6 +118,7 @@ Rectangle {
                     Layout.fillWidth: true
                     expanded: nav.expanded
                     marked: nav.titled
+                    lit: nav.lit
                     symbol: entry.modelData.icon
                     symbolRotation: entry.modelData.iconRotation || 0
                     text: entry.modelData.name
@@ -130,6 +140,7 @@ Rectangle {
             Layout.fillWidth: true
             expanded: nav.expanded
             marked: nav.titled
+            lit: nav.lit
             symbol: nav.expanded ? "left_panel_close" : "left_panel_open"
             text: nav.expanded ? Translation.tr("Collapse") : Translation.tr("Expand")
             onClicked: navState.commit(Object.assign({}, navState.value, { navCollapsed: !nav.collapsed }))

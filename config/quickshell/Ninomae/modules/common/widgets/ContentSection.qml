@@ -19,6 +19,8 @@ ColumnLayout {
     readonly property bool glass: QsWindow.window?.glass ?? Window.window?.glass ?? false
     // Settings' glass: the name inside the well, as its title
     readonly property bool titled: glass && (QsWindow.window?.titledWells ?? Window.window?.titledWells ?? false)
+    // The control centre's (`litCapsules`): the name in the accent, the rows apart as capsules, more room in the well
+    readonly property bool lit: glass && (QsWindow.window?.litCapsules ?? Window.window?.litCapsules ?? false)
     property string title
     property string icon: ""
     property string toggleOption: ""
@@ -37,14 +39,14 @@ ColumnLayout {
     Item { // The rows; with glass, in a well (6 px round them)
         visible: root.toggledOn || root.titled // Switched off from the name: just the name (in its well, titled)
         Layout.fillWidth: true
-        implicitHeight: wellColumn.implicitHeight + (root.glass ? 12 : 0)
+        implicitHeight: wellColumn.implicitHeight + (root.lit ? 20 : root.glass ? 12 : 0)
         GlassWell {
             visible: root.glass
             anchors.fill: parent
         }
         ColumnLayout {
             id: wellColumn
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: root.glass ? 6 : 0 }
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: root.lit ? 10 : root.glass ? 6 : 0 }
             spacing: 0
             TitleRow { // Settings' glass: the title inside the well
                 visible: root.titled && root.title.length > 0
@@ -65,7 +67,7 @@ ColumnLayout {
                 id: sectionContent
                 visible: root.toggledOn
                 Layout.fillWidth: true
-                spacing: root.titled ? 0 : root.glass ? 2 : 4 // Titled: the rows' hairlines part them
+                spacing: root.titled ? 0 : root.lit ? 6 : root.glass ? 2 : 4 // Titled: the rows' hairlines part them
             }
         }
     }
@@ -96,8 +98,9 @@ ColumnLayout {
             elide: Text.ElideRight
             font.family: parent.inWell ? Appearance.font.family.title : Appearance.font.family.main
             font.pixelSize: parent.inWell ? Appearance.font.pixelSize.normal : Appearance.font.pixelSize.small
-            font.weight: parent.inWell ? Font.Black : Font.Medium
-            color: parent.inWell ? Appearance.colors.colOnLayer1 : root.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
+            font.weight: parent.inWell ? Font.Black : root.lit ? Font.DemiBold : Font.Medium
+            color: parent.inWell ? Appearance.colors.colOnLayer1 : root.lit ? Appearance.colors.colPrimary
+                : root.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
         }
         RowLayout {
             visible: root.busy

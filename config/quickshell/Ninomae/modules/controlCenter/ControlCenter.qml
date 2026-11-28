@@ -25,6 +25,8 @@ Scope {
             // (ContentSection, SettingsCard, RowButton…) read this and sit straight on wells. Settings, built on the
             // same rows, sets it too, and `titledWells` for its own look
             readonly property bool glass: true
+            // Its own design (C1a): the page list, header, sections and rows as lit capsules (Settings keeps its own)
+            readonly property bool litCapsules: true
             color: Appearance.colors.colWindowGlass
             onClosed: GlobalStates.controlCenterOpen = false // Closed by Hyprland (Super+Q, the killactive bind…)
             ControlCenterContent { anchors.fill: parent }

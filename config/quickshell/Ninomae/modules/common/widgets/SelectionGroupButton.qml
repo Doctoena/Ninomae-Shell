@@ -1,62 +1,67 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
-// One option in a row of choices (ConfigSelectionArray). Squircle style like the rest of the shell: the
-// row's outer ends are rounded rectangles, every option stays on the neutral surface, and the chosen
-// one shows as an accent squircle behind its icon (a check, for text-only options) with its name in accent
+// One choice in a row of them (ConfigSelectionArray, W4a): a segment of the row's capsule (`segmented`), or a glass
+// capsule of its own. The chosen one is lit: tinted in the accent with an accent rim and a light along its top, its
+// icon filled and its name in the accent (a check for a text-only choice).
 GroupButton {
     id: root
-    horizontalPadding: 10
+    property bool segmented: true
+    property real minWidth: 0
+    horizontalPadding: 14
     verticalPadding: 6
     bounce: false
-    baseHeight: 24 + verticalPadding * 2 // Same with or without the squircle, so a row of options lines up
+    baseHeight: 20 + verticalPadding * 2 // 32: the same with or without an icon, so a row of choices lines up
+    baseWidth: Math.max(minWidth, contentItem.implicitWidth + horizontalPadding * 2)
     property string buttonIcon
-    property bool leftmost: false
-    property bool rightmost: false
     readonly property bool hasIcon: buttonIcon.length > 0
-    readonly property real outerRadius: 10
-    readonly property real innerRadius: 4
-    leftRadius: leftmost ? outerRadius : innerRadius
-    rightRadius: rightmost ? outerRadius : innerRadius
-    buttonRadiusPressed: outerRadius
-    // In a glass window the glass's soft card, a shade more when pointed at
-    readonly property bool glass: QsWindow.window?.glass ?? Window.window?.glass ?? false
-    colBackground: glass ? Appearance.colors.colWellRowHover : Appearance.m3colors.m3surfaceContainerHigh
-    colBackgroundHover: glass ? Appearance.colors.colWellRowActive : Appearance.m3colors.m3surfaceContainerHighest
-    colBackgroundActive: glass ? Appearance.colors.colWellRowActive : Appearance.m3colors.m3surfaceContainerHighest
+    buttonRadius: height / 2
+    leftRadius: height / 2
+    rightRadius: height / 2
+    buttonRadiusPressed: height / 2
+    colBackground: toggled ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : segmented ? ColorUtils.transparentize("white", 1) : Qt.rgba(1, 1, 1, 0.04)
+    colBackgroundHover: toggled ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.74) : Qt.rgba(1, 1, 1, 0.08)
+    colBackgroundActive: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7)
     colBackgroundToggled: colBackground
     colBackgroundToggledHover: colBackgroundHover
     colBackgroundToggledActive: colBackgroundActive
-    contentItem: RowLayout {
-        spacing: 6
-        Rectangle {
-            visible: root.hasIcon || root.toggled
-            Layout.alignment: Qt.AlignVCenter
-            implicitWidth: 24
-            implicitHeight: 24
-            radius: 8
-            color: root.toggled ? Appearance.colors.colPrimary : ColorUtils.transparentize(Appearance.colors.colPrimary) // Not "transparent" (black): it would flash dark
-            Behavior on color {
-                animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-            }
+    Rectangle { // Its rim: the accent when chosen, glass when it's a capsule of its own
+        anchors.fill: parent
+        radius: height / 2
+        color: "transparent"
+        visible: root.toggled || !root.segmented
+        border { width: 1; color: root.toggled ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : Qt.rgba(1, 1, 1, 0.1) }
+        EdgeLight {
+            visible: root.toggled
+            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: 14; rightMargin: 14 }
+            strength: 0.4
+        }
+    }
+    contentItem: Item {
+        implicitWidth: row.implicitWidth
+        implicitHeight: row.implicitHeight
+        RowLayout {
+            id: row
+            anchors.centerIn: parent
+            spacing: 6
             MaterialSymbol {
-                anchors.centerIn: parent
+                visible: root.hasIcon || root.toggled
+                Layout.alignment: Qt.AlignVCenter
                 text: root.hasIcon ? root.buttonIcon : "check"
                 iconSize: Appearance.font.pixelSize.large
                 fill: root.toggled ? 1 : 0
-                color: root.toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
+                color: root.toggled ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
             }
-        }
-        StyledText {
-            visible: root.buttonText?.length > 0
-            Layout.alignment: Qt.AlignVCenter
-            Layout.rightMargin: root.hasIcon ? 2 : 0
-            text: root.buttonText
-            font.weight: root.toggled ? Font.DemiBold : Font.Normal
-            color: root.toggled ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
+            StyledText {
+                visible: root.buttonText?.length > 0
+                Layout.alignment: Qt.AlignVCenter
+                text: root.buttonText
+                font.pixelSize: Appearance.font.pixelSize.smallie
+                font.weight: root.toggled ? Font.DemiBold : Font.Normal
+                color: root.toggled ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
+            }
         }
     }
 }
