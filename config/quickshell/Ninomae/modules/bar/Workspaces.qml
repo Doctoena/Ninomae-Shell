@@ -87,11 +87,9 @@ Item {
         height: root.cellSize - root.inset * 2
         radius: root.cellRadius - root.inset
         color: Appearance.colors.colPrimary
-        Rectangle { // Its own top light
-            x: parent.radius * 0.7; y: 1
-            width: parent.width - 2 * x
-            height: 1
-            color: Qt.rgba(1, 1, 1, 0.6)
+        EdgeLight { // Its own top light, fading out before the round ends
+            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: parent.radius * 0.6; rightMargin: parent.radius * 0.6 }
+            strength: 0.6
         }
     }
     Row { // Buttons and their dots

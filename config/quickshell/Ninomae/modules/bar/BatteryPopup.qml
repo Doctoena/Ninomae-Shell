@@ -111,12 +111,9 @@ BarDrawerPopup {
                                 GradientStop { position: 0; color: ColorUtils.transparentize(root.accent, 0.35) }
                                 GradientStop { position: 1; color: root.accent }
                             }
-                            Rectangle { // Its top light
-                                x: 10
-                                y: 1
-                                width: Math.max(0, parent.width - 20)
-                                height: 1
-                                color: Qt.rgba(1, 1, 1, 0.55)
+                            EdgeLight { // Its top light, fading out before the round ends
+                                anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: parent.radius; rightMargin: parent.radius }
+                                strength: 0.55
                             }
                         }
                         RowLayout {

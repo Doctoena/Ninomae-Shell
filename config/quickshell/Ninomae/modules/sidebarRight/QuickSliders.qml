@@ -78,12 +78,9 @@ Item {
                 GradientStop { position: 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) }
                 GradientStop { position: 1; color: Appearance.colors.colPrimary }
             }
-            Rectangle { // Its top light
-                x: 12
-                y: 1
-                width: Math.max(0, parent.width - 24)
-                height: 1
-                color: Qt.rgba(1, 1, 1, 0.55)
+            EdgeLight { // Its top light, fading out before the round ends
+                anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: parent.radius; rightMargin: parent.radius }
+                strength: 0.55
             }
         }
         MouseArea { // Drag or click anywhere to set it, scroll to step it
