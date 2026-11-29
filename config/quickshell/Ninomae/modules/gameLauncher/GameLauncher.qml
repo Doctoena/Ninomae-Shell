@@ -374,7 +374,7 @@ Scope {
                 // The screen, not the window: the window sizes itself from this, which made a binding loop
                 implicitWidth: Math.min((root.screen?.width ?? 1920) - 48, Math.round(1800 * root.scaleFactor))
                 // Where the height ends up (targetHeight eases to it)
-                readonly property real restingHeight: (root.showingDetails || root.showingStats) ? Math.round(420 * root.scaleFactor) : Math.round(378 * root.scaleFactor) + 16 // 378: the 288 px covers (W1a, compact); +16: hover room inside each tile slot (GameGridItem), so tiles keep their full size
+                readonly property real restingHeight: (root.showingDetails || root.showingStats) ? Math.round(420 * root.scaleFactor) : Math.round(378 * root.scaleFactor) + 22 // 378: the 288 px covers (W1a, compact); +16: hover room inside each tile slot (GameGridItem), so tiles keep their full size; +6: the toolbar's capsules (54 px, was 48)
                 property real targetHeight: restingHeight
                 implicitHeight: targetHeight
                 Behavior on targetHeight { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
@@ -428,7 +428,7 @@ Scope {
                                 Item { // The toolbar: the filters in one strip on the left, the search in the middle, what's
                                     // downloading and the actions on the right. Glass: all on one strip, joined over the well
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: 48
+                                    Layout.preferredHeight: 54
                                     Rectangle { // Glass: the strip, its corners small where it meets the well
                                         anchors.fill: parent
                                         topLeftRadius: Appearance.rounding.normal; topRightRadius: Appearance.rounding.normal
@@ -436,7 +436,7 @@ Scope {
                                         color: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHigh, 0.3)
                                     }
                                     Strip { // Launchers · Sort · Tags, each saying what it's set to
-                                        anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
+                                        anchors { left: parent.left; leftMargin: 7; verticalCenter: parent.verticalCenter }
                                         ToolbarPicker {
                                             id: _launcherContainer
                                             title: Translation.tr("Launchers")
@@ -476,13 +476,10 @@ Scope {
                                                 onClicked: tagContainer.toggle()
                                                 StyledToolTip { text: tagContainer.open ? Translation.tr("Close") : Translation.tr("Tags") }
                                             }
-                                            Rectangle { // Back to every game in one click, without opening the panel. Slides in and out
+                                            Item { // Back to every game in one click, without opening the panel. Slides in and out
                                                 anchors.verticalCenter: parent.verticalCenter
-                                                width: tagContainer.active ? 36 : 0
-                                                height: 36
-                                                topLeftRadius: Appearance.rounding.joined; bottomLeftRadius: Appearance.rounding.joined
-                                                topRightRadius: Appearance.rounding.small; bottomRightRadius: Appearance.rounding.small
-                                                color: "transparent"
+                                                width: tagContainer.active ? 34 : 0
+                                                height: 34
                                                 clip: true
                                                 visible: width > 0
                                                 Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
@@ -502,24 +499,30 @@ Scope {
                                         id: searchBarContainer
                                         anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
                                         width: 520
-                                        height: 36
+                                        height: 40
                                         z: 1
                                         readonly property bool _focused: searchBarHover.hovered || visibleSearchBar.text.length > 0
                                         HoverHandler { id: searchBarHover }
-                                        // A darker field with a fine rim, as the menus' wells
-                                        radius: 12
-                                        color: ColorUtils.transparentize(Appearance.m3colors.m3background, _focused ? 0.3 : 0.45)
-                                        border { width: 1; color: ColorUtils.transparentize("white", 0.92) }
-                                        Behavior on color { ColorAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                                        // A lit capsule (app search's field): brighter while pointed at or typed in
+                                        radius: height / 2
+                                        color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.55)
+                                        LitCapsule {
+                                            anchors.fill: parent
+                                            strength: searchBarContainer._focused ? 1.3 : 0.9
+                                            Behavior on strength { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                                        }
+                                        EdgeLight {
+                                            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 40; rightMargin: 40; topMargin: 1 }
+                                            strength: 0.35
+                                        }
                                         RowLayout {
-                                            anchors { fill: parent; leftMargin: 12; rightMargin: 8 }
+                                            anchors { fill: parent; leftMargin: 15; rightMargin: 7 }
                                             spacing: 8
                                             MaterialSymbol {
                                                 Layout.alignment: Qt.AlignVCenter
                                                 text: "search"
                                                 iconSize: 20
-                                                color: searchBarContainer._focused ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
-                                                Behavior on color { ColorAnimation { duration: 200 } }
+                                                color: Appearance.colors.colPrimary
                                             }
                                             ToolbarTextField {
                                                 id: visibleSearchBar
@@ -552,9 +555,17 @@ Scope {
                                                     }
                                                 }
                                             }
-                                            StyledText { // How many games show: all of them, or "5 of 617"
+                                            Rectangle { // How many games show, in a small glass chip: all of them, or "5 of 617"
                                                 Layout.alignment: Qt.AlignVCenter
                                                 visible: !GameLauncherService.loading
+                                                implicitWidth: countText.implicitWidth + 18
+                                                implicitHeight: 26
+                                                radius: height / 2
+                                                color: Qt.rgba(1, 1, 1, 0.05)
+                                                border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+                                                StyledText {
+                                                id: countText
+                                                anchors.centerIn: parent
                                                 text: {
                                                     const filtered = GameLauncherService.filteredGames.length;
                                                     const total = GameLauncherService.displayableCount;
@@ -564,13 +575,14 @@ Scope {
                                                 font.pixelSize: Appearance.font.pixelSize.smaller
                                                 font.family: Appearance.font.family.numbers
                                                 color: Appearance.colors.colSubtext
+                                                }
                                             }
-                                            Rectangle { // Clear
+                                            Rectangle { // Clear: a round glass button
                                                 Layout.alignment: Qt.AlignVCenter
-                                                width: 24; height: 24
-                                                radius: Appearance.rounding.chip
+                                                width: 26; height: 26
+                                                radius: width / 2
                                                 visible: visibleSearchBar.text.length > 0
-                                                color: clearMouseArea.containsMouse ? Appearance.colors.colLayer4Hover : Appearance.colors.colLayer4
+                                                color: Qt.rgba(1, 1, 1, clearMouseArea.containsMouse ? 0.12 : 0.06)
                                                 Behavior on color { ColorAnimation { duration: 100 } }
                                                 MaterialSymbol {
                                                     anchors.centerIn: parent
@@ -592,8 +604,8 @@ Scope {
                                         }
                                     }
                                     Row {
-                                        anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
-                                        spacing: 4
+                                        anchors { right: parent.right; rightMargin: 7; verticalCenter: parent.verticalCenter }
+                                        spacing: 8
                                         // Downloads: there while Steam downloads something (or finished in the last hour): the
                                         // game downloading and how far, with a bar. Opens the Downloads panel
                                         RippleButton {
@@ -602,26 +614,39 @@ Scope {
                                             readonly property var current: GameLauncherService.activeDownloads.find(i => i.state === "downloading") ?? null
                                             readonly property bool showsProgress: (current?.progress ?? -1) >= 0
                                             visible: open || GameLauncherService.activeDownloads.length > 0 || GameLauncherService.recentlyFinished
-                                            implicitWidth: dlRow.implicitWidth + 24
-                                            implicitHeight: 36
+                                            implicitWidth: dlRow.implicitWidth + 30
+                                            implicitHeight: 42
                                             padding: 0 // The fill reaches the chip's edges only without the default inset
-                                            buttonRadius: 12
-                                            colBackground: open && !showsProgress ? Appearance.colors.colLayer3Accent
-                                                : ColorUtils.transparentize(Appearance.colors.colOnLayer3, 1)
-                                            colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.92)
+                                            buttonRadius: height / 2
+                                            colBackground: Qt.rgba(1, 1, 1, 0.04)
+                                            colBackgroundHover: Qt.rgba(1, 1, 1, 0.08)
                                             colRipple: Appearance.colors.colLayer3Active
                                             onClicked: root.gridPanel = open ? "" : "downloads"
                                             StyledToolTip { text: downloadsContainer.open ? Translation.tr("Close") : Translation.tr("Downloads") }
                                             contentItem: Item {
-                                                Rectangle { // How far: the chip fills with the accent from the left (as Play does)
+                                                Rectangle { // The capsule's rim
+                                                    anchors.fill: parent
+                                                    radius: height / 2
+                                                    color: "transparent"
+                                                    border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+                                                }
+                                                LitCapsule { // Its panel open (nothing downloading): lit
+                                                    visible: downloadsContainer.open && !downloadsContainer.showsProgress
+                                                    anchors.fill: parent
+                                                    strength: 1.6
+                                                }
+                                                Rectangle { // How far: the capsule fills with the lit accent from the left (as Play does)
                                                     visible: downloadsContainer.showsProgress
-                                                    anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
                                                     readonly property real fraction: Math.max(0, Math.min(1, downloadsContainer.current?.progress ?? 0))
-                                                    width: parent.width * fraction
-                                                    topLeftRadius: downloadsContainer.buttonRadius; bottomLeftRadius: downloadsContainer.buttonRadius
-                                                    topRightRadius: fraction > 0.97 ? downloadsContainer.buttonRadius : 0
-                                                    bottomRightRadius: topRightRadius
-                                                    color: Appearance.colors.colLayer3Accent
+                                                    x: 3; y: 3
+                                                    height: parent.height - 6
+                                                    width: Math.max(height, (parent.width - 6) * fraction)
+                                                    radius: height / 2
+                                                    gradient: Gradient {
+                                                        orientation: Gradient.Horizontal
+                                                        GradientStop { position: 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.75) }
+                                                        GradientStop { position: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) }
+                                                    }
                                                     Behavior on width { animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
                                                 }
                                                 Row {
@@ -1301,31 +1326,48 @@ Scope {
     }
 }
     // ─── Inline Components ────────────────────────────────────
-    // The toolbar's strips: joined buttons in one rounded box, hairlines between them
-    // The toolbar's strips: joined pieces, 3 px apart, rounded at the row's ends (each piece works out where it is)
-    component Strip: Row {
-        readonly property bool isStripRow: true
-        spacing: 4
+    // The toolbar's strips: their buttons in one glass capsule (T1)
+    component Strip: Item {
+        default property alias content: stripRow.data
+        implicitWidth: stripRow.implicitWidth + 8
+        implicitHeight: 42
+        Rectangle {
+            anchors.fill: parent
+            radius: height / 2
+            color: Qt.rgba(1, 1, 1, 0.04)
+            border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+        }
+        Row {
+            id: stripRow
+            x: 4
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 2
+        }
     }
-    // A button in a strip: its icon and a name when it has one, a piece of the strip's joined row. On: tinted in the
-    // accent. A new name fades out the old one, the button growing or shrinking to fit, then fades in
+    // A button in a strip's capsule: its icon and a name when it has one, and for a picker a ⌄ that turns while its
+    // options are out (`caret`, `caretOpen`). On: lit in the accent; pointed at: a soft capsule. A new name fades out
+    // the old one, the button growing or shrinking to fit, then fades in
     component StripButton: RippleButton {
         id: sb
         property string iconName
         property string label: ""
         property bool on: false
         property bool spinning: false
-        implicitWidth: sbRow.implicitWidth + (label === "" ? 18 : 24)
-        implicitHeight: 36
-        // Glass: straight on the toolbar's strip, an accent squircle only while on, a soft card when pointed at (as the
-        // rail's toggles and rows)
-        buttonRadius: 12
-        colBackground: on ? Appearance.colors.colLayer3Accent
-            : ColorUtils.transparentize(Appearance.colors.colOnLayer3, 1)
-        colBackgroundHover: on ? Appearance.colors.colLayer3AccentHover
-            : ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.92)
+        property bool caret: false
+        property bool caretOpen: false
+        implicitWidth: sbRow.implicitWidth + (label === "" ? 20 : 28)
+        implicitHeight: 34
+        padding: 0
+        buttonRadius: height / 2
+        colBackground: "transparent"
+        colBackgroundHover: on ? "transparent" : Qt.rgba(1, 1, 1, 0.07)
         colRipple: Appearance.colors.colLayer3Active
         contentItem: Item {
+            LitCapsule {
+                anchors.fill: parent
+                visible: sb.on
+                strength: sb.hovered ? 2 : 1.6
+            }
             Row {
                 id: sbRow
                 anchors.centerIn: parent
@@ -1356,7 +1398,7 @@ Scope {
                     elide: implicitWidth > 160 ? Text.ElideRight : Text.ElideNone
                     text: sb.label
                     font.pixelSize: Appearance.font.pixelSize.smallie
-                    color: sb.on ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
+                    color: sb.on ? ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.6) : Appearance.colors.colOnLayer3
                     Behavior on color { ColorAnimation { duration: 150 } }
                     Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                     Behavior on text {
@@ -1366,6 +1408,15 @@ Scope {
                             NumberAnimation { target: sbLabel; property: "opacity"; to: 1; duration: 160; easing.type: Easing.OutCubic }
                         }
                     }
+                }
+                MaterialSymbol { // A picker: ⌄, turning to point at its options while they're out
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: sb.caret
+                    text: "expand_more"
+                    iconSize: 15
+                    color: Appearance.colors.colSubtext
+                    rotation: sb.caretOpen ? -90 : 0
+                    Behavior on rotation { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                 }
             }
         }
@@ -1380,27 +1431,16 @@ Scope {
         property bool revealed: false
         signal picked(string value)
         readonly property var currentOption: options.find(o => o.value === current) ?? options[0]
-        // Its place in the strip: rounded where it ends it
-        readonly property var _peers: parent?.isStripRow === true ? parent.visibleChildren : []
-        readonly property bool _last: _peers.indexOf(picker) === _peers.length - 1
         implicitWidth: pickerButton.implicitWidth + (revealed ? pickerOptions.implicitWidth + 3 + 8 : 0)
-        implicitHeight: 36
+        implicitHeight: 34
         clip: true
         Behavior on implicitWidth { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-        Rectangle { // The options' own piece, joined after the button
-            x: pickerButton.implicitWidth + 3
-            width: Math.max(0, picker.width - x); height: 36
-            topLeftRadius: Appearance.rounding.joined; bottomLeftRadius: Appearance.rounding.joined
-            topRightRadius: picker._last ? Appearance.rounding.small : Appearance.rounding.joined
-            bottomRightRadius: topRightRadius
-            color: "transparent"
-            visible: width > 0
-        }
         StripButton {
             id: pickerButton
             iconName: picker.currentOption?.icon ?? ""
             label: picker.currentOption?.label ?? ""
-            on: picker.revealed
+            caret: true
+            caretOpen: picker.revealed
             onClicked: picker.revealed = !picker.revealed
             StyledToolTip { text: picker.title }
         }
@@ -1424,7 +1464,7 @@ Scope {
     }
     component ToolbarOption: IconToolbarButton {
         implicitHeight: 30; implicitWidth: 30
-        buttonRadius: Appearance.rounding.segment
+        buttonRadius: height / 2
         property string tooltip: ""
         StyledToolTip {
             text: tooltip

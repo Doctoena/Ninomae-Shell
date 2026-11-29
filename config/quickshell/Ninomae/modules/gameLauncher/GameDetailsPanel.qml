@@ -478,18 +478,19 @@ Item {
         joinStyle: ShapePath.RoundJoin
     }
     // The side menu out of the rail, if any (its edge light takes over from the rail's where it joins)
-    readonly property Item _sideMenuShown: [moreMenu, launchMenu, webMenu, libraryMenu, tagMenuPopup, infoDrawer].find(d => d.visible && d._shown >= 1) ?? null
+    readonly property Item _sideMenuShown: [moreMenu, launchMenu, webMenu, libraryMenu, tagMenuPopup].find(d => d.visible && d._shown >= 1) ?? null
     readonly property var _rimNone: Array(16).fill(Qt.point(0, 0)) // A side menu's light points while it's tucked away
     readonly property real _railClear: railShape.r + 20 + 14 // How far the side menus keep from the rail's top and foot
-    readonly property real _playRadius: 22 // Play and the well, rounder with the rail's curves
-    // The rows share out the rail's height (46 to 60 px each), so the well reaches its foot as far in as from its side
+    readonly property real _wellRadius: 24 // The rail's well, rounder with the rail's curves
+    readonly property real _rowGap: 6 // Between the rail's capsule rows
+    // The rows share out the rail's height (44 to 54 px each), so the well reaches its foot as far in as from its side
     readonly property real _railRowH: {
         const n = Math.max(1, sidebarRepeater.count);
         const foot = sidebarPanel.y + sidebarPanel.height - (railWell.x - sidebarPanel.x); // The well's bottom
-        const room = foot - 6 - 4 - (sidebarContent.y + railRows.y) - (n - 1) * 2; // Less its padding, the rows' margin and gaps
-        return Math.round(Math.max(46, Math.min(60, room / n)));
+        const room = foot - 8 - (sidebarContent.y + railRows.y) - (n - 1) * root._rowGap; // Less its padding and the gaps
+        return Math.round(Math.max(44, Math.min(54, room / n)));
     }
-    // What a Lutris game runs with (a game added by hand: only that it's a Flatpak), for the stats pill and the info drawer
+    // What a Lutris game runs with (a game added by hand: only that it's a Flatpak), for the facts and their About
     readonly property string _runnerLabel: {
         const id = game?.id ?? "";
         if (!id.startsWith("lutris_") && !id.startsWith("custom_")) return "";
@@ -516,9 +517,10 @@ Item {
     // A Lutris game's files: a Flatpak's data folder (its game folder is often empty), else its game folder.
     // The Files row opens it
     readonly property string _filesDir: game?.flatpakId ? `${Quickshell.env("HOME")}/.var/app/${game.flatpakId}` : (game?.gameDir ?? "")
-    // ─── Facts (top-right): joined chips of what changes: how it runs (Lutris), an update since you last played,
-    // ProtonDB, hours, players. Not the install status: the Play button says it. Hovered, the rest (_extraStats:
-    // last played, size, where it's from) joins under them as rows at the same width, and the ⓘ turns on ───
+    // ─── Facts (top-right): capsules of what changes: how it runs (Lutris), an update since you last played,
+    // ProtonDB, hours, players (the rating and the update lit in their colours). Not the install status: the Play
+    // button says it. ⓘ (pointed at or clicked) opens the rest in a well under them at the same width: last played,
+    // size, where it's from, then About: the score, who made it, when, what it runs on and what it is (F2) ───
     readonly property var _pillFacts: {
         if (!game) return [];
         const out = [];
@@ -561,14 +563,23 @@ Item {
     // again: with no chips, the tab stayed as narrow as the ⓘ). callLater runs it once for many
     property real _chipsNeed: 0 // The chips' own widths, the ⓘ and the gaps
     property real _extrasNeed: 0 // The widest row's own width (label, value), not the width it's given
-    readonly property real _factsGap: 14 // Between the facts, a dot in each gap
+    readonly property real _factsGap: 6 // Between the facts' capsules
+    // About the game (the store's or Lutris's details, what it runs on), under the extras behind ⓘ (F2)
+    readonly property string _devs: _currentMetadata?.developers?.join(", ") ?? ""
+    readonly property string _pubs: _currentMetadata?.publishers?.join(", ") ?? ""
+    readonly property bool _isLutrisGame: game?.id?.startsWith("lutris_") ?? false
+    readonly property bool _hasAbout: _currentMetadata?.metacritic != null || _devs !== "" || _pubs !== ""
+        || (_currentMetadata?.releaseDate ?? "") !== "" || (_currentMetadata?.description ?? "") !== "" || _runnerLabel !== ""
+        || (_isLutrisGame && ((_currentMetadata?.genres ?? []).length > 0 || (_currentMetadata?.platforms ?? []).length > 0))
+    readonly property bool _hasMore: _extraStats.length > 0 || _hasAbout // ⓘ shows, and opens something
+    on_HasAboutChanged: Qt.callLater(_measureFacts)
     function _measureFacts() {
-        let c = root._extraStats.length > 0 ? 38 : -root._factsGap;
+        let c = root._hasMore ? 34 : -root._factsGap;
         for (let i = 0; i < chipsRepeater.count; i++) c += (chipsRepeater.itemAt(i)?.implicitWidth ?? 0) + root._factsGap;
         let e = 0;
-        for (let i = 0; i < extrasRepeater.count; i++) e = Math.max(e, extrasRepeater.itemAt(i)?.implicitWidth ?? 0);
+        for (let i = 0; i < extrasRepeater.count; i++) e = Math.max(e, extrasRepeater.itemAt(i)?.needed ?? 0);
         root._chipsNeed = c;
-        root._extrasNeed = e;
+        root._extrasNeed = Math.max(e, root._hasAbout ? 360 : 0); // Room for About's rows and its lines
     }
     // The facts: a tab tucked into the art's top-right corner, curving out into its top and right edges as the rail
     // curves into its left (the same 28 px, frost, edge light and shadow), so the page's two pieces of glass are a pair.
@@ -687,7 +698,7 @@ Item {
         GlassWell { // The rows' well, growing with them
             visible: extrasDrawer.visible
             opacity: Math.min(1, extrasDrawer.progress * 3)
-            radius: 14
+            radius: 22
             x: factsPiece.padX + extrasDrawer.x - factsPiece.wellPad
             y: factsPiece.padY + extrasDrawer.y - factsPiece.wellPad
             width: extrasDrawer.width + factsPiece.wellPad * 2
@@ -698,12 +709,12 @@ Item {
         id: infoCard
         anchors { right: factsPiece.right; rightMargin: factsPiece.padX; top: factsPiece.top; topMargin: factsPiece.padY }
         spacing: 6 // Room for the rows' well
-        visible: root._pillFacts.length > 0 || root._extraStats.length > 0
+        visible: root._pillFacts.length > 0 || root._hasMore
         z: 10
         HoverHandler { // Open while the pointer is on the chips or the rows; a moment's grace on the way out
             id: factsHover
             onHoveredChanged: {
-                if (hovered && root._extraStats.length > 0) { factsCloseTimer.stop(); root.factsOpen = true; }
+                if (hovered && root._hasMore) { factsCloseTimer.stop(); root.factsOpen = true; }
                 else factsCloseTimer.restart();
             }
         }
@@ -719,34 +730,50 @@ Item {
                 model: root._pillFacts
                 onItemAdded: Qt.callLater(root._measureFacts)
                 onItemRemoved: Qt.callLater(root._measureFacts)
-                Rectangle {
+                Item {
+                    id: factItem
                     required property var modelData
                     required property int index
-                    implicitWidth: factChip.implicitWidth + 12
+                    readonly property bool litChip: !!modelData.accent // The rating and an update: lit in their colour
+                    implicitWidth: factChip.implicitWidth + 24
                     onImplicitWidthChanged: Qt.callLater(root._measureFacts)
                     width: implicitWidth + factsRow._stretch
                     height: 38
-                    color: "transparent" // On the tab's glass, as the bar's parts
-                    FactDot { visible: index > 0 }
+                    LitCapsule {
+                        visible: factItem.litChip
+                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                        height: 28
+                        colour: factItem.modelData.accent ?? Appearance.colors.colPrimary
+                        strength: 1.4
+                    }
+                    Rectangle { // The others: glass capsules
+                        visible: !factItem.litChip
+                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                        height: 28
+                        radius: height / 2
+                        color: Qt.rgba(1, 1, 1, 0.05)
+                        border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+                    }
                     Row {
                         id: factChip
                         anchors.centerIn: parent
-                        spacing: 7
-                        MaterialSymbol { // Filled, as the rail's; the tier in its own colour
-                            visible: !modelData.live
+                        spacing: 6
+                        MaterialSymbol { // Filled; a lit one in its own colour
+                            visible: !factItem.modelData.live
                             anchors.verticalCenter: parent.verticalCenter
-                            text: modelData.icon; iconSize: 17; fill: 1
-                            color: modelData.accent ?? Appearance.colors.colPrimary
+                            text: factItem.modelData.icon; iconSize: 15; fill: 1
+                            color: factItem.modelData.accent ?? Appearance.colors.colPrimary
                         }
-                        Item { // Live (players right now): a dot in the accent, a soft ring pulsing out of it
-                            visible: !!modelData.live
+                        Item { // Live (players right now): a green dot, a soft ring pulsing out of it
+                            visible: !!factItem.modelData.live
                             anchors.verticalCenter: parent.verticalCenter
-                            width: 17; height: 17
+                            width: 15; height: 15
+                            readonly property color live: "#6fdc8c"
                             Rectangle {
                                 id: livePulse
                                 anchors.centerIn: parent
-                                width: 8; height: 8; radius: width / 2
-                                color: Appearance.colors.colPrimary
+                                width: 7; height: 7; radius: width / 2
+                                color: parent.live
                                 SequentialAnimation on scale { // Slow and gentle: it's the only thing moving on the page
                                     running: livePulse.visible && root.visible
                                     loops: Animation.Infinite
@@ -757,47 +784,60 @@ Item {
                             }
                             Rectangle {
                                 anchors.centerIn: parent
-                                width: 8; height: 8; radius: 4
-                                color: Appearance.colors.colPrimary
+                                width: 7; height: 7; radius: 3.5
+                                color: parent.live
                             }
                         }
                         StyledText {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: modelData.value
-                            font.pixelSize: Appearance.font.pixelSize.smallie
+                            text: factItem.modelData.value
+                            font.pixelSize: Appearance.font.pixelSize.smaller
                             font.family: Appearance.font.family.numbers
-                            font.weight: Font.Medium
+                            font.weight: Font.DemiBold
                             font.variableAxes: ({}) // Not Roboto Flex's tuning
-                            color: modelData.tier ? modelData.accent : Appearance.colors.colOnLayer3
+                            color: factItem.litChip ? ColorUtils.mix(factItem.modelData.accent, "white", 0.5) : Appearance.colors.colOnLayer3
                         }
                         StyledText {
                             anchors.verticalCenter: parent.verticalCenter
-                            visible: !!modelData.name
-                            text: modelData.name ?? ""
-                            font.pixelSize: Appearance.font.pixelSize.smallie
+                            visible: !!factItem.modelData.name
+                            text: factItem.modelData.name ?? ""
+                            font.pixelSize: Appearance.font.pixelSize.smaller
                             color: Appearance.colors.colSubtext
                         }
                     }
                 }
             }
-            Item { // ⓘ: the last part, after a dot. It says there's more, and while that's out it fills in with the
-                // bar's accent line under it
-                visible: root._extraStats.length > 0
-                width: 38; height: 38
-                FactDot { visible: root._pillFacts.length > 0 }
+            Item { // ⓘ: the last part, a round glass button. Pointed at or clicked, the rest opens; it's lit (×) while it's out
+                visible: root._hasMore
+                width: 34; height: 38
+                Rectangle {
+                    visible: !root.factsOpen
+                    anchors.centerIn: parent
+                    width: 28; height: 28; radius: 14
+                    color: Qt.rgba(1, 1, 1, infoTap.pressed ? 0.12 : 0.05)
+                    border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+                }
+                LitCapsule {
+                    visible: root.factsOpen
+                    anchors.centerIn: parent
+                    width: 28; height: 28
+                    strength: 1.8
+                }
                 MaterialSymbol {
                     anchors.centerIn: parent
-                    text: "info"
-                    iconSize: 19
-                    fill: root.factsOpen ? 1 : 0
-                    color: root.factsOpen ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
-                    Behavior on color { ColorAnimation { duration: 150 } }
+                    text: root.factsOpen ? "close" : "info"
+                    iconSize: 16
+                    fill: 1
+                    color: root.factsOpen ? Appearance.colors.colPrimary : Appearance.colors.colOnSurfaceVariant
                 }
-                HoverLine { shown: root.factsOpen; inset: 10 }
+                TapHandler {
+                    id: infoTap
+                    onTapped: { factsCloseTimer.stop(); root.factsOpen = !root.factsOpen; }
+                }
             }
         }
-        Item { // Last played, size, where it's from: rows joined under the chips, sliding out from under them in one
-            // piece on the bar drawers' curve (and their timing), cut off at the chips
+        Item { // Last played, size, where it's from, then About: one piece sliding out from under the chips on the bar
+            // drawers' curve (and their timing), cut off at the chips. As tall as the art allows, then it scrolls
             id: extrasDrawer
             property real progress: root.factsOpen ? 1 : 0
             Behavior on progress {
@@ -807,49 +847,115 @@ Item {
                     easing.bezierCurve: root.factsOpen ? Appearance.animationCurves.drawerOpen : Appearance.animationCurves.drawerClose
                 }
             }
+            readonly property real maxHeight: Math.max(120, bannerFrame.height - 38 - 6 - factsPiece.padY * 2 - factsPiece.wellPad * 2 - 24)
+            readonly property real fullHeight: Math.min(extrasCol.implicitHeight, maxHeight)
             width: root._factsWidth
-            height: extrasCol.implicitHeight * Math.min(1, progress)
+            height: fullHeight * Math.min(1, progress)
             visible: progress > 0
             clip: true
-            Column {
-                id: extrasCol
-                y: extrasCol.implicitHeight * (Math.min(1, extrasDrawer.progress) - 1)
-                spacing: 0
-                Repeater {
-                    id: extrasRepeater
-                    model: root._extraStats
-                    onItemAdded: Qt.callLater(root._measureFacts)
-                    onItemRemoved: Qt.callLater(root._measureFacts) // (Its count also decides the ⓘ)
-                    Rectangle {
-                        required property var modelData
-                        required property int index
-                        implicitWidth: 50 + extraLabel.implicitWidth + 24 + extraValue.implicitWidth + 12
-                        onImplicitWidthChanged: Qt.callLater(root._measureFacts)
-                        width: root._factsWidth
-                        height: 42
-                        color: "transparent" // In the well
-                        Rectangle { // A grey squircle: a fact, not something to open (as the info drawer's rows)
-                            x: 8; anchors.verticalCenter: parent.verticalCenter
-                            width: 30; height: 30; radius: 10
-                            color: Appearance.colors.colLayer4
-                            MaterialSymbol { anchors.centerIn: parent; text: modelData.icon; iconSize: 17; fill: 1; color: Appearance.colors.colOnLayer3 }
+            Flickable {
+                id: extrasFlick
+                width: parent.width
+                height: extrasDrawer.fullHeight
+                y: extrasDrawer.fullHeight * (Math.min(1, extrasDrawer.progress) - 1)
+                contentHeight: extrasCol.implicitHeight
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+                // Its edges fade while there's more to scroll to (only then: no layer when it fits)
+                layer.enabled: !(atYBeginning && atYEnd)
+                layer.effect: ScrollFadeMask { topActive: !extrasFlick.atYBeginning; bottomActive: !extrasFlick.atYEnd }
+                Column {
+                    id: extrasCol
+                    width: parent.width
+                    spacing: 4
+                    Repeater {
+                        id: extrasRepeater
+                        model: root._extraStats
+                        onItemAdded: Qt.callLater(root._measureFacts)
+                        onItemRemoved: Qt.callLater(root._measureFacts) // (Its count also decides the ⓘ)
+                        FactRow {
+                            required property var modelData
+                            iconName: modelData.icon
+                            label: modelData.label
+                            value: modelData.value
+                            onNeededChanged: Qt.callLater(root._measureFacts)
+                        }
+                    }
+                    StyledText {
+                        visible: root._hasAbout
+                        leftPadding: 12
+                        topPadding: root._extraStats.length > 0 ? 8 : 2
+                        bottomPadding: 2
+                        text: Translation.tr("About")
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        font.weight: Font.DemiBold
+                        color: Appearance.colors.colPrimary
+                    }
+                    Rectangle { // Metacritic: the score in a ring of its share, what it means beside it
+                        id: scorePiece
+                        readonly property int score: root._currentMetadata?.metacritic ?? 0
+                        visible: root._currentMetadata?.metacritic != null
+                        width: parent.width
+                        height: 54
+                        radius: height / 2
+                        color: Qt.rgba(1, 1, 1, 0.04)
+                        border { width: 1; color: Qt.rgba(1, 1, 1, 0.09) }
+                        UsageRing {
+                            x: 7; anchors.verticalCenter: parent.verticalCenter
+                            size: 40; stroke: 3.5
+                            fraction: scorePiece.score / 100
+                            colour: Appearance.colors.colPrimary
+                            trackColour: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
+                            icon: ""
                         }
                         StyledText {
-                            id: extraLabel
-                            x: 50; anchors.verticalCenter: parent.verticalCenter
-                            text: modelData.label
-                            font.pixelSize: Appearance.font.pixelSize.smallie
-                            color: Appearance.colors.colSubtext
-                        }
-                        StyledText {
-                            id: extraValue
-                            anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                            text: modelData.value
-                            font.pixelSize: Appearance.font.pixelSize.smallie
+                            x: 7; width: 40
+                            anchors.verticalCenter: parent.verticalCenter
+                            horizontalAlignment: Text.AlignHCenter
+                            text: scorePiece.score
+                            font.pixelSize: Appearance.font.pixelSize.small
                             font.family: Appearance.font.family.numbers
-                            font.variableAxes: ({})
+                            font.variableAxes: ({}) // Not Roboto Flex's tuning
+                            font.weight: Font.DemiBold
                             color: Appearance.colors.colOnLayer3
                         }
+                        Column {
+                            x: 58; anchors.verticalCenter: parent.verticalCenter
+                            spacing: 1
+                            StyledText {
+                                text: scorePiece.score >= 75 ? Translation.tr("Favorable reviews")
+                                    : scorePiece.score >= 50 ? Translation.tr("Mixed reviews") : Translation.tr("Unfavorable reviews")
+                                font.pixelSize: Appearance.font.pixelSize.small
+                                font.weight: Font.Medium
+                                color: Appearance.colors.colOnLayer3
+                            }
+                            StyledText {
+                                text: "Metacritic"
+                                font.pixelSize: Appearance.font.pixelSize.smallest
+                                color: Appearance.colors.colSubtext
+                            }
+                        }
+                    }
+                    // Who made it: one row when the developer is the publisher too
+                    FactRow { iconName: "code"; label: root._devs === root._pubs ? Translation.tr("Made by") : Translation.tr("Developer"); value: root._devs }
+                    FactRow { iconName: "storefront"; label: Translation.tr("Publisher"); value: root._pubs !== root._devs ? root._pubs : "" }
+                    FactRow { iconName: "calendar_month"; label: Translation.tr("Released"); value: root._currentMetadata?.releaseDate ?? "" }
+                    // Lutris games: what the Lutris database knows (Steam games have the store's details above)
+                    FactRow { iconName: "category"; label: Translation.tr("Genres"); value: root._isLutrisGame ? (root._currentMetadata?.genres ?? []).join(", ") : "" }
+                    FactRow { iconName: "devices"; label: Translation.tr("Platforms"); value: root._isLutrisGame ? (root._currentMetadata?.platforms ?? []).join(", ") : "" }
+                    FactRow { iconName: root._runsNatively ? "terminal" : "wine_bar"; label: Translation.tr("Runs on"); value: root._runnerLabel }
+                    StyledText { // What it is, last: all of it (the piece scrolls, its edge fading while there's more)
+                        visible: text !== ""
+                        width: parent.width
+                        padding: 12
+                        topPadding: 8
+                        text: GameLauncherService.decodeEntities(root._currentMetadata?.description ?? "")
+                        textFormat: Text.PlainText // Store text, never markup
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        color: Appearance.colors.colSubtext
+                        wrapMode: Text.Wrap
+                        lineHeight: 1.25
                     }
                 }
             }
@@ -958,31 +1064,45 @@ Item {
         HoverLine { shown: backButton.hovered || backButton.activeFocus; inset: 6 }
         onClicked: { root.backPressed(); focus = false; }
     }
-    // The chips and the rows in one well (as the panels' lists), joined under Play, the chips its top strip, a faint line
-    // under them, reaching the rail's foot
+    // Play's capsule, behind Play and its arrow: the accent, strongest at its left end, brighter when pointed at, a light on top
+    LitCapsule {
+        x: sidebarContent.x + playRow.x
+        y: sidebarContent.y + playRow.y
+        width: playRow.width
+        height: playRow.height
+        z: 9 // Under the rail's contents
+        colour: Appearance.colors.colPrimary
+        strength: playButton.hovered || playButton.activeFocus || chooserButton.hovered ? 2.9 : 2.4
+        opacity: bannerFrame.opacity * playButton.opacity
+        Behavior on strength { NumberAnimation { duration: 150 } }
+        EdgeLight {
+            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 34; rightMargin: 34; topMargin: 1 }
+            strength: 0.45
+        }
+    }
+    // The action strip and the rows in one well (as the panels' lists) under Play, reaching the rail's foot (R1a)
     GlassWell {
         id: railWell
-        radius: root._playRadius
-        topLeftRadius: Appearance.rounding.joined // Joined to Play above it
-        topRightRadius: Appearance.rounding.joined
+        radius: root._wellRadius
         x: sidebarContent.x
-        y: sidebarContent.y + actionRowSlot.y - 6
+        y: sidebarContent.y + actionRowSlot.y - 8
         width: sidebarContent.width // Play's width: one edge down the rail
-        height: railRows.y + railRows.height + 6 - (actionRowSlot.y - 6)
+        height: railRows.y + railRows.height + 8 - (actionRowSlot.y - 8)
         z: 6 // Over the rail's frost, under its contents
         opacity: bannerFrame.opacity
-        Rectangle {
-            x: 18; width: parent.width - 36
-            y: actionRowSlot.height + 6 + 5
-            height: 1
-            color: ColorUtils.transparentize("white", 0.93)
+        Rectangle { // The action strip: one glass capsule
+            x: actionRowSlot.x; y: 8
+            width: actionRowSlot.width; height: actionRowSlot.height
+            radius: height / 2
+            color: Qt.rgba(1, 1, 1, 0.04)
+            border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
         }
     }
     Row { // Game actions, laid out under the Play button (slot reserved in sidebarContent)
         id: topLeftButtons
         x: Math.round(sidebarContent.x + actionRowSlot.x)
         y: Math.round(sidebarContent.y + actionRowSlot.y)
-        spacing: 3; z: 11
+        spacing: 0; z: 11
         ToggleIcon {
             iconName: "star"
             on: { const _ = GameLauncherService.favoritesRevision; return !!game && GameLauncherService.isFavorite(game.id); }
@@ -1042,12 +1162,10 @@ Item {
         }
     }
     // ── Side menus (⋯ and tags): slide out of the left menu's right edge, level with their button ──
-    // The ⋯, tags and install-where menus and the info pane: one at a time
+    // The ⋯, tags and install-where menus: one at a time
     function _sideMenuOpened(menu) {
-        root.metadataPaneOpen = false;
         for (const m of [moreMenu, tagMenuPopup, libraryMenu, launchMenu, webMenu]) if (m && m !== menu) m.open = false; // (m: not made yet at start-up)
     }
-    onMetadataPaneOpenChanged: if (metadataPaneOpen) { moreMenu.open = false; tagMenuPopup.open = false; libraryMenu.open = false; launchMenu.open = false; webMenu.open = false; }
     SideDrawer {
         id: moreMenu
         paneW: 260 // Same as the tags menu; room for Uninstall's confirm note
@@ -1533,25 +1651,22 @@ Item {
         anchors { left: parent.left; leftMargin: 30; top: backButton.bottom; topMargin: 8 } // Under the back link
         width: 270; z: 10
         spacing: 0
-        RowLayout { // Play, and with a way it always starts, the menu of ways: one pill, its arrow behind a thin divider
+        RowLayout { // Play, and with a way it always starts, the menu of ways: one lit capsule, its arrow behind a thin divider
             id: playRow
             Layout.fillWidth: true
             spacing: 0
             RippleButton {
                 id: playButton
                 Layout.fillWidth: true
-                Layout.preferredHeight: 50
-                // Joined to the well under it (as the shell's joined pieces): its bottom corners small
-                buttonRadius: root._playRadius
-                buttonRadiusBottomLeft: Appearance.rounding.joined
-                buttonRadiusTopRight: chooserButton.visible ? 0 : root._playRadius
-                buttonRadiusBottomRight: chooserButton.visible ? 0 : Appearance.rounding.joined
+                Layout.preferredHeight: 56
+                buttonRadius: height / 2
+                buttonRadiusTopRight: chooserButton.visible ? 0 : height / 2
+                buttonRadiusBottomRight: chooserButton.visible ? 0 : height / 2
                 padding: 0
                 activeFocusOnTab: true
-                colBackground: Appearance.colors.colPrimary
-                colBackgroundHover: Appearance.colors.colPrimaryHover
-                colRipple: Appearance.colors.colPrimaryActive
-                buttonColor: (hovered || activeFocus) ? colBackgroundHover : colBackground
+                colBackground: "transparent" // On the lit capsule behind it (playRow)
+                colBackgroundHover: "transparent"
+                colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6)
                 horizontalPadding: 0
                 enabled: root.installState !== "uninstalling"
                 opacity: enabled ? 1 : 0.6
@@ -1596,22 +1711,47 @@ Item {
                     "uninstalling":   { icon: "delete",      text: Translation.tr("Uninstalling…") },
                     "installed":      { icon: "play_arrow",  text: Translation.tr("Play") }
                 })[root.installState] ?? { icon: "play_arrow", text: Translation.tr("Play") }
+                // Under the name: how far a download has got (and how long it has left, from the Downloads feed), else
+                // when you last played it
+                readonly property string subline: {
+                    if (playing) return "";
+                    if (root._downloadPhase === "game" && root._feedItem) {
+                        const it = root._feedItem;
+                        const size = b => b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : b >= 1e6 ? Math.round(b / 1e6) + " MB" : Math.max(0, Math.round(b / 1e3)) + " KB";
+                        const amount = it.toDownload > 0 ? (it.progress >= 0 ? Translation.tr("%1 of %2").arg(size(it.toDownload * it.progress)).arg(size(it.toDownload)) : size(it.toDownload)) : "";
+                        const mins = it.eta >= 0 ? Math.max(1, Math.round(it.eta / 60)) : -1;
+                        const left = mins < 0 ? "" : mins < 60 ? Translation.tr("%1 min left").arg(mins) : Translation.tr("%1 h left").arg(Math.round(mins / 6) / 10);
+                        return [amount, root._downloading ? left : ""].filter(t => t).join(" · ");
+                    }
+                    if (root._modsOnly) return Translation.tr("Workshop mods");
+                    if (root.installState !== "installed" || root._lastPlayedText === "") return "";
+                    const t = root._lastPlayedText;
+                    return Translation.tr("Last played %1").arg(t === "Yesterday" || t === "Just now" ? t.toLowerCase() : t);
+                }
                 contentItem: Item {
                     implicitHeight: playButton.Layout.preferredHeight
-                    Rectangle { // Download progress (the game's, or its mods'), filling the button from the left
+                    Rectangle { // Download progress (the game's, or its mods'), filling the capsule from the left
                         visible: root._downloadPhase !== "" && root.downloadProgress >= 0
-                        anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-                        width: parent.width * Math.max(0, root.downloadProgress)
-                        radius: Appearance.rounding.joined
-                        topLeftRadius: root._playRadius
-                        bottomLeftRadius: Appearance.rounding.joined
-                        color: ColorUtils.transparentize(Appearance.colors.colOnPrimary, 0.8)
+                        x: 3; y: 3
+                        height: parent.height - 6
+                        width: Math.max(height, (parent.width - 6) * Math.max(0, root.downloadProgress))
+                        radius: height / 2
+                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.55)
                         Behavior on width { animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
                     }
-                    Item { // Its icon, straight on the pill
+                    Rectangle { // Its icon on a solid round disc, a soft ring of glow round it
                         id: playIcon
-                        anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
-                        width: 40; height: 40
+                        anchors { left: parent.left; leftMargin: 7; verticalCenter: parent.verticalCenter }
+                        width: 42; height: 42; radius: 21
+                        color: Appearance.colors.colPrimary
+                        scale: playButton.pressed ? 0.92 : 1
+                        Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                        Rectangle {
+                            anchors { fill: parent; margins: -4 }
+                            radius: width / 2
+                            z: -1
+                            color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+                        }
                         PlayingDot { // Playing: where the icon goes (as the grid's badge)
                             anchors.centerIn: parent
                             visible: playButton.playing && root.visible
@@ -1627,18 +1767,36 @@ Item {
                             color: Appearance.colors.colOnPrimary
                         }
                     }
-                    StyledText { // What it does (your time in it is in the facts)
-                        anchors { left: playIcon.right; leftMargin: 6; right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
-                        elide: Text.ElideRight
-                        text: {
-                            const pct = root.downloadProgress >= 0 ? ` ${Math.floor(root.downloadProgress * 100)}%` : "";
-                            if (playButton.playing) return playButton._look.text;
-                            if (root._downloading || root._paused || root._queued) return playButton._look.text + (pct ? " " + pct : "");
-                            if (root._modsOnly) return playButton._look.text + "  ·  " + Translation.tr("mods") + pct;
-                            return playButton._look.text;
+                    Column { // What it does, and the line under it (your time in it is in the facts)
+                        anchors { left: playIcon.right; leftMargin: 11; right: percent.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                        spacing: -1
+                        StyledText {
+                            width: parent.width
+                            elide: Text.ElideRight
+                            text: playButton._look.text
+                            color: "white"
+                            font.pixelSize: Appearance.font.pixelSize.large
+                            font.weight: Font.Bold
                         }
-                        color: Appearance.colors.colOnPrimary
-                        font.pixelSize: Appearance.font.pixelSize.normal + 1
+                        StyledText {
+                            width: parent.width
+                            visible: playButton.subline !== ""
+                            elide: Text.ElideRight
+                            text: playButton.subline
+                            color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.55)
+                            font.pixelSize: Appearance.font.pixelSize.smallest
+                        }
+                    }
+                    StyledText { // How far, at the right end
+                        id: percent
+                        anchors { right: parent.right; rightMargin: chooserButton.visible ? 8 : 18; verticalCenter: parent.verticalCenter }
+                        visible: root._downloadPhase !== "" && root.downloadProgress >= 0
+                        width: visible ? implicitWidth : 0
+                        text: Math.floor(root.downloadProgress * 100) + " %"
+                        color: "white"
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.family: Appearance.font.family.numbers
+                        font.variableAxes: ({})
                         font.weight: Font.DemiBold
                     }
                 }
@@ -1646,29 +1804,27 @@ Item {
             RippleButton { // The other ways to start it, once Play starts one without asking (launchDefault)
                 id: chooserButton
                 visible: root.installState === "installed" && !playButton.playing && root.launchDefault >= 0
-                Layout.preferredWidth: 44
+                Layout.preferredWidth: 48
                 Layout.preferredHeight: playButton.Layout.preferredHeight
-                buttonRadius: root._playRadius
+                buttonRadius: height / 2
                 buttonRadiusTopLeft: 0
                 buttonRadiusBottomLeft: 0
-                buttonRadiusBottomRight: Appearance.rounding.joined
                 padding: 0
-                colBackground: Appearance.colors.colPrimary
-                colBackgroundHover: Appearance.colors.colPrimaryHover
-                colRipple: Appearance.colors.colPrimaryActive
-                buttonColor: (hovered || launchMenu.open) ? colBackgroundHover : colBackground
+                colBackground: "transparent" // On Play's lit capsule
+                colBackgroundHover: "transparent"
+                colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6)
                 onClicked: launchMenu.open = !launchMenu.open
                 contentItem: Item {
-                    Rectangle { // The divider from Play, in the same pill
+                    Rectangle { // The divider from Play, in the same capsule
                         anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                        width: 1; height: 30
-                        color: ColorUtils.transparentize(Appearance.colors.colOnPrimary, 0.8)
+                        width: 1; height: 26
+                        color: Qt.rgba(1, 1, 1, 0.2)
                     }
                     MaterialSymbol {
                         anchors.centerIn: parent
                         text: "expand_more"
                         iconSize: 22
-                        color: Appearance.colors.colOnPrimary
+                        color: "white"
                         rotation: launchMenu.open ? 180 : 0 // Flips while the menu's out
                         Behavior on rotation { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
                     }
@@ -1676,12 +1832,12 @@ Item {
                 StyledToolTip { text: Translation.tr("Other ways to start it") }
             }
         }
-        Item { // Where the action buttons go, under Play (topLeftButtons is positioned on it): joined icon squares
+        Item { // Where the action strip goes, under Play (topLeftButtons is positioned on it): a capsule of icons
             id: actionRowSlot
             Layout.fillWidth: true
             Layout.leftMargin: 8; Layout.rightMargin: 8
-            Layout.topMargin: 9; Layout.bottomMargin: 8 // The well 3 px under Play (joined), then its line under the chips
-            Layout.preferredHeight: 38
+            Layout.topMargin: 18; Layout.bottomMargin: root._rowGap // The well 10 px under Play, 8 in
+            Layout.preferredHeight: 40
         }
         readonly property bool _isSteam: game?.id?.startsWith("steam_") ?? false
         readonly property bool _isLutris: game?.id?.startsWith("lutris_") ?? false
@@ -1718,15 +1874,12 @@ Item {
             actions.push({ icon: "public", label: qsTr("Web"), type: "web" });
             return actions;
         }
-        ColumnLayout { // The menu: rows, each saying what's inside. Reaching a little wider than Play, so the rows' icons
+        ColumnLayout { // The menu: rows, each a glass capsule in the well saying what's inside
             id: railRows
-            // line up with Play's left edge and their chevrons with its right (the rows keep their own padding for when
-            // one's panel is open and it's a tinted card)
             Layout.fillWidth: true
-            Layout.leftMargin: 4
-            Layout.rightMargin: 4
-            Layout.bottomMargin: 4
-            spacing: 2
+            Layout.leftMargin: 8
+            Layout.rightMargin: 8
+            spacing: root._rowGap
             Repeater {
                 id: sidebarRepeater
                 model: sidebarContent._isSteam ? sidebarContent._steamActions
@@ -1740,20 +1893,18 @@ Item {
                     required property int index
                     Layout.fillWidth: true
                     Layout.preferredHeight: root._railRowH // One line each, what's inside on the right
-                    // On the glass; pointed at, the bar's accent line; its panel open, a tinted card
-                    buttonRadius: Appearance.rounding.normal
+                    // A glass capsule; pointed at, a shade brighter; its panel open, lit in the accent
+                    buttonRadius: height / 2
                     padding: 0
                     activeFocusOnTab: true
                     colBackground: "transparent"
                     colBackgroundHover: "transparent"
                     colRipple: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.88)
-                    // Pointed at: a soft card fades in behind it. Its panel open: tinted, the icon and label in the accent
                     readonly property bool panelOpen: root.openPanel !== "" && root.openPanel === modelData.type
                         || modelData.type === "web" && webMenu.open
                     readonly property bool lit: hovered || activeFocus
                     readonly property bool isLink: !root.panelTypes.includes(modelData.type) && modelData.type !== "web"
-                    buttonColor: panelOpen ? Appearance.colors.colLayer3Accent
-                        : lit ? ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.94) : ColorUtils.transparentize(Appearance.colors.colOnLayer3, 1)
+                    buttonColor: panelOpen ? "transparent" : Qt.rgba(1, 1, 1, lit ? 0.08 : 0.04)
                     // News: how many posts are new since its panel was last opened
                     readonly property bool newsLoaded: modelData.type === "news" && GameLauncherService.newsFor === (game?.id ?? "")
                     readonly property int unread: newsLoaded ? GameLauncherService.unreadNews : 0
@@ -1775,61 +1926,111 @@ Item {
                         : modelData.type === "files" ? (root._installSize === "…" ? "" : root._installSize)
                         : modelData.type === "lutris_app" ? root._runnerLabel
                         : ""
-                    readonly property color valueColor: unread > 0 ? Appearance.colors.colPrimary
-                        : tier !== "" ? root._tierColor(tier) : Appearance.colors.colSubtextGlass
+                    // A value worth noticing sits in a small lit chip (new posts, achievements, the rating in its colour);
+                    // the rest is plain text
+                    readonly property bool chipped: unread > 0 || achieved !== null || tier !== ""
+                    readonly property color valueColor: tier !== "" ? root._tierColor(tier)
+                        : chipped ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass
                     contentItem: Item {
                         implicitHeight: actionBtn.Layout.preferredHeight
-                        Rectangle { // The icon in a square: accent for a panel here, grey for the browser. Its panel open (the
-                            // row tinted as the square): solid accent, so it still stands out; hovered, a step up
+                        Rectangle { // The capsule's rim, over its fill
+                            anchors.fill: parent
+                            radius: height / 2
+                            color: "transparent"
+                            border { width: 1; color: Qt.rgba(1, 1, 1, 0.09) }
+                            visible: !actionBtn.panelOpen
+                        }
+                        LitCapsule { // Its panel open: lit
+                            anchors.fill: parent
+                            visible: actionBtn.panelOpen
+                            colour: Appearance.colors.colPrimary
+                            strength: 1.6
+                        }
+                        MaterialSymbol { // Its symbol: the accent for a panel here, grey for the browser; filled while open
                             id: actionIcon
-                            anchors { left: parent.left; leftMargin: 7; verticalCenter: parent.verticalCenter }
-                            width: 30; height: 30; radius: 10
-                            color: actionBtn.panelOpen ? Appearance.colors.colPrimary
-                                : actionBtn.isLink ? (actionBtn.lit ? Appearance.colors.colLayer4Hover : Appearance.colors.colLayer4)
-                                : actionBtn.lit ? Appearance.colors.colLayer3AccentHover : Appearance.colors.colLayer3Accent
+                            anchors { left: parent.left; leftMargin: 15; verticalCenter: parent.verticalCenter }
+                            text: actionBtn.modelData.icon; iconSize: 19
+                            fill: actionBtn.panelOpen ? 1 : 0
+                            color: actionBtn.isLink ? Appearance.colors.colOnLayer3 : Appearance.colors.colPrimary
                             Behavior on color { ColorAnimation { duration: 150 } }
-                            MaterialSymbol {
-                                anchors.centerIn: parent
-                                text: actionBtn.modelData.icon; iconSize: 17
-                                fill: actionBtn.panelOpen ? 1 : 0
-                                color: actionBtn.panelOpen ? Appearance.colors.colOnPrimary
-                                    : actionBtn.isLink ? Appearance.colors.colOnLayer3 : Appearance.colors.colPrimary
-                                Behavior on color { ColorAnimation { duration: 150 } }
-                            }
                         }
                         StyledText {
-                            anchors { left: actionIcon.right; leftMargin: 12; right: detail.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                            anchors { left: actionIcon.right; leftMargin: 11; right: detail.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
                             elide: Text.ElideRight
                             text: actionBtn.modelData.label
                             color: actionBtn.panelOpen ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
                             font.pixelSize: Appearance.font.pixelSize.smallie
                             font.weight: Font.Medium
                         }
-                        Row { // What's inside, and a link out (the browser) says so; a panel's row needs no arrow
+                        Item { // What's inside (in a lit chip when it's worth noticing), and a link out says so
                             id: detail
-                            anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                            spacing: 6
-                            Rectangle { // New posts: a dot before the count
+                            anchors { right: parent.right; rightMargin: actionBtn.chipped ? 9 : 15; verticalCenter: parent.verticalCenter }
+                            implicitWidth: actionBtn.chipped ? chip.width : plainValue.implicitWidth
+                            implicitHeight: 22
+                            width: implicitWidth
+                            height: implicitHeight
+                            Item {
+                                id: chip
+                                visible: actionBtn.chipped
                                 anchors.verticalCenter: parent.verticalCenter
-                                visible: actionBtn.unread > 0
-                                width: 6; height: 6; radius: 3
-                                color: Appearance.colors.colPrimary
+                                width: chipRow.implicitWidth + 18
+                                height: 22
+                                LitCapsule {
+                                    anchors.fill: parent
+                                    colour: actionBtn.valueColor
+                                    strength: 1.3
+                                }
+                                Rectangle { // Achievements: how far, filling the chip
+                                    visible: actionBtn.achieved !== null
+                                    x: 2; y: 2
+                                    height: parent.height - 4
+                                    width: Math.max(height, (parent.width - 4) * (actionBtn.achieved ? actionBtn.achieved.unlocked / actionBtn.achieved.total : 0))
+                                    radius: height / 2
+                                    color: ColorUtils.transparentize(actionBtn.valueColor, 0.6)
+                                }
+                                Row {
+                                    id: chipRow
+                                    anchors.centerIn: parent
+                                    spacing: 4
+                                    StyledText {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: actionBtn.value
+                                        font.pixelSize: Appearance.font.pixelSize.smaller
+                                        font.family: Appearance.font.family.numbers
+                                        font.variableAxes: ({}) // Not Roboto Flex's tuning
+                                        font.weight: Font.DemiBold
+                                        color: ColorUtils.mix(actionBtn.valueColor, "white", 0.5)
+                                    }
+                                    MaterialSymbol {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        visible: actionBtn.isLink
+                                        text: "open_in_new"
+                                        iconSize: 13
+                                        color: actionBtn.valueColor
+                                    }
+                                }
                             }
-                            StyledText {
-                                anchors.verticalCenter: parent.verticalCenter
-                                visible: actionBtn.value !== ""
-                                text: actionBtn.value
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                font.family: Appearance.font.family.numbers
-                                font.variableAxes: ({}) // Not Roboto Flex's tuning
-                                color: actionBtn.valueColor
-                            }
-                            MaterialSymbol {
-                                anchors.verticalCenter: parent.verticalCenter
-                                visible: actionBtn.isLink
-                                text: "open_in_new"
-                                iconSize: 15
-                                color: Appearance.colors.colSubtext
+                            Row {
+                                id: plainValue
+                                visible: !actionBtn.chipped
+                                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                spacing: 6
+                                StyledText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: actionBtn.value !== ""
+                                    text: actionBtn.value
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.family: Appearance.font.family.numbers
+                                    font.variableAxes: ({}) // Not Roboto Flex's tuning
+                                    color: actionBtn.valueColor
+                                }
+                                MaterialSymbol {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: actionBtn.isLink
+                                    text: "open_in_new"
+                                    iconSize: 15
+                                    color: Appearance.colors.colSubtext
+                                }
                             }
                         }
                     }
@@ -1855,11 +2056,11 @@ Item {
             }
         }
     }
-    // Five, 3 px apart, each a whole number of pixels (a fractional width put the icons between pixels, a touch off
-    // centre). The last (More) takes the pixels left over, so the row still ends level with Play (split between
-    // the ends instead, an odd width put those two icons half a pixel off)
-    readonly property int _stripCell: Math.floor((actionRowSlot.width - 12) / 5)
-    readonly property int _stripLastCell: Math.round(actionRowSlot.width) - 12 - 4 * _stripCell
+    // Five, each a whole number of pixels (a fractional width put the icons between pixels, a touch off centre). The
+    // last (More) takes the pixels left over, so the strip still ends level with its capsule (split between the ends
+    // instead, an odd width put those two icons half a pixel off)
+    readonly property int _stripCell: Math.floor(actionRowSlot.width / 5)
+    readonly property int _stripLastCell: Math.round(actionRowSlot.width) - 4 * _stripCell
     // For the Captures row: how many screenshots (find_screenshots.py, newest first, its folder on the first line)
     // and clips (a last "clips" line) the game has, said as the panel's two pages: "3 screenshots  ·  6 clips"
     property int _peekShots: 0
@@ -1883,127 +2084,10 @@ Item {
             }
         }
     }
-    property bool metadataPaneOpen: false
-    // ─── Metadata Hover Panel (right side of sidebar) ────────────
+    // The store's (or Lutris's) details about the game: About, behind the facts' ⓘ
     readonly property var _currentMetadata: {
         const _ = GameLauncherService.metadataCacheRevision;
         return game ? GameLauncherService.getMetadata(game.id) : null;
-    }
-    // ─── Info drawer: a SideDrawer centred on the menu, opened by hovering its reveal tab ───
-    // The ⋯ and tags menus cover the tab, but hover still reaches it underneath: ignore it while they're open
-    readonly property bool _otherSideMenuOpen: moreMenu.open || tagMenuPopup.open || webMenu.open
-    function _syncInfoHover() {
-        if (infoTabHover.hovered || infoPaneHover.hovered) { metadataCloseTimer.stop(); root.metadataPaneOpen = true; }
-        else metadataCloseTimer.restart();
-    }
-    Timer {
-        id: metadataCloseTimer; interval: 300
-        onTriggered: root.metadataPaneOpen = infoTabHover.hovered || infoPaneHover.hovered
-    }
-    Item { // Reveal tab: a slim accent bar on the menu's edge. Hovered or clicked, it opens the drawer, which then
-        // covers it. Its hover area is wider than the bar
-        id: metadataNotch
-        visible: root._currentMetadata !== null
-        x: sidebarPanel.x + sidebarPanel.width
-        y: sidebarPanel.y + (sidebarPanel.height - height) / 2
-        z: 9
-        width: 20; height: 64
-        opacity: infoDrawer.offset > 0.5 ? 1 : 0 // Hidden once the drawer covers it
-        Behavior on opacity { NumberAnimation { duration: 150 } }
-        Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
-            x: 3
-            width: 6; radius: 3
-            height: 40
-            color: Appearance.colors.colPrimary
-            opacity: 0.6
-        }
-        HoverHandler { id: infoTabHover; enabled: !root._otherSideMenuOpen; onHoveredChanged: root._syncInfoHover() }
-        TapHandler { enabled: !root._otherSideMenuOpen; onTapped: root.metadataPaneOpen = !root.metadataPaneOpen }
-    }
-    SideDrawer {
-        id: infoDrawer
-        open: root.metadataPaneOpen && root._currentMetadata !== null
-        paneW: 280
-        paneH: Math.min(_metaCol.implicitHeight + 24, sidebarPanel.height - 2 * root._railClear) // Clear of the rail's curves
-        anchorCenterY: sidebarPanel.y + sidebarPanel.height / 2
-        HoverHandler { id: infoPaneHover; onHoveredChanged: root._syncInfoHover() }
-        MenuWell { anchors { fill: infoFlick; margins: -4 } }
-        Flickable {
-            id: infoFlick
-            anchors { fill: parent; margins: 12 }
-            contentHeight: _metaCol.implicitHeight
-            clip: true; boundsBehavior: Flickable.StopAtBounds
-            // Its edges fade while there's more to scroll to (only then: no layer when it fits)
-            layer.enabled: !(atYBeginning && atYEnd)
-            layer.effect: ScrollFadeMask { topActive: !infoFlick.atYBeginning; bottomActive: !infoFlick.atYEnd }
-            // In the well: the score, then a row each, the description last
-            Column {
-                id: _metaCol
-                width: parent.width
-                spacing: 2
-                readonly property var meta: root._currentMetadata
-                readonly property bool _lutris: game?.id?.startsWith("lutris_") ?? false
-                readonly property string _devs: meta?.developers?.join(", ") ?? ""
-                readonly property string _pubs: meta?.publishers?.join(", ") ?? ""
-                InfoPiece { // Metacritic: the score in an accent square, what it means beside it
-                    id: scorePiece
-                    visible: _metaCol.meta?.metacritic != null
-                    implicitHeight: 58
-                    readonly property int score: _metaCol.meta?.metacritic ?? 0
-                    Rectangle {
-                        x: 9; anchors.verticalCenter: parent.verticalCenter
-                        width: 40; height: 40; radius: 11
-                        color: Appearance.colors.colLayer3Accent
-                        StyledText {
-                            anchors.centerIn: parent
-                            text: scorePiece.score
-                            font.pixelSize: Appearance.font.pixelSize.normal
-                            font.family: Appearance.font.family.numbers
-                            font.variableAxes: ({}) // Not Roboto Flex's tuning
-                            color: Appearance.colors.colPrimary
-                        }
-                    }
-                    Column {
-                        x: 60; anchors.verticalCenter: parent.verticalCenter
-                        spacing: 1
-                        StyledText {
-                            text: scorePiece.score >= 75 ? Translation.tr("Favorable reviews")
-                                : scorePiece.score >= 50 ? Translation.tr("Mixed reviews") : Translation.tr("Unfavorable reviews")
-                            font.pixelSize: Appearance.font.pixelSize.small
-                            color: Appearance.colors.colOnLayer3
-                        }
-                        StyledText {
-                            text: "Metacritic"
-                            font.pixelSize: Appearance.font.pixelSize.smallest
-                            color: Appearance.colors.colSubtext
-                        }
-                    }
-                }
-                // Who made it: one row when the developer is the publisher too
-                InfoRow { iconName: "code"; label: _metaCol._devs === _metaCol._pubs ? Translation.tr("Made by") : Translation.tr("Developer"); value: _metaCol._devs }
-                InfoRow { iconName: "storefront"; label: Translation.tr("Publisher"); value: _metaCol._pubs !== _metaCol._devs ? _metaCol._pubs : "" }
-                InfoRow { iconName: "calendar_month"; label: Translation.tr("Released"); value: _metaCol.meta?.releaseDate ?? "" }
-                // Lutris games: what the Lutris database knows (Steam games have the store's details above)
-                InfoRow { iconName: "category"; label: Translation.tr("Genres"); value: _metaCol._lutris ? (_metaCol.meta?.genres ?? []).join(", ") : "" }
-                InfoRow { iconName: "devices"; label: Translation.tr("Platforms"); value: _metaCol._lutris ? (_metaCol.meta?.platforms ?? []).join(", ") : "" }
-                InfoRow { iconName: root._runsNatively ? "terminal" : "wine_bar"; label: Translation.tr("Runs on"); value: root._runnerLabel }
-                InfoPiece { // A line about it, last
-                    visible: (_metaCol.meta?.description ?? "") !== ""
-                    implicitHeight: aboutText.implicitHeight + 24
-                    StyledText {
-                        id: aboutText
-                        x: 14; y: 12; width: parent.width - 28
-                        text: GameLauncherService.decodeEntities(_metaCol.meta?.description ?? "")
-                        textFormat: Text.PlainText // Store text, never markup
-                        font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: Appearance.colors.colSubtext
-                        wrapMode: Text.Wrap
-                        lineHeight: 1.25 // All of it: the drawer scrolls, its edge fading while there's more
-                    }
-                }
-            }
-        }
     }
     // ─── Screenshots / Achievements / News / Customize / Launch options: panels out of the launcher's top edge ───
     // One at a time. GameLauncher.qml shows the one named here, and sets topPanelItem, which gets the
@@ -2012,8 +2096,8 @@ Item {
     property string openPanel: ""     // One of panelTypes, "" when none
     property Item topPanelItem: null
     // ─── Inline Components ────────────────────────────────────
-    // A menu that grows out of the left menu's right edge on the same blob + drawer curves as the
-    // info drawer, centred on the button that opened it and kept inside the panel
+    // A menu that grows out of the rail's right edge on the bar drawers' blob + curves (⋯, tags, install where,
+    // start how, web), centred on the button that opened it and kept inside the panel
     component SideDrawer: Item {
         id: sd
         property bool open: false
@@ -2196,7 +2280,7 @@ Item {
         signal flipped() // (not toggled(): buttons have that already)
         width: root._stripCell; height: actionRowSlot.height
         buttonRadius: Appearance.rounding.joined; padding: 0
-        colBackground: "transparent" // On the glass: on, an accent squircle round the icon (StripCell)
+        colBackground: "transparent" // On the strip's capsule: on, lit round the icon (StripCell)
         colBackgroundHover: "transparent"
         colRipple: Appearance.colors.colLayer3Active
         contentItem: StripCell {
@@ -2208,8 +2292,8 @@ Item {
         onClicked: { if (!game) return; ti.flipped(); tiCell.bounce(); focus = false; }
         StyledToolTip { text: ti.tip }
     }
-    // A cell of the action row under Play, on the glass: its icon, on an accent squircle (filled) when on, the bar's
-    // accent line under it while pointed at, and a small count (Tags)
+    // A cell of the action strip under Play: its icon, lit (a capsule in the accent, the icon filled) when on, a soft
+    // capsule while pointed at, and a small count (Tags)
     component StripCell: Item {
         id: cell
         property string iconName
@@ -2217,20 +2301,24 @@ Item {
         property bool hot: false
         property int count: 0
         function bounce() { cellBounce.start(); }
-        implicitHeight: 38
-        Rectangle {
-            anchors.centerIn: parent
-            width: 34; height: 34
-            radius: Appearance.rounding.segment
-            color: Appearance.colors.colLayer3Accent
+        implicitHeight: 40
+        LitCapsule {
+            anchors { fill: parent; margins: 4 }
+            colour: Appearance.colors.colPrimary
+            strength: cell.hot ? 2 : 1.6
             opacity: cell.on ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 150 } }
         }
-        HoverLine { shown: cell.hot && !cell.on; inset: Math.max(8, (cell.width - 22) / 2) }
+        Rectangle { // Pointed at
+            anchors { fill: parent; margins: 4 }
+            radius: height / 2
+            color: Qt.rgba(1, 1, 1, cell.hot && !cell.on ? 0.07 : 0)
+            Behavior on color { ColorAnimation { duration: 150 } }
+        }
         MaterialSymbol {
             id: cellIcon
             anchors.centerIn: parent
-            text: cell.iconName; iconSize: 20
+            text: cell.iconName; iconSize: 19
             font.hintingPreference: Font.PreferNoHinting // Full hinting snapped the outlines to the pixel grid: they looked squashed
             fill: cell.on ? 1 : 0
             color: cell.on ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
@@ -2277,13 +2365,44 @@ Item {
         }
         Rectangle { anchors.fill: parent; color: ColorUtils.transparentize(root.railTint, 0.2) } // Glass you can see the art through, not a slab
     }
-    // The small dot before a part (the facts, the action strip), centred in the gap before it, as the bar's
-    component FactDot: Rectangle {
-        anchors { right: parent.left; rightMargin: parent.parent?.spacing !== undefined ? (parent.parent.spacing - 3) / 2 : 0; verticalCenter: parent.verticalCenter }
-        width: 3; height: 3; radius: 1.5
-        color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.6)
+    // A fact behind the facts' ⓘ: a glass capsule, its symbol in the accent, the name, the value at the right end.
+    // Hidden without a value. `needed` is its own width, for the facts to fit the widest
+    component FactRow: Rectangle {
+        id: fr
+        property string iconName
+        property string label
+        property string value
+        readonly property real needed: 38 + frLabel.implicitWidth + 20 + frValue.implicitWidth + 14
+        visible: value !== ""
+        width: parent?.width ?? 0
+        height: 38
+        radius: height / 2
+        color: Qt.rgba(1, 1, 1, 0.04)
+        border { width: 1; color: Qt.rgba(1, 1, 1, 0.09) }
+        MaterialSymbol {
+            x: 13; anchors.verticalCenter: parent.verticalCenter
+            text: fr.iconName; iconSize: 16; fill: 1
+            color: Appearance.colors.colPrimary
+        }
+        StyledText {
+            id: frLabel
+            x: 38; anchors.verticalCenter: parent.verticalCenter
+            text: fr.label
+            font.pixelSize: Appearance.font.pixelSize.smaller
+            color: Appearance.colors.colSubtext
+        }
+        StyledText {
+            id: frValue
+            anchors { left: frLabel.right; leftMargin: 20; right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+            horizontalAlignment: Text.AlignRight
+            elide: Text.ElideRight
+            text: fr.value
+            font.pixelSize: Appearance.font.pixelSize.smaller
+            font.weight: Font.Medium
+            color: Appearance.colors.colOnLayer3
+        }
     }
-    // A row of a side menu (⋯, install where, start how): a piece joined to the rows beside it, as the info drawer's,
+    // A row of a side menu (⋯, install where, start how): a piece joined to the rows beside it,
     // the icon in an accent square (red for a destructive one; solid while it's armed)
     component MoreItem: RippleButton {
         id: mi
@@ -2354,7 +2473,7 @@ Item {
         radius: 18
         opacity: bannerFrame.opacity
     }
-    // A piece of the info drawer: joined to the ones beside it (rounded at the group's ends), as Settings' rows
+    // A piece of the tags menu: joined to the ones beside it (rounded at the group's ends), as Settings' rows
     component InfoPiece: Rectangle {
         id: piece
         default property alias content: pieceBody.data
@@ -2368,35 +2487,5 @@ Item {
         color: "transparent" // Glass: straight on the menu's well
         height: implicitHeight
         Item { id: pieceBody; anchors.fill: parent }
-    }
-    // A row of it: the icon in an accent square, the name, the value on the right. Hidden without a value
-    component InfoRow: InfoPiece {
-        id: infoRow
-        property string iconName: ""
-        property string label: ""
-        property string value: ""
-        visible: value !== ""
-        implicitHeight: 46
-        Rectangle { // A grey squircle: a fact, not something to open (as the menus' link rows)
-            x: 8; anchors.verticalCenter: parent.verticalCenter
-            width: 30; height: 30; radius: 10
-            color: Appearance.colors.colLayer4
-            MaterialSymbol { anchors.centerIn: parent; text: infoRow.iconName; iconSize: 17; color: Appearance.colors.colOnLayer3 }
-        }
-        StyledText {
-            id: infoLabel
-            x: 50; anchors.verticalCenter: parent.verticalCenter
-            text: infoRow.label
-            font.pixelSize: Appearance.font.pixelSize.smallie
-            color: Appearance.colors.colSubtext
-        }
-        StyledText {
-            anchors { left: infoLabel.right; leftMargin: 12; right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-            horizontalAlignment: Text.AlignRight
-            elide: Text.ElideRight
-            text: infoRow.value
-            font.pixelSize: Appearance.font.pixelSize.smallie
-            color: Appearance.colors.colOnLayer3
-        }
     }
 }
