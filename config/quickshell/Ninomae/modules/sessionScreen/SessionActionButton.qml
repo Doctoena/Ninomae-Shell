@@ -4,10 +4,10 @@ import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
-// A power menu action: a big tile (icon badge + label, its key in the corner) or, with `compact`, a piece of the
-// strip under the tiles; both pieces of one joined group (the menu sets each corner).
-// Hover or keyboard focus, as the rest of the shell shows "active": the tile takes a light tint and a soft glow,
-// its icon a solid accent squircle and its name the accent (error red for the ones that end the session).
+// A power menu action: a big tile (a round card: icon on a round + label, its key as a chip in the corner) or, with
+// `compact`, a piece of the glass strip under the tiles (the menu sets its corners).
+// Hover or keyboard focus, as the rest of the shell shows "active" (M1): the tile is a lit capsule, its round solid,
+// its name white; lit in the error red for the ones that end the session, whose round is red at rest too (M1a).
 // While `countdown` > 0 the action is about to run: a tile shows the seconds in its badge with a ring running out
 // around it and says what's happening; the strip's piece shows the number and a bar. `dimmed`: another one is
 // counting down
@@ -42,29 +42,33 @@ RippleButton {
 
     implicitWidth: compact ? compactRow.implicitWidth + 32 : 128
     implicitHeight: compact ? 44 : 120
-    // Its corners: slight, as a piece inside the menu's joined group (the strip's pieces set their own). A press squeezes it
-    buttonRadius: Appearance.rounding.normal // The ripple's clip
-    buttonRadiusTopLeft: Appearance.rounding.joined
-    buttonRadiusTopRight: Appearance.rounding.joined
-    buttonRadiusBottomLeft: Appearance.rounding.joined
-    buttonRadiusBottomRight: Appearance.rounding.joined
-    scale: (button.down || button.keyboardDown) ? 0.97 : 1 // A small press: it sits in a joined group
+    // A tile's corners: a round card (the strip's pieces set their own). A press squeezes it
+    readonly property real cardRadius: 24
+    padding: 0
+    horizontalPadding: 0 // The style's own is padding + 2
+    buttonRadius: cardRadius // The ripple's clip
+    buttonRadiusTopLeft: cardRadius
+    buttonRadiusTopRight: cardRadius
+    buttonRadiusBottomLeft: cardRadius
+    buttonRadiusBottomRight: cardRadius
+    scale: (button.down || button.keyboardDown) ? 0.97 : 1
     Behavior on scale {
         animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
     }
-    colBackground: Appearance.m3colors.m3surfaceContainerHigh
-    colBackgroundHover: Appearance.m3colors.m3surfaceContainerHighest
+    colBackground: Qt.rgba(1, 1, 1, 0.035)
+    colBackgroundHover: Qt.rgba(1, 1, 1, 0.07)
     colRipple: ColorUtils.transparentize(button.accent, 0.75)
     background.implicitWidth: implicitWidth
     background.implicitHeight: implicitHeight
-    // Keyboard focus looks the same as hover, with a light tint of its colour; counting down, a stronger one
-    buttonColor: pending ? ColorUtils.mix(button.accent, colBackgroundHover, 0.16)
-        : active ? ColorUtils.mix(button.accent, colBackgroundHover, compact ? 0.04 : 0.08) : colBackground
+    // A tile: faint glass at rest, clear while active (its lit capsule shows). A strip piece: clear on the strip's
+    // glass, a light tint of its colour while active
+    buttonColor: !compact ? (active ? "transparent" : colBackground)
+        : active ? ColorUtils.transparentize(button.accent, pending ? 0.8 : 0.9) : "transparent"
     Behavior on buttonColor {
         animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
     }
 
-    readonly property color colContent: active ? button.accent : Appearance.colors.colOnLayer1
+    readonly property color colContent: active ? (compact ? button.accent : "white") : Appearance.colors.colOnLayer1
 
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
@@ -81,23 +85,39 @@ RippleButton {
     }
 
     contentItem: Item {
-        Rectangle { // A tile's key, in its corner
+        Rectangle { // A tile at rest: its fine rim
+            anchors.fill: parent
+            visible: !button.compact && !button.active
+            radius: button.cardRadius
+            color: "transparent"
+            border { width: 1; color: Qt.rgba(1, 1, 1, 0.08) }
+        }
+        LitCapsule { // A tile while active: lit in its colour (red for the ones that end the session)
+            anchors.fill: parent
+            visible: !button.compact && button.active
+            radius: button.cardRadius
+            colour: button.accent
+            strength: button.pending ? 2.4 : 1.8
+        }
+        Rectangle { // A tile's key, a chip in its corner
             visible: !button.compact && button.keyHint !== "" && !button.pending
-            anchors { top: parent.top; right: parent.right; topMargin: 2; rightMargin: 2 }
-            implicitWidth: keyText.implicitWidth + 12
-            implicitHeight: 20
-            radius: 6
-            color: ColorUtils.transparentize(Appearance.colors.colOnLayer1, 0.92)
-            opacity: button.active ? 1 : 0.6
+            anchors { top: parent.top; right: parent.right; topMargin: 9; rightMargin: 9 }
+            implicitWidth: Math.max(implicitHeight, keyText.implicitWidth + 10)
+            implicitHeight: 18
+            radius: height / 2
+            color: ColorUtils.transparentize("black", 0.7)
+            border { width: 1; color: ColorUtils.transparentize("white", 0.86) }
+            opacity: button.active ? 1 : 0.7
             StyledText {
                 id: keyText
                 anchors.centerIn: parent
                 text: button.keyHint
-                font.pixelSize: Appearance.font.pixelSize.smallest
+                font.pixelSize: 10
+                font.weight: Font.Bold
                 color: Appearance.colors.colSubtext
             }
         }
-        // Tile: a squircle badge with the icon (or the countdown), the label underneath
+        // Tile: a round with the icon (or the countdown), the label underneath
         ColumnLayout {
             visible: !button.compact
             anchors.centerIn: parent
@@ -106,25 +126,15 @@ RippleButton {
                 Layout.alignment: Qt.AlignHCenter
                 implicitWidth: 52
                 implicitHeight: 52
-                radius: 17 // Squircle, like the quick toggles' icons
-                scale: button.active ? 1.08 : 1
+                radius: width / 2
+                scale: button.active ? 1.06 : 1
                 Behavior on scale {
                     animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
                 }
-                color: button.active ? button.accent : ColorUtils.transparentize(button.accent, 0.84)
+                // At rest a tint of its colour (clearly red for the ones that end the session), solid while active
+                color: button.active ? button.accent : ColorUtils.transparentize(button.accent, button.destructive ? 0.62 : 0.82)
                 Behavior on color {
                     animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
-                }
-                Halo { // A soft glow behind it while it's the one you're on (z below: under the badge)
-                    z: -1
-                    visible: opacity > 0
-                    opacity: button.active ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: 180 } }
-                    colour: button.accent
-                    strength: 0.4
-                    reach: 40
-                    centreX: parent.width / 2
-                    centreY: parent.height / 2
                 }
                 Shape { // Counting down: a ring around the badge that runs out
                     visible: button.pending
@@ -134,7 +144,7 @@ RippleButton {
                     preferredRendererType: Shape.CurveRenderer
                     ShapePath {
                         fillColor: "transparent"
-                        strokeColor: button.accent
+                        strokeColor: ColorUtils.mix(button.accent, "white", 0.3)
                         strokeWidth: 3
                         capStyle: ShapePath.RoundCap
                         PathAngleArc {
@@ -150,7 +160,7 @@ RippleButton {
                     text: button.buttonIcon
                     iconSize: 26
                     fill: button.active ? 1 : 0
-                    color: button.active ? button.onAccent : button.accent
+                    color: button.active ? button.onAccent : ColorUtils.mix(button.accent, "white", button.destructive ? 0.15 : 0.3)
                     Behavior on fill { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                     Behavior on color {
                         animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)

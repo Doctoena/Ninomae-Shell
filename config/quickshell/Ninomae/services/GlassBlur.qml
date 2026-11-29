@@ -33,7 +33,9 @@ Singleton {
             "pcall(hl.layer_rule, { name = \"launcher-glass\", match = { namespace = [[^quickshell:gamelauncher$]] }, blur = true, ignore_alpha = 0.3 })",
             // The other drawers and cards on DrawerBackground (its glass is the bar's 80 %): without this their 20 %
             // showed the windows behind them sharp
-            "pcall(hl.layer_rule, { name = \"drawer-glass\", match = { namespace = [[^quickshell:(barDrawer|trayMenu|mediaControls|polkit|onScreenDisplay|notificationPopup|session|launchSplash)$]] }, blur = true, ignore_alpha = 0.3 })",
+            "pcall(hl.layer_rule, { name = \"drawer-glass\", match = { namespace = [[^quickshell:(barDrawer|trayMenu|mediaControls|polkit|onScreenDisplay|notificationPopup|sessionDim|launchSplash)$]] }, blur = true, ignore_alpha = 0.3 })",
+            // The power menu's drawer, over its dim (a window of its own): the bar's xray, so the two match
+            "pcall(hl.layer_rule, { name = \"session-glass\", match = { namespace = [[^quickshell:session$]] }, blur = true, xray = true, ignore_alpha = 0.3 })",
         ].join("\n") : "-- Written by the shell: glass is off (Settings → Appearance → Glass panels)";
         writer.command = ["bash", "-c", '[ "$(cat -- "$1" 2>/dev/null)" = "$2" ] && exit 0; mkdir -p -- "$(dirname -- "$1")" && printf "%s" "$2" > "$1" && hyprctl reload >/dev/null',
             "glass", root.luaPath, lua];

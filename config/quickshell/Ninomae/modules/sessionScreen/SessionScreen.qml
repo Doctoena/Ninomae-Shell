@@ -73,9 +73,30 @@ Scope {
         running: root.keepWindow && !GlobalStates.sessionOpen
         onTriggered: root.keepWindow = false
     }
+    // Dims the screen, in step with the drawer. Its own window, under the bar: in the drawer's it lay under the drawer's
+    // glass but not the bar's, so the two didn't match (the drawer's blur is the bar's, only the wallpaper: GlassBlur)
+    Loader {
+        id: dimLoader
+        readonly property bool wanted: GlobalStates.sessionOpen || root.keepWindow
+        active: wanted
+        sourceComponent: PanelWindow {
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.namespace: "quickshell:sessionDim"
+            WlrLayershell.layer: GlobalStates.barShownOn(root.focusedScreen) ? WlrLayer.Top : WlrLayer.Overlay
+            color: "transparent"
+            mask: Region {} // Clicks are the drawer window's
+            anchors { top: true; bottom: true; left: true; right: true }
+            Rectangle {
+                anchors.fill: parent
+                color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.35)
+                opacity: 1 - (sessionLoader.item?.offsetScale ?? 1)
+            }
+        }
+    }
     Loader {
         id: sessionLoader
-        active: GlobalStates.sessionOpen || root.keepWindow
+        // Over a fullscreen window both are on the overlay level, where the later one is on top: the dim goes first
+        active: dimLoader.wanted && (GlobalStates.barShownOn(root.focusedScreen) || (dimLoader.item?.backingWindowVisible ?? false))
         onActiveChanged: {
             if (sessionLoader.active) root.detectRunningStuff();
         }
@@ -89,7 +110,6 @@ Scope {
         }
         sourceComponent: PanelWindow { // Session menu
             id: sessionRoot
-            visible: sessionLoader.active
             function hide() {
                 GlobalStates.sessionOpen = false; // Also cancels a countdown (the Connections below)
             }
@@ -135,14 +155,9 @@ Scope {
                     if (sessionRoot.remaining <= 0) sessionRoot.runNow(sessionRoot.pending);
                 }
             }
-            // Each action's letter (no labels for them on the buttons)
-            readonly property var keyActions: {
-                const keys = { [Qt.Key_L]: "lock", [Qt.Key_S]: "sleep", [Qt.Key_R]: "reboot", [Qt.Key_P]: "poweroff",
-                               [Qt.Key_O]: "logout", [Qt.Key_T]: "tasks" };
-                if (root.canHibernate) keys[Qt.Key_H] = "hibernate";
-                if (root.canRebootToFirmware) keys[Qt.Key_F] = "firmware";
-                return keys;
-            }
+            // Each action's letter: its key, and the chip in a tile's corner (only what this machine can do)
+            readonly property var keyLetters: ({ lock: "L", sleep: "S", reboot: "R", poweroff: "P", logout: "O", tasks: "T",
+                hibernate: root.canHibernate ? "H" : "", firmware: root.canRebootToFirmware ? "F" : "" })
             // One of the actions: lit red and counting down if it ends the session; clicked, it takes focus so
             // Enter goes now
             component Action: SessionActionButton {
@@ -155,29 +170,26 @@ Scope {
                 dimmed: sessionRoot.pending !== "" && sessionRoot.pending !== actionName
                 onClicked: { forceActiveFocus(); sessionRoot.trigger(actionName); }
             }
-            // A note joined under the actions: a warning, or the countdown's (with the apps that close)
-            component Note: Rectangle {
+            // A note under the actions: a warning, or the countdown's (with the apps that close): a red lit capsule
+            component Note: Item {
                 id: note
                 property string symbol
                 property string text
                 property var apps: []
                 property bool warn: true
-                readonly property bool isLast: notes.shown[notes.shown.length - 1] === this
+                property bool wanted: false // Not read from visible: that's false while the column round it is hidden
+                visible: wanted
                 Layout.fillWidth: true
                 implicitHeight: 44
-                topLeftRadius: Appearance.rounding.joined
-                topRightRadius: Appearance.rounding.joined
-                bottomLeftRadius: isLast ? Appearance.rounding.normal : Appearance.rounding.joined
-                bottomRightRadius: bottomLeftRadius
-                color: Appearance.colors.colLayer3ErrorHover
+                LitCapsule { anchors.fill: parent; colour: Appearance.colors.colError; strength: 1.4 }
                 RowLayout {
-                    anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
+                    anchors { fill: parent; leftMargin: 16; rightMargin: 16 }
                     spacing: 6
                     MaterialSymbol {
                         visible: note.symbol !== ""
                         text: note.symbol
                         iconSize: 18
-                        color: Appearance.colors.colError
+                        color: ColorUtils.mix(Appearance.colors.colError, "white", 0.3)
                     }
                     Repeater {
                         model: note.apps
@@ -193,26 +205,23 @@ Scope {
                         elide: Text.ElideRight
                         text: note.text
                         font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: note.warn ? Appearance.colors.colError : Appearance.colors.colOnLayer3
+                        color: note.warn ? ColorUtils.mix(Appearance.colors.colError, "white", 0.35) : "white"
                     }
                 }
             }
-            readonly property var keyLetters: ({ lock: "L", sleep: "S", reboot: "R", poweroff: "P", logout: "O", tasks: "T",
-                hibernate: "H", firmware: "F" })
             // The main four, as tiles: counting down one of them, the note takes the strip's place
             readonly property bool tileCounting: ["reboot", "poweroff"].includes(sessionRoot.pending)
-            component ExtraAction: Action { // A piece of the strip under the tiles: square where pieces meet, a hairline between
+            component ExtraAction: Action { // A piece of the glass strip under the tiles: round at its ends, a hairline between
                 id: extraAction
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 compact: true
                 readonly property bool firstShown: extraRow.shown[0] === this
                 readonly property bool lastShown: extraRow.shown[extraRow.shown.length - 1] === this
-                readonly property real bottomCorner: notes.anyShown ? Appearance.rounding.joined : Appearance.rounding.normal
-                buttonRadiusTopLeft: firstShown ? Appearance.rounding.joined : 0
-                buttonRadiusBottomLeft: firstShown ? bottomCorner : 0
-                buttonRadiusTopRight: lastShown ? Appearance.rounding.joined : 0
-                buttonRadiusBottomRight: lastShown ? bottomCorner : 0
+                buttonRadiusTopLeft: firstShown ? height / 2 : 0
+                buttonRadiusBottomLeft: buttonRadiusTopLeft
+                buttonRadiusTopRight: lastShown ? height / 2 : 0
+                buttonRadiusBottomRight: buttonRadiusTopRight
                 scale: 1 // The pieces stay put when pressed: they're one strip
                 Rectangle {
                     visible: !extraAction.firstShown
@@ -275,15 +284,9 @@ Scope {
             readonly property real drawerY: Math.min(0, drawerTop)
             readonly property real drawerHeight: fullHeight + Math.max(0, drawerTop) // Overshoot stretches
             readonly property real visibleHeight: Math.max(0, drawerY + drawerHeight)
-            // The strip the bar takes, left uncovered by the dim and the drawer: at the top, or along the bottom
+            // The strip the bar takes, left uncovered by the drawer: at the top, or along the bottom
             readonly property real barSideTop: GlobalStates.barAtBottom ? 0 : barBottom
             readonly property real barSideBottom: GlobalStates.barAtBottom ? barBottom : 0
-
-            Rectangle { // Dim everything below the bar, in step with the drawer
-                anchors { fill: parent; topMargin: sessionRoot.barSideTop; bottomMargin: sessionRoot.barSideBottom }
-                color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.35)
-                opacity: 1 - sessionRoot.offsetScale
-            }
 
             Item {
                 id: stage
@@ -321,7 +324,7 @@ Scope {
                     ColumnLayout {
                         id: contentColumn
                         anchors.centerIn: parent
-                        spacing: 12
+                        spacing: 8
                         // Grows into place with the drawer (same timing, so opening isn't any slower)
                         scale: 0.92 + 0.08 * (1 - sessionRoot.offsetScale)
                         transformOrigin: GlobalStates.barAtBottom ? Item.Bottom : Item.Top // From the bar's side
@@ -332,132 +335,142 @@ Scope {
                                 event.accepted = true;
                                 return;
                             }
-                            const name = sessionRoot.keyActions[event.key];
+                            // (A letter's Qt key is its character code)
+                            const name = Object.keys(sessionRoot.keyLetters).find(n => sessionRoot.keyLetters[n].charCodeAt(0) === event.key);
                             if (name) {
                                 sessionRoot.trigger(name);
                                 event.accepted = true;
                             }
                         }
 
-                        // One joined group: you (the sidebar's greeting card), the main four as tiles, the rest as a strip
+                        // You (the greeting in a round well), the main four as round cards, the rest as a glass strip
                         // under them, or while one of the tiles counts down, a note of what closes
-                        ColumnLayout {
+                        Rectangle {
+                            id: greeting
                             Layout.fillWidth: true
-                            spacing: 4
-                            Rectangle {
-                                id: greeting
-                                Layout.fillWidth: true
-                                implicitHeight: 64
-                                topLeftRadius: Appearance.rounding.normal
-                                topRightRadius: Appearance.rounding.normal
-                                bottomLeftRadius: Appearance.rounding.joined
-                                bottomRightRadius: Appearance.rounding.joined
-                                color: ColorUtils.mix(Appearance.colors.colLayer3, Appearance.colors.colPrimary, 0.92)
-                                clip: true
-                                readonly property bool showWeather: Weather.enabled && (Weather.data.temp ?? "") !== ""
-                                readonly property int battery: Math.round(Battery.percentage * 100)
-                                Halo { // Behind your picture
-                                    colour: Appearance.colors.colPrimary
-                                    strength: 0.32
-                                    reach: 31
-                                    centreX: greetingAvatar.x + greetingAvatar.width / 2
-                                    centreY: greetingAvatar.y + greetingAvatar.height / 2
+                            implicitHeight: 64
+                            radius: height / 2
+                            color: ColorUtils.mix(Appearance.colors.colLayer3, Appearance.colors.colPrimary, 0.92)
+                            border { width: 1; color: Qt.rgba(1, 1, 1, 0.08) }
+                            readonly property bool showWeather: Weather.enabled && (Weather.data.temp ?? "") !== ""
+                            readonly property int battery: Math.round(Battery.percentage * 100)
+                            Halo { // Behind your picture
+                                colour: Appearance.colors.colPrimary
+                                strength: 0.32
+                                reach: 31
+                                centreX: greetingAvatar.x + greetingAvatar.width / 2
+                                centreY: greetingAvatar.y + greetingAvatar.height / 2
+                            }
+                            Rectangle { // A ring round your picture
+                                anchors.centerIn: greetingAvatar
+                                width: greetingAvatar.width + 6; height: width; radius: width / 2
+                                color: "transparent"
+                                border { width: 2; color: Appearance.colors.colPrimary }
+                            }
+                            Avatar {
+                                id: greetingAvatar
+                                x: 14
+                                anchors.verticalCenter: parent.verticalCenter
+                                implicitWidth: 40
+                                implicitHeight: 40
+                                editable: false
+                            }
+                            ColumnLayout {
+                                anchors { left: greetingAvatar.right; right: parent.right; leftMargin: 10; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                                spacing: 0
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    text: Translation.tr("Bye for now, %1").arg(SystemInfo.username)
+                                    font.family: Appearance.font.family.title
+                                    font.pixelSize: Appearance.font.pixelSize.large
+                                    font.weight: Font.Black
+                                    color: Appearance.colors.colOnLayer3
                                 }
-                                Avatar {
-                                    id: greetingAvatar
-                                    x: 12
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    implicitWidth: 40
-                                    implicitHeight: 40
-                                    editable: false
-                                }
-                                ColumnLayout {
-                                    anchors { left: greetingAvatar.right; right: parent.right; leftMargin: 10; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                                    spacing: 0
+                                RowLayout { // The date, the weather, how long it's been up and the battery (worth a look before sleep or shut down)
+                                    Layout.fillWidth: true
+                                    spacing: 4
+                                    StyledText {
+                                        text: Qt.locale().toString(DateTime.clock.date, "dddd d MMMM")
+                                        font.pixelSize: Appearance.font.pixelSize.smallest
+                                        color: Appearance.colors.colSubtext
+                                    }
+                                    MaterialSymbol {
+                                        visible: greeting.showWeather
+                                        Layout.leftMargin: 2
+                                        text: Weather.data.icon || "cloud"
+                                        iconSize: 13
+                                        fill: 1
+                                        color: Appearance.colors.colPrimary
+                                    }
                                     StyledText {
                                         Layout.fillWidth: true
                                         elide: Text.ElideRight
-                                        text: Translation.tr("Bye for now, %1").arg(SystemInfo.username)
-                                        font.family: Appearance.font.family.title
-                                        font.pixelSize: Appearance.font.pixelSize.large
-                                        font.weight: Font.Black
-                                        color: Appearance.colors.colOnLayer3
-                                    }
-                                    RowLayout { // The date, the weather, how long it's been up and the battery (worth a look before sleep or shut down)
-                                        Layout.fillWidth: true
-                                        spacing: 4
-                                        StyledText {
-                                            text: Qt.locale().toString(DateTime.clock.date, "dddd d MMMM")
-                                            font.pixelSize: Appearance.font.pixelSize.smallest
-                                            color: Appearance.colors.colSubtext
-                                        }
-                                        MaterialSymbol {
-                                            visible: greeting.showWeather
-                                            Layout.leftMargin: 2
-                                            text: Weather.data.icon || "cloud"
-                                            iconSize: 13
-                                            fill: 1
-                                            color: Appearance.colors.colPrimary
-                                        }
-                                        StyledText {
-                                            Layout.fillWidth: true
-                                            elide: Text.ElideRight
-                                            text: [greeting.showWeather ? String(Weather.data.temp).replace(/[CF]$/, "") : "",
-                                                Translation.tr("up %1").arg(DateTime.uptime),
-                                                !Battery.available ? "" : Battery.isCharging ? Translation.tr("%1%, charging").arg(greeting.battery)
-                                                    : Translation.tr("%1%").arg(greeting.battery)].filter(t => t).join(" · ")
-                                            font.pixelSize: Appearance.font.pixelSize.smallest
-                                            color: Battery.available && !Battery.isPluggedIn && Battery.percentage < 0.2
-                                                ? Appearance.colors.colError : Appearance.colors.colSubtext
-                                        }
+                                        text: [greeting.showWeather ? String(Weather.data.temp).replace(/[CF]$/, "") : "",
+                                            Translation.tr("up %1").arg(DateTime.uptime),
+                                            !Battery.available ? "" : Battery.isCharging ? Translation.tr("%1%, charging").arg(greeting.battery)
+                                                : Translation.tr("%1%").arg(greeting.battery)].filter(t => t).join(" · ")
+                                        font.pixelSize: Appearance.font.pixelSize.smallest
+                                        color: Battery.available && !Battery.isPluggedIn && Battery.percentage < 0.2
+                                            ? Appearance.colors.colError : Appearance.colors.colSubtext
                                     }
                                 }
                             }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 4
-                                Action {
-                                    id: sessionLock
-                                    actionName: "lock"
-                                    focus: sessionRoot.visible
-                                    buttonIcon: "lock"
-                                    buttonText: Translation.tr("Lock")
-                                    KeyNavigation.right: sessionSleep
-                                    KeyNavigation.down: sessionLogout
-                                }
-                                Action {
-                                    id: sessionSleep
-                                    actionName: "sleep"
-                                    buttonIcon: "dark_mode"
-                                    buttonText: Translation.tr("Sleep")
-                                    KeyNavigation.left: sessionLock
-                                    KeyNavigation.right: sessionReboot
-                                    KeyNavigation.down: root.canHibernate ? sessionHibernate : sessionTaskManager
-                                }
-                                Action {
-                                    id: sessionReboot
-                                    actionName: "reboot"
-                                    buttonIcon: "restart_alt"
-                                    buttonText: Translation.tr("Reboot")
-                                    KeyNavigation.left: sessionSleep
-                                    KeyNavigation.right: sessionShutdown
-                                    KeyNavigation.down: sessionTaskManager
-                                }
-                                Action {
-                                    id: sessionShutdown
-                                    actionName: "poweroff"
-                                    buttonIcon: "power_settings_new"
-                                    buttonText: Translation.tr("Shut down")
-                                    KeyNavigation.left: sessionReboot
-                                    KeyNavigation.down: root.canRebootToFirmware ? sessionFirmwareReboot : sessionTaskManager
-                                }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Action {
+                                id: sessionLock
+                                actionName: "lock"
+                                focus: sessionRoot.visible
+                                buttonIcon: "lock"
+                                buttonText: Translation.tr("Lock")
+                                KeyNavigation.right: sessionSleep
+                                KeyNavigation.down: sessionLogout
                             }
+                            Action {
+                                id: sessionSleep
+                                actionName: "sleep"
+                                buttonIcon: "dark_mode"
+                                buttonText: Translation.tr("Sleep")
+                                KeyNavigation.left: sessionLock
+                                KeyNavigation.right: sessionReboot
+                                KeyNavigation.down: root.canHibernate ? sessionHibernate : sessionTaskManager
+                            }
+                            Action {
+                                id: sessionReboot
+                                actionName: "reboot"
+                                buttonIcon: "restart_alt"
+                                buttonText: Translation.tr("Reboot")
+                                KeyNavigation.left: sessionSleep
+                                KeyNavigation.right: sessionShutdown
+                                KeyNavigation.down: sessionTaskManager
+                            }
+                            Action {
+                                id: sessionShutdown
+                                actionName: "poweroff"
+                                buttonIcon: "power_settings_new"
+                                buttonText: Translation.tr("Shut down")
+                                KeyNavigation.left: sessionReboot
+                                KeyNavigation.down: root.canRebootToFirmware ? sessionFirmwareReboot : sessionTaskManager
+                            }
+                        }
 
-                            // Less common actions, as wide as the tiles above (the first and last shown round the group's corners)
+                        // Less common actions, as wide as the tiles above: one glass capsule, the first and last round its ends
+                        Item {
+                            Layout.fillWidth: true
+                            implicitHeight: extraRow.implicitHeight
+                            visible: !sessionRoot.tileCounting // A tile counting down: the note takes its place
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: height / 2
+                                color: Qt.rgba(1, 1, 1, 0.05)
+                                border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+                            }
                             RowLayout {
                                 id: extraRow
-                                Layout.fillWidth: true
-                                visible: !sessionRoot.tileCounting // A tile counting down: the note takes its place
+                                anchors.fill: parent
                                 spacing: 0
                                 readonly property var shown: [sessionLogout, sessionHibernate, sessionTaskManager, sessionFirmwareReboot].filter(b => b.visible)
                                 ExtraAction {
@@ -497,44 +510,44 @@ Scope {
                                     KeyNavigation.left: sessionTaskManager
                                 }
                             }
-                            ColumnLayout { // Notes joined under the strip: warnings, then the countdown; the last rounds the group off
-                                id: notes
-                                Layout.fillWidth: true
-                                spacing: 4
-                                readonly property var shown: [unsavedNote, packageNote, downloadNote, countdownNote].filter(n => n.visible)
-                                readonly property bool anyShown: shown.length > 0
-                                Note {
-                                    id: unsavedNote
-                                    visible: sessionRoot.unsavedApps.length > 0 && sessionRoot.pending === "" // Counting down, that note says it
-                                    symbol: "edit_note"
-                                    text: sessionRoot.unsavedApps.length === 1 ? Translation.tr("%1 has unsaved changes").arg(sessionRoot.unsavedApps[0])
-                                        : Translation.tr("Unsaved changes in %1").arg(sessionRoot.unsavedApps.join(", "))
-                                }
-                                Note {
-                                    id: packageNote
-                                    visible: root.packageManagerRunning
-                                    symbol: "package_2"
-                                    text: Translation.tr("Your package manager is running")
-                                }
-                                Note {
-                                    id: downloadNote
-                                    visible: root.downloadRunning
-                                    symbol: "download"
-                                    text: Translation.tr("There might be a download in progress")
-                                }
-                                Note { // Counting down: what closes, any unsaved work, how to go now or back out
-                                    id: countdownNote
-                                    visible: sessionRoot.pending !== ""
-                                    symbol: ""
-                                    apps: sessionRoot.openApps.slice(0, 6)
-                                    warn: sessionRoot.unsavedApps.length > 0
-                                    text: [sessionRoot.openApps.length === 0 ? "" : sessionRoot.openApps.length === 1 ? Translation.tr("1 app closes")
-                                            : Translation.tr("%1 apps close").arg(sessionRoot.openApps.length),
-                                        sessionRoot.unsavedApps.length === 0 ? "" : sessionRoot.unsavedApps.length === 1
-                                            ? Translation.tr("%1 has unsaved work").arg(sessionRoot.unsavedApps[0])
-                                            : Translation.tr("unsaved work in %1").arg(sessionRoot.unsavedApps.join(", ")),
-                                        Translation.tr("Enter goes now, Esc cancels")].filter(t => t).join(" · ")
-                                }
+                        }
+                        ColumnLayout { // Notes under the strip: warnings, then the countdown
+                            id: notes
+                            Layout.fillWidth: true
+                            // Empty, it would still take the group's spacing
+                            visible: unsavedNote.wanted || packageNote.wanted || downloadNote.wanted || countdownNote.wanted
+                            spacing: 8
+                            Note {
+                                id: unsavedNote
+                                wanted: sessionRoot.unsavedApps.length > 0 && sessionRoot.pending === "" // Counting down, that note says it
+                                symbol: "edit_note"
+                                text: sessionRoot.unsavedApps.length === 1 ? Translation.tr("%1 has unsaved changes").arg(sessionRoot.unsavedApps[0])
+                                    : Translation.tr("Unsaved changes in %1").arg(sessionRoot.unsavedApps.join(", "))
+                            }
+                            Note {
+                                id: packageNote
+                                wanted: root.packageManagerRunning
+                                symbol: "package_2"
+                                text: Translation.tr("Your package manager is running")
+                            }
+                            Note {
+                                id: downloadNote
+                                wanted: root.downloadRunning
+                                symbol: "download"
+                                text: Translation.tr("There might be a download in progress")
+                            }
+                            Note { // Counting down: what closes, any unsaved work, how to go now or back out
+                                id: countdownNote
+                                wanted: sessionRoot.pending !== ""
+                                symbol: ""
+                                apps: sessionRoot.openApps.slice(0, 6)
+                                warn: sessionRoot.unsavedApps.length > 0
+                                text: [sessionRoot.openApps.length === 0 ? "" : sessionRoot.openApps.length === 1 ? Translation.tr("1 app closes")
+                                        : Translation.tr("%1 apps close").arg(sessionRoot.openApps.length),
+                                    sessionRoot.unsavedApps.length === 0 ? "" : sessionRoot.unsavedApps.length === 1
+                                        ? Translation.tr("%1 has unsaved work").arg(sessionRoot.unsavedApps[0])
+                                        : Translation.tr("unsaved work in %1").arg(sessionRoot.unsavedApps.join(", ")),
+                                    Translation.tr("Enter goes now, Esc cancels")].filter(t => t).join(" · ")
                             }
                         }
                     }
