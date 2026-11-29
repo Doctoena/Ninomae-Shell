@@ -12,9 +12,10 @@ import Quickshell.Widgets
  * library, as Steam's "Add a non-Steam game" does. A panel growing up out of the launcher
  * (LauncherTopPanel) from the toolbar's Add button. On the left, the lit app as it'll look in the
  * library: on its banner, its cover as a library tile (pointed at, with its glass piece: Add, or ▶ once it's
- * in), with the logo, name, what it is and Add to library beside it (art from SteamGridDB, fetched when there's a
- * key, kept in the cache); one that's in shows its own art, time played, its page and a bin. On the right, in a
- * well, the search and the apps under Games and Apps (games first), the lit one on the accent card with Add. Steam and Lutris, and their game shortcuts, are
+ * in), with the logo, name, what it is as chips and Add to library beside it (A3: a lit capsule built like the
+ * game page's Play; art from SteamGridDB, fetched when there's a key, kept in the cache); one that's in shows its
+ * own art, time played, its page and a bin. On the right, in a well, the search (a lit capsule) and the apps as
+ * glass capsules under Games and Apps (games first), the lit one lit with Add. Steam and Lutris, and their game shortcuts, are
  * left out (those games are in already). Adding keeps the panel open to add more (art comes with it,
  * GameLauncherService.addCustomGame). ↑/↓ move, Enter adds (or opens), Delete (twice) takes one out,
  * Esc closes.
@@ -131,6 +132,7 @@ LauncherTopPanel {
     //    name, what it is, and Add to library (one that's in: its page and a bin) ──
     readonly property bool currentIn: !!current?.customId
     readonly property bool hasArt: !!(art?.grid || art?.hero || art?.logo)
+    readonly property color inColour: "#7bd88f" // In your library: green, as Downloads' Ready
     ClippingRectangle {
         id: preview
         anchors { left: parent.left; top: parent.top; bottom: parent.bottom; margins: 16 }
@@ -231,74 +233,105 @@ LauncherTopPanel {
                 font.pixelSize: Appearance.font.pixelSize.title; font.weight: Font.DemiBold
                 color: Appearance.colors.colOnLayer0
             }
-            Row { // What it is, with dots between: Game · Flatpak, or In your library · 3 h played
+            Row { // What it is as chips: Game, Flatpak; or In your library (lit green) and the time played
                 spacing: 6
                 Repeater {
                     model: {
                         if (!root.current) return [];
                         if (root.currentIn) {
                             const min = root.currentGame?.playtime ?? 0;
-                            return [Translation.tr("In your library"), min >= 60 ? Translation.tr("%1h played").arg(Math.round(min / 60)) : min > 0 ? Translation.tr("%1m played").arg(min) : ""].filter(t => t);
+                            return [{ icon: "check_circle", text: Translation.tr("In your library"), lit: true },
+                                    min > 0 ? { icon: "schedule", text: min >= 60 ? Translation.tr("%1h played").arg(Math.round(min / 60)) : Translation.tr("%1m played").arg(min) } : null].filter(c => c);
                         }
-                        return [root.current.isGame ? Translation.tr("Game") : Translation.tr("App"), root.current.flatpak ? "Flatpak" : ""].filter(t => t);
+                        return [root.current.isGame ? { icon: "sports_esports", text: Translation.tr("Game") } : { icon: "apps", text: Translation.tr("App") },
+                                root.current.flatpak ? { icon: "deployed_code", text: "Flatpak" } : null].filter(c => c);
                     }
-                    Row {
+                    Item {
+                        id: factChip
                         required property var modelData
-                        required property int index
-                        spacing: 6
+                        width: factRow.implicitWidth + 18; height: 24
                         Rectangle {
-                            visible: index > 0
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 3; height: 3; radius: 1.5
-                            color: Appearance.colors.colSubtext
-                            opacity: 0.6
+                            anchors.fill: parent
+                            visible: !factChip.modelData.lit
+                            radius: height / 2
+                            color: ColorUtils.transparentize("black", 0.75)
+                            border { width: 1; color: ColorUtils.transparentize("white", 0.88) }
                         }
-                        StyledText {
-                            text: modelData
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: Appearance.colors.colSubtextGlass
+                        LitCapsule { anchors.fill: parent; visible: !!factChip.modelData.lit; colour: root.inColour; strength: 1.6 }
+                        Row {
+                            id: factRow
+                            anchors.centerIn: parent
+                            spacing: 4
+                            MaterialSymbol {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: factChip.modelData.icon; iconSize: 14; fill: 1
+                                color: factChip.modelData.lit ? ColorUtils.mix(root.inColour, "white", 0.4) : Appearance.colors.colOnLayer0
+                            }
+                            StyledText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: factChip.modelData.text
+                                font.pixelSize: Appearance.font.pixelSize.smallest
+                                font.weight: factChip.modelData.lit ? Font.DemiBold : Font.Medium
+                                color: factChip.modelData.lit ? ColorUtils.mix(root.inColour, "white", 0.5) : Appearance.colors.colOnLayer0
+                            }
                         }
                     }
                 }
-            }
-            StyledText { // Its art comes with it
-                width: parent.width
-                visible: !root.currentIn && root.hasArt
-                topPadding: 4
-                wrapMode: Text.WordWrap
-                text: Translation.tr("Its cover, banner and logo from SteamGridDB come with it.")
-                font.pixelSize: Appearance.font.pixelSize.smallest
-                color: Appearance.colors.colSubtext
             }
         }
         Row {
             anchors { left: tile.right; leftMargin: 22; right: parent.right; rightMargin: 20; bottom: tile.bottom }
             spacing: 8
-            RippleButton { // Add to library, or for one that's in, its page
+            RippleButton { // Add to library, or for one that's in, its page: as the game page's Play, the icon on a disc
                 id: mainButton
                 width: parent.width - (bin.visible ? bin.width + parent.spacing : 0)
-                implicitHeight: 40
+                implicitHeight: 58
                 enabled: !!root.current
-                buttonRadius: 12
-                colBackground: root.currentIn ? ColorUtils.transparentize(Appearance.m3colors.m3background, 0.35) : Appearance.colors.colPrimary
-                colBackgroundHover: root.currentIn ? ColorUtils.transparentize(Appearance.m3colors.m3background, 0.15) : Appearance.colors.colPrimaryHover
-                colRipple: root.currentIn ? Appearance.colors.colLayer2Active : Appearance.colors.colPrimaryActive
+                padding: 0
+                buttonRadius: height / 2
+                colBackground: "transparent"
+                colBackgroundHover: root.currentIn ? Qt.rgba(1, 1, 1, 0.06) : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.88)
+                colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
                 onClicked: root.currentIn ? root.open(root.current) : root.add(root.current)
                 contentItem: Item {
-                    Row {
-                        anchors.centerIn: parent
-                        spacing: 6
+                    Rectangle { // One that's in: glass
+                        anchors.fill: parent
+                        visible: root.currentIn
+                        radius: height / 2
+                        color: ColorUtils.transparentize("black", 0.7)
+                        border { width: 1; color: ColorUtils.transparentize("white", 0.86) }
+                    }
+                    LitCapsule { anchors.fill: parent; visible: !root.currentIn; strength: mainButton.hovered ? 2.6 : 2.2 }
+                    Rectangle { // The disc
+                        id: mainDisc
+                        x: 7; anchors.verticalCenter: parent.verticalCenter
+                        width: 44; height: 44; radius: 22
+                        color: root.currentIn ? ColorUtils.transparentize("white", 0.88) : Appearance.colors.colPrimary
                         MaterialSymbol {
-                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.centerIn: parent
                             text: root.currentIn ? "open_in_new" : "library_add"
-                            iconSize: 18
+                            iconSize: 21; fill: 1
                             color: root.currentIn ? Appearance.colors.colOnLayer0 : Appearance.colors.colOnPrimary
                         }
+                    }
+                    Column {
+                        anchors { left: mainDisc.right; leftMargin: 11; right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                        spacing: 1
                         StyledText {
-                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width
+                            elide: Text.ElideRight
                             text: root.currentIn ? Translation.tr("Open its page") : Translation.tr("Add to library")
-                            font.weight: Font.DemiBold
-                            color: root.currentIn ? Appearance.colors.colOnLayer0 : Appearance.colors.colOnPrimary
+                            font.pixelSize: Appearance.font.pixelSize.small; font.weight: Font.Bold
+                            color: "white"
+                        }
+                        StyledText { // What comes with it: its art (once found), else nothing
+                            width: parent.width
+                            visible: text !== ""
+                            elide: Text.ElideRight
+                            text: root.currentIn ? Translation.tr("Launch options, art, captures")
+                                : root.hasArt ? Translation.tr("Its art comes with it") : ""
+                            font.pixelSize: Appearance.font.pixelSize.smallest
+                            color: root.currentIn ? Appearance.colors.colSubtext : ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.55)
                         }
                     }
                 }
@@ -306,18 +339,20 @@ LauncherTopPanel {
             RippleButton { // Take it out of the library (a second click confirms)
                 id: bin
                 readonly property bool armed: visible && root.armedId === (root.current?.customId ?? "")
+                anchors.verticalCenter: mainButton.verticalCenter
                 visible: root.currentIn
-                implicitWidth: 40; implicitHeight: 40; padding: 0
-                buttonRadius: 12
-                colBackground: armed ? ColorUtils.transparentize(Appearance.colors.colError, 0.75) : ColorUtils.transparentize(Appearance.m3colors.m3background, 0.35)
+                implicitWidth: 44; implicitHeight: 44; padding: 0
+                buttonRadius: height / 2
+                colBackground: armed ? ColorUtils.transparentize(Appearance.colors.colError, 0.75) : ColorUtils.transparentize("black", 0.7)
                 colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colError, armed ? 0.65 : 0.75)
                 colRipple: ColorUtils.transparentize(Appearance.colors.colError, 0.6)
                 onClicked: root.remove(root.current)
                 contentItem: Item {
+                    Rectangle { anchors.fill: parent; radius: height / 2; color: "transparent"; border { width: 1; color: ColorUtils.transparentize("white", 0.86) } }
                     MaterialSymbol {
                         anchors.centerIn: parent
                         text: bin.armed ? "delete_forever" : "delete"
-                        iconSize: 18
+                        iconSize: 19
                         color: bin.armed || bin.hovered ? Appearance.colors.colError : Appearance.colors.colOnLayer0
                     }
                 }
@@ -328,25 +363,22 @@ LauncherTopPanel {
     GlassEdge { anchors.fill: preview; radius: preview.radius }
 
     // ── The list, in a well: the search (no header and no close: the toolbar's + closes it, as Esc does), then the
-    //    apps straight on the well under "Games" and "Apps", the lit one on the accent card with Add ──
+    //    apps as glass capsules under "Games" and "Apps", the lit one lit with Add ──
     GlassWell {
         id: listWell
         anchors { left: preview.right; leftMargin: 12; right: parent.right; rightMargin: 16; top: parent.top; topMargin: 16; bottom: parent.bottom; bottomMargin: 16 }
     }
-    Rectangle { // The search: a darker field with a fine rim
+    Item { // The search: a lit capsule (brighter while it has the keys)
         id: searchBox
-        anchors { left: listWell.left; right: listWell.right; top: listWell.top; margins: 6 }
+        anchors { left: listWell.left; right: listWell.right; top: listWell.top; margins: 8 }
         height: 40
-        radius: 12
-        color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.35)
-        border.width: search.activeFocus ? 2 : 1
-        border.color: search.activeFocus ? Appearance.colors.colPrimary : ColorUtils.transparentize("white", 0.9)
+        LitCapsule { anchors.fill: parent; strength: search.activeFocus ? 1.6 : 1.1 }
         MaterialSymbol {
             id: searchIcon
-            anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
+            anchors { left: parent.left; leftMargin: 15; verticalCenter: parent.verticalCenter }
             text: "search"
-            iconSize: 17
-            color: search.activeFocus ? Appearance.colors.colPrimary : Appearance.colors.colOnSurfaceVariant
+            iconSize: 18
+            color: Appearance.colors.colPrimary
         }
         ToolbarTextField {
             id: search
@@ -373,13 +405,13 @@ LauncherTopPanel {
     }
     ListView {
         id: list
-        anchors { left: listWell.left; right: listWell.right; top: searchBox.bottom; bottom: listWell.bottom; leftMargin: 6; rightMargin: 6; topMargin: 2; bottomMargin: 6 }
+        anchors { left: listWell.left; right: listWell.right; top: searchBox.bottom; bottom: listWell.bottom; leftMargin: 8; rightMargin: 8; topMargin: 4; bottomMargin: 8 }
         clip: true
         // Its edges fade into the well while there's more to scroll to. Only while it can scroll: a list that fits
         // needs no layer
         layer.enabled: !(atYBeginning && atYEnd)
         layer.effect: ScrollFadeMask { topActive: !list.atYBeginning; bottomActive: !list.atYEnd }
-        spacing: 2
+        spacing: 4
         boundsBehavior: Flickable.StopAtBounds
         highlightMoveDuration: 0
         model: root.matches
@@ -396,87 +428,103 @@ LauncherTopPanel {
                 visible: row.heads
                 width: parent.width; height: 26
                 StyledText {
-                    anchors { left: parent.left; leftMargin: 10; bottom: parent.bottom; bottomMargin: 5 }
+                    anchors { left: parent.left; leftMargin: 10; bottom: parent.bottom; bottomMargin: 6 }
                     text: row.modelData.isGame ? Translation.tr("Games") : Translation.tr("Apps")
-                    font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold
-                    color: Appearance.colors.colSubtext
+                    font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.DemiBold
+                    color: Appearance.colors.colPrimary
                 }
             }
-            Rectangle {
+            Item {
                 width: parent.width
                 height: 46
-                radius: 12
-                color: row.lit ? Appearance.colors.colLayer3Accent : "transparent"
+                Rectangle { // A glass capsule
+                    anchors.fill: parent
+                    visible: !row.lit
+                    radius: 18
+                    color: Qt.rgba(1, 1, 1, 0.035)
+                    border { width: 1; color: Qt.rgba(1, 1, 1, 0.08) }
+                }
+                LitCapsule { anchors.fill: parent; visible: row.lit; radius: 18; strength: 1.6 } // Chosen
                 HoverHandler {
                     cursorShape: Qt.PointingHandCursor
                     onHoveredChanged: if (hovered && root.settled) list.currentIndex = row.index
                 }
                 TapHandler { onTapped: row.added ? root.open(row.modelData) : root.add(row.modelData) }
-                Rectangle { // The app's icon on its squircle
+                Rectangle { // The app's icon in a round
                     id: rowIcon
                     anchors { left: parent.left; leftMargin: 7; verticalCenter: parent.verticalCenter }
-                    width: 32; height: 32; radius: 10
-                    color: Appearance.colors.colLayer4
+                    width: 32; height: 32; radius: 16
+                    color: Qt.rgba(1, 1, 1, 0.06)
                     IconImage {
                         anchors.centerIn: parent
                         implicitSize: 22
                         source: Quickshell.iconPath(row.modelData.icon, "application-x-executable")
                     }
                 }
-                Column { // Its name, and what it is under it
+                Column { // Its name, and what it is under it as small chips
                     anchors { left: rowIcon.right; leftMargin: 11; right: rowTrail.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
-                    spacing: 1
+                    spacing: 2
                     StyledText {
                         width: parent.width
                         elide: Text.ElideRight
                         text: row.modelData.name
                         font.pixelSize: Appearance.font.pixelSize.small
-                        font.weight: row.lit ? Font.DemiBold : Font.Normal
-                        color: row.lit ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
+                        font.weight: Font.Medium
+                        color: row.lit ? "white" : Appearance.colors.colOnLayer3
                     }
-                    StyledText {
-                        width: parent.width
-                        elide: Text.ElideRight
-                        text: [row.modelData.isGame ? Translation.tr("Game") : Translation.tr("App"), row.modelData.flatpak ? "Flatpak" : ""].filter(t => t).join(" · ")
-                        font.pixelSize: Appearance.font.pixelSize.smallest
-                        color: Appearance.colors.colSubtext
-                    }
-                }
-                Item { // In the library already (a quiet check), or, lit, Add on the accent
-                    id: rowTrail
-                    anchors { right: parent.right; rightMargin: 7; verticalCenter: parent.verticalCenter }
-                    width: row.added ? inRow.implicitWidth + 4 : row.lit ? addChip.width : 0
-                    height: 30
                     Row {
-                        id: inRow
-                        visible: row.added
-                        anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
-                        spacing: 5
-                        MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "check_circle"; iconSize: 15; fill: 1; color: Appearance.colors.colPrimary }
-                        StyledText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: Translation.tr("In your library")
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: Appearance.colors.colSubtext
+                        spacing: 4
+                        Repeater {
+                            model: [row.modelData.isGame ? Translation.tr("Game") : Translation.tr("App"), row.modelData.flatpak ? "Flatpak" : ""].filter(t => t)
+                            Item {
+                                required property string modelData
+                                width: kindText.implicitWidth + 12; height: 16
+                                Rectangle { anchors.fill: parent; radius: height / 2; color: Qt.rgba(1, 1, 1, 0.06); border { width: 1; color: Qt.rgba(1, 1, 1, 0.08) } }
+                                StyledText { id: kindText; anchors.centerIn: parent; text: parent.modelData; font.pixelSize: 10; color: Appearance.colors.colSubtext }
+                            }
                         }
                     }
-                    Rectangle {
+                }
+                Item { // In the library already (a green chip), or, lit, Add as a lit capsule
+                    id: rowTrail
+                    anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                    width: row.added ? inChip.width : row.lit ? addChip.width : 0
+                    height: 30
+                    Item {
+                        id: inChip
+                        visible: row.added
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        width: inRow.implicitWidth + 18; height: 22
+                        LitCapsule { anchors.fill: parent; colour: root.inColour; strength: 1.6 }
+                        Row {
+                            id: inRow
+                            anchors.centerIn: parent
+                            spacing: 4
+                            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "check_circle"; iconSize: 13; fill: 1; color: ColorUtils.mix(root.inColour, "white", 0.4) }
+                            StyledText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: Translation.tr("In your library")
+                                font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold
+                                color: ColorUtils.mix(root.inColour, "white", 0.5)
+                            }
+                        }
+                    }
+                    Item {
                         id: addChip
                         visible: row.lit && !row.added
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        width: addRow.implicitWidth + 20; height: 30
-                        radius: 9
-                        color: Appearance.colors.colPrimary
+                        width: addRow.implicitWidth + 24; height: 30
+                        LitCapsule { anchors.fill: parent; strength: 2.4 }
                         Row {
                             id: addRow
                             anchors.centerIn: parent
                             spacing: 5
-                            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "library_add"; iconSize: 15; color: Appearance.colors.colOnPrimary }
+                            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "library_add"; iconSize: 16; fill: 1; color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.4) }
                             StyledText {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: Translation.tr("Add")
                                 font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.DemiBold
-                                color: Appearance.colors.colOnPrimary
+                                color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5)
                             }
                         }
                     }

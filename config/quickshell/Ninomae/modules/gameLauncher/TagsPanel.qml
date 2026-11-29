@@ -9,11 +9,11 @@ import QtQuick
  * the sort one. Each tag is a banner of one of its games' art (ArtBanner, the one played last that has
  * banner art), its cover, the name and how many games have it; All games comes first. A tag with more games
  * stacks their covers behind its own and splits the banner's right half on a slant into their art. The banners are
- * joined into one block in a glass well (3 px apart, small corners where they meet, round ones on the block's
- * outside). Picking one shows only those (GameLauncherService.selectedTag) and closes the panel, All games (or the
- * toolbar's ✕ by the tag) shows everything. The one in use has an accent wash and a ✓ Showing glass piece. Two rows
- * show, more scroll. The bin (a glass piece) on a lit banner takes the tag off every game, on a second click. ←/→/↑/↓ move, Enter picks, Delete (twice)
- * removes, Esc closes.
+ * round cards 8 px apart in a glass well (T1), each with a fine rim, the count a glass chip. Picking one shows only
+ * those (GameLauncherService.selectedTag) and closes the panel, All games (or the toolbar's ✕ by the tag) shows
+ * everything. The one in use is a lit capsule with a lit ✓ Showing chip. Two rows show, more scroll. The bin (round,
+ * on the art) on a lit banner takes the tag off every game, on a second click. ←/→/↑/↓ move, Enter picks, Delete
+ * (twice) removes, Esc closes.
  */
 LauncherTopPanel {
     id: root
@@ -89,7 +89,7 @@ LauncherTopPanel {
     GridView {
         id: grid
         // Three across, two rows in view: whole rows, none cut off
-        anchors { fill: well; margins: 4.5 } // With the cells' 1.5: the banners 6 px in from the well's rim
+        anchors { fill: well; margins: 4 } // With the cells' 4: the banners 8 px in from the well's rim, 8 apart
         readonly property int columns: Math.max(1, Math.floor(width / 320))
         cellWidth: Math.floor(width / columns)
         cellHeight: Math.floor(height / 2)
@@ -112,21 +112,11 @@ LauncherTopPanel {
             readonly property bool lit: hover.hovered || (root.keyboardNav && grid.currentIndex === index)
             readonly property bool armed: !all && root.armedTag === modelData
             width: grid.cellWidth; height: grid.cellHeight
-            // Joined: a corner is round only on the block's outside (no banner beside it on that side, nor above or
-            // below), small where banners meet
-            readonly property int col: index % grid.columns
-            readonly property bool hasLeft: col > 0
-            readonly property bool hasRight: col < grid.columns - 1 && index + 1 < grid.count
-            readonly property bool hasAbove: index >= grid.columns
-            readonly property bool hasBelow: index + grid.columns < grid.count
-            function cornerRadius(side, vertical) { return side || vertical ? Appearance.rounding.joined : Appearance.rounding.normal; }
+            readonly property real cardRadius: 22
             ArtBanner {
                 id: banner
-                anchors { fill: parent; margins: 1.5 }
-                topLeftRadius: cell.cornerRadius(cell.hasLeft, cell.hasAbove)
-                topRightRadius: cell.cornerRadius(cell.hasRight, cell.hasAbove)
-                bottomLeftRadius: cell.cornerRadius(cell.hasLeft, cell.hasBelow)
-                bottomRightRadius: cell.cornerRadius(cell.hasRight, cell.hasBelow)
+                anchors { fill: parent; margins: 4 }
+                radius: cell.cardRadius
                 game: root.bannerGame(cell.games)
                 // The tag's other games: their covers stacked behind this one, their art in slanted slices beside its own
                 readonly property var others: cell.games.filter(g => g !== game)
@@ -143,18 +133,15 @@ LauncherTopPanel {
                     onHoveredChanged: if (hovered && root.settled) { grid.currentIndex = cell.index; root.keyboardNav = false; }
                 }
                 TapHandler { onTapped: root.pick(cell.modelData) }
-                Rectangle { // The one in use: an accent wash from the left, under its words
+                LitCapsule { // The one in use: lit
                     anchors.fill: parent
                     visible: cell.active
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) }
-                        GradientStop { position: 0.7; color: "transparent" }
-                    }
+                    radius: cell.cardRadius
+                    strength: 1.8
                 }
-                Column {
+                Column { // The name, and how many as a glass chip (red while the bin is armed)
                     anchors { left: parent.left; leftMargin: banner.coverEnd + 14; right: bin.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                    spacing: 2
+                    spacing: 6
                     StyledText {
                         width: parent.width
                         elide: Text.ElideRight
@@ -162,34 +149,46 @@ LauncherTopPanel {
                         font.pixelSize: Appearance.font.pixelSize.title; font.weight: Font.DemiBold
                         color: Appearance.colors.colOnLayer0
                     }
-                    StyledText {
-                        width: parent.width
-                        elide: Text.ElideRight
-                        text: {
-                            if (cell.armed) return Translation.tr("Click again to remove");
-                            const n = cell.all ? GameLauncherService.games.length : (GameLauncherService.tagCounts[cell.modelData] ?? 0);
-                            return n === 1 ? Translation.tr("1 game") : Translation.tr("%1 games").arg(n);
+                    Item {
+                        width: Math.min(parent.width, countText.implicitWidth + 16); height: 20
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: height / 2
+                            color: cell.armed ? ColorUtils.transparentize(Appearance.colors.colError, 0.8) : ColorUtils.transparentize("black", 0.65)
+                            border { width: 1; color: cell.armed ? ColorUtils.transparentize(Appearance.colors.colError, 0.5) : ColorUtils.transparentize("white", 0.86) }
                         }
-                        font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: cell.armed ? Appearance.colors.colError : ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.25)
+                        StyledText {
+                            id: countText
+                            anchors.centerIn: parent
+                            width: Math.min(implicitWidth, parent.width - 12)
+                            elide: Text.ElideRight
+                            text: {
+                                if (cell.armed) return Translation.tr("Click again to remove");
+                                const n = cell.all ? GameLauncherService.games.length : (GameLauncherService.tagCounts[cell.modelData] ?? 0);
+                                return n === 1 ? Translation.tr("1 game") : Translation.tr("%1 games").arg(n);
+                            }
+                            font.pixelSize: Appearance.font.pixelSize.smallest
+                            font.weight: cell.armed ? Font.DemiBold : Font.Normal
+                            color: cell.armed ? Appearance.colors.colError : Appearance.colors.colOnLayer0
+                        }
                     }
                 }
-                RippleButton { // Take the tag off every game (a second click confirms): a glass piece on the art
+                RippleButton { // Take the tag off every game (a second click confirms): round, on the art
                     id: bin
                     anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
                     width: cell.all ? 0 : 34; height: 34; padding: 0
                     focusPolicy: Qt.NoFocus
-                    buttonRadius: 11
+                    buttonRadius: height / 2
                     opacity: !cell.all && (cell.lit || cell.armed) ? 1 : 0
                     visible: opacity > 0
                     Behavior on opacity { NumberAnimation { duration: 140 } }
-                    colBackground: cell.armed ? Appearance.colors.colLayer3Error : root.glassOverArt
+                    colBackground: cell.armed ? Appearance.colors.colLayer3Error : ColorUtils.transparentize("black", 0.55)
                     colBackgroundHover: cell.armed ? Appearance.colors.colLayer3ErrorHover : Appearance.colors.colLayer3Error
                     Rectangle { // The glass piece's fine edge
                         anchors.fill: parent
                         radius: parent.buttonRadius
                         color: "transparent"
-                        border { width: 1; color: ColorUtils.transparentize("white", 0.9) }
+                        border { width: 1; color: ColorUtils.transparentize("white", 0.84) }
                     }
                     colRipple: ColorUtils.transparentize(Appearance.colors.colError, 0.6)
                     contentItem: Item {
@@ -203,32 +202,30 @@ LauncherTopPanel {
                     StyledToolTip { text: cell.armed ? Translation.tr("Click again to remove") : Translation.tr("Remove from every game") }
                     onClicked: root.remove(cell.modelData)
                 }
-                Rectangle { // The one in use: a ✓ Showing glass piece in the top corner
+                Item { // The one in use: a lit ✓ Showing chip in the top corner
                     anchors { right: parent.right; top: parent.top; margins: 10 }
                     visible: cell.active
-                    width: showingRow.implicitWidth + 16; height: 26; radius: 9
-                    color: root.glassOverArt
-                    border { width: 1; color: ColorUtils.transparentize("white", 0.9) }
+                    width: showingRow.implicitWidth + 20; height: 24
+                    LitCapsule { anchors.fill: parent; strength: 2.2 }
                     Row {
                         id: showingRow
                         anchors.centerIn: parent
-                        spacing: 5
-                        MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "check_circle"; iconSize: 15; fill: 1; color: Appearance.colors.colPrimary }
-                        StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Showing"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.Medium; color: Appearance.colors.colPrimary }
+                        spacing: 4
+                        MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "check_circle"; iconSize: 14; fill: 1; color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.4) }
+                        StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Showing"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold; color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5) }
                     }
                 }
-                Rectangle { // The fine light edge round each banner, following its corners
+                Rectangle { // The fine rim round each card (the one in use has its lit one)
                     anchors.fill: parent
-                    topLeftRadius: banner.topLeftRadius; topRightRadius: banner.topRightRadius
-                    bottomLeftRadius: banner.bottomLeftRadius; bottomRightRadius: banner.bottomRightRadius
+                    visible: !cell.active
+                    radius: cell.cardRadius
                     color: "transparent"
                     border { width: 1; color: ColorUtils.transparentize("white", 0.86) }
                 }
                 Rectangle { // The keyboard's: a faint edge (no outlines otherwise)
                     anchors.fill: parent
                     visible: root.keyboardNav && grid.currentIndex === cell.index
-                    topLeftRadius: banner.topLeftRadius; topRightRadius: banner.topRightRadius
-                    bottomLeftRadius: banner.bottomLeftRadius; bottomRightRadius: banner.bottomRightRadius
+                    radius: cell.cardRadius
                     color: "transparent"
                     border.width: 2
                     border.color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.5)
