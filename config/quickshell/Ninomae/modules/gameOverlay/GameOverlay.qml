@@ -13,14 +13,13 @@ import Quickshell.Hyprland
 
 /**
  * The in-game overlay (Super+Shift+G): one panel down the left, as tall as it needs, the game still in view
- * beside it. In the panel, joined cards like the sidebar's:
- *  - the game (GameBanner: its art, the frame rate when MangoHud gives one, and the clock and battery in its
- *    corner when the game is fullscreen: the bar is hidden then, in a window it stays above the overlay), and
- *    the quick actions in a strip under it: save a clip, screenshot, crosshair, do not disturb, game mode
- *    (accent when on, a key each)
- *  - CPU and GPU (PerformancePanel), and the sound (SoundPanel): the game's own first, matched by process
- *    (game_perf.py, with game_pids.py: Steam, Lutris, Flatpak or its program) or, for a Flatpak, its app id, then
- *    voice chat, then the mic
+ * beside it. In the panel, each part a glass piece of its own:
+ *  - the game (GameBanner: its art, and the clock and battery in its corner when the game is fullscreen: the bar is
+ *    hidden then, in a window it stays above the overlay)
+ *  - the quick actions in a capsule: save a clip, screenshot, crosshair, do not disturb, game mode (a key each)
+ *  - the frame rate, CPU and GPU as dials over one graph (PerformancePanel), and the sound (SoundPanel): the game's
+ *    own first, matched by process (game_perf.py, with game_pids.py: Steam, Lutris, Flatpak or its program) or, for a
+ *    Flatpak, its app id, then voice chat, then the mic
  *  - at its foot, what's playing (NowPlaying) and how to leave
  * The cards scroll when the screen is short. What happened this session is apart, in a column down the right,
  * as it can add up fast: the clips and screenshots (CapturesPanel: one opens in CaptureViewer, over everything),
@@ -315,115 +314,87 @@ Scope {
                         ColumnLayout {
                             id: sections
                             width: body.width
-                            spacing: 10
-                            ColumnLayout { // The game and what to do, joined
+                            spacing: 8
+                            GameBanner {
                                 Layout.fillWidth: true
-                                spacing: 4
-                                GameBanner {
-                                    readonly property bool hasFps: (root.perf.fps ?? -1) > 0
-                                    Layout.fillWidth: true
-                                    art: root.bannerArt
-                                    gameName: GameClips.game
-                                    showStatus: root.gameFullscreen
-                                    sessionText: window.sessionMinutes < 0 ? ""
-                                        : Translation.tr("This session %1").arg(root.duration(window.sessionMinutes))
-                                          // Steam adds this session to its hours when it ends
-                                          + (root.game?.playtime ? "  ·  " + Translation.tr("%1 h in all").arg(Math.floor((root.game.playtime + window.sessionMinutes) / 60)) : "")
-                                    fpsText: hasFps ? Math.round(root.perf.fps) : ""
-                                    fpsDetail: hasFps ? Translation.tr("FPS  ·  avg %1  ·  low %2").arg(Math.round(root.perf.fpsAvg ?? 0)).arg(Math.round(root.perf.fpsLow ?? 0)) : ""
-                                    fpsPoints: { // The highest near the top
-                                        const h = root.fpsHistory;
-                                        if (!hasFps || h.length < 2) return [];
-                                        const ceiling = Math.max(60, ...h) * 1.1;
-                                        return h.map((v, i) => Qt.point(i / (h.length - 1), Math.min(1, v / ceiling)));
+                                art: root.bannerArt
+                                gameName: GameClips.game
+                                showStatus: root.gameFullscreen
+                                sessionText: window.sessionMinutes < 0 ? "" : root.duration(window.sessionMinutes)
+                                // Steam adds this session to its hours when it ends
+                                totalText: root.game?.playtime ? Translation.tr("%1 h in all").arg(Math.floor((root.game.playtime + Math.max(0, window.sessionMinutes)) / 60)) : ""
+                            }
+                            Rectangle { // The quick actions, one capsule
+                                Layout.fillWidth: true
+                                implicitHeight: actionRow.implicitHeight + 20
+                                radius: 30
+                                color: Qt.rgba(1, 1, 1, 0.04)
+                                border { width: 1; color: Qt.rgba(1, 1, 1, 0.09) }
+                                RowLayout {
+                                    id: actionRow
+                                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8; topMargin: 10 }
+                                    spacing: 0
+                                    OverlayQuickAction {
+                                        id: clipAction
+                                        icon: "movie"; key: "C"
+                                        text: Translation.tr("Save clip")
+                                        tip: GameClips.recording ? Translation.tr("The last %1 s").arg(GameClips.seconds)
+                                            : GameClips.enabled ? Translation.tr("Records once a game is running") : Translation.tr("Clips are off in Settings → In game")
+                                        available: GameClips.recording
+                                        onTriggered: root.capture("clip")
                                     }
-                                }
-                                Rectangle { // The quick actions, one strip, hairlines between them
-                                    Layout.fillWidth: true
-                                    implicitHeight: actionRow.implicitHeight
-                                    topLeftRadius: Appearance.rounding.joined
-                                    topRightRadius: Appearance.rounding.joined
-                                    bottomLeftRadius: Appearance.rounding.normal
-                                    bottomRightRadius: Appearance.rounding.normal
-                                    color: Appearance.colors.colLayer3
-                                    Repeater {
-                                        model: 4
-                                        Rectangle {
-                                            required property int index
-                                            x: Math.round(parent.width * (index + 1) / 5)
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            width: 1
-                                            height: parent.height - 24
-                                            color: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.93)
-                                        }
+                                    OverlayQuickAction {
+                                        id: shotAction
+                                        icon: "screenshot_monitor"; key: "S"
+                                        text: Translation.tr("Screenshot")
+                                        tip: Translation.tr("Saved with the game's screenshots")
+                                        onTriggered: root.capture("screenshot")
                                     }
-                                    RowLayout {
-                                        id: actionRow
-                                        anchors { left: parent.left; right: parent.right }
-                                        spacing: 0
-                                        OverlayQuickAction {
-                                            id: clipAction
-                                            icon: "movie"; key: "C"
-                                            text: Translation.tr("Save clip")
-                                            tip: GameClips.recording ? Translation.tr("The last %1 s").arg(GameClips.seconds)
-                                                : GameClips.enabled ? Translation.tr("Records once a game is running") : Translation.tr("Clips are off in Settings → In game")
-                                            available: GameClips.recording
-                                            onTriggered: root.capture("clip")
-                                        }
-                                        OverlayQuickAction {
-                                            id: shotAction
-                                            icon: "screenshot_monitor"; key: "S"
-                                            text: Translation.tr("Screenshot")
-                                            tip: Translation.tr("Saved with the game's screenshots")
-                                            onTriggered: root.capture("screenshot")
-                                        }
-                                        OverlayQuickAction {
-                                            id: crosshairAction
-                                            icon: "my_location"; key: "X"
-                                            text: Translation.tr("Crosshair")
-                                            tip: Translation.tr("Its look is in Settings → Crosshair")
-                                            active: Crosshair.manual ?? Crosshair.automatic // What it does once the overlay closes
-                                            onTriggered: Crosshair.toggleOutsideOverlay()
-                                        }
-                                        OverlayQuickAction {
-                                            id: dndAction
-                                            icon: "notifications_paused"; key: "D"
-                                            text: Translation.tr("Silence")
-                                            tip: Translation.tr("Do not disturb: no pop-ups. They still wait in the sidebar")
-                                            active: Notifications.silent
-                                            onTriggered: Notifications.silent = !Notifications.silent
-                                        }
-                                        OverlayQuickAction {
-                                            id: gameModeAction
-                                            icon: "speed"; key: "G"
-                                            text: Translation.tr("Game mode")
-                                            tip: Translation.tr("No animations, blur or gaps")
-                                            active: GameModeService.active
-                                            onTriggered: GameModeService.toggle()
-                                        }
+                                    OverlayQuickAction {
+                                        id: crosshairAction
+                                        icon: "my_location"; key: "X"
+                                        text: Translation.tr("Crosshair")
+                                        tip: Translation.tr("Its look is in Settings → Crosshair")
+                                        active: Crosshair.manual ?? Crosshair.automatic // What it does once the overlay closes
+                                        onTriggered: Crosshair.toggleOutsideOverlay()
+                                    }
+                                    OverlayQuickAction {
+                                        id: dndAction
+                                        icon: "notifications_paused"; key: "D"
+                                        text: Translation.tr("Silence")
+                                        tip: Translation.tr("Do not disturb: no pop-ups. They still wait in the sidebar")
+                                        active: Notifications.silent
+                                        onTriggered: Notifications.silent = !Notifications.silent
+                                    }
+                                    OverlayQuickAction {
+                                        id: gameModeAction
+                                        icon: "speed"; key: "G"
+                                        text: Translation.tr("Game mode")
+                                        tip: Translation.tr("No animations, blur or gaps")
+                                        active: GameModeService.active
+                                        onTriggered: GameModeService.toggle()
                                     }
                                 }
                             }
-                            ColumnLayout { // How it's running, and the sound, joined
+                            PerformancePanel {
                                 Layout.fillWidth: true
-                                spacing: 4
-                                PerformancePanel {
-                                    Layout.fillWidth: true
-                                    cpuHistory: root.cpuHistory
-                                    gpuHistory: root.gpuHistory
-                                    cpuStats: root.cpuStats
-                                    gpuStats: root.gpuStats
-                                    perf: root.perf
-                                    onIntegrated: root.onIntegrated
-                                }
-                                SoundPanel {
-                                    id: soundPanel
-                                    Layout.fillWidth: true
-                                    gamePids: root.gamePids
-                                    gameFlatpak: root.game?.flatpakId ?? ""
-                                    gameName: GameClips.game
-                                    gameArt: root.perf.icon || GameClips.gameArt // Its square icon, else its cover (a Steam game's icon is its wide logo)
-                                }
+                                cpuHistory: root.cpuHistory
+                                gpuHistory: root.gpuHistory
+                                fpsHistory: root.fpsHistory
+                                refreshRate: Hyprland.monitorFor(window.screen)?.lastIpcObject?.refreshRate || 60
+                                sampleInterval: Config.options?.resources?.updateInterval ?? 3000
+                                cpuStats: root.cpuStats
+                                gpuStats: root.gpuStats
+                                perf: root.perf
+                                onIntegrated: root.onIntegrated
+                            }
+                            SoundPanel {
+                                id: soundPanel
+                                Layout.fillWidth: true
+                                gamePids: root.gamePids
+                                gameFlatpak: root.game?.flatpakId ?? ""
+                                gameName: GameClips.game
+                                gameArt: root.perf.icon || GameClips.gameArt // Its square icon, else its cover (a Steam game's icon is its wide logo)
                             }
                         }
                     }
@@ -436,13 +407,13 @@ Scope {
                         RowLayout {
                             Layout.alignment: Qt.AlignHCenter
                             spacing: 6
-                            OverlayKey { text: "Esc" }
+                            RoundKey { key: "Esc" }
                             StyledText {
                                 text: Translation.tr("or")
                                 font.pixelSize: Appearance.font.pixelSize.smaller
                                 color: Appearance.colors.colSubtext
                             }
-                            OverlayKey { text: "Super+Shift+G" }
+                            RoundKey { key: "Super+Shift+G" }
                             StyledText {
                                 text: Translation.tr("back to the game")
                                 font.pixelSize: Appearance.font.pixelSize.smaller

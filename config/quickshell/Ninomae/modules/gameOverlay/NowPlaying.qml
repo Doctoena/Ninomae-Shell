@@ -6,20 +6,21 @@ import QtQuick.Layouts
 import Quickshell.Widgets
 
 // The in-game overlay's Now playing, at the foot of its panel: the music or video playing (MprisController's
-// player), its art, title and artist, previous, play/pause, next. Hidden with nothing playing
+// player), a glass capsule: its cover in a ring, title and artist, previous, play/pause, next. Hidden with nothing playing
 Rectangle {
     id: root
     readonly property var player: MprisController.activePlayer
     visible: player !== null
     implicitHeight: 64
-    radius: Appearance.rounding.normal
-    color: Appearance.colors.colLayer3
+    radius: height / 2
+    color: Qt.rgba(1, 1, 1, 0.05)
+    border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
     RowLayout {
         anchors { fill: parent; margins: 8; rightMargin: 10 }
         spacing: 10
         ClippingRectangle { // The cover art, cut to round corners
             Layout.preferredWidth: 48; Layout.preferredHeight: 48
-            radius: Appearance.rounding.container
+            radius: width / 2
             color: Appearance.colors.colLayer4
             MaterialSymbol { anchors.centerIn: parent; text: "music_note"; iconSize: 24; color: Appearance.colors.colSubtext }
             Image {
@@ -28,6 +29,12 @@ Rectangle {
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 sourceSize.width: 96
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: width / 2
+                color: "transparent"
+                border { width: 2; color: Appearance.colors.colPrimary }
             }
         }
         ColumnLayout {
@@ -39,7 +46,7 @@ Rectangle {
                 text: root.player?.trackTitle || AppSearch.playerName(root.player)
                 font.pixelSize: Appearance.font.pixelSize.small
                 font.weight: Font.DemiBold
-                color: Appearance.colors.colOnLayer2
+                color: "white"
             }
             StyledText {
                 Layout.fillWidth: true

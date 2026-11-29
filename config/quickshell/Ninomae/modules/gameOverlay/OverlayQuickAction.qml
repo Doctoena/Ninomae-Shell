@@ -4,9 +4,9 @@ import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
 
-// One of the in-game overlay's quick actions, a cell of the strip under the game's art (hairlines between them,
-// drawn by the strip): its icon and name, its key in the corner. On: an accent wash and the icon and name in the
-// accent. Unavailable: dimmed and does nothing, but still shows its tooltip (which says why)
+// One of the in-game overlay's quick actions, in the glass capsule under the game's art: its icon on a round (solid
+// with a glow while it's on), its name and its key. Unavailable: dimmed and does nothing, but still shows its
+// tooltip (which says why)
 Item {
     id: root
     property string icon
@@ -17,42 +17,51 @@ Item {
     property bool available: true // Not `enabled`: that would stop the tooltip too
     signal triggered()
     function trigger() { if (root.available) root.triggered(); }
-    Layout.fillWidth: true // The strip's cells share its width
+    readonly property bool pointed: mouse.containsMouse && available
+    Layout.fillWidth: true // The capsule's cells share its width
     Layout.preferredWidth: 1
-    implicitHeight: 74
+    implicitHeight: 72
     opacity: available ? 1 : 0.45
 
-    Rectangle { // On: an accent wash. Hovered: a lighter one
-        anchors { fill: parent; margins: 6 }
-        radius: Appearance.rounding.small
-        color: root.active ? ColorUtils.transparentize(Appearance.colors.colPrimary, mouse.containsMouse ? 0.76 : 0.84)
-            : mouse.containsMouse && root.available ? Appearance.colors.colLayer3Hover : "transparent"
+    Halo {
+        visible: root.active
+        colour: Appearance.colors.colPrimary
+        strength: 0.28
+        reach: 34
+        centreX: disc.x + disc.width / 2
+        centreY: disc.y + disc.height / 2
+    }
+    Rectangle {
+        id: disc
+        anchors { top: parent.top; horizontalCenter: parent.horizontalCenter }
+        width: 46
+        height: 46
+        radius: 23
+        color: root.active ? (root.pointed ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary)
+            : ColorUtils.transparentize(Appearance.colors.colPrimary, root.pointed ? 0.7 : 0.82)
         Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
-    }
-    Column {
-        anchors.centerIn: parent
-        width: parent.width - 8
-        spacing: 5
         MaterialSymbol {
-            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.centerIn: parent
             text: root.icon
-            iconSize: 22
-            fill: root.active ? 1 : 0
-            color: root.active ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
-        }
-        StyledText {
-            width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
-            text: root.text
-            font.pixelSize: Appearance.font.pixelSize.smaller
-            color: root.active ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
+            iconSize: 24
+            fill: 1
+            color: root.active ? Appearance.colors.colOnPrimary : ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.35)
         }
     }
-    OverlayKey {
-        visible: root.key !== ""
-        anchors { top: parent.top; right: parent.right; margins: 7 }
-        text: root.key
+    Row {
+        anchors { bottom: parent.bottom; bottomMargin: 2; horizontalCenter: parent.horizontalCenter }
+        spacing: 4
+        StyledText {
+            text: root.text
+            font.pixelSize: 11
+            color: root.active ? "white" : Appearance.colors.colOnLayer0
+        }
+        StyledText { // Its key, where there's room
+            visible: root.width >= 84
+            text: root.key
+            font.pixelSize: 11
+            color: Appearance.colors.colSubtext
+        }
     }
     MouseArea {
         id: mouse

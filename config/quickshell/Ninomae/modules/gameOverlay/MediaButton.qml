@@ -2,7 +2,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
 
-// Previous, play/pause or next in the overlay's Now playing: the main one filled in the accent
+// Previous, play/pause or next in the overlay's Now playing: rounds, the main one filled in the accent
 Rectangle {
     id: root
     property string icon
@@ -11,10 +11,10 @@ Rectangle {
     signal clicked()
     implicitWidth: main ? 40 : 32
     implicitHeight: implicitWidth
-    radius: main ? Appearance.rounding.container : Appearance.rounding.segment
+    radius: width / 2
     opacity: available ? 1 : 0.4
     color: main ? (mouse.containsMouse ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary)
-        : mouse.containsMouse ? Appearance.colors.colLayer3 : "transparent"
+        : mouse.containsMouse ? Qt.rgba(1, 1, 1, 0.1) : "transparent"
     MaterialSymbol {
         anchors.centerIn: parent
         text: root.icon

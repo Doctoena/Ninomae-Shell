@@ -3,40 +3,42 @@ import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Layouts
 
-// A small button on the in-game overlay: a folder, Clear. Its icon, and a name when it has one (none: a square
-// icon button, its tooltip says what it does). On a glass background over a picture (overPicture: a capture's
-// buttons, white on dark). danger: red (Trash), armed: filled red (click again)
+// A glass button on the in-game overlay's side panels: a round with its icon (its tooltip says what it does), or a
+// capsule when it has a name
 RippleButton {
     id: root
     property string iconName
     property string label: ""
     property string tip: ""
-    property bool overPicture: false
-    property bool danger: false
-    property bool armed: false
-    readonly property color fg: armed ? Appearance.colors.colOnError : danger ? Appearance.colors.colError
-        : overPicture ? "white" : Appearance.colors.colOnLayer3
-    implicitWidth: label === "" ? 30 : row.implicitWidth + 20
-    implicitHeight: 30
-    buttonRadius: Appearance.rounding.segment
-    colBackground: armed ? Appearance.colors.colError : overPicture ? Qt.rgba(0, 0, 0, 0.55) : Appearance.colors.colLayer3
-    colBackgroundHover: armed ? Appearance.colors.colError : overPicture ? Qt.rgba(0, 0, 0, 0.75) : Appearance.colors.colLayer3Hover
-    colRipple: overPicture ? Qt.rgba(1, 1, 1, 0.2) : Appearance.colors.colLayer3Active
+    implicitWidth: label === "" ? implicitHeight : row.implicitWidth + 26
+    implicitHeight: 34
+    padding: 0
+    horizontalPadding: 0 // The style's own is padding + 2
+    buttonRadius: height / 2
+    colBackground: Qt.rgba(1, 1, 1, 0.05)
+    colBackgroundHover: Qt.rgba(1, 1, 1, 0.1)
+    colRipple: Qt.rgba(1, 1, 1, 0.16)
     contentItem: Item {
+        Rectangle { // Its fine rim
+            anchors.fill: parent
+            radius: height / 2
+            color: "transparent"
+            border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+        }
         RowLayout {
             id: row
             anchors.centerIn: parent
             spacing: 5
             MaterialSymbol {
                 text: root.iconName
-                iconSize: 17
-                color: root.fg
+                iconSize: 18
+                color: Appearance.colors.colOnLayer0
             }
             StyledText {
                 visible: root.label !== ""
                 text: root.label
                 font.pixelSize: Appearance.font.pixelSize.smaller
-                color: root.fg
+                color: Appearance.colors.colOnLayer0
             }
         }
     }

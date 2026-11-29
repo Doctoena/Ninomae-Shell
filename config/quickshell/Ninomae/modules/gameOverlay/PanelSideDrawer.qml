@@ -12,7 +12,7 @@ Item {
     property real anchorY: 0
     property real paneW: 300
     property real paneH: 0
-    property color fillColor: Appearance.colors.colLayer0
+    property color fillColor: Appearance.m3colors.m3background
     default property alias content: pane.data
     property real offset: open ? 0 : 1 // 0 = out, 1 = tucked in
     Behavior on offset {
@@ -47,7 +47,7 @@ Item {
                 item.barHeight = 40;
                 item.barRadius = 0;
                 item.fillColor = Qt.binding(() => sd.fillColor);
-                item.fillOpacity = 1.0; // As the panel
+                item.fillOpacity = 0.92; // As the panel
                 // Rotated: the stage's x runs up the screen
                 item.drawerX = Qt.binding(() => stage.along - sd.menuTop - sd.paneH);
                 item.drawerY = Qt.binding(() => sd._y);

@@ -112,7 +112,7 @@ Item {
             anchors.centerIn: parent
             width: Math.round(Math.min(parent.width, parent.height * stage.aspect))
             height: Math.round(width / stage.aspect)
-            radius: Appearance.rounding.normal
+            radius: 22
             color: "black"
             Image { // A screenshot, or a clip's thumbnail until its first frame is up
                 anchors.fill: parent
@@ -143,7 +143,7 @@ Item {
                 anchors.centerIn: parent
                 visible: root.isClip
                 width: 64; height: 64
-                radius: Appearance.rounding.container + 6
+                radius: width / 2
                 color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.3)
                 opacity: videoLoader.item && videoLoader.item.playbackState !== MediaPlayer.PlayingState ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: 150 } }
@@ -220,51 +220,60 @@ Item {
         id: details
         anchors { bottom: filmstrip.visible ? filmstrip.top : parent.bottom; bottomMargin: 12; horizontalCenter: parent.horizontalCenter }
         width: detailsRow.implicitWidth + 24
-        height: 44
-        radius: Appearance.rounding.container
-        color: Appearance.colors.colLayer0
-        border.width: 1
-        border.color: Appearance.colors.colLayer0Border
+        height: 50
+        radius: height / 2
+        color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.08)
+        border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+        EdgeLight {
+            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: parent.radius; rightMargin: parent.radius }
+            strength: 0.35
+        }
         MouseArea { anchors.fill: parent } // Not back to the overlay
         Row {
             id: detailsRow
             anchors.centerIn: parent
             spacing: 8
-            MaterialSymbol {
+            OverlayTag {
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.isClip ? "movie" : "photo_camera"
-                iconSize: 18
-                color: Appearance.colors.colPrimary
+                lit: true
+                symbol: root.isClip ? "movie" : "photo_camera"
+                text: !root.current ? "" : root.isClip ? Translation.tr("Clip at %1").arg(root.timeLabel(root.current.time))
+                    : Translation.tr("Screenshot at %1").arg(root.timeLabel(root.current.time))
             }
             StyledText {
                 anchors.verticalCenter: parent.verticalCenter
                 text: !root.current ? "" : [
-                    root.isClip ? Translation.tr("Clip at %1").arg(root.timeLabel(root.current.time)) : Translation.tr("Screenshot at %1").arg(root.timeLabel(root.current.time)),
                     root.isClip && root.current.duration > 0 ? root.lengthLabel(root.current.duration) : "",
                     root.current.width > 0 ? `${root.current.width} × ${root.current.height}` : "",
                     Translation.tr("%1 of %2").arg(root.index + 1).arg(root.captures.length)
                 ].filter(t => t).join("  ·  ")
-                font.pixelSize: Appearance.font.pixelSize.small
+                font.pixelSize: Appearance.font.pixelSize.smallie
                 color: Appearance.colors.colOnLayer0
             }
-            Item { width: 6; height: 1 }
-            ViewerAction {
-                icon: root.copiedPath !== "" && root.copiedPath === root.current?.path ? "check" : "content_copy"
-                tip: root.isClip ? Translation.tr("Copy the clip (Ctrl+C)")
-                    : Translation.tr("Copy the screenshot (Ctrl+C)")
-                onClicked: root.copyCurrent()
-            }
-            ViewerAction {
-                icon: "open_in_new"
-                tip: root.isClip ? Translation.tr("Open in the video player") : Translation.tr("Open in the image viewer")
-                onClicked: root.openCurrent()
-            }
-            ViewerAction {
-                icon: root.trashArmed ? "delete_forever" : "delete"
-                danger: true
-                armed: root.trashArmed
-                tip: root.trashArmed ? Translation.tr("Click again to move to the Trash") : Translation.tr("Move to the Trash (Delete)")
-                onClicked: root.requestTrash()
+            GlassStrip {
+                anchors.verticalCenter: parent.verticalCenter
+                StripAction {
+                    readonly property bool copied: root.copiedPath !== "" && root.copiedPath === root.current?.path
+                    implicitHeight: 36
+                    first: true
+                    symbol: copied ? "check" : "content_copy"
+                    label: copied ? Translation.tr("Copied") : Translation.tr("Copy")
+                    tip: root.isClip ? Translation.tr("Copy the clip (Ctrl+C)") : Translation.tr("Copy the screenshot (Ctrl+C)")
+                    onClicked: root.copyCurrent()
+                }
+                StripAction {
+                    implicitHeight: 36
+                    symbol: "open_in_new"
+                    label: Translation.tr("Open")
+                    tip: root.isClip ? Translation.tr("Open in the video player") : Translation.tr("Open in the image viewer")
+                    onClicked: root.openCurrent()
+                }
+                TrashAction {
+                    implicitHeight: 36
+                    armed: root.trashArmed
+                    hint: Translation.tr("Move to the Trash (Delete)")
+                    onClicked: root.requestTrash()
+                }
             }
         }
     }
@@ -298,8 +307,8 @@ Item {
             Rectangle {
                 anchors.centerIn: parent
                 width: parent.width; height: 60
-                radius: Appearance.rounding.small
-                color: Appearance.colors.colLayer2
+                radius: 16
+                color: Qt.rgba(1, 1, 1, 0.05)
                 ClippingRectangle {
                     anchors.fill: parent
                     radius: parent.radius
@@ -337,38 +346,6 @@ Item {
                     onClicked: root.goTo(filmItem.index)
                 }
             }
-        }
-    }
-
-    // An icon button in the details bar, with its tooltip
-    component ViewerAction: Rectangle {
-        id: viewerAction
-        property string icon
-        property string tip
-        property bool danger: false
-        property bool armed: false // Waiting for the second click: red
-        signal clicked()
-        anchors.verticalCenter: parent.verticalCenter
-        width: 32; height: 32; radius: Appearance.rounding.segment
-        color: armed ? Appearance.colors.colError
-            : actionMouse.containsMouse ? (danger ? Appearance.colors.colErrorContainer : Appearance.colors.colLayer2Hover) : Appearance.colors.colLayer2
-        MaterialSymbol {
-            anchors.centerIn: parent
-            text: viewerAction.icon
-            iconSize: 18
-            color: viewerAction.armed ? Appearance.colors.colOnError
-                : viewerAction.danger && actionMouse.containsMouse ? Appearance.colors.colOnErrorContainer : Appearance.colors.colOnLayer2
-        }
-        MouseArea {
-            id: actionMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: viewerAction.clicked()
-        }
-        StyledToolTip {
-            extraVisibleCondition: actionMouse.containsMouse
-            text: viewerAction.tip
         }
     }
 }

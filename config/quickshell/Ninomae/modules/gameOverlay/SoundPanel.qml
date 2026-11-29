@@ -1,18 +1,17 @@
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.Pipewire
 
-// The in-game overlay's sound card, at the foot of the performance group: the output and its volume (with more
+// The in-game overlay's sound card, under the performance: the output and its volume (with more
 // than one output, a button beside its name lists them: outputMenuOpen, out of the panel's side beside
 // outputButton), then each app playing sound: the game first (its streams' processes are among gamePids, or for a
 // Flatpak game its app id is gameFlatpak: inside the sandbox its process ids are its own), voice chat next, the
 // rest after, and last the mic, for voice chat. Each icon mutes its row
-Rectangle {
+GlassWell {
     id: root
     property var gamePids: []
     property string gameFlatpak: ""
@@ -53,33 +52,31 @@ Rectangle {
             : /bluez|headphone|headset/i.test(`${node.name} ${node.description}`) ? "headphones" : "speaker";
     }
     implicitHeight: volumes.implicitHeight + 24
-    topLeftRadius: Appearance.rounding.joined
-    topRightRadius: Appearance.rounding.joined
-    bottomLeftRadius: Appearance.rounding.normal
-    bottomRightRadius: Appearance.rounding.normal
-    color: Appearance.colors.colLayer3
+    radius: 24
 
     ColumnLayout {
         id: volumes
-        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14; topMargin: 12 }
-        spacing: 12
+        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+        spacing: 6
         DeviceRow { // The output
             muted: Audio.sink?.audio?.muted ?? false
             icon: muted ? "volume_off" : Audio.sink ? root.outputIcon(Audio.sink) : "volume_up"
             name: Audio.sink?.description || Audio.sink?.name || Translation.tr("Output")
             subtitle: Translation.tr("Output")
-            volume: Audio.sink?.audio?.volume ?? 0
+            value: Audio.sink?.audio?.volume ?? 0
             onToggleMute: if (Audio.sink?.audio) Audio.sink.audio.muted = !Audio.sink.audio.muted
             onMoved: value => { if (Audio.sink?.audio) Audio.sink.audio.volume = value; }
             RippleButton { // Where the sound goes, when there's a choice: a click lists the outputs
                 id: outputChooser
                 visible: root.outputs.length > 1
                 implicitWidth: 26
-                implicitHeight: 22
-                buttonRadius: Appearance.rounding.verysmall
-                colBackground: root.outputMenuOpen ? Appearance.colors.colLayer4 : "transparent"
-                colBackgroundHover: Appearance.colors.colLayer3Hover
-                colRipple: Appearance.colors.colLayer3Active
+                implicitHeight: 26
+                padding: 0
+                horizontalPadding: 0
+                buttonRadius: height / 2
+                colBackground: Qt.rgba(1, 1, 1, root.outputMenuOpen ? 0.16 : 0.06)
+                colBackgroundHover: Qt.rgba(1, 1, 1, 0.16)
+                colRipple: Qt.rgba(1, 1, 1, 0.2)
                 onClicked: root.outputMenuOpen = !root.outputMenuOpen
                 contentItem: MaterialSymbol {
                     horizontalAlignment: Text.AlignHCenter
@@ -109,83 +106,27 @@ Rectangle {
             warnWhenMuted: true
             name: Translation.tr("Microphone")
             subtitle: muted ? Translation.tr("Muted") : (Audio.source?.description ?? "")
-            volume: Audio.source?.audio?.volume ?? 0
+            value: Audio.source?.audio?.volume ?? 0
             onToggleMute: if (Audio.source?.audio) Audio.source.audio.muted = !Audio.source.audio.muted
             onMoved: value => { if (Audio.source?.audio) Audio.source.audio.volume = value; }
         }
     }
 
-    // A device's row: its icon on an accent squircle (a click mutes; red when a muted mic), its name and what it is,
-    // anything extra after the name (the output's chooser), the slider and the percentage
-    component DeviceRow: RowLayout {
+    // A device's volume: its icon on a solid round
+    component DeviceRow: OverlayVolume {
         id: row
         property string icon
-        property bool muted: false
-        property bool warnWhenMuted: false
-        property string name
-        property string subtitle
-        property real volume: 0
-        default property alias extra: nameRow.data
-        signal toggleMute()
-        signal moved(real value)
-        Layout.fillWidth: true
-        spacing: 12
-        Rectangle {
-            readonly property color tint: row.muted && row.warnWhenMuted ? Appearance.colors.colError : Appearance.colors.colPrimary
-            Layout.preferredWidth: 30; Layout.preferredHeight: 30
-            radius: Appearance.rounding.chip + 1
-            color: row.muted && !row.warnWhenMuted ? Appearance.colors.colLayer4
-                : ColorUtils.transparentize(tint, iconMouse.containsMouse ? 0.7 : 0.82)
+        face: Rectangle {
+            anchors.fill: parent
+            radius: width / 2
+            color: row.colour
             MaterialSymbol {
                 anchors.centerIn: parent
                 text: row.icon
                 iconSize: 18
                 fill: 1
-                color: row.muted && !row.warnWhenMuted ? Appearance.colors.colSubtext : parent.tint
-            }
-            MouseArea {
-                id: iconMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: row.toggleMute()
-            }
-            StyledToolTip {
-                extraVisibleCondition: iconMouse.containsMouse
-                text: row.muted ? Translation.tr("Unmute") : Translation.tr("Mute")
+                color: Appearance.colors.colOnPrimary
             }
         }
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 0
-            RowLayout {
-                id: nameRow
-                Layout.fillWidth: true
-                spacing: 6
-                StyledText {
-                    Layout.preferredWidth: Math.min(implicitWidth, 210) // Not from the row's width: that loops the layout
-                    elide: Text.ElideRight
-                    text: row.name
-                    font.pixelSize: Appearance.font.pixelSize.smallie
-                    font.weight: Font.Medium
-                    color: Appearance.colors.colOnLayer3
-                }
-                StyledText {
-                    id: rowSub
-                    Layout.fillWidth: true
-                    visible: row.subtitle !== ""
-                    elide: Text.ElideRight
-                    text: row.subtitle
-                    font.pixelSize: Appearance.font.pixelSize.smallest
-                    color: row.muted && row.warnWhenMuted ? Appearance.colors.colError : Appearance.colors.colSubtext
-                }
-            }
-            OverlaySlider {
-                opacity: row.muted ? 0.4 : 1
-                value: row.volume
-                onMoved: row.moved(value)
-            }
-        }
-        VolumePercent { value: row.volume; muted: row.muted }
     }
 }
