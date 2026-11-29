@@ -15,8 +15,10 @@ import "ParticlePresets.js" as Presets
  * Choose file and Back to the game's own under it. On the right, one well: the four parts as tabs (each saying what
  * it's set to), the search (or the effect's sliders), then the art or the effects. Hover a result or an effect to
  * try it in the preview; a click applies it and the panel stays open, so the page below shows it too. Each art tab's results are fetched
- * once per opening, a page at a time (Load more), for the game or a name searched instead. The effect's
- * amount and strength are per game too. Keys: ←/→ switch tabs, ↑/↓ scroll, Esc closes.
+ * once per opening, a page at a time (Load more), for the game or a name searched instead; each tile says its size,
+ * and the one pointed at "Use this". The effect's amount and strength are per game too. Lit capsules (K1 + K1c): the
+ * part being changed and the effect in use lit, the search a lit capsule, In use lit chips. Keys: ←/→ switch tabs,
+ * ↑/↓ scroll, Esc closes.
  */
 LauncherTopPanel {
     id: root
@@ -210,14 +212,14 @@ LauncherTopPanel {
         id: rightWell
         anchors { top: parent.top; topMargin: 16; bottom: parent.bottom; bottomMargin: 16; left: side.right; leftMargin: 12; right: parent.right; rightMargin: 16 }
     }
-    RowLayout { // The four parts: what each is, what it's set to under it; the one being changed on the accent squircle
+    RowLayout { // The four parts: what each is, what it's set to under it; the one being changed lit
         id: tabStrip
         anchors { top: rightWell.top; topMargin: 6; left: rightWell.left; leftMargin: 6; right: rightWell.right; rightMargin: 8 }
         height: 46
-        spacing: 2
+        spacing: 6
         Repeater {
             model: root.tabs
-            GlassRow {
+            LitRow {
                 id: partTab
                 required property var modelData
                 readonly property bool active: root.tab === modelData.key
@@ -229,35 +231,34 @@ LauncherTopPanel {
                 contentItem: RowLayout {
                     anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
                     spacing: 9
-                    MaterialSymbol { text: partTab.modelData.icon; iconSize: 18; fill: 1; color: Appearance.colors.colPrimary }
+                    MaterialSymbol { text: partTab.modelData.icon; iconSize: 18; fill: 1; color: partTab.active ? ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.3) : Appearance.colors.colSubtext }
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
                         StyledText {
                             text: partTab.modelData.label
                             font.pixelSize: Appearance.font.pixelSize.smallie; font.weight: Font.DemiBold
-                            color: partTab.active ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
+                            color: partTab.active ? "white" : Appearance.colors.colOnLayer3
                         }
                         StyledText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             text: root.partSource(partTab.modelData.key)
                             font.pixelSize: Appearance.font.pixelSize.smallest
-                            color: partTab.active ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.2) : Appearance.colors.colSubtext
+                            color: partTab.active ? ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.55) : Appearance.colors.colSubtext
                         }
                     }
                 }
             }
         }
         Item { Layout.fillWidth: true }
-        SheetIconButton {
-            id: closeButton
-            Layout.preferredWidth: 34; Layout.preferredHeight: 34
-            Layout.rightMargin: 4
-            grouped: false
-            iconName: "close"
-            tip: Translation.tr("Close")
+        PillButton { // Close: round
+            Layout.preferredWidth: 36; Layout.preferredHeight: 36
+            Layout.rightMargin: 2
+            implicitWidth: 36; implicitHeight: 36
+            symbol: "close"
             onClicked: root.closeRequested()
+            StyledToolTip { text: Translation.tr("Close") }
         }
     }
     Item { // Under the tabs: the search, or the effect's sliders
@@ -406,25 +407,29 @@ LauncherTopPanel {
                     transform: Translate { x: -(108 + 12) * 0.6 * coverRow.away }
                 }
             }
-            Rectangle { // Whether this is the hovered one or the one in use
+            Item { // Whether this is the hovered one or the one in use: a lit chip (brighter while trying one)
                 anchors { left: parent.left; top: parent.top; margins: 10 }
                 readonly property bool hovering: root.trying
-                width: previewLabel.implicitWidth + 18; height: 26
-                radius: 10
-                color: hovering ? Appearance.colors.colPrimary : ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4)
-                border { width: hovering ? 0 : 1; color: ColorUtils.transparentize("white", 0.9) }
-                StyledText {
-                    id: previewLabel
+                width: previewRow.implicitWidth + 20; height: 26
+                Rectangle { anchors.fill: parent; radius: height / 2; color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.45) }
+                LitCapsule { anchors.fill: parent; strength: parent.hovering ? 2.8 : 2 }
+                Row {
+                    id: previewRow
                     anchors.centerIn: parent
-                    text: parent.hovering ? Translation.tr("Preview") : Translation.tr("In use")
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    font.weight: Font.Medium
-                    color: parent.hovering ? Appearance.colors.colOnPrimary : "white"
+                    spacing: 4
+                    MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: parent.parent.hovering ? "visibility" : "check_circle"; iconSize: 14; fill: 1; color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.4) }
+                    StyledText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: parent.parent.hovering ? Translation.tr("Preview") : Translation.tr("In use")
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        font.weight: Font.DemiBold
+                        color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5)
+                    }
                 }
             }
         }
 
-        // Choose file (art) and back to the game's own: glass pieces under the preview
+        // Choose file (art) and back to the game's own: glass capsules under the preview
         RowLayout {
             id: partActions
             visible: root.isArt || root.isCustom
@@ -490,23 +495,31 @@ LauncherTopPanel {
         const c = key === "hero" ? custom.heroArt : key === "grid" ? custom.boxArt : custom.logo;
         return _file(c) !== "" ? Translation.tr("Custom") : Translation.tr("The game's own");
     }
-    // A button as a glass piece (on the panel, or in the well: it shows on both): an icon if it has one (spinning while
-    // it works), its caption. primary: the accent, for the one thing to do
+    // A button as a glass capsule (on the panel, or in the well: it shows on both): an icon if it has one (spinning
+    // while it works), its caption (round without one). primary: lit, for the one thing to do
     component PillButton: RippleButton {
         id: pill
         property string symbol: ""
         property string caption
         property bool primary: false
         property bool spinning: false
-        readonly property color fg: primary ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3
+        readonly property color fg: primary ? ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5) : Appearance.colors.colOnLayer3
         implicitHeight: 40
-        implicitWidth: pillRow.implicitWidth + 32
+        implicitWidth: caption === "" ? implicitHeight : pillRow.implicitWidth + 32
         padding: 0
-        buttonRadius: 12
-        colBackground: primary ? Appearance.colors.colPrimary : root.glassOverArt
-        colBackgroundHover: primary ? Appearance.colors.colPrimaryHover : root.glassOverArtHover
-        colRipple: primary ? Appearance.colors.colPrimaryActive : Appearance.colors.colLayer3Active
+        buttonRadius: height / 2
+        colBackground: primary ? "transparent" : ColorUtils.transparentize(Appearance.m3colors.m3background, 0.55)
+        colBackgroundHover: primary ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.88) : ColorUtils.transparentize(Appearance.m3colors.m3background, 0.35)
+        colRipple: ColorUtils.transparentize(primary ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3, 0.8)
         contentItem: Item {
+            Rectangle { // The glass one's rim
+                anchors.fill: parent
+                visible: !pill.primary
+                radius: height / 2
+                color: "transparent"
+                border { width: 1; color: ColorUtils.transparentize("white", 0.88) }
+            }
+            LitCapsule { anchors.fill: parent; visible: pill.primary; strength: pill.hovered ? 2.4 : 2 }
             Row {
                 id: pillRow
                 anchors.centerIn: parent
@@ -517,29 +530,44 @@ LauncherTopPanel {
                     text: pill.symbol; iconSize: 17; color: pill.fg
                     RotationAnimation on rotation { running: pill.spinning; from: 0; to: 360; duration: 900; loops: Animation.Infinite }
                 }
-                StyledText { anchors.verticalCenter: parent.verticalCenter; text: pill.caption; font.pixelSize: Appearance.font.pixelSize.smallie; font.weight: Font.Medium; color: pill.fg }
+                StyledText { anchors.verticalCenter: parent.verticalCenter; visible: pill.caption !== ""; text: pill.caption; font.pixelSize: Appearance.font.pixelSize.smallie; font.weight: pill.primary ? Font.DemiBold : Font.Medium; color: pill.fg }
             }
         }
+    }
+    // A tab or an effect on the well: a faint glass capsule, lit while it's the one on
+    component LitRow: RippleButton {
+        id: litRow
+        property bool on: false
+        padding: 0
+        buttonRadius: height / 2
+        colBackground: on ? "transparent" : Qt.rgba(1, 1, 1, 0.03)
+        colBackgroundHover: on ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.9) : Qt.rgba(1, 1, 1, 0.07)
+        colRipple: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.85)
+        Rectangle { // Its rim (behind its contents)
+            z: -1
+            anchors.fill: parent
+            visible: !litRow.on
+            radius: height / 2
+            color: "transparent"
+            border { width: 1; color: Qt.rgba(1, 1, 1, 0.08) }
+        }
+        LitCapsule { z: -1; anchors.fill: parent; visible: litRow.on; strength: 1.8 }
     }
 
     // ── Right: SteamGridDB's art for the tab, or the effects ──
     RowLayout { // Search SteamGridDB by another name (a non-Steam game it matched wrongly, or another game's art)
-        id: searchRow
         visible: root.isArt && root.hasKey
         anchors { verticalCenter: topRow.verticalCenter; left: topRow.left; right: topRow.right }
         spacing: 8
-        Rectangle {
+        Item { // A lit capsule (brighter while it has the keys)
             Layout.fillWidth: true
             implicitHeight: 36
-            radius: 12
-            color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.35)
-            border.width: searchField.activeFocus ? 2 : 1
-            border.color: searchField.activeFocus ? Appearance.colors.colPrimary : ColorUtils.transparentize("white", 0.9)
+            LitCapsule { anchors.fill: parent; strength: searchField.activeFocus ? 1.6 : 1.1 }
             MaterialSymbol {
                 id: searchIcon
                 anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
                 text: "search"; iconSize: 18
-                color: Appearance.colors.colSubtext
+                color: Appearance.colors.colPrimary
             }
             ToolbarTextField {
                 id: searchField
@@ -571,7 +599,6 @@ LauncherTopPanel {
     }
 
     Item {
-        id: content
         anchors { top: topRow.bottom; topMargin: 8; bottom: rightWell.bottom; bottomMargin: 6; left: rightWell.left; leftMargin: 6; right: rightWell.right; rightMargin: 2 }
 
         // Art: states first
@@ -652,7 +679,7 @@ LauncherTopPanel {
                 ClippingRectangle {
                     id: tile
                     anchors { fill: parent; margins: 5 }
-                    radius: Appearance.rounding.small
+                    radius: 14
                     color: cellMa.containsMouse ? Appearance.colors.colLayer1Hover : Appearance.colors.colLayer1
                     scale: cellMa.pressed ? 0.97 : 1
                     Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
@@ -673,21 +700,21 @@ LauncherTopPanel {
                         text: "hourglass_empty"; iconSize: 20
                         color: Appearance.colors.colSubtext
                     }
-                    Rectangle { // In use (this opening), or downloading it
+                    Item { // In use (this opening), or downloading it: a lit chip
                         anchors { left: parent.left; top: parent.top; margins: 8 }
                         visible: cell.inUse || cell.applying
-                        width: useRow.implicitWidth + 14; height: 22
-                        radius: Appearance.rounding.chip
-                        color: Appearance.colors.colPrimary
+                        width: useRow.implicitWidth + 18; height: 22
+                        Rectangle { anchors.fill: parent; radius: height / 2; color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4) }
+                        LitCapsule { anchors.fill: parent; strength: 2.2 }
                         Row {
                             id: useRow
                             anchors.centerIn: parent
                             spacing: 3
                             MaterialSymbol {
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: cell.applying ? "progress_activity" : "check"
-                                iconSize: 14
-                                color: Appearance.colors.colOnPrimary
+                                text: cell.applying ? "progress_activity" : "check_circle"
+                                iconSize: 14; fill: 1
+                                color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.4)
                                 RotationAnimation on rotation { running: cell.applying; from: 0; to: 360; duration: 900; loops: Animation.Infinite }
                             }
                             StyledText {
@@ -695,8 +722,37 @@ LauncherTopPanel {
                                 text: cell.applying ? Translation.tr("Saving") : Translation.tr("In use")
                                 font.pixelSize: Appearance.font.pixelSize.smallest
                                 font.weight: Font.DemiBold
-                                color: Appearance.colors.colOnPrimary
+                                color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5)
                             }
+                        }
+                    }
+                    Item { // Pointed at: Use this (a click applies it)
+                        anchors.centerIn: parent
+                        visible: cellMa.containsMouse && !cell.inUse && !cell.applying
+                        width: useThisRow.implicitWidth + 20; height: 24
+                        Rectangle { anchors.fill: parent; radius: height / 2; color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.35) }
+                        LitCapsule { anchors.fill: parent; strength: 2.4 }
+                        Row {
+                            id: useThisRow
+                            anchors.centerIn: parent
+                            spacing: 4
+                            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "touch_app"; iconSize: 14; fill: 1; color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.4) }
+                            StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Use this"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold; color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5) }
+                        }
+                    }
+                    Item { // Its size, as SteamGridDB says it
+                        anchors { right: parent.right; bottom: parent.bottom; margins: 7 }
+                        visible: (cell.modelData.width ?? 0) > 0
+                        width: sizeText.implicitWidth + 14; height: 18
+                        Rectangle { anchors.fill: parent; radius: height / 2; color: ColorUtils.transparentize("black", 0.45); border { width: 1; color: ColorUtils.transparentize("white", 0.86) } }
+                        StyledText {
+                            id: sizeText
+                            anchors.centerIn: parent
+                            text: `${cell.modelData.width}×${cell.modelData.height}`
+                            font.pixelSize: 10
+                            font.family: Appearance.font.family.numbers
+                            font.variableAxes: ({}) // Not Roboto Flex's tuning
+                            color: "white"
                         }
                     }
                 }
@@ -720,10 +776,6 @@ LauncherTopPanel {
                     }
                     onClicked: root.apply(cell.modelData)
                 }
-                StyledToolTip {
-                    text: cell.modelData.author ? Translation.tr("By %1").arg(cell.modelData.author) : ""
-                    visible: cellMa.containsMouse && text !== ""
-                }
             }
         }
         // Effects
@@ -744,7 +796,7 @@ LauncherTopPanel {
                 columnSpacing: 8
                 Repeater {
                     model: root.effects
-                    GlassRow { // The one in use on the accent squircle
+                    LitRow { // The one in use lit
                         id: effectTile
                         required property var modelData
                         readonly property bool inUse: root.effectNow === modelData.key
@@ -760,11 +812,14 @@ LauncherTopPanel {
                         contentItem: RowLayout {
                             anchors { fill: parent; leftMargin: 8; rightMargin: 12 }
                             spacing: 12
-                            IconSquircle {
-                                icon: effectTile.modelData.icon
-                                filled: effectTile.inUse
-                                color: effectTile.inUse ? Appearance.colors.colPrimary : Appearance.colors.colLayer4
-                                iconColor: effectTile.inUse ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3
+                            Rectangle { // Its icon in a round
+                                implicitWidth: 32; implicitHeight: 32; radius: 16
+                                color: effectTile.inUse ? Appearance.colors.colPrimary : Qt.rgba(1, 1, 1, 0.06)
+                                MaterialSymbol {
+                                    anchors.centerIn: parent
+                                    text: effectTile.modelData.icon; iconSize: 17; fill: 1
+                                    color: effectTile.inUse ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3
+                                }
                             }
                             StyledText {
                                 Layout.fillWidth: true
@@ -772,7 +827,7 @@ LauncherTopPanel {
                                 text: effectTile.modelData.label
                                 font.pixelSize: Appearance.font.pixelSize.small
                                 font.weight: effectTile.inUse ? Font.DemiBold : Font.Normal
-                                color: effectTile.inUse ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
+                                color: effectTile.inUse ? "white" : Appearance.colors.colOnLayer3
                             }
                         }
                     }
