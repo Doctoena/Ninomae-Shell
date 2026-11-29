@@ -10,11 +10,12 @@ import Quickshell.Io
 /**
  * A Steam game's launch options, in a panel growing up out of the launcher (LauncherTopPanel). Written into
  * Steam's own settings by scripts/game-launcher/launch_options.py, so Steam's Launch Options box shows the same.
- * On top, an art banner (ArtBanner, the game's logo) with how saving works, close, and on its foot the whole line as
- * Steam will run it with Undo and Save. Joined under it, three wells of one-line rows: the tools (GameMode, MangoHud,
- * gamescope), each switching its word in front of %command%; Proton's switches (Wayland, HDR, NTSYNC, a variable
- * each); and Steam's: the Proton version and Updates (once it's installed: the mode lives in the game's appmanifest).
- * Under them, a well with the settings of the tools that are on (MangoHud's layout, as MANGOHUD_CONFIG=preset=N;
+ * On top, an art banner (ArtBanner, the game's logo) with how saving works and close. Joined under it, three wells of
+ * capsule rows: the tools (GameMode, MangoHud, gamescope), each switching its word in front of %command%; Proton's
+ * switches (Wayland, HDR, NTSYNC, a variable each, in the theme's second colour); and Steam's: the Proton version and
+ * Updates (once it's installed: the mode lives in the game's appmanifest). Under them, "Starts as": the whole line as
+ * Steam will run it, the switches' words as lit chips (O3a + O3b), typed into once clicked, with Undo and Save. Then
+ * a well with the settings of the tools that are on (MangoHud's layout, as MANGOHUD_CONFIG=preset=N;
  * gamescope's screen, refresh rate and mode; the picture (the whole screen, or 16:9 in the middle of an ultrawide)
  * and whether the mouse is locked to the game; FSR upscaling; any other flags).
  * With the shell's Millennium plugin in Steam (themes/steam/ninomae-plugin) every change goes straight to
@@ -83,6 +84,24 @@ LauncherTopPanel {
         return wrap.length ? `${wrap.join(" ")} %command% ${p.game}`.trim() : p.game;
     }
     readonly property var parsed: parse(options)
+    // The line in words, for "Starts as": what's before %command% as chips (Proton's variables in their colour, a
+    // known word with its switch's symbol), gamescope as one chip, then the game's own arguments as they are
+    readonly property var commandWords: {
+        const symbols = { gamemoderun: "speed", mangohud: "monitoring" };
+        const out = [];
+        for (const t of parsed.pre) {
+            const mango = t.startsWith("MANGOHUD_CONFIG=");
+            const env = t.includes("=") && !mango;
+            const proton = env && t.startsWith("PROTON_");
+            out.push({
+                text: mango ? Translation.tr("MangoHud layout") : t,
+                symbol: mango ? "monitoring" : t === envs.wayland ? "web_asset" : t === envs.hdr ? "contrast" : t === envs.ntsync ? "sync" : symbols[t] ?? "",
+                proton: proton
+            });
+        }
+        if (parsed.gamescope !== null) out.push({ text: "gamescope", symbol: "fit_screen", proton: false });
+        return out;
+    }
     // Proton's switches: a variable each, in front of the rest (HDR needs Wayland, so it brings it)
     readonly property var envs: ({ wayland: "PROTON_ENABLE_WAYLAND=1", hdr: "PROTON_ENABLE_HDR=1", ntsync: "PROTON_USE_NTSYNC=1" })
     readonly property var toolsOn: ({ gamemode: parsed.pre.includes("gamemoderun"), mangohud: parsed.pre.includes("mangohud"),
@@ -327,8 +346,7 @@ LauncherTopPanel {
         text: root.status.startsWith("error:") ? root.status.substring(6) : Translation.tr("Reading Steam's settings…")
     }
 
-    // ── Banner: the game, how saving works (and how it's going), close; and on its foot the whole line as Steam will
-    //    run it, with Undo and Save. Joined over the wells under it (as the rail's Play over its well) ──
+    // ── Banner: the game, how saving works (and how it's going), close. Joined over the wells under it ──
     ArtBanner {
         id: banner
         visible: root.loaded
@@ -336,7 +354,7 @@ LauncherTopPanel {
         showLogo: true
         coverIcon: "tune"
         anchors { top: parent.top; topMargin: 12; left: parent.left; right: parent.right; leftMargin: 20; rightMargin: 20 }
-        height: 116
+        height: 84
         topLeftRadius: Appearance.rounding.normal; topRightRadius: Appearance.rounding.normal
         bottomLeftRadius: root._join; bottomRightRadius: root._join
         Column {
@@ -381,45 +399,10 @@ LauncherTopPanel {
             anchors { right: parent.right; rightMargin: 14; top: parent.top; topMargin: 14 }
             grouped: false
             width: 30
-            buttonRadius: Appearance.rounding.segment
+            buttonRadius: width / 2
             iconName: "close"
             tip: Translation.tr("Close")
             onClicked: root.closeRequested()
-        }
-        RowLayout { // What Steam runs, as you change it, then Undo and Save: one glass piece
-            id: commandRow
-            anchors { left: banner.coverItem.right; leftMargin: 18; right: parent.right; rightMargin: 14; bottom: parent.bottom; bottomMargin: 12 }
-            height: 36
-            spacing: 3
-            OptionBox {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                icon: "terminal"
-                topLeftRadius: 12; bottomLeftRadius: 12
-                topRightRadius: undoButton.visible || saveButton.visible ? root._join : 12
-                bottomRightRadius: topRightRadius
-                text: root.options
-                placeholder: "gamemoderun %command% -novid"
-                tip: Translation.tr("What Steam runs. %command% is the game: words before it run it, words after it go to the game")
-                onEdited: t => root.options = t
-            }
-            FooterButton {
-                id: undoButton
-                visible: root.live ? root.canUndo : root.changed && !root.busy
-                last: !saveButton.visible
-                symbol: "undo"; label: root.live ? Translation.tr("Undo") : Translation.tr("Revert")
-                onClicked: root.live ? root.undo() : root.revert()
-            }
-            FooterButton {
-                id: saveButton
-                visible: !root.live
-                last: true
-                dim: !primary
-                primary: root.changed && !root.busy // Lit once there's something to save (save() ignores it otherwise)
-                symbol: root.restartNeeded ? "restart_alt" : "save"
-                label: root.restartNeeded ? Translation.tr("Save & restart Steam") : Translation.tr("Save")
-                onClicked: root.save()
-            }
         }
     }
 
@@ -480,13 +463,14 @@ LauncherTopPanel {
                 }
                 Section {
                     iconName: "wine_bar"; title: Translation.tr("Proton")
-                    ToolRow { tool: "wayland"; iconName: "web_asset"; title: Translation.tr("Wayland"); description: Translation.tr("Not through Xwayland") }
+                    colour: Appearance.colors.colTertiary // Proton's: its words are variables, apart from the tools'
+                    ToolRow { tool: "wayland"; iconName: "web_asset"; title: Translation.tr("Wayland"); description: Translation.tr("Not through Xwayland"); colour: Appearance.colors.colTertiary }
                     ToolRow { // Not hdr_on: that's a wide "HDR" wordmark, a smudge at this size
-                        tool: "hdr"; iconName: "contrast"; title: "HDR"
+                        tool: "hdr"; iconName: "contrast"; title: "HDR"; colour: Appearance.colors.colTertiary
                         description: root.toolsOn.wayland ? Translation.tr("In games that have it") : Translation.tr("Turns Wayland on with it")
                     }
                     ToolRow {
-                        tool: "ntsync"; iconName: "sync"; title: "NTSYNC"
+                        tool: "ntsync"; iconName: "sync"; title: "NTSYNC"; colour: Appearance.colors.colTertiary
                         description: Translation.tr("Faster game threads, through the kernel")
                         missing: Translation.tr("Needs the kernel's ntsync module")
                     }
@@ -510,6 +494,120 @@ LauncherTopPanel {
                         options: root.updateOptions
                         value: root.autoUpdate
                         onSelected: v => root.autoUpdate = v
+                    }
+                }
+            }
+            GlassWell { // "Starts as": what Steam runs, as you change it, the switches' words lit; clicked, typed into
+                id: commandWell
+                property bool editing: false
+                Layout.fillWidth: true
+                implicitHeight: 52
+                radius: height / 2
+                RowLayout {
+                    anchors { fill: parent; margins: 7; leftMargin: 16 }
+                    spacing: 8
+                    MaterialSymbol { text: "terminal"; iconSize: 16; color: Appearance.colors.colPrimary }
+                    StyledText {
+                        text: Translation.tr("Starts as")
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        color: Appearance.colors.colSubtext
+                    }
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.leftMargin: 6
+                        LitCapsule {
+                            anchors.fill: parent
+                            strength: commandWell.editing ? 1.3 : lineHover.hovered ? 1.1 : 0.9
+                        }
+                        HoverHandler { id: lineHover; cursorShape: commandWell.editing ? Qt.IBeamCursor : Qt.PointingHandCursor }
+                        TapHandler {
+                            enabled: !commandWell.editing
+                            onTapped: { commandWell.editing = true; commandBox.focusField(); }
+                        }
+                        Item { // The words
+                            visible: !commandWell.editing
+                            anchors { fill: parent; leftMargin: 6; rightMargin: editHint.width + 22 }
+                            clip: true
+                            Row {
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 6
+                                Repeater {
+                                    model: root.commandWords
+                                    delegate: Item {
+                                        id: word
+                                        required property var modelData
+                                        readonly property color c: modelData.proton ? Appearance.colors.colTertiary : Appearance.colors.colPrimary
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: wordRow.implicitWidth + 18
+                                        height: 26
+                                        LitCapsule { anchors.fill: parent; colour: word.c; strength: 1.8 }
+                                        Row {
+                                            id: wordRow
+                                            anchors.centerIn: parent
+                                            spacing: 4
+                                            MaterialSymbol {
+                                                visible: word.modelData.symbol !== ""
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: word.modelData.symbol; iconSize: 13; fill: 1
+                                                color: word.c
+                                            }
+                                            StyledText {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: word.modelData.text
+                                                font.family: Appearance.font.family.monospace
+                                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                                color: ColorUtils.mix(word.c, "white", 0.5)
+                                            }
+                                        }
+                                    }
+                                }
+                                StyledText { // %command% (the game) and its own arguments, or what's typed without one
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    readonly property bool wraps: root.options.includes("%command%")
+                                    text: root.options.trim() === "" ? Translation.tr("The game, as it is")
+                                        : [wraps ? "%command%" : "", root.parsed.game].filter(t => t).join(" ")
+                                    font.family: root.options.trim() === "" ? Appearance.font.family.main : Appearance.font.family.monospace
+                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    color: Appearance.colors.colSubtext
+                                }
+                            }
+                        }
+                        StyledText {
+                            id: editHint
+                            visible: !commandWell.editing
+                            anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                            text: Translation.tr("Edit")
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            color: lineHover.hovered ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+                        }
+                        OptionBox { // Typed into: the line as text
+                            id: commandBox
+                            visible: commandWell.editing
+                            anchors.fill: parent
+                            color: "transparent"
+                            border.width: 0
+                            text: root.options
+                            placeholder: "gamemoderun %command% -novid"
+                            tip: Translation.tr("What Steam runs. %command% is the game: words before it run it, words after it go to the game")
+                            onEdited: t => root.options = t
+                            onFocusLost: commandWell.editing = false
+                        }
+                    }
+                    FooterButton {
+                        id: undoButton
+                        visible: root.live ? root.canUndo : root.changed && !root.busy
+                        symbol: "undo"; label: root.live ? Translation.tr("Undo") : Translation.tr("Revert")
+                        onClicked: root.live ? root.undo() : root.revert()
+                    }
+                    FooterButton {
+                        id: saveButton
+                        visible: !root.live
+                        dim: !primary
+                        primary: root.changed && !root.busy // Lit once there's something to save (save() ignores it otherwise)
+                        symbol: root.restartNeeded ? "restart_alt" : "save"
+                        label: root.restartNeeded ? Translation.tr("Save & restart Steam") : Translation.tr("Save")
+                        onClicked: root.save()
                     }
                 }
             }
@@ -578,7 +676,7 @@ LauncherTopPanel {
                     }
                     SettingRow {
                         visible: root.toolsOn.gamescope
-                        iconName: "upscale"; label: Translation.tr("FSR")
+                        iconName: "open_in_full"; label: Translation.tr("FSR") // (The font has no "upscale": it drew "UP" and a scale)
                         Segmented {
                             Layout.fillWidth: true
                             value: root.fsrLevel
@@ -611,50 +709,50 @@ LauncherTopPanel {
         border { width: 1; color: ColorUtils.transparentize("white", 0.84) }
     }
 
-    // A column under the banner: its name, then a well of rows. The outer two meet the banner's corners joined
+    // A column under the banner: its name in its colour, then a well of capsule rows. The outer two meet the banner's
+    // corners joined
     component Section: GlassWell {
         id: section
         property string iconName
         property string title
+        property color colour: Appearance.colors.colPrimary
         property bool first: false
         property bool last: false
         default property alias rows: sectionRows.data
         Layout.fillWidth: true
         Layout.preferredWidth: 1 // Even widths
         Layout.fillHeight: true // As tall as the tallest
-        implicitHeight: sectionRows.implicitHeight + 46
+        implicitHeight: sectionRows.implicitHeight + 50
         topLeftRadius: first ? root._join : Appearance.rounding.normal
         topRightRadius: last ? root._join : Appearance.rounding.normal
         Row {
             x: 14; y: 12
             spacing: 8
-            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: section.iconName; iconSize: 15; fill: 1; color: Appearance.colors.colPrimary }
+            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: section.iconName; iconSize: 15; fill: 1; color: section.colour }
             StyledText {
                 anchors.verticalCenter: parent.verticalCenter
                 text: section.title
                 font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.DemiBold
-                color: Appearance.colors.colSubtextGlass
+                color: section.colour
             }
         }
         ColumnLayout {
             id: sectionRows
-            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 38; leftMargin: 4; rightMargin: 4 }
-            spacing: 2
+            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 38; leftMargin: 8; rightMargin: 8 }
+            spacing: 6
         }
     }
 
-    // A footer piece, joined to the line before it: neutral, or accent (primary: Save, once there's something to save).
-    // Not disabled for nothing to save, which would drop its background and leave the footer's end bare
+    // A capsule after "Starts as": neutral, or accent (primary: Save, once there's something to save).
+    // Not disabled for nothing to save, which would drop its background and leave the line's end bare
     component FooterButton: RippleButton {
         id: fb
         property string symbol
         property string label
         property bool primary: false
-        property bool last: false
         Layout.fillHeight: true
         implicitWidth: fbRow.implicitWidth + 28
-        buttonRadiusTopLeft: root._join; buttonRadiusBottomLeft: root._join
-        buttonRadiusTopRight: last ? 12 : root._join; buttonRadiusBottomRight: buttonRadiusTopRight
+        buttonRadius: height / 2
         property bool dim: false // Nothing to do yet: its words in the subtext
         // A glass piece on the banner's art, as the line before it
         colBackground: primary ? Appearance.colors.colPrimary : root.glassOverArt
@@ -671,11 +769,13 @@ LauncherTopPanel {
         }
     }
 
-    // A tool or Proton switch as a row of its well: its word in front of %command%, switched by a click anywhere on
-    // it. The icon on a squircle (the accent while it's on), its name, what's set on the right while it's on, its
-    // switch; the description (or, missing, how to get it) in its tooltip. A soft card when pointed at
+    // A tool or Proton switch as a glass capsule in its well: its word in front of %command%, switched by a click
+    // anywhere on it. Its symbol (in its colour: the accent, Proton's the second colour), its name, what's set on the
+    // right while it's on, its switch; the description (or, missing, how to get it) in its tooltip. Brighter when
+    // pointed at
     component ToolRow: GlassRow {
         id: tile
+        property color colour: Appearance.colors.colPrimary
         property string tool
         property string iconName
         property string title
@@ -687,16 +787,25 @@ LauncherTopPanel {
         readonly property bool available: pkg ? (root.info?.tools?.[tool] ?? false) : tool === "ntsync" ? (root.info?.ntsync ?? false) : true
         usable: available || isOn // Can always be switched off
         Layout.fillWidth: true
-        implicitHeight: 46
+        implicitHeight: 44
+        buttonRadius: height / 2
+        colBackground: Qt.rgba(1, 1, 1, 0.04)
+        colBackgroundHover: usable ? Qt.rgba(1, 1, 1, 0.08) : colBackground
         onClicked: if (usable) root.toggle(tool)
+        Rectangle { // The capsule's rim
+            anchors.fill: parent
+            radius: height / 2
+            color: "transparent"
+            border { width: 1; color: Qt.rgba(1, 1, 1, 0.09) }
+        }
         contentItem: RowLayout {
-            anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
-            spacing: 12
-            IconSquircle {
-                icon: tile.iconName
-                filled: tile.isOn
-                color: tile.isOn ? Appearance.colors.colLayer3Accent : Appearance.colors.colLayer4
-                iconColor: tile.isOn ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
+            anchors { fill: parent; leftMargin: 15; rightMargin: 6 }
+            spacing: 11
+            MaterialSymbol {
+                text: tile.iconName
+                iconSize: 18
+                fill: tile.isOn ? 1 : 0
+                color: tile.colour
                 opacity: tile.usable ? 1 : 0.5
             }
             StyledText {
@@ -704,7 +813,7 @@ LauncherTopPanel {
                 elide: Text.ElideRight
                 text: tile.title
                 font.pixelSize: Appearance.font.pixelSize.small
-                color: !tile.usable ? Appearance.colors.colSubtext : tile.isOn ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
+                color: !tile.usable ? Appearance.colors.colSubtext : Appearance.colors.colOnLayer3
             }
             StyledText { // What's set, or that it can't be had
                 Layout.maximumWidth: 150
@@ -719,6 +828,7 @@ LauncherTopPanel {
             StyledSwitch {
                 checked: tile.isOn
                 enabled: tile.usable
+                activeColor: tile.colour
                 scale: 0.85
                 onClicked: root.toggle(tile.tool)
             }
@@ -743,8 +853,8 @@ LauncherTopPanel {
         }
     }
 
-    // A choice as a row of its well: the icon on a squircle, its name, the menu on the right
-    component MenuRow: RowLayout {
+    // A choice as a glass capsule in its well: its symbol in the accent, its name, the menu on the right
+    component MenuRow: Item {
         id: menuRow
         property string iconName
         property string label
@@ -753,30 +863,44 @@ LauncherTopPanel {
         property alias fallbackText: menu.fallbackText
         signal selected(var v)
         Layout.fillWidth: true
-        Layout.leftMargin: 8; Layout.rightMargin: 4
-        implicitHeight: 46
-        spacing: 12
-        IconSquircle { icon: menuRow.iconName }
-        StyledText { text: menuRow.label; font.pixelSize: Appearance.font.pixelSize.small; color: Appearance.colors.colOnLayer3 }
-        StyledComboBox {
-            id: menu
-            Layout.fillWidth: true
-            minimumWidth: 0
-            onSelected: v => menuRow.selected(v)
+        implicitHeight: 44
+        Rectangle {
+            anchors.fill: parent
+            radius: height / 2
+            color: Qt.rgba(1, 1, 1, 0.04)
+            border { width: 1; color: Qt.rgba(1, 1, 1, 0.09) }
+        }
+        RowLayout {
+            anchors { fill: parent; leftMargin: 15; rightMargin: 5 }
+            spacing: 11
+            MaterialSymbol { text: menuRow.iconName; iconSize: 18; color: Appearance.colors.colPrimary }
+            StyledText { text: menuRow.label; font.pixelSize: Appearance.font.pixelSize.small; color: Appearance.colors.colOnLayer3 }
+            StyledComboBox {
+                id: menu
+                Layout.fillWidth: true
+                minimumWidth: 0
+                onSelected: v => menuRow.selected(v)
+            }
         }
     }
 
-    // A row of choices, one picked (a value not among them, as "custom", picks none): joined chips, the picked one
-    // tinted in the accent
+    // A row of choices, one picked (a value not among them, as "custom", picks none): one glass capsule, the picked
+    // part lit in the accent
     component Segmented: Item {
         id: seg
         property var options: []
         property string value
         signal picked(string v)
-        implicitHeight: 34
-        RowLayout {
+        implicitHeight: 36
+        Rectangle {
             anchors.fill: parent
-            spacing: 3
+            radius: height / 2
+            color: Qt.rgba(1, 1, 1, 0.04)
+            border { width: 1; color: Qt.rgba(1, 1, 1, 0.09) }
+        }
+        RowLayout {
+            anchors { fill: parent; margins: 3 }
+            spacing: 2
             Repeater {
                 model: seg.options
                 Rectangle {
@@ -786,19 +910,21 @@ LauncherTopPanel {
                     readonly property bool active: seg.value === modelData.value
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    topLeftRadius: 10
-                    bottomLeftRadius: topLeftRadius
-                    topRightRadius: 10
-                    bottomRightRadius: topRightRadius
-                    // Glass: straight on the well, the picked one on the accent squircle, a soft card when pointed at
-                    color: active ? Appearance.colors.colLayer3Accent
-                        : ColorUtils.transparentize(Appearance.colors.colOnLayer3, segMa.containsMouse ? 0.93 : 1)
+                    radius: height / 2
+                    // The picked one lit, a soft capsule when pointed at
+                    color: !active && segMa.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent"
                     Behavior on color { ColorAnimation { duration: 120 } }
+                    LitCapsule {
+                        anchors.fill: parent
+                        visible: segItem.active
+                        strength: 1.8
+                    }
                     StyledText {
                         anchors.centerIn: parent
                         text: segItem.modelData.label
                         font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: segItem.active ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
+                        font.weight: segItem.active ? Font.DemiBold : Font.Normal
+                        color: segItem.active ? ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.45) : Appearance.colors.colOnLayer3
                     }
                     MouseArea {
                         id: segMa
@@ -827,8 +953,10 @@ LauncherTopPanel {
         property string tip: ""
         property bool followWhileTyping: true
         signal edited(string text)
+        signal focusLost()
+        function focusField() { field.forceActiveFocus(); field.selectAll(); }
         implicitHeight: 42
-        radius: 12
+        radius: height / 2
         // Glass: a darker field with a fine rim (on the banner: a glass piece), as the launcher's search
         color: root.glassOverArt
         border.width: field.activeFocus ? 2 : 1
@@ -843,12 +971,13 @@ LauncherTopPanel {
         }
         ToolbarTextField {
             id: field
-            anchors { fill: parent; leftMargin: box.icon !== "" ? 34 : 6; rightMargin: 6 }
+            anchors { fill: parent; leftMargin: box.icon !== "" ? 34 : 14; rightMargin: 12 }
             colBackground: "transparent"
             font.family: Appearance.font.family.monospace
             font.pixelSize: Appearance.font.pixelSize.small
             placeholderText: box.placeholder
             onTextEdited: box.edited(text)
+            onActiveFocusChanged: if (!activeFocus) box.focusLost()
             Binding on text { value: box.text; when: box.followWhileTyping || !field.activeFocus }
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { root.saveNow(); event.accepted = true; }

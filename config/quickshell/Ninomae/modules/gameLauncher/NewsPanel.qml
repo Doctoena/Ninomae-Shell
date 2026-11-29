@@ -10,12 +10,12 @@ import Quickshell.Widgets
  * A Steam game's official news (patch notes, updates, events) in a panel growing up out of the launcher
  * (LauncherTopPanel). Across the top, the selected post's picture (the game's art without one) with its title, date
  * and author on it, on a smooth edge (GlassEdge, as Captures'); click it for the whole picture. In its corners, one
- * glass piece with a newspaper squircle and All / Updates (the feed narrowed to patch notes, offered when it has
- * both), and the post on Steam and close. A post without a picture shows its video's thumbnail instead (▶ Watch video
- * on the banner). Under it, each in a well (GlassWell, as Captures'), the posts as rows (a squircle of each one's
- * first picture or video, an icon for its kind without either, the title on up to two lines, the chosen one an accent
- * card, a dot for New) and the post itself, laid out from blocks (scripts/game-launcher/steam_news.py). A long post's
- * sections fold out under it, joined to its card: a timeline filled down to the one being read, each a click away (8
+ * glass capsule with the newspaper and All / Updates (the feed narrowed to patch notes, offered when it has both, the
+ * pick lit), and the post on Steam and close, round. A post without a picture shows its video's thumbnail instead (▶ Watch video
+ * on the banner, its kind a lit chip). Under it, each in a well (GlassWell, as Captures'), the posts as one-line glass
+ * capsules (N1a: a round picture of each one's first picture or video, an icon for its kind without either, the title,
+ * the date at the right end or a lit New, the chosen one lit) and the post itself, laid out from blocks (scripts/game-launcher/steam_news.py). A long post's
+ * sections fold out under it, in a card of their own: a timeline filled down to the one being read, each a click away (8
  * rows at most, the rest scrolling to follow). The post is a ListView, so its images load as they scroll into view
  * rather than all at once (some posts have dozens); images that can span the article become banners like Steam's own
  * headers (cropped from the centre; click for the whole one).
@@ -246,10 +246,29 @@ LauncherTopPanel {
             Row {
                 spacing: 8
                 NewDot { visible: (root.post?.date ?? 0) > root.seenAtOpen }
+                LitCapsule { // An update: said in a lit chip
+                    visible: root.post?.update ?? false
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: kindRow.implicitWidth + 16
+                    height: 22
+                    strength: 1.4
+                    Row {
+                        id: kindRow
+                        anchors.centerIn: parent
+                        spacing: 4
+                        MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "build"; iconSize: 12; fill: 1; color: Appearance.colors.colPrimary }
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Translation.tr("Update")
+                            font.pixelSize: Appearance.font.pixelSize.smallest
+                            font.weight: Font.DemiBold
+                            color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5)
+                        }
+                    }
+                }
                 StyledText {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: [root.formatDate(root.post?.date ?? 0), root.post?.author ?? "", root.post?.update ? Translation.tr("Update") : ""]
-                        .filter(s => s).join("  ·  ")
+                    text: [root.formatDate(root.post?.date ?? 0), root.post?.author ?? ""].filter(s => s).join("  ·  ")
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.2)
                 }
@@ -294,13 +313,14 @@ LauncherTopPanel {
         }
     }
     GlassEdge { anchors.fill: postBanner; radius: postBanner.radius; visible: postBanner.visible }
-    // Over its top-left corner: a newspaper squircle, then All / Updates when the feed has both
+    // Over its top-left corner: the newspaper, then All / Updates when the feed has both, in one lit capsule
     GlassPiece {
         anchors { top: postBanner.top; topMargin: 10; left: postBanner.left; leftMargin: 10 }
         visible: postBanner.visible
+        lit: true
         leadIcon: "newspaper"
-        GlassSegment { visible: root.canFilter; label: Translation.tr("All"); on: !root.updatesOnly; onPicked: Config.options.gameLauncher.newsUpdatesOnly = false }
-        GlassSegment { visible: root.canFilter; label: Translation.tr("Updates"); on: root.updatesOnly; onPicked: Config.options.gameLauncher.newsUpdatesOnly = true }
+        GlassSegment { lit: true; visible: root.canFilter; label: Translation.tr("All"); on: !root.updatesOnly; onPicked: Config.options.gameLauncher.newsUpdatesOnly = false }
+        GlassSegment { lit: true; visible: root.canFilter; label: Translation.tr("Updates"); on: root.updatesOnly; onPicked: Config.options.gameLauncher.newsUpdatesOnly = true }
     }
     // Over its top-right corner: the post on Steam and close
     Row {
@@ -308,6 +328,7 @@ LauncherTopPanel {
         spacing: 6
         SheetIconButton {
             grouped: false
+            buttonRadius: height / 2
             visible: (root.post?.url ?? "") !== ""
             iconName: "open_in_new"
             tip: Translation.tr("Open on Steam")
@@ -317,6 +338,7 @@ LauncherTopPanel {
         }
         SheetIconButton {
             grouped: false
+            buttonRadius: height / 2
             iconName: "close"
             tip: Translation.tr("Close")
             colBackground: root.glassOverArt
@@ -337,7 +359,7 @@ LauncherTopPanel {
         visible: root.post !== null
     }
 
-    // ── Posts: rows in their well, the chosen one an accent card ──
+    // ── Posts: one-line glass capsules in their well, the chosen one lit (N1a) ──
     ListView {
         id: postList
         anchors { fill: listWell; margins: 6 }
@@ -346,7 +368,7 @@ LauncherTopPanel {
         // Only while it can scroll: a list that fits needs no layer
         layer.enabled: !(atYBeginning && atYEnd)
         layer.effect: ScrollFadeMask { topActive: !postList.atYBeginning; bottomActive: !postList.atYEnd }
-        spacing: 2
+        spacing: 4
         boundsBehavior: Flickable.StopAtBounds
         model: root.posts
         delegate: Column {
@@ -354,34 +376,38 @@ LauncherTopPanel {
             required property var modelData
             required property int index
             width: postList.width
-            spacing: 2
+            spacing: 4
             Rectangle {
                 id: postRow
                 readonly property var modelData: postItem.modelData
                 readonly property int index: postItem.index
                 readonly property bool current: root.selected === index
-                readonly property bool joined: current && root.sections.length > 0 // Its sections joined under it
+                readonly property bool joined: current && root.sections.length > 0 // Its sections under it
+                readonly property bool isNew: modelData.date > root.seenAtOpen
                 readonly property string art: root.firstImage(modelData)
                 readonly property string video: art === "" ? root.videoThumb(root.firstVideo(modelData), "mqdefault") : ""
                 width: postList.width
-                height: Math.max(48, rowText.implicitHeight + 14)
-                topLeftRadius: Appearance.rounding.small
-                topRightRadius: topLeftRadius
-                bottomLeftRadius: joined ? Appearance.rounding.joined : Appearance.rounding.small
-                bottomRightRadius: bottomLeftRadius
-                color: current ? Appearance.colors.colLayer3Accent : ColorUtils.transparentize(Appearance.colors.colLayer3Accent, 1)
+                height: 40
+                radius: height / 2
+                color: current ? "transparent" : Qt.rgba(1, 1, 1, postHover.hovered ? 0.07 : 0.035)
+                border { width: current ? 0 : 1; color: Qt.rgba(1, 1, 1, 0.08) }
                 Behavior on color { ColorAnimation { duration: 120 } }
+                LitCapsule { // The chosen one
+                    anchors.fill: parent
+                    visible: postRow.current
+                    strength: 1.6
+                }
                 HoverHandler { id: postHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: root.selected = postRow.index }
                 ClippingRectangle { // Its first picture, else its video's (a ▶ in the corner), else an icon for its kind
                     id: thumb
                     readonly property string source: postRow.art || postRow.video
                     anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
-                    width: 36; height: 36
-                    radius: Appearance.rounding.segment
+                    width: 28; height: 28
+                    radius: width / 2
                     color: source !== "" ? Appearance.colors.colLayer3
-                        : postRow.current ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
-                        : ColorUtils.transparentize("white", 0.93)
+                        : postRow.current ? Appearance.colors.colPrimary
+                        : ColorUtils.transparentize("white", 0.92)
                     Image {
                         anchors.fill: parent
                         source: thumb.source
@@ -395,55 +421,60 @@ LauncherTopPanel {
                         anchors.centerIn: parent
                         visible: thumb.source === ""
                         text: postRow.modelData.update ? "build" : "campaign"
-                        iconSize: 18
+                        iconSize: 15
                         fill: 1
-                        color: postRow.current ? Appearance.colors.colPrimary : ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.3)
+                        color: postRow.current ? Appearance.colors.colOnPrimary : ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.3)
                     }
                     Rectangle { // A video's
                         visible: postRow.video !== ""
-                        anchors { right: parent.right; bottom: parent.bottom; margins: 2 }
+                        anchors.centerIn: parent
                         width: 14; height: 14
-                        radius: 5
+                        radius: 7
                         color: ColorUtils.transparentize("black", 0.4)
                         MaterialSymbol { anchors.centerIn: parent; text: "play_arrow"; iconSize: 12; fill: 1; color: "white" }
                     }
                 }
-                Column { // Title (up to two lines), then a dot if it's new, the date, and whether it's an update
-                    id: rowText
-                    anchors { left: thumb.right; leftMargin: 12; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                    spacing: 2
-                    StyledText {
-                        id: rowTitle
-                        width: parent.width
-                        text: postRow.modelData.title
-                        font.pixelSize: Appearance.font.pixelSize.smallie + 1
-                        font.weight: Font.DemiBold
-                        color: postRow.current ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
-                        wrapMode: Text.Wrap
-                        elide: Text.ElideRight
-                        maximumLineCount: 2
-                    }
-                    Row {
-                        spacing: 6
-                        NewDot { visible: postRow.modelData.date > root.seenAtOpen; size: 5 }
+                StyledText { // The title, one line
+                    id: rowTitle
+                    anchors { left: thumb.right; leftMargin: 10; right: rowEnd.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                    text: postRow.modelData.title
+                    font.pixelSize: Appearance.font.pixelSize.smallie
+                    font.weight: postRow.current ? Font.DemiBold : Font.Normal
+                    color: postRow.current ? ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.55) : Appearance.colors.colOnLayer0
+                    elide: Text.ElideRight
+                }
+                Item { // At the right end: New in a lit chip, else the date
+                    id: rowEnd
+                    anchors { right: parent.right; rightMargin: postRow.isNew ? 7 : 13; verticalCenter: parent.verticalCenter }
+                    width: postRow.isNew ? newChip.width : rowDate.implicitWidth
+                    height: 20
+                    LitCapsule {
+                        id: newChip
+                        visible: postRow.isNew
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: newText.implicitWidth + 14
+                        height: 20
+                        strength: 2
                         StyledText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: root.formatDate(postRow.modelData.date)
-                                + (postRow.modelData.update ? "  ·  " + Translation.tr("Update") : "")
-                            font.pixelSize: Appearance.font.pixelSize.smallest + 1
-                            color: Appearance.colors.colSubtext
+                            id: newText
+                            anchors.centerIn: parent
+                            text: Translation.tr("New")
+                            font.pixelSize: Appearance.font.pixelSize.smallest
+                            font.weight: Font.Bold
+                            color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5)
                         }
                     }
-                }
-                Item { // The hover line, under the title's last line (as long as it)
-                    x: rowText.x
-                    y: rowText.y + rowTitle.height + 1
-                    width: Math.min(rowTitle.contentWidth, rowTitle.width)
-                    height: 2
-                    HoverLine { inset: 0; anchors.bottomMargin: 0; shown: postHover.hovered && !postRow.current }
+                    StyledText {
+                        id: rowDate
+                        visible: !postRow.isNew
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.formatDate(postRow.modelData.date)
+                        font.pixelSize: Appearance.font.pixelSize.smallest + 1
+                        color: postRow.current ? ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5) : Appearance.colors.colSubtext
+                    }
                 }
             }
-            Item { // A long post's sections, joined under it while it's shown: a timeline filled down to the one being read
+            Item { // A long post's sections, in a card under it while it's shown: a timeline filled down to the one being read
                 id: nest
                 readonly property real rowStep: 30 // A row and the gap under it
                 readonly property real lineX: 23
@@ -451,12 +482,9 @@ LauncherTopPanel {
                 visible: postRow.joined
                 width: postList.width
                 height: visible ? sectionList.height + 8 : 0
-                Rectangle { // The card, joined to the post's
+                Rectangle { // Its own card, under the chosen post's capsule
                     anchors.fill: parent
-                    topLeftRadius: Appearance.rounding.joined
-                    topRightRadius: topLeftRadius
-                    bottomLeftRadius: Appearance.rounding.small
-                    bottomRightRadius: bottomLeftRadius
+                    radius: 16
                     color: ColorUtils.transparentize(Appearance.colors.colLayer3Accent, 0.45)
                 }
                 ListView {
