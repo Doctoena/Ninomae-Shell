@@ -13,10 +13,12 @@ import Quickshell.Widgets
  * orders them: unlocked newest first, then locked ones you're halfway through, then the rest most common first).
  *
  * On top, the game's art on a smooth edge (GlassEdge, as Captures' and News'): on its left how far you are, a ring
- * round the latest one's picture, the percentage and the count, and the latest and the rarest you have (each a
- * click away in the list); All / Unlocked / Locked with their counts in a glass piece in its bottom-right corner,
- * close in the top one. Under it, in a well (GlassWell), the achievements as rows in two columns: a locked one counted up shows its
- * progress, a hidden one a lock until it's pointed at, one under 5% of players says Rare.
+ * round the latest one's picture, the percentage and the count, and the latest and the rarest you have as chips (the
+ * rarest lit in the second colour; each a click away in the list); All / Unlocked / Locked with their counts in a lit
+ * glass capsule in its bottom-right corner, close (round) in the top one. Under it, in a well (GlassWell), the
+ * achievements as glass capsules in two columns (A1 + A1a): an unlocked one's share of players in a small lit chip (under
+ * 5%: Rare, in the second colour, a diamond); a locked one grey with a lock on its picture and how many have it; a
+ * counted one its progress as a lit bar; a hidden one a lock and Reveal (or point at it).
  */
 LauncherTopPanel {
     id: root
@@ -150,27 +152,23 @@ LauncherTopPanel {
                         color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.25)
                     }
                 }
-                Row { // The latest and the rarest you have, each a click away in the list
-                    spacing: 8
+                Row { // The latest and the rarest you have as chips, each a click away in the list
+                    spacing: 6
+                    topPadding: 4
                     visible: root.latest !== null
-                    Highlight { label: Translation.tr("Latest"); achievement: root.latest; detail: root.latest ? root.shortDate(root.latest.time) : "" }
-                    StyledText {
-                        visible: root.rarest !== null && root.rarest.id !== root.latest?.id
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "·"
-                        font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.5)
-                    }
+                    Highlight { symbol: "history"; label: Translation.tr("Latest"); achievement: root.latest; detail: root.latest ? root.shortDate(root.latest.time) : "" }
                     Highlight {
                         visible: root.rarest !== null && root.rarest.id !== root.latest?.id
+                        symbol: "diamond"; lit: true
                         label: Translation.tr("Rarest"); achievement: root.rarest
                         detail: root.rarest ? `${root.percentText(root.rarest.percent)}%` : ""
                     }
                 }
             }
         }
-        GlassPiece { // All / Unlocked / Locked with their counts, after a trophy squircle
+        GlassPiece { // All / Unlocked / Locked with their counts, after the trophy: one lit capsule
             anchors { right: parent.right; rightMargin: 12; bottom: parent.bottom; bottomMargin: 12 }
+            lit: true
             leadIcon: "emoji_events"
             Repeater {
                 model: [
@@ -180,6 +178,7 @@ LauncherTopPanel {
                 ]
                 GlassSegment {
                     required property var modelData
+                    lit: true
                     label: modelData.label
                     count: modelData.count
                     on: root.filter === modelData.key
@@ -190,6 +189,7 @@ LauncherTopPanel {
         SheetIconButton {
             anchors { top: parent.top; topMargin: 12; right: parent.right; rightMargin: 12 }
             grouped: false
+            buttonRadius: height / 2
             iconName: "close"
             tip: Translation.tr("Close")
             colBackground: root.glassOverArt
@@ -210,7 +210,7 @@ LauncherTopPanel {
         anchors { fill: well; margins: 6 }
         visible: well.visible
         cellWidth: Math.floor(width / 2)
-        cellHeight: 58 // 56 high, 2 apart
+        cellHeight: 62 // 56 high, 6 apart
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         // Its edges fade into the well while there's more to scroll to (only then: no layer otherwise)
@@ -225,26 +225,34 @@ LauncherTopPanel {
             Rectangle {
                 id: row
                 readonly property bool locked: !cell.modelData.unlocked
-                readonly property bool hidden: locked && cell.modelData.hidden && !rowHover.hovered // Shown while pointed at
-                readonly property bool revealed: locked && cell.modelData.hidden && rowHover.hovered
+                property bool revealedByClick: false // Its Reveal chip
+                // A hidden one: shown while pointed at, or once revealed
+                readonly property bool hidden: locked && cell.modelData.hidden && !rowHover.hovered && !revealedByClick
+                readonly property bool revealed: locked && cell.modelData.hidden && !hidden
                 readonly property real percent: cell.modelData.percent ?? -1
                 readonly property bool rare: percent >= 0 && percent < 5 // Under 5% of players: says so
                 readonly property bool counted: locked && (cell.modelData.max ?? 0) > 0
                 readonly property bool flashing: root.flashId !== "" && root.flashId === cell.modelData.id
-                // 6 px between the columns
+                // 6 px between the columns and the rows
                 x: cell.index % 2 === 1 ? 6 : 0
-                width: cell.width - 6; height: cell.height - 2
-                radius: Appearance.rounding.small
-                color: flashing ? Appearance.colors.colLayer3Accent
-                    : rowHover.hovered ? ColorUtils.transparentize("white", 0.95) : ColorUtils.transparentize("white", 1)
+                width: cell.width - 6; height: cell.height - 6
+                radius: 22
+                color: flashing ? "transparent" : Qt.rgba(1, 1, 1, rowHover.hovered ? 0.07 : 0.035)
+                border { width: flashing ? 0 : 1; color: Qt.rgba(1, 1, 1, 0.08) }
                 Behavior on color { ColorAnimation { duration: 220 } }
                 HoverHandler { id: rowHover }
+                LitCapsule { // Shown from the banner's Latest or Rarest: lit a moment
+                    anchors.fill: parent
+                    radius: parent.radius
+                    visible: row.flashing
+                    strength: 1.6
+                }
 
-                ClippingRectangle { // Its picture (greyed while locked, a lock while hidden)
+                ClippingRectangle { // Its picture (grey with a lock while locked, only a lock while hidden)
                     id: icon
-                    anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
-                    width: 40; height: 40
-                    radius: Appearance.rounding.segment
+                    anchors { left: parent.left; leftMargin: 9; verticalCenter: parent.verticalCenter }
+                    width: 38; height: 38
+                    radius: 11
                     color: ColorUtils.transparentize("white", 0.94)
                     Image {
                         anchors.fill: parent
@@ -257,10 +265,11 @@ LauncherTopPanel {
                     }
                     MaterialSymbol {
                         anchors.centerIn: parent
-                        visible: row.hidden
+                        visible: row.locked && !row.revealed
                         text: "lock"
-                        iconSize: 18
-                        color: Appearance.colors.colSubtext
+                        iconSize: row.hidden ? 18 : 16
+                        fill: 1
+                        color: row.hidden ? Appearance.colors.colSubtext : "white"
                     }
                 }
                 Column {
@@ -288,25 +297,18 @@ LauncherTopPanel {
                     }
                     StyledText {
                         width: parent.width
-                        text: row.hidden ? Translation.tr("Point at it to see it (a spoiler)") : cell.modelData.description
+                        text: row.hidden ? Translation.tr("Unlock it to see what it is, or reveal it") : cell.modelData.description
                         font.pixelSize: Appearance.font.pixelSize.smaller
                         color: Appearance.colors.colSubtext
                         elide: Text.ElideRight
                         maximumLineCount: 1
                     }
                 }
-                Item { // The hover line, under the name
-                    x: rowText.x
-                    y: rowText.y + rowName.height + 1
-                    width: rowName.width
-                    height: 2
-                    HoverLine { inset: 0; anchors.bottomMargin: 0; shown: rowHover.hovered && !row.flashing }
-                }
-                Column { // When you got it and how many have it; how far a counted one is; else how many have it
+                Column { // When you got it and how many have it, in a chip; how far a counted one is; a locked one's share; Reveal
                     id: side
                     anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
                     width: row.counted ? 110 : implicitWidth
-                    spacing: 5
+                    spacing: 4
                     StyledText {
                         anchors.right: parent.right
                         visible: !row.locked
@@ -326,38 +328,89 @@ LauncherTopPanel {
                         font.weight: Font.Medium
                         color: Appearance.colors.colOnLayer0
                     }
-                    Rectangle { // How far a counted one is
+                    Rectangle { // How far a counted one is: a lit bar
                         anchors.right: parent.right
                         visible: row.counted
-                        width: 110; height: 4
-                        radius: 2
-                        color: ColorUtils.transparentize("white", 0.9)
+                        width: 110; height: 6
+                        radius: 3
+                        color: Qt.rgba(1, 1, 1, 0.08)
                         Rectangle {
-                            width: parent.width * Math.min(1, (cell.modelData.current ?? 0) / Math.max(1, cell.modelData.max ?? 1))
+                            width: Math.max(height, parent.width * Math.min(1, (cell.modelData.current ?? 0) / Math.max(1, cell.modelData.max ?? 1)))
                             height: parent.height
-                            radius: 2
-                            color: Appearance.colors.colPrimary
+                            radius: 3
+                            gradient: Gradient {
+                                orientation: Gradient.Horizontal
+                                GradientStop { position: 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) }
+                                GradientStop { position: 1; color: Appearance.colors.colPrimary }
+                            }
                         }
                     }
-                    Row { // How many players have it, "Rare" under 5%
+                    Item { // How many players have it: a lit chip (Rare, under 5%, in the second colour); locked, a glass one
+                        id: shareChip
                         anchors.right: parent.right
-                        visible: !row.counted && row.percent >= 0
-                        spacing: 4
-                        MaterialSymbol {
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: row.rare
-                            text: "diamond"; iconSize: 12; fill: 1
-                            color: Appearance.colors.colPrimary
+                        visible: !row.counted && !row.hidden && row.percent >= 0
+                        readonly property color colour: row.rare && !row.locked ? Appearance.colors.colTertiary : Appearance.colors.colPrimary
+                        width: shareRow.implicitWidth + 14
+                        height: 18
+                        LitCapsule {
+                            visible: !row.locked
+                            anchors.fill: parent
+                            colour: shareChip.colour
+                            strength: row.rare ? 1.6 : 0.8
                         }
-                        StyledText {
-                            text: row.rare ? Translation.tr("%1% · Rare").arg(root.percentText(row.percent)) : `${root.percentText(row.percent)}%`
-                            font.pixelSize: Appearance.font.pixelSize.smallest
-                            font.family: Appearance.font.family.numbers
-                            font.variableAxes: ({})
-                            color: row.rare ? Appearance.colors.colPrimary : ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.2)
+                        Rectangle {
+                            visible: row.locked
+                            anchors.fill: parent
+                            radius: height / 2
+                            color: Qt.rgba(1, 1, 1, 0.05)
+                            border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+                        }
+                        Row {
+                            id: shareRow
+                            anchors.centerIn: parent
+                            spacing: 3
+                            MaterialSymbol {
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: row.rare || row.locked
+                                text: row.locked ? "lock" : "diamond"; iconSize: 10; fill: 1
+                                color: row.locked ? Appearance.colors.colSubtext : shareChip.colour
+                            }
+                            StyledText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: row.locked ? Translation.tr("%1% have it").arg(root.percentText(row.percent))
+                                    : row.rare ? Translation.tr("%1% · Rare").arg(root.percentText(row.percent)) : `${root.percentText(row.percent)}%`
+                                font.pixelSize: 10
+                                font.family: Appearance.font.family.numbers
+                                font.variableAxes: ({})
+                                font.weight: Font.DemiBold
+                                color: row.locked ? Appearance.colors.colOnLayer3 : ColorUtils.mix(shareChip.colour, "white", 0.5)
+                            }
                         }
                         HoverHandler { id: shareHover }
                         StyledToolTip { extraVisibleCondition: shareHover.hovered; text: Translation.tr("%1% of players have it").arg(root.percentText(row.percent)) }
+                    }
+                    Rectangle { // A hidden one: Reveal (or point at it), Hide once it's shown
+                        anchors.right: parent.right
+                        visible: row.locked && cell.modelData.hidden
+                        width: revealRow.implicitWidth + 16
+                        height: 22
+                        radius: height / 2
+                        color: Qt.rgba(1, 1, 1, revealHover.hovered ? 0.1 : 0.05)
+                        border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+                        Row {
+                            id: revealRow
+                            anchors.centerIn: parent
+                            spacing: 4
+                            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: row.revealedByClick ? "visibility_off" : "visibility"; iconSize: 12; color: Appearance.colors.colPrimary }
+                            StyledText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: row.revealedByClick ? Translation.tr("Hide") : Translation.tr("Reveal")
+                                font.pixelSize: Appearance.font.pixelSize.smallest
+                                color: Appearance.colors.colOnLayer3
+                            }
+                        }
+                        HoverHandler { id: revealHover; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: row.revealedByClick = !row.revealedByClick }
                     }
                 }
             }
@@ -385,29 +438,51 @@ LauncherTopPanel {
             : Translation.tr("This game doesn't have any")
     }
 
-    // The latest or the rarest on the art: what it is (quiet), its name, a detail; a click shows it in the list
-    component Highlight: Row {
+    // The latest or the rarest on the art as a chip: its symbol, what it is (quiet), its name and a detail; glass, or lit
+    // in the second colour (the rarest). A click shows it in the list
+    component Highlight: Item {
         id: hl
+        property string symbol
         property string label
         property var achievement: null
         property string detail
-        spacing: 5
-        StyledText {
-            anchors.verticalCenter: parent.verticalCenter
-            text: hl.label
-            font.pixelSize: Appearance.font.pixelSize.smaller
-            color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.4)
+        property bool lit: false
+        readonly property color colour: lit ? Appearance.colors.colTertiary : Appearance.colors.colPrimary
+        width: hlRow.implicitWidth + 20
+        height: 24
+        LitCapsule {
+            visible: hl.lit
+            anchors.fill: parent
+            colour: hl.colour
+            strength: hlHover.hovered ? 1.8 : 1.3
         }
-        StyledText {
-            id: hlName
-            anchors.verticalCenter: parent.verticalCenter
-            text: hl.achievement ? `${hl.achievement.name}, ${hl.detail}` : ""
-            font.pixelSize: Appearance.font.pixelSize.smaller
-            font.weight: Font.DemiBold
-            color: Appearance.colors.colOnLayer0
-            HoverHandler { id: hlHover; cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: if (hl.achievement) root.showAchievement(hl.achievement.id) }
-            HoverLine { inset: 0; anchors.bottomMargin: -3; shown: hlHover.hovered }
+        Rectangle {
+            visible: !hl.lit
+            anchors.fill: parent
+            radius: height / 2
+            color: Qt.rgba(0, 0, 0, hlHover.hovered ? 0.45 : 0.3)
+            border { width: 1; color: Qt.rgba(1, 1, 1, 0.12) }
         }
+        Row {
+            id: hlRow
+            anchors.centerIn: parent
+            spacing: 5
+            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: hl.symbol; iconSize: 13; fill: 1; color: hl.colour }
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: hl.label
+                font.pixelSize: Appearance.font.pixelSize.smallest
+                color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.35)
+            }
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: hl.achievement ? `${hl.achievement.name} · ${hl.detail}` : ""
+                font.pixelSize: Appearance.font.pixelSize.smallest
+                font.weight: Font.DemiBold
+                color: hl.lit ? ColorUtils.mix(hl.colour, "white", 0.5) : Appearance.colors.colOnLayer0
+            }
+        }
+        HoverHandler { id: hlHover; cursorShape: Qt.PointingHandCursor }
+        TapHandler { onTapped: if (hl.achievement) root.showAchievement(hl.achievement.id) }
     }
 }

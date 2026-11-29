@@ -10,10 +10,11 @@ import Quickshell.Widgets
 /**
  * The game page's Captures: a game's screenshots in a panel growing up out of the launcher (LauncherTopPanel): what the shell's
  * F12 and the overlay saved and the game's own screenshot folders (scripts/game-launcher/find_screenshots.py), newest
- * first, in 16:9 tiles four across as the Clips page's (other shapes cropped to fill them); clicking one
- * opens it large with its details joined under it and the others down its right. Keys come from the details page while it's
- * open (handleKey): on the grid the arrows (Home/End) move a ring and Enter opens that one; in the viewer
- * ←/→ (Home/End) step through and Delete, pressed twice, moves it to the Trash; Esc goes back to the grid, then closes.
+ * first. It opens on the newest, large (X1a): as tall as the panel, when it was taken, its size and where it is as chips
+ * at its foot, its actions as round glass buttons in its corner (copy, open, its folder, upload, Trash), and the
+ * others as a list in a well on its right (D3: a thumb, when it was taken and its size, the one shown lit). There's no
+ * grid any more. Keys come from the details page while it's open (handleKey): ←/→ (Home/End) step through, Ctrl+C
+ * copies, Delete, pressed twice, moves it to the Trash; Esc closes.
  * What it found is kept per game for the session (GameLauncherService.screenshotsCache), so it opens
  * filled in and looks again behind that.
  *
@@ -23,14 +24,11 @@ import Quickshell.Widgets
  * once. Those are "immich:<asset id>" in paths, shown from copies scripts/game-launcher/immich_media.py
  * fetches; they can't be trashed from here.
  *
- * A strip of the game's art stays across the top throughout, everything on it in glass pieces (each button names
- * itself on hover): close (back to the grid while one is open), the game's logo, the pages in one piece,
- * Screenshots and Clips (ClipsPage.qml: gameplay clips saved with the clip key; Tab flips between them), with their
- * counts; on the right where the shots are (with some of both) and the actions for what's showing (the grid:
- * folder, Immich album, upload all; a shot: copy, open, upload; a clip: trim, copy, open, back up), Trash in a
- * piece of its own. The grid sits in a lighter glass well (GlassWell); its tiles are joined, and end in a tile
- * across the rest of the row saying how to take more (CaptureAddTile). An open shot or clip has the others in a
- * slim well of their own on its right, the two centred together.
+ * A strip of the game's art stays across the top throughout, everything on it in glass capsules (each button names
+ * itself on hover): close, the game's logo, the pages in one lit capsule, Screenshots and Clips (ClipsPage.qml:
+ * gameplay clips saved with the clip key; Tab flips between them) with their counts; on the right where the shots are
+ * (with some of both) and the page's own actions (its folder, the Immich album, upload or back up all of them; one
+ * shot's or clip's own are on it).
  */
 LauncherTopPanel {
     id: root
@@ -42,7 +40,8 @@ LauncherTopPanel {
     // "Looking for screenshots…" until both the folders and the Immich album have answered
     readonly property bool loading: paths.length === 0 && (finder.running || _albumLoading)
     property int viewerIndex: -1 // -1: the grid
-    readonly property bool viewing: viewerIndex >= 0 && viewerIndex < paths.length
+    // Only on the Screenshots page (page itself, not onShots: a handler on page can run before that binding has)
+    readonly property bool viewing: page === "shots" && viewerIndex >= 0 && viewerIndex < paths.length
     readonly property string currentEntry: viewing ? paths[viewerIndex] : ""
     readonly property string appid: game?.id?.startsWith("steam_") ? game.id.substring(6) : ""
     property string page: GameLauncherService.screenshotsPage // "shots" or "clips"; opens on the last one used
@@ -69,7 +68,7 @@ LauncherTopPanel {
         if (!game?.id) return;
         GameLauncherService.screenshotsCache[game.id] = { local: _local, remote: _remote, albumId: immichAlbumId, fetched: _fetched };
     }
-    function _resetView() { viewerIndex = -1; gridIndex = -1; keyboardNav = false; } // Back on the grid, no keyboard ring
+    function _resetView() { viewerIndex = page === "shots" && paths.length > 0 ? 0 : -1; } // On the newest (page, not onShots: see viewing)
     function refresh() {
         if (!game) return;
         finder.running = false;
@@ -106,6 +105,7 @@ LauncherTopPanel {
         const current = currentEntry;
         paths = merged;
         if (current !== "") viewerIndex = Math.max(0, merged.indexOf(current)); // Stay on the one being viewed
+        else if (page === "shots" && paths.length > 0) viewerIndex = 0; // Opening: the newest
     }
     Process {
         id: finder
@@ -262,61 +262,30 @@ LauncherTopPanel {
         // An uploaded copy of it in the album shows again in its place
         _local = _local.filter(e => e.key !== path);
         _merge();
-        // On to the next one (the one before, if it was the last); back to the grid once none are left
+        // On to the next one (the one before, if it was the last); none left: the empty page
         viewerIndex = paths.length === 0 ? -1 : Math.min(i, paths.length - 1);
     }
-    // Back on the grid: keep the one just viewed in sight
-    property int _lastViewed: 0
-    onViewerIndexChanged: {
-        trashArmed = false;
-        if (viewerIndex >= 0) { _lastViewed = viewerIndex; gridIndex = viewerIndex; } // The ring comes back on it
-    }
-    onViewingChanged: if (!viewing) gallery.positionViewAtIndex(_lastViewed, GridView.Contain)
+    onViewerIndexChanged: trashArmed = false
 
     // Keys, from the details page's handler while this is open. Returns whether it used the key
     function handleKey(key, modifiers) {
-        if (key === Qt.Key_Tab && !viewing && !clipsPage.viewing) { page = onShots ? "clips" : "shots"; return true; }
+        if (key === Qt.Key_Tab && !clipsPage.trimming) { page = onShots ? "clips" : "shots"; return true; }
         if (key === Qt.Key_Delete && (onShots ? viewing && !currentIsRemote : clipsPage.viewing)) { requestTrash(); return true; }
         if (!onShots) {
             if (clipsPage.handleKey(key, modifiers)) return true;
             if (key === Qt.Key_Escape) { closeRequested(); return true; }
             return false;
         }
-        if (key === Qt.Key_C && (modifiers & Qt.ControlModifier)) { // Copy: the one being viewed, or the grid's ring/hovered one
-            if (viewing) copyCurrent();
-            else if (gridIndex >= 0 && gridIndex < paths.length) copyEntry(paths[gridIndex]);
-            return true;
-        }
-        if (key === Qt.Key_Escape) {
-            if (viewing) viewerIndex = -1; else closeRequested();
-            return true;
-        }
+        if (key === Qt.Key_C && (modifiers & Qt.ControlModifier)) { if (viewing) copyCurrent(); return true; }
+        if (key === Qt.Key_Escape) { closeRequested(); return true; }
         if (viewing && (key === Qt.Key_Left || key === Qt.Key_Right)) {
             viewerIndex = Math.max(0, Math.min(paths.length - 1, viewerIndex + (key === Qt.Key_Left ? -1 : 1)));
             return true;
         }
         if (viewing && (key === Qt.Key_Home || key === Qt.Key_End)) { viewerIndex = key === Qt.Key_Home ? 0 : paths.length - 1; return true; }
-        // The grid: arrows move a ring between the shots, Enter opens the one it's on
-        const isArrow = key === Qt.Key_Left || key === Qt.Key_Right || key === Qt.Key_Up || key === Qt.Key_Down;
-        if (!viewing && paths.length > 0 && (isArrow || key === Qt.Key_Home || key === Qt.Key_End)) {
-            if (!keyboardNav || gridIndex < 0 || gridIndex >= paths.length) gridIndex = Math.max(0, Math.min(paths.length - 1, gridIndex)); // First press: just show where it is
-            else if (key === Qt.Key_Left) gridIndex = Math.max(0, gridIndex - 1);
-            else if (key === Qt.Key_Right) gridIndex = Math.min(paths.length - 1, gridIndex + 1);
-            else if (key === Qt.Key_Up || key === Qt.Key_Down) gridIndex = Math.max(0, Math.min(paths.length - 1, gridIndex + (key === Qt.Key_Up ? -gallery.columns : gallery.columns)));
-            else gridIndex = key === Qt.Key_Home ? 0 : paths.length - 1;
-            keyboardNav = true;
-            gallery.positionViewAtIndex(gridIndex, GridView.Contain);
-            return true;
-        }
-        if (key === Qt.Key_Return || key === Qt.Key_Enter) {
-            if (!viewing && keyboardNav && gridIndex >= 0 && gridIndex < paths.length) viewerIndex = gridIndex;
-            return true; // Not on to the details page (Enter there plays the game)
-        }
-        return isArrow; // Don't move the page under it
+        // Not on to the details page: Enter there plays the game, the arrows would move the page under it
+        return key === Qt.Key_Return || key === Qt.Key_Enter || key === Qt.Key_Up || key === Qt.Key_Down;
     }
-    // The grid's keyboard ring: which shot it's on, shown only once a key moved it (hovering moves it too)
-    property int gridIndex: -1
-    property bool keyboardNav: false
 
     // ── Dates and shapes ──
     function _day(t) { const d = new Date(t * 1000); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
@@ -336,15 +305,14 @@ LauncherTopPanel {
         return i && i.width > 0 && i.height > 0 ? Math.max(0.5, Math.min(3, i.width / i.height)) : 16 / 9;
     }
 
-    // ── Banner: the game's art across the top, carrying everything in glass pieces (each button says what it is
-    //    on hover): close (back to the grid while one is open), the game's logo, the pages with their counts, then
-    //    on the right where the shots are, the actions for what's showing, and Trash on its own ──
+    // ── Banner: the game's art across the top, carrying everything in glass capsules (each button says what it is
+    //    on hover): close (on Clips, back to all of them while one plays), the game's logo, the pages with their
+    //    counts, then on the right where the shots are, the actions for what's showing, and a clip's Trash ──
     Item {
         id: banner
         anchors { top: parent.top; topMargin: 14; left: parent.left; leftMargin: 20; right: parent.right; rightMargin: 20 }
         height: 64
         readonly property int shotCount: root.localCount + root.remoteCount
-        readonly property bool onGrid: root.onShots ? !root.viewing : !clipsPage.viewing
         function counted(name, n) { return n > 0 ? `${name} (${n})` : name; }
 
         ArtBanner {
@@ -356,19 +324,16 @@ LauncherTopPanel {
             lightShadeStart: 0.35; lightScale: 0.25 // Light mode: every control here sits on its own chip
         }
         GlassEdge { anchors.fill: parent; radius: bannerArt.radius }
-        SheetIconButton { // Close, or back to the grid
+        SheetIconButton { // Close
             id: closeButton
             anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
             grouped: false
+            buttonRadius: height / 2
             colBackground: root.glassOverArt
             colBackgroundHover: root.glassOverArtHover
-            iconName: banner.onGrid ? "close" : "arrow_back"
-            tip: banner.onGrid ? Translation.tr("Close") : root.onShots ? Translation.tr("All screenshots") : Translation.tr("All clips")
-            onClicked: {
-                if (banner.onGrid) root.closeRequested();
-                else if (root.onShots) root.viewerIndex = -1;
-                else clipsPage.back();
-            }
+            iconName: "close"
+            tip: Translation.tr("Close")
+            onClicked: root.closeRequested()
         }
         Image { // The game's logo, else its name
             id: bannerLogo
@@ -391,18 +356,21 @@ LauncherTopPanel {
             font.pixelSize: Appearance.font.pixelSize.large; font.weight: Font.DemiBold
             color: Appearance.colors.colOnLayer0
         }
-        GlassPiece { // The pages
+        GlassPiece { // The pages, one lit capsule
             spacing: 2
+            lit: true
             anchors { left: bannerLogo.width > 0 ? bannerLogo.right : bannerName.right; leftMargin: 16; verticalCenter: parent.verticalCenter }
-            GlassSegment { // Also the way back to all of them from the viewer
+            GlassSegment {
+                lit: true
                 iconName: "photo_library"; label: Translation.tr("Screenshots"); count: banner.shotCount > 0 ? banner.shotCount : -1
                 on: root.onShots
-                onClicked: { if (root.onShots) root.viewerIndex = -1; else root.page = "shots"; }
+                onClicked: root.page = "shots"
             }
             GlassSegment {
+                lit: true
                 iconName: "movie"; label: Translation.tr("Clips"); count: clipsPage.clips.length > 0 ? clipsPage.clips.length : -1
                 on: !root.onShots
-                onClicked: { if (!root.onShots) clipsPage.back(); else root.page = "clips"; }
+                onClicked: root.page = "clips"
             }
         }
         Row {
@@ -410,7 +378,8 @@ LauncherTopPanel {
             spacing: 10
             GlassPiece { // Where the shots are: only with some of both
                 spacing: 2
-                visible: root.onShots && !root.viewing && root.localCount > 0 && root.remoteCount > 0
+                lit: true
+                visible: root.onShots && root.localCount > 0 && root.remoteCount > 0
                 GroupButton {
                     iconName: "apps"; active: root.filter === "all"
                     tip: banner.counted(Translation.tr("Everywhere"), banner.shotCount)
@@ -427,11 +396,11 @@ LauncherTopPanel {
                     onClicked: root.filter = "immich"
                 }
             }
-            GlassPiece { // The actions for what's showing
+            GlassPiece { // The page's own: its folder, the Immich album, all of them up (one's own are on it)
                 spacing: 2
-                // ── The grid ──
+                lit: true
                 GroupButton { // Screenshots: the folder the newest one on disk is in, else where they go (made if missing)
-                    visible: banner.onGrid && (root.onShots ? root.localPaths.length > 0 || root.screenshotFolder !== "" : true)
+                    visible: root.onShots ? root.localPaths.length > 0 || root.screenshotFolder !== "" : true
                     iconName: "folder_open"
                     tip: root.onShots ? Translation.tr("Open screenshots folder") : Translation.tr("Open clips folder")
                     onClicked: {
@@ -441,157 +410,71 @@ LauncherTopPanel {
                     }
                 }
                 GroupButton {
-                    visible: banner.onGrid && root.onShots && root.immichAlbumId !== "" && GameLauncherService.immichReady
+                    visible: root.onShots && root.immichAlbumId !== "" && GameLauncherService.immichReady
                     iconName: "photo_album"; tip: Translation.tr("Open album in Immich")
                     onClicked: Quickshell.execDetached(["xdg-open", `${GameLauncherService.immichUrl}/albums/${root.immichAlbumId}`])
                 }
-                // ── A shot ──
+                // ── Immich: all of them (not the album's own photos: they're there already). Clips are "backed up" ──
                 GroupButton {
-                    visible: root.onShots && root.viewing
-                    iconName: root.copied ? "check" : "content_copy"
-                    tip: root.copied ? Translation.tr("Copied") : Translation.tr("Copy image (Ctrl+C)")
-                    onClicked: root.copyCurrent()
-                }
-                GroupButton {
-                    visible: root.onShots && root.viewing
-                    iconName: "open_in_new"
-                    tip: root.currentIsRemote ? Translation.tr("Open in Immich") : Translation.tr("Open in image viewer")
-                    onClicked: root.openExternally(root.currentEntry)
-                }
-                // ── A clip ──
-                GroupButton {
-                    visible: !root.onShots && clipsPage.viewing
-                    enabled: clipsPage.exportKind === ""
-                    active: clipsPage.trimming
-                    iconName: "content_cut"; tip: clipsPage.trimming ? Translation.tr("Stop trimming (T)") : Translation.tr("Trim (T)")
-                    onClicked: clipsPage.toggleTrim()
-                }
-                GroupButton {
-                    visible: !root.onShots && clipsPage.viewing
-                    iconName: clipsPage.copied ? "check" : "content_copy"
-                    tip: clipsPage.copied ? Translation.tr("Copied") : Translation.tr("Copy clip (Ctrl+C)")
-                    onClicked: clipsPage.copyClip(clipsPage.current?.path ?? "")
-                }
-                GroupButton {
-                    visible: !root.onShots && clipsPage.viewing
-                    iconName: "open_in_new"; tip: Translation.tr("Open in video app")
-                    onClicked: clipsPage.openExternally()
-                }
-                // ── Immich: on the grid all of them (not the album's own photos: they're there already), else the
-                //    one open. Clips are "backed up" ──
-                GroupButton {
-                    readonly property var files: root.onShots ? (root.viewing ? [root.currentEntry] : root.localPaths)
-                        : (clipsPage.viewing ? [clipsPage.current?.path ?? ""] : clipsPage.clips.map(c => c.path))
+                    readonly property var files: root.onShots ? root.localPaths : clipsPage.clips.map(c => c.path)
                     readonly property string uploadState: GameLauncherService.immichUploadState
-                    visible: GameLauncherService.immichReady && files.length > 0 && !(root.onShots && root.currentIsRemote)
+                    visible: GameLauncherService.immichReady && files.length > 0
                     enabled: uploadState !== "uploading"
                     iconName: ({ uploading: "hourglass_top", done: "check", failed: "error" })[uploadState] ?? "cloud_upload"
                     tip: uploadState === "uploading" ? Translation.tr("Uploading to Immich…")
                         : uploadState === "failed" ? Translation.tr("Upload failed")
-                        : banner.onGrid ? (root.onShots ? Translation.tr("Upload all %1 to Immich") : Translation.tr("Back up all %1 to Immich")).arg(files.length)
-                        : (root.onShots ? Translation.tr("Upload to Immich") : Translation.tr("Back up to Immich"))
+                        : (root.onShots ? Translation.tr("Upload all %1 to Immich") : Translation.tr("Back up all %1 to Immich")).arg(files.length)
                     onClicked: GameLauncherService.uploadToImmich(files, root.game?.name ?? "")
-                }
-            }
-            GlassPiece { // Trash, apart from the rest: the shot or clip open (not an Immich photo), asked twice
-                spacing: 2
-                visible: root.onShots ? root.viewing && !root.currentIsRemote : clipsPage.viewing
-                GroupButton {
-                    danger: true
-                    active: root.trashArmed
-                    iconName: root.trashArmed ? "delete_forever" : "delete"
-                    tip: root.trashArmed ? Translation.tr("Click again to move to Trash") : Translation.tr("Move to Trash (Delete)")
-                    onClicked: root.requestTrash()
                 }
             }
         }
     }
-    // A button in a glass piece: a squircle that shows on hover, the accent one while it's on (red: Trash armed)
+    // A button in a glass capsule: round, a soft circle on hover, the accent one while it's on (red: Trash armed)
     component GroupButton: SheetIconButton {
         joined: true; across: true // For its icon's colours
-        width: 32; height: 28
+        width: 28; height: 28
         buttonRadiusLeft: -1; buttonRadiusRight: -1
-        buttonRadius: Appearance.rounding.segment
+        buttonRadius: height / 2
         colBackground: active ? (danger ? Appearance.colors.colError : Appearance.colors.colLayer3Accent) : ColorUtils.transparentize("white", 1)
         colBackgroundHover: active ? (danger ? Appearance.colors.colError : Appearance.colors.colLayer3AccentHover)
             : danger ? ColorUtils.transparentize(Appearance.colors.colError, 0.85) : ColorUtils.transparentize("white", 0.92)
     }
 
-    // ── Grid: the shots in 16:9 tiles, four across, as the Clips page's (CaptureGrid; shots of another shape
-    //    are cropped to fill theirs, the viewer shows them whole), 6 px inside the well ──
-    CaptureGrid {
-        id: gallery
-        anchors { top: banner.bottom; topMargin: 16 - pad; bottom: parent.bottom; bottomMargin: 16; left: parent.left; right: parent.right; leftMargin: 26 - pad; rightMargin: 26 - pad }
-        visible: root.onShots && !root.viewing && root.paths.length > 0
-        model: root.paths.length > 0 ? root.paths.concat([""]) : [] // Last, how to take more ("")
-        delegate: Item {
-            id: cell
-            required property var modelData
-            required property int index
-            width: gallery.cellWidth; height: gallery.cellHeight
-            Loader { // Only the tile it shows (the last across the rest of its row)
-                width: gallery.tileWidth(cell.index); height: gallery.cellHeight - gallery.gap
-                sourceComponent: cell.modelData === "" ? howToTile : shotTile
-            }
-            Component {
-                id: howToTile
-                CaptureAddTile {
-                    icon: "add_a_photo"
-                    text: Translation.tr("Press F12 while playing to take one")
-                    topLeftRadius: gallery.corner(cell.index, "tl"); topRightRadius: gallery.corner(cell.index, "tr")
-                    bottomLeftRadius: gallery.corner(cell.index, "bl"); bottomRightRadius: gallery.corner(cell.index, "br")
-                }
-            }
-            Component {
-                id: shotTile
-                Tile {
-                    entry: cell.modelData
-                    tl: gallery.corner(cell.index, "tl"); tr: gallery.corner(cell.index, "tr")
-                    bl: gallery.corner(cell.index, "bl"); br: gallery.corner(cell.index, "br")
-                    current: root.keyboardNav && cell.index === root.gridIndex
-                    order: gallery.atYBeginning ? cell.index : 0 // Scrolled to: no wait
-                    onHoveredChanged: if (hovered && root.settled) { root.gridIndex = cell.index; root.keyboardNav = false; } // Keys go on from here
-                    onClicked: root.viewerIndex = cell.index
-                    onRightClicked: root.copyEntry(cell.modelData)
-                }
-            }
-        }
-    }
-
     SheetEmptyState {
         anchors.centerIn: parent
         anchors.verticalCenterOffset: (banner.height + 14) / 2 // In the room under the banner
-        visible: root.onShots && !root.viewing && root.paths.length === 0
+        visible: root.onShots && root.paths.length === 0
         icon: root.loading ? "hourglass_empty" : "add_a_photo"
         text: root.loading ? Translation.tr("Looking for screenshots…") : Translation.tr("No screenshots yet")
-        hint: root.loading ? "" : Translation.tr("Press F12 while playing to take one") // Any game's, as the grid's last tile
+        hint: root.loading ? "" : Translation.tr("Press F12 while playing to take one") // Any game's
     }
 
     // ── Clips page ──
     ClipsPage {
         id: clipsPage
-        settled: root.settled
+        trashArmed: root.trashArmed // Its Trash button, asked twice as a shot's
+        onTrashRequested: root.requestTrash()
         anchors { top: banner.bottom; bottom: parent.bottom; left: parent.left; right: parent.right }
         visible: !root.onShots
         game: root.game
         active: root.shown && !root.onShots
     }
 
-    // ── Viewer: the shot large under the banner, what it is joined under it, the others in a well on its right, the
-    //    two centred together. The viewer keeps all the room the strip leaves (every shot's size is worked out from
-    //    that, the same as before), moved so the picture centred in it sits beside the strip ──
+    // ── Viewer: the shot large under the banner, as tall as the room, what it is and its actions on it, the others
+    //    two across in a well on its right, the two centred together. The viewer keeps all the room the well leaves
+    //    (every shot's size is worked out from that), moved so the picture centred in it sits beside the well ──
     Item {
         id: stage
         anchors { top: banner.bottom; topMargin: 12; bottom: parent.bottom; bottomMargin: 16; left: parent.left; leftMargin: 20; right: parent.right; rightMargin: 20 }
     }
-    readonly property real stripGap: 14
+    readonly property real stripGap: 16
     readonly property real stripSpace: stripWell.visible ? stripWell.width + stripGap : 0
     Item {
         id: viewer
         readonly property real targetWidth: shownWidth(root.currentEntry) // Not the easing one
-        readonly property real contentWidth: Math.max(targetWidth, Math.min(width, details.needed)) // Its details can be wider
+        readonly property real contentWidth: targetWidth
         readonly property real groupLeft: stage.x + (stage.width - contentWidth - root.stripSpace) / 2
-        anchors { top: stage.top; bottom: stage.bottom; bottomMargin: 36 + 3 }
+        anchors { top: stage.top; bottom: stage.bottom }
         x: groupLeft + contentWidth / 2 - width / 2
         width: stage.width - root.stripSpace
         Behavior on x { enabled: root.viewing; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } } // As the picture's size
@@ -650,14 +533,13 @@ LauncherTopPanel {
 
         ClippingRectangle { // The picture's own rect, fitted from its known shape, so the rounding is on its corners
             id: picture
-            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom } // On its details
+            anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
             // Eased between shots of different shapes instead of snapping
             width: viewer.shownWidth(root.currentEntry)
             height: Math.round(viewer.shownWidth(root.currentEntry) / viewer.aspect)
             Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
             Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-            topLeftRadius: Appearance.rounding.small; topRightRadius: Appearance.rounding.small
-            bottomLeftRadius: Appearance.rounding.joined; bottomRightRadius: Appearance.rounding.joined
+            radius: 20
             color: Appearance.colors.colLayer1
             Image { // A small copy first (quick to decode), shown while the full size loads
                 anchors.fill: parent
@@ -710,157 +592,238 @@ LauncherTopPanel {
                 iconSize: 28
                 color: Appearance.colors.colSubtext
             }
+            Rectangle { // A shade along its foot, for what's on it
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: 96
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "transparent" }
+                    GradientStop { position: 1; color: ColorUtils.transparentize("black", 0.4) }
+                }
+            }
         }
-        SheetNavButton { anchors { left: picture.left; leftMargin: 10; verticalCenter: picture.verticalCenter } iconName: "chevron_left"; enabled: root.viewerIndex > 0; onClicked: root.viewerIndex-- }
-        SheetNavButton { anchors { right: picture.right; rightMargin: 10; verticalCenter: picture.verticalCenter } iconName: "chevron_right"; enabled: root.viewerIndex < root.paths.length - 1; onClicked: root.viewerIndex++ }
-    }
-    // When, how big, and where it is: joined pieces under the picture, as wide as it (wider only if the text needs it)
-    Row {
-        id: details
-        anchors.horizontalCenter: viewer.horizontalCenter
-        y: viewer.y + picture.y + picture.height + 3 // Under the picture (inside the viewer: not anchorable from here)
-        visible: root.viewing
-        spacing: 3
-        readonly property var info: root._info[root.currentEntry] ?? ({})
-        readonly property real chipsWidth: sizePiece.width + wherePiece.width + 3 * (sizePiece.visible ? 2 : 1)
-        readonly property real needed: dateText.implicitWidth + 28 + chipsWidth
-        width: Math.min(viewer.width, Math.max(picture.width, needed))
-        Rectangle { // The date fills what the chips leave
-            width: details.width - details.chipsWidth
-            height: 36
-            color: Appearance.colors.colWindowGlassCard
-            topLeftRadius: Appearance.rounding.joined; topRightRadius: Appearance.rounding.joined
-            bottomLeftRadius: Appearance.rounding.small; bottomRightRadius: Appearance.rounding.joined
-            StyledText {
-                id: dateText
-                anchors { left: parent.left; leftMargin: 14; right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
-                elide: Text.ElideRight
+        Rectangle { // A fine rim round it
+            anchors.fill: picture
+            radius: picture.radius
+            color: "transparent"
+            border { width: 1; color: Qt.rgba(1, 1, 1, 0.12) }
+        }
+        Row { // When it was taken, its size, where it is: glass chips at its foot
+            id: details
+            anchors { left: picture.left; leftMargin: 14; bottom: picture.bottom; bottomMargin: 14; right: shotActions.left; rightMargin: 10 }
+            spacing: 6
+            clip: true
+            readonly property var info: root._info[root.currentEntry] ?? ({})
+            InfoChip {
+                icon: "schedule"
                 text: {
                     const t = details.info.time ?? 0;
                     if (!(t > 0)) return "";
                     const d = new Date(t * 1000);
-                    const date = d.toLocaleDateString(Qt.locale(), d.getFullYear() === new Date().getFullYear() ? "dddd, MMMM d" : "dddd, MMMM d, yyyy");
+                    const date = d.toLocaleDateString(Qt.locale(), d.getFullYear() === new Date().getFullYear() ? "ddd, MMM d" : "MMM d, yyyy");
                     return `${date} · ${root.timeLabel(t)}`;
                 }
-                font.pixelSize: Appearance.font.pixelSize.smallie
-                color: Appearance.colors.colOnLayer3
+            }
+            InfoChip { icon: "aspect_ratio"; text: (details.info.width ?? 0) > 0 ? `${details.info.width} × ${details.info.height}` : "" }
+            InfoChip { icon: details.info.remote ? "cloud" : "computer"; text: details.info.remote ? Translation.tr("Immich") : Translation.tr("This PC") }
+        }
+        Row { // What it can do: round glass buttons in its corner
+            id: shotActions
+            anchors { right: picture.right; rightMargin: 14; bottom: picture.bottom; bottomMargin: 12 }
+            spacing: 6
+            ShotButton {
+                iconName: root.copied ? "check" : "content_copy"
+                tip: root.copied ? Translation.tr("Copied") : Translation.tr("Copy image (Ctrl+C)")
+                onClicked: root.copyCurrent()
+            }
+            ShotButton {
+                iconName: "open_in_new"
+                tip: root.currentIsRemote ? Translation.tr("Open in Immich") : Translation.tr("Open in image viewer")
+                onClicked: root.openExternally(root.currentEntry)
+            }
+            ShotButton {
+                visible: !root.currentIsRemote
+                iconName: "folder_open"; tip: Translation.tr("Show in its folder")
+                onClicked: Quickshell.execDetached(["xdg-open", root.currentEntry.replace(/\/[^/]*$/, "")])
+            }
+            ShotButton {
+                readonly property string uploadState: GameLauncherService.immichUploadState
+                visible: GameLauncherService.immichReady && !root.currentIsRemote
+                enabled: uploadState !== "uploading"
+                iconName: ({ uploading: "hourglass_top", done: "check", failed: "error" })[uploadState] ?? "cloud_upload"
+                tip: uploadState === "uploading" ? Translation.tr("Uploading to Immich…")
+                    : uploadState === "failed" ? Translation.tr("Upload failed") : Translation.tr("Upload to Immich")
+                onClicked: GameLauncherService.uploadToImmich([root.currentEntry], root.game?.name ?? "")
+            }
+            ShotButton { // Asked twice
+                visible: !root.currentIsRemote
+                danger: true
+                armed: root.trashArmed
+                iconName: root.trashArmed ? "delete_forever" : "delete"
+                tip: root.trashArmed ? Translation.tr("Click again to move to Trash") : Translation.tr("Move to Trash (Delete)")
+                onClicked: root.requestTrash()
             }
         }
-        InfoPiece {
-            id: sizePiece
-            visible: (details.info.width ?? 0) > 0
-            icon: "aspect_ratio"
-            text: `${details.info.width} × ${details.info.height}`
-        }
-        InfoPiece {
-            id: wherePiece
-            last: true
-            icon: details.info.remote ? "cloud" : "computer"
-            text: details.info.remote ? Translation.tr("Immich") : Translation.tr("This PC")
-        }
+        SheetNavButton { anchors { left: picture.left; leftMargin: 10; verticalCenter: picture.verticalCenter } iconName: "chevron_left"; enabled: root.viewerIndex > 0; onClicked: root.viewerIndex-- }
+        SheetNavButton { anchors { right: picture.right; rightMargin: 10; verticalCenter: picture.verticalCenter } iconName: "chevron_right"; enabled: root.viewerIndex < root.paths.length - 1; onClicked: root.viewerIndex++ }
     }
-    // A detail under the picture: icon and text, joined to the pieces beside it (last: the group's bottom-right corner)
-    component InfoPiece: Rectangle {
-        id: piece
+    // A detail on the picture: a glass chip (hidden without text)
+    component InfoChip: Rectangle {
+        id: chip
         property string icon
         property string text
-        property bool last: false
-        width: visible ? pieceRow.implicitWidth + 24 : 0
-        height: 36
-        color: Appearance.colors.colWindowGlassCard
-        topLeftRadius: Appearance.rounding.joined; topRightRadius: Appearance.rounding.joined
-        bottomLeftRadius: Appearance.rounding.joined; bottomRightRadius: last ? Appearance.rounding.small : Appearance.rounding.joined
+        visible: text !== ""
+        width: chipRow.implicitWidth + 20
+        height: 26
+        radius: height / 2
+        color: ColorUtils.transparentize("black", 0.45)
+        border { width: 1; color: Qt.rgba(1, 1, 1, 0.14) }
         Row {
-            id: pieceRow
+            id: chipRow
             anchors.centerIn: parent
-            spacing: 6
-            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: piece.icon; iconSize: 15; color: Appearance.colors.colSubtext }
+            spacing: 5
+            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: chip.icon; iconSize: 14; color: Appearance.colors.colPrimary }
             StyledText {
                 anchors.verticalCenter: parent.verticalCenter
-                text: piece.text
+                text: chip.text
                 font.pixelSize: Appearance.font.pixelSize.smaller
-                color: Appearance.colors.colOnLayer3
+                color: "white"
             }
         }
     }
-    // The others, a joined column in a slim well beside it, centred on the picture's height: the open one ringed,
-    // slid to the middle
+    // An action on the picture: a round glass button, red for Trash (solid once it's armed)
+    component ShotButton: RippleButton {
+        id: sbtn
+        property string iconName
+        property string tip
+        property bool danger: false
+        property bool armed: false
+        width: 36; height: 36
+        padding: 0
+        buttonRadius: height / 2
+        colBackground: armed ? Appearance.colors.colError : ColorUtils.transparentize("black", 0.45)
+        colBackgroundHover: armed ? Appearance.colors.colError : danger ? ColorUtils.transparentize(Appearance.colors.colError, 0.6) : ColorUtils.transparentize("black", 0.25)
+        colRipple: Qt.rgba(1, 1, 1, 0.2)
+        focusPolicy: Qt.NoFocus // The page keeps the keys
+        contentItem: Item {
+            Rectangle { anchors.fill: parent; radius: height / 2; color: "transparent"; border { width: 1; color: Qt.rgba(1, 1, 1, 0.14) } }
+            MaterialSymbol {
+                anchors.centerIn: parent
+                text: sbtn.iconName
+                iconSize: 17
+                color: sbtn.armed ? Appearance.colors.colOnError : sbtn.danger ? Appearance.colors.colError : "white"
+            }
+        }
+        StyledToolTip { text: sbtn.tip }
+    }
+    // The others as a list in a well beside it, as tall as the room: each a thumb, when and how big; the one shown lit,
+    // kept in sight
     GlassWell {
         id: stripWell
         visible: root.viewing && root.paths.length > 1 // One shot: nothing to pick between
-        readonly property real pictureCentre: viewer.y + viewer.height - viewer.targetWidth / viewer.aspect / 2
         x: viewer.groupLeft + viewer.contentWidth + root.stripGap
-        y: Math.max(stage.y, Math.min(stage.y + stage.height - height, pictureCentre - height / 2))
+        y: stage.y
         Behavior on x { enabled: root.viewing; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-        Behavior on y { enabled: root.viewing; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-        width: 150 + 12
-        height: Math.min(stage.height, root.paths.length * (filmstrip.tileHeight + 3) - 3 + 12)
+        width: 344
+        height: stage.height // The full height, however many there are
+        radius: 22
         ListView {
             id: filmstrip
-            anchors { fill: parent; margins: 6 }
-            readonly property int tileHeight: Math.round(width * 9 / 16)
-            orientation: ListView.Vertical
-            spacing: 3
+            anchors { fill: parent; margins: 8 }
+            spacing: 6
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: root.paths
             currentIndex: root.viewerIndex
-            highlightFollowsCurrentItem: true
-            highlightRangeMode: ListView.ApplyRange
-            preferredHighlightBegin: height / 2 - tileHeight
-            preferredHighlightEnd: height / 2 + tileHeight
-            highlightMoveDuration: 260
-            highlight: Item {}
-            delegate: Tile {
-                id: filmItem
+            onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+            layer.enabled: !(atYBeginning && atYEnd)
+            layer.effect: ScrollFadeMask { topActive: !filmstrip.atYBeginning; bottomActive: !filmstrip.atYEnd }
+            delegate: ListRow {
+                id: shotRow
                 required property string modelData
                 required property int index
+                readonly property var info: root._info[modelData] ?? ({})
                 width: filmstrip.width
-                height: filmstrip.tileHeight
-                entry: filmItem.modelData
-                compact: true
-                current: filmItem.index === root.viewerIndex
-                tl: index === 0 ? Appearance.rounding.small : Appearance.rounding.joined; tr: tl
-                bl: index === root.paths.length - 1 ? Appearance.rounding.small : Appearance.rounding.joined; br: bl
-                onClicked: root.viewerIndex = filmItem.index
+                selected: index === root.viewerIndex
+                title: (info.time ?? 0) > 0 ? `${root.dayLabel(info.time)} · ${root.timeLabel(info.time)}` : Translation.tr("Undated")
+                detail: [(info.width ?? 0) > 0 ? `${info.width} × ${info.height}` : "", info.remote ? Translation.tr("Immich") : ""]
+                    .filter(t => t).join(" · ")
+                onClicked: root.viewerIndex = index
+                Tile {
+                    anchors.fill: parent
+                    entry: shotRow.modelData
+                    current: shotRow.selected || shotRow.hovered
+                    onClicked: root.viewerIndex = shotRow.index
+                }
             }
         }
     }
 
-    // ── Pieces ──
-    // A rounded shot, decoded about at its own size. Hovered or current: an accent ring and, on the grid, a slight
-    // zoom and when it was taken;
-    // a cloud mark when it's from Immich. compact: the filmstrip's (the others dimmed). Its corners are its group's
-    // (joined: rounded only at the group's own corners); the ring is drawn inside it, clear of the ones beside it
+    // A row of the list beside the large one: a capsule with its thumb, when and how big; the one shown lit
+    component ListRow: Item {
+        id: lrow
+        property bool selected: false
+        property string title
+        property string detail
+        default property alias thumb: thumbSlot.data
+        signal clicked()
+        height: 64
+        readonly property bool hovered: rowHover.hovered
+        LitCapsule {
+            anchors.fill: parent
+            radius: 18
+            visible: lrow.selected
+            strength: 1.4
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: 18
+            visible: !lrow.selected
+            color: Qt.rgba(1, 1, 1, rowHover.hovered ? 0.07 : 0.035)
+            border { width: 1; color: Qt.rgba(1, 1, 1, 0.08) }
+            Behavior on color { ColorAnimation { duration: 120 } }
+        }
+        Item { id: thumbSlot; x: 6; y: 6; width: 92; height: 52 }
+        Column {
+            anchors { left: thumbSlot.right; leftMargin: 12; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+            spacing: 3
+            StyledText {
+                width: parent.width
+                elide: Text.ElideRight
+                text: lrow.title
+                font.pixelSize: Appearance.font.pixelSize.smallie
+                font.weight: lrow.selected ? Font.DemiBold : Font.Normal
+                color: lrow.selected ? ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5) : Appearance.colors.colOnLayer3
+            }
+            StyledText {
+                width: parent.width
+                elide: Text.ElideRight
+                visible: text !== ""
+                text: lrow.detail
+                font.pixelSize: Appearance.font.pixelSize.smallest
+                color: Appearance.colors.colSubtext
+            }
+        }
+        HoverHandler { id: rowHover; cursorShape: Qt.PointingHandCursor }
+        TapHandler { onTapped: lrow.clicked() }
+    }
+
+    // A shot's thumb in the list: rounded, decoded about at its own size, dimmed unless it's the one shown or pointed at
+    // (then an accent ring); a cloud mark when it's from Immich
     component Tile: Item {
         id: tile
         property string entry
-        property bool compact: false
         property bool current: false
-        property real tl: Appearance.rounding.small
-        property real tr: Appearance.rounding.small
-        property real bl: Appearance.rounding.small
-        property real br: Appearance.rounding.small
+        property real tl: 12
+        property real tr: 12
+        property real bl: 12
+        property real br: 12
         signal clicked()
-        signal rightClicked()
         readonly property bool hovered: tileMa.containsMouse
-        // Coming in: fades up into place, a little after the ones before it (the grid's, as the page opens)
-        property int order: 0
-        property real appear: compact ? 1 : 0
-        opacity: appear
-        transform: Translate { y: (1 - tile.appear) * 12 }
-        SequentialAnimation {
-            running: !tile.compact
-            PauseAnimation { duration: Math.min(tile.order, 10) * 40 }
-            NumberAnimation { target: tile; property: "appear"; to: 1; duration: 320; easing.type: Easing.OutCubic }
-        }
         ClippingRectangle { // Rounded without an offscreen layer per tile
             id: frame
             anchors.fill: parent
             topLeftRadius: tile.tl; topRightRadius: tile.tr; bottomLeftRadius: tile.bl; bottomRightRadius: tile.br
             color: Appearance.colors.colLayer1
-            scale: tileMa.pressed ? 0.98 : 1.0
-            Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
             Image {
                 id: thumb
                 anchors.fill: parent
@@ -868,10 +831,8 @@ LauncherTopPanel {
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 sourceSize: Qt.size(Math.ceil(frame.width / 64) * 64, Math.ceil(frame.height / 64) * 64) // Cropped to cover the tile
-                opacity: status !== Image.Ready ? 0 : tile.compact && !tile.current && !tile.hovered ? 0.5 : 1
+                opacity: status !== Image.Ready ? 0 : tile.current || tile.hovered ? 1 : 0.5
                 Behavior on opacity { NumberAnimation { duration: 180 } }
-                scale: !tile.compact && (tile.hovered || tile.current) ? 1.04 : 1.0 // A slight zoom inside the frame (it clips)
-                Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
             }
             Rectangle { // A faint edge, so dark shots don't melt into the panel
                 anchors.fill: parent
@@ -885,36 +846,16 @@ LauncherTopPanel {
                 anchors.centerIn: parent
                 visible: thumb.status !== Image.Ready
                 text: thumb.status === Image.Error ? "broken_image" : "hourglass_empty"
-                iconSize: tile.compact ? 16 : 22
+                iconSize: 16
                 color: Appearance.colors.colSubtext
             }
-            Rectangle { // When it was taken, along the bottom while hovered (or the keyboard ring is on it)
-                visible: !tile.compact
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                height: 44
-                opacity: (tile.hovered || tile.current) && thumb.status === Image.Ready ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: 150 } }
-                gradient: Gradient {
-                    GradientStop { position: 0; color: "transparent" }
-                    GradientStop { position: 1; color: ColorUtils.transparentize("black", 0.4) }
-                }
-                StyledText {
-                    anchors { left: parent.left; leftMargin: 10; bottom: parent.bottom; bottomMargin: 8 }
-                    text: { // When: the day and the time (there are no day headings)
-                        const t = root._info[tile.entry]?.time ?? 0;
-                        return t > 0 ? `${root.dayLabel(t)} · ${root.timeLabel(t)}` : "";
-                    }
-                    font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.Medium
-                    color: "white"
-                }
-            }
             Rectangle { // From the Immich album, not on disk
-                anchors { right: parent.right; bottom: parent.bottom; margins: tile.compact ? 4 : 6 }
+                anchors { right: parent.right; bottom: parent.bottom; margins: 4 }
                 visible: root.isRemote(tile.entry) && thumb.status === Image.Ready
-                width: tile.compact ? 18 : 24; height: width
-                radius: tile.compact ? Appearance.rounding.unsharpenmore : Appearance.rounding.chip
+                width: 18; height: width
+                radius: width / 2
                 color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.25)
-                MaterialSymbol { anchors.centerIn: parent; text: "cloud"; iconSize: tile.compact ? 12 : 15; color: Appearance.colors.colOnLayer0 }
+                MaterialSymbol { anchors.centerIn: parent; text: "cloud"; iconSize: 12; color: Appearance.colors.colOnLayer0 }
             }
         }
         Rectangle { // The ring
@@ -931,13 +872,7 @@ LauncherTopPanel {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onClicked: mouse => mouse.button === Qt.RightButton ? tile.rightClicked() : tile.clicked()
-        }
-        CopiedBadge {
-            anchors { top: parent.top; right: parent.right; margins: 8 }
-            visible: !tile.compact
-            shown: root.copiedEntry === tile.entry
+            onClicked: tile.clicked()
         }
     }
 

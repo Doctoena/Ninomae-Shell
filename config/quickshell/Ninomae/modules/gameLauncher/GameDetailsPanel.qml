@@ -2019,6 +2019,9 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: actionBtn.value !== ""
                                     text: actionBtn.value
+                                    // The value gives way, not the row's name (which needs about 120 px with its symbol)
+                                    width: Math.min(implicitWidth, actionBtn.width - 140 - (actionBtn.isLink ? 21 : 0))
+                                    elide: Text.ElideRight
                                     font.pixelSize: Appearance.font.pixelSize.smaller
                                     font.family: Appearance.font.family.numbers
                                     font.variableAxes: ({}) // Not Roboto Flex's tuning
@@ -2066,7 +2069,7 @@ Item {
     property int _peekShots: 0
     property int _peekClips: 0
     readonly property string _capturesLine: [
-        _peekShots === 1 ? Translation.tr("1 screenshot") : _peekShots > 1 ? Translation.tr("%1 screenshots").arg(_peekShots) : "",
+        _peekShots === 1 ? Translation.tr("1 shot") : _peekShots > 1 ? Translation.tr("%1 shots").arg(_peekShots) : "", // Short: the row's name keeps its room
         _peekClips === 1 ? Translation.tr("1 clip") : _peekClips > 1 ? Translation.tr("%1 clips").arg(_peekClips) : ""
     ].filter(t => t !== "").join("  ·  ")
     Process {

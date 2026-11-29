@@ -17,7 +17,7 @@ Rectangle {
     property bool lit: false
     property alias spacing: row.spacing
     width: row.implicitWidth > 0 ? row.implicitWidth + 8 : 0
-    height: 36
+    height: lit ? 40 : 36
     opacity: width > 0 ? 1 : 0
     radius: lit ? height / 2 : Appearance.rounding.segment + 4 // Concentric with what's 4 px inside it
     color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4) // As LauncherTopPanel.glassOverArt
