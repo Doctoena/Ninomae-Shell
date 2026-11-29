@@ -9,10 +9,13 @@ import QtQuick.Layouts
  * light along its top, the symbol on the fill's left end and the figure at the right (it can be typed in). Drag,
  * click or scroll anywhere on it to set it; every step comes out in moved(). `canMute` makes the symbol a button
  * (muteClicked); `dimmed` (muted) dims the fill. `factor` turns the level into the figure (100: 0–1 as a %).
+ * `colour` lights it (the accent; the media drawer's volume is white on its cover), `ink` is what sits on the fill.
  */
 Item {
     id: root
     property real level: 0
+    property color colour: Appearance.colors.colPrimary
+    property color ink: Appearance.colors.colOnPrimary
     property real from: 0
     property real to: 1
     property real factor: 100
@@ -42,9 +45,10 @@ Item {
         anchors.fill: parent
         radius: height / 2
         color: Qt.rgba(1, 1, 1, 0.04)
-        border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7) }
+        border { width: 1; color: ColorUtils.transparentize(root.colour, 0.7) }
     }
     Rectangle { // The fill
+        id: fill
         x: 3
         y: 3
         height: parent.height - 6
@@ -54,8 +58,8 @@ Item {
         Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) }
-            GradientStop { position: 1; color: Appearance.colors.colPrimary }
+            GradientStop { position: 0; color: ColorUtils.transparentize(root.colour, 0.45) }
+            GradientStop { position: 1; color: root.colour }
         }
         EdgeLight { // Its top light, fading out before the round ends
             anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: parent.radius; rightMargin: parent.radius }
@@ -96,7 +100,7 @@ Item {
             text: root.symbol
             iconSize: 19
             fill: 1
-            color: Appearance.colors.colOnPrimary
+            color: root.ink
         }
         StyledToolTip { // A MouseArea has no `hovered`: say when it's pointed at (and shown)
             extraVisibleCondition: root.tip !== "" && root.visible && muteArea.containsMouse
@@ -104,6 +108,7 @@ Item {
         }
     }
     NumberField {
+        id: figure
         anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
         plain: true
         unit: root.unit
@@ -112,7 +117,29 @@ Item {
         to: root.to * root.factor
         decimals: root.decimals
         opacity: root.dimmed ? 0.6 : 1
-        onFill: !root.dimmed && 3 + root.inner * root.fraction > x - 6 // The fill reaches it
         onAccepted: newValue => root.moved(newValue / root.factor)
+    }
+    Item { // The figure again in the ink, only where the fill is under it: it splits cleanly at the fill's edge
+        width: fill.x + fill.width
+        height: parent.height
+        clip: true
+        Loader { // Made only while the fill reaches the figure (most of the time it doesn't)
+            active: !root.dimmed && !figure.typing && fill.x + fill.width > figure.x
+            x: figure.x
+            y: figure.y
+            sourceComponent: NumberField {
+                width: figure.width
+                height: figure.height
+                enabled: false
+                plain: true
+                unit: figure.unit
+                value: figure.value
+                from: figure.from
+                to: figure.to
+                decimals: figure.decimals
+                onFill: true
+                fillInk: root.ink
+            }
+        }
     }
 }

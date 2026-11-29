@@ -225,8 +225,11 @@ Item {
                 spacing: 6
                 transform: Translate { id: textShift }
                 StyledText {
+                    // Whole pixels, rounded up: the layout rounds widths, and a title a fraction of a pixel short of its
+                    // text elides its last letters ("Bagga…"). It still shrinks when the player hits its widest
                     Layout.fillWidth: true
-                    Layout.maximumWidth: implicitWidth
+                    Layout.preferredWidth: Math.ceil(implicitWidth)
+                    Layout.maximumWidth: Math.ceil(implicitWidth)
                     font.pixelSize: Appearance.font.pixelSize.smallie
                     font.weight: Font.Medium
                     // Not the main font's own weight axis: it won over font.weight, so the title was measured at one
@@ -250,6 +253,7 @@ Item {
                 StyledText {
                     id: artist
                     visible: text.length > 0
+                    Layout.preferredWidth: Math.ceil(implicitWidth)
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     color: subtextFade.color
                     opacity: root.isPlaying ? 1 : 0.6

@@ -22,7 +22,9 @@ Rectangle {
     // pointed at or typed in
     property bool plain: false
     property string unit: ""
-    property bool onFill: false // Sitting on an accent fill (LitSlider nearly full): dark text, to read
+    property bool onFill: false // On a slider's fill (LitSlider's copy of its figure): the text in fillInk, to read
+    property color fillInk: Appearance.colors.colOnPrimary // The text's colour on that fill
+    readonly property bool typing: input.activeFocus
     signal accepted(real newValue)
     readonly property string shown: value.toFixed(decimals)
     implicitWidth: plain ? Math.max(36, input.contentWidth + (unitLabel.visible ? unitLabel.implicitWidth + 3 : 0) + 16)
@@ -76,7 +78,7 @@ Rectangle {
         font.hintingPreference: Font.PreferDefaultHinting
         font.pixelSize: root.plain ? 20 : Appearance.font.pixelSize.small
         font.weight: Font.Medium
-        color: root.onFill ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
+        color: root.onFill ? root.fillInk : Appearance.colors.colOnLayer1
         selectByMouse: true
         inputMethodHints: Qt.ImhFormattedNumbersOnly
         validator: RegularExpressionValidator { regularExpression: /^-?\d*[.,]?\d*$/ }
@@ -96,6 +98,6 @@ Rectangle {
         anchors { left: input.right; leftMargin: 3; baseline: input.baseline }
         text: root.unit
         font.pixelSize: Appearance.font.pixelSize.smaller
-        color: root.onFill ? ColorUtils.transparentize(Appearance.colors.colOnPrimary, 0.3) : root.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
+        color: root.onFill ? ColorUtils.transparentize(root.fillInk, 0.3) : root.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
     }
 }
