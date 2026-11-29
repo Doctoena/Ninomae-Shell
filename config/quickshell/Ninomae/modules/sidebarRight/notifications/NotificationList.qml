@@ -7,7 +7,7 @@ import QtQuick.Layouts
 
 // The sidebar's notifications, in its well (SidebarRightContent): a header with "Notifications" and how many in a
 // small lit capsule, Do not disturb and
-// Clear all, then the groups as rows on the well (N1c, see NotificationGroup), or "All caught up" when there are none
+// Clear all, then the groups as cards like the pop-ups (C4, see NotificationGroup), or "All caught up" when there are none
 ColumnLayout {
     id: root
     spacing: 0

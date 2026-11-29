@@ -9,8 +9,8 @@ import Quickshell.Hyprland
 
 /**
  * Notification popups in a drawer that grows out of the bar's right end with the gooey blob
- * animation (same pieces as the sidebar/media drawers). It resizes to fit the popups, and
- * retracts into the bar when the last one is gone.
+ * animation (same pieces as the sidebar/media drawers). It is always as tall as its cards (A1b: they slide out from
+ * under the bar with a little bounce, see NotificationListView), and retracts into the bar when the last one is gone.
  */
 Scope {
     id: notificationPopup
@@ -24,36 +24,32 @@ Scope {
         readonly property real panelWidth: Appearance.sizes.notificationPopupWidth
         readonly property bool hasPopups: Notifications.popupList.length > 0 && !GlobalStates.screenLocked
 
-        // Height the drawer wants: the cards plus padding, capped to the screen
-        readonly property real targetHeight: hasPopups && drawerReady
-            ? Math.min(listview.contentHeight + listview.topMargin + padding * 2, (screen?.height ?? 1080) - topEdge - 20)
+        // As tall as the cards are right now (A1b): their bottom edge, transitions and all, so the drawer grows on
+        // the same bouncy curve the cards come in on and never cuts one off. Growing follows it exactly. Shrinking
+        // eases (a card that faded out leaves a sudden gap); a few pixels at a time (the cards closing a gap) follow
+        readonly property real wantedHeight: hasPopups && drawerReady && listview.cardsBottom > 0
+            ? Math.min(listview.cardsBottom + listview.topMargin + padding * 2, (screen?.height ?? 1080) - topEdge - 20)
             : 0
-        // The cards lay out in steps as one comes in (the title first, a wrapped body a moment later), so the drawer
-        // follows their height once it has held still briefly, as the tray menu does: otherwise it slides out to
-        // the first step and then jumps to the full height
-        property real settledHeight: 0
-        onTargetHeightChanged: {
-            settleTimer.restart();
-            if (!settleCap.running) settleCap.start(); // Started, not bound: a fired timer drops a `running` binding
-        }
-        Timer {
-            id: settleTimer
-            interval: 70
-            onTriggered: { root.settledHeight = root.targetHeight; settleCap.stop(); }
-        }
-        Timer { // Never waits long on one that keeps changing
-            id: settleCap
-            interval: 300
-            onTriggered: { root.settledHeight = root.targetHeight; settleTimer.stop(); }
-        }
         property real drawerHeight: 0
-        Binding on drawerHeight { value: root.settledHeight }
-        Behavior on drawerHeight {
-            NumberAnimation {
-                duration: root.settledHeight > root.drawerHeight ? Appearance.animationCurves.drawerOpenDuration : Appearance.animationCurves.drawerCloseDuration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: root.settledHeight > root.drawerHeight ? Appearance.animationCurves.drawerOpen : Appearance.animationCurves.drawerClose
+        onWantedHeightChanged: {
+            const drop = drawerHeight - wantedHeight;
+            if (drop <= 0 || (drop <= 12 && !shrink.running && hasPopups)) {
+                shrink.stop();
+                drawerHeight = wantedHeight;
+                return;
             }
+            // The last one gone: the drawer closes (sliding the card up under the bar); else it eases to the new height
+            shrink.duration = hasPopups ? 400 : Appearance.animationCurves.drawerCloseDuration + 40;
+            shrink.easing.bezierCurve = hasPopups ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.drawerClose;
+            shrink.from = drawerHeight;
+            shrink.to = wantedHeight;
+            shrink.restart();
+        }
+        NumberAnimation {
+            id: shrink
+            target: root
+            property: "drawerHeight"
+            easing.type: Easing.BezierSpline
         }
 
         readonly property bool drawerReady: readiness.ready // Grow out only once the window is on screen
@@ -115,10 +111,11 @@ Scope {
                 width: root.panelWidth - root.padding * 2
                 height: Math.max(0, root.drawerHeight - root.padding * 2)
                 clip: true
-                opacity: Math.min(1, root.drawerHeight / 60)
                 NotificationListView {
                     id: listview
-                    anchors { left: parent.left; right: parent.right; top: parent.top }
+                    anchors { left: parent.left; right: parent.right }
+                    // Closing, the last card rides the drawer's bottom edge up under the bar
+                    y: root.hasPopups ? 0 : Math.min(0, cards.height - listview.cardsBottom)
                     height: (root.screen?.height ?? 1080) - root.topEdge - 40
                     popup: true
                 }

@@ -8,11 +8,9 @@ import Quickshell
 import Quickshell.Services.Notifications
 /**
  * A group of notifications from the same app.
- * Collapsed it shows the newest two (one in popups), expanded all of them (N1c). A pop-up is a well of its own on the
- * drawer's glass; in the sidebar the groups are rows straight on its notifications well, a hairline between. Either
- * way a short bar of the app's colour (its icon's, IconColours; red when urgent) marks the left edge, and a lone
- * notification shows its app and time beside its title instead of a header line. The sidebar's newest names its
- * buttons under its text.
+ * Collapsed it shows the newest two (one in popups), expanded all of them. Pop-ups and the sidebar alike (C4, V1): each
+ * group a well of its own, washed from the left in its app's colour (its icon's, IconColours; red when urgent), 6 px
+ * apart. A lone notification names its app in its title's chip instead of a header line.
  */
 MouseArea { // Notification group area
     id: root
@@ -22,9 +20,7 @@ MouseArea { // Notification group area
     property bool multipleNotifications: notificationCount > 1
     property bool expanded: false
     property bool popup: false
-    property int listIndex: 0 // Its place in the list, for the joined corners (sidebar)
-    property int listCount: 1
-    readonly property bool compact: !popup // The sidebar packs cards tighter; popups keep the roomier layout
+    readonly property bool compact: !popup // The sidebar: shorter bodies on collapsed rows
     // Collapsed, a popup is a heads-up: just the newest. The sidebar shows the newest two
     readonly property int collapsedRows: popup ? 1 : 2
     readonly property bool moreHidden: !expanded && notificationCount > collapsedRows
@@ -44,7 +40,6 @@ MouseArea { // Notification group area
         dragIndexDiff == 1 ? (parentDragDistance * 0.3) :
         dragIndexDiff == 2 ? (parentDragDistance * 0.1) : 0
     readonly property bool isUrgent: notifications.some(n => n.urgency === NotificationUrgency.Critical.toString())
-    readonly property bool featured: !popup && listIndex === 0
     readonly property string appIconName: notificationGroup?.appIcon ?? ""
     onAppIconNameChanged: IconColours.request(appIconName)
     Component.onCompleted: IconColours.request(appIconName)
@@ -122,7 +117,7 @@ MouseArea { // Notification group area
         id: background
         anchors.left: parent.left
         width: parent.width
-        radius: Appearance.rounding.normal
+        radius: 22
         anchors.leftMargin: root.xOffset
         clip: true
         Behavior on anchors.leftMargin {
@@ -134,23 +129,24 @@ MouseArea { // Notification group area
             }
         }
         color: "transparent"
-        GlassWell { // A pop-up: a well of its own on the drawer's glass
-            visible: root.popup
+        GlassWell { // A well of its own, washed from the left in its app's colour (C4)
             anchors.fill: parent
-        }
-        Rectangle { // The sidebar: a hairline under each group but the last
-            visible: !root.popup && root.listIndex < root.listCount - 1
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 12; rightMargin: 12 }
-            height: 1
-            color: Appearance.colors.colWellHairline
-        }
-        Rectangle { // The app's colour along the left edge
-            x: 4
-            anchors.verticalCenter: parent.verticalCenter
-            width: 3
-            height: Math.min(parent.height - 20, 40)
-            radius: 1.5
-            color: root.tint
+            radius: background.radius
+            Rectangle {
+                anchors.fill: parent
+                radius: parent.radius
+                border { width: 1; color: ColorUtils.transparentize(root.tint, 0.8) }
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: ColorUtils.transparentize(root.tint, 0.8) }
+                    GradientStop { position: 0.6; color: ColorUtils.transparentize(root.tint, 0.95) }
+                    GradientStop { position: 1; color: ColorUtils.transparentize(root.tint, 0.97) }
+                }
+            }
+            EdgeLight {
+                anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 30; rightMargin: 30 }
+                strength: 0.3
+            }
         }
         // Sized by its rows (a fixed cap cut rows off once they got thumbnails). Animated both ways, and
         // clipped, so expanding reveals the extra rows as the card grows
@@ -165,7 +161,6 @@ MouseArea { // Notification group area
                 left: parent.left
                 right: parent.right
                 margins: root.padding
-                leftMargin: root.padding + 4 // Clear of the colour edge
             }
             spacing: 2
             // ── Header: app icon, name and time, plus the count / expand chip for groups ──
@@ -237,13 +232,11 @@ MouseArea { // Notification group area
                     required property int index
                     required property var modelData
                     notificationObject: modelData
-                    featured: root.featured && index === 0
                     expanded: root.expanded
                     compact: root.compact
+                    tint: root.tint
                     onlyNotification: (root.notificationCount === 1)
                     appLabel: !root.multipleNotifications ? (notificationGroup?.appName ?? "") : ""
-                    // One row showing: its time is the header's. Several: each has its own
-                    showTime: root.notificationCount > 1 && (root.expanded || root.collapsedRows > 1)
                     // The last collapsed row fades when more are hidden below it (not a lone row in popups)
                     opacity: root.moreHidden && root.collapsedRows > 1 && index === root.collapsedRows - 1 ? 0.5 : 1
                     anchors.left: parent?.left
