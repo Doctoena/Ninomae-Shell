@@ -41,6 +41,11 @@ SESSION = re.compile(r"^Client version: ")  # Written each time Steam starts
 DELAY = re.compile(r"\(Update delayed for (\d+) secs\)")
 CANCELED = re.compile(r"^AppID (\d+) update canceled : .*\(([^()]+)\)\s*$")  # "… (Missing update files)"
 ACTIVE = ("Update Required", "Update Queued", "Update Running", "Update Started", "Update Paused")
+# The live speed's samples, kept between runs (the feed runs only while the launcher is open): opened again,
+# the graph and the speed are there at once instead of after a few new samples
+SPEED_FILE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"),
+                          "quickshell", "game-launcher", "download_speed.json")
+SPEED_KEPT = 600  # Seconds a saved speed is still worth showing
 ORDER = ["downloading", "queued", "error", "suspended", "paused", "scheduled", "waiting", "stopped"]
 
 
@@ -141,9 +146,31 @@ class Downloads:
         self.progress = {}  # appid → (key it was measured for, progress): measured again when the key changes
         self.speed = {}  # appid → (time, progress) last measured, for the live rate
         self.rate, self.history = -1.0, []
+        self._load_speed()
         self.manifests = {}  # path → (mtime, name, StateFlags, BytesToDownload): read again when it changes
         self.checked = 0  # When Steam's processes were last looked at
         self.steam = self.control = self.game = False
+
+    def _load_speed(self):
+        """The last run's speed and samples, if they're recent: the download they were for picks them up"""
+        try:
+            with open(SPEED_FILE) as f:
+                saved = json.load(f)
+            if time.time() - saved["at"] < SPEED_KEPT:
+                self.speed = {saved["appid"]: (saved["at"], saved["progress"])}
+                self.rate, self.history = float(saved["rate"]), [float(r) for r in saved["history"]]
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+
+    def _save_speed(self, appid, now, progress):
+        try:
+            os.makedirs(os.path.dirname(SPEED_FILE), exist_ok=True)
+            tmp = SPEED_FILE + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump({"appid": appid, "at": now, "progress": progress, "rate": self.rate, "history": self.history}, f)
+            os.replace(tmp, SPEED_FILE)
+        except OSError:
+            pass
 
     def _progress(self, appid, path, state, mtime, live):
         """How far it is: measured again when it changes state or Steam rewrites its manifest, and every
@@ -181,7 +208,7 @@ class Downloads:
             self.steam = running("steam", exact=True)
             self.control = self.steam and plugin_available()
             self.game = self.steam and running("SteamLaunch AppId=")
-        items, current, names = [], None, {}
+        items, names = [], {}
         for lib in libraries():
             for path in glob.glob(os.path.join(lib, "steamapps", "appmanifest_*.acf")):
                 appid = re.search(r"(\d+)\.acf$", path)[1]
@@ -217,9 +244,13 @@ class Downloads:
                     "error": error if state == "error" else "", "eta": -1,
                 }
                 items.append(item)
-                if state == "downloading" and current is None:
-                    current = item
-        items.sort(key=lambda i: (ORDER.index(i["state"]), i["delayUntil"], i["name"].lower()))
+        # The one being downloaded, for the speed: Steam can list two as running (a game and its redistributables,
+        # which show no progress): the one that has some, then the latest to start
+        running_now = [i for i in items if i["state"] == "downloading"]
+        current = max(running_now, key=lambda i: (i["progress"] >= 0 and i["toDownload"] > 0, i["since"]), default=None)
+        if current:
+            current["current"] = True
+        items.sort(key=lambda i: (ORDER.index(i["state"]), not i.get("current"), i["delayUntil"], i["name"].lower()))
         listed = {i["appid"] for i in items}
         self.progress = {a: p for a, p in self.progress.items() if a in listed}  # Forget the ones that left
         self._measure(current, now)
@@ -241,10 +272,11 @@ class Downloads:
     def _measure(self, current, now):
         """The live rate: how fast the download's progress moves, as network bytes (the folder fills with
         uncompressed data: progress times the download's size is what came over the network). Smoothed,
-        a sample each time it's measured for the panel's graph. Steam's own logged rate until then"""
+        a sample each time it's measured for the panel's graph. Steam's own logged rate until then.
+        Between chunks Steam lists the download as queued for a moment: its samples and graph are kept, and
+        go only when another game downloads"""
         if not current:
-            self.speed.clear()
-            self.rate, self.history = -1.0, []
+            self.rate = -1.0
             return
         appid, progress = current["appid"], current["progress"]
         last = self.speed.get(appid)
@@ -254,11 +286,15 @@ class Downloads:
             logged = self.log.rate
             self.rate = logged[1] if logged and now - logged[0] < 120 else -1.0
             return
+        if now - last[0] > 20:  # Back after a gap (queued between chunks): measure from here, not across it
+            self.speed[appid] = (now, progress)
+            return
         if now - last[0] >= 2 and progress > last[1] or now - last[0] >= 6:
             measured = max(0.0, (progress - last[1]) * current["toDownload"] / (now - last[0]))
             self.rate = measured if self.rate < 0 else self.rate * 0.6 + measured * 0.4
             self.speed[appid] = (now, progress)
             self.history = (self.history + [self.rate])[-30:]
+            self._save_speed(appid, now, progress)
 
 
 def main():
