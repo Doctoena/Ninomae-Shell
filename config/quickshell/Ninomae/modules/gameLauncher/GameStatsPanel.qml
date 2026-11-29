@@ -8,13 +8,12 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
 
-// Library statistics: a banner of the art of what you've played most lately (else of all time) with the hours you've
-// played, the games played and the average as chips, and the installed size, the last two weeks and the library's
-// ProtonDB as joined chips on the right. Then four cards, each led by a headline on art with the card's title as chips
-// over it and its list joined under: Recently played (the most played lately, then the latest as covers), Most played
-// (the top game's share of all your time, then the next ranked), Storage (the drive sliced by game, then what's
-// downloading, every install, what uninstalled games left) and Captures (the library's newest screenshot or clip large,
-// the next four under it, opening their game's Captures). Every game opens its details.
+// Library statistics. A header: back, the hours you've played, the rest as chips (games played, the average, the
+// installs; the last two weeks lit in the accent, the library's ProtonDB in gold). Under it, Recently played on the
+// left: what you've played most lately on its art, then the latest as covers with when on them. On the right, one
+// well: Most played (ranked rows with lit bars), Storage (the games as a split bar, free space in a chip, what's
+// downloading, what uninstalled games left) and Captures (the newest across the width, the folders at the end).
+// Every game opens its details.
 Item {
     id: root
     signal backPressed()
@@ -143,6 +142,7 @@ Item {
     function _captureGame(c) { return _gamesByFolder[c.game] ?? null; }
     // Free room on the drives Steam's libraries are on (launch_options.py libraries), each drive once
     property real _freeBytes: -1
+    property real _driveBytes: -1 // Those drives' whole size
     Process {
         id: librariesProc
         command: ["python3", "-I", root._helper, "libraries"]
@@ -150,9 +150,10 @@ Item {
             onStreamFinished: {
                 let libs = []; try { libs = JSON.parse(text); } catch (e) {}
                 const drives = {};
-                for (const l of libs) drives[`${l.free}:${l.size}`] = l.free; // Same numbers: the same drive
-                const free = Object.values(drives);
-                root._freeBytes = free.length > 0 ? free.reduce((t, f) => t + f, 0) : -1;
+                for (const l of libs) drives[`${l.free}:${l.size}`] = l; // Same numbers: the same drive
+                const list = Object.values(drives);
+                root._freeBytes = list.length > 0 ? list.reduce((t, l) => t + l.free, 0) : -1;
+                root._driveBytes = list.length > 0 ? list.reduce((t, l) => t + l.size, 0) : -1;
             }
         }
     }
@@ -177,46 +178,28 @@ Item {
         return what + pct;
     }
 
-    // The cards' models: changed only when their list is a new one (see _recompute's keep)
+    // Recently played's covers: changed only when their list is a new one (see _recompute's keep)
     property var _recentRows: []
-    property var _storageRows: [] // Downloads ({ appid, game }, with size when installed) first, then the installs ({ game, size })
     // Recently played's hero: the most played in the last two weeks, else the latest. Its covers are the rest
     readonly property var _recentHero: _stats?.lately ?? _stats?.recent?.[0] ?? null
     on_StatsChanged: {
-        // Lists without their headline's game: new arrays only when their rows change (see _recompute's keep)
+        // Without the hero's game: a new array only when its rows change
         const same = (a, b, key) => a.length === b.length && a.every((r, i) => key(r) === key(b[i]));
         const heroId = _recentHero?.game.id;
         const recent = (_stats?.recent ?? []).filter(r => r.game.id !== heroId);
         if (!same(recent, _recentRows, r => `${r.game.id}:${r.last}:${r.recentMin}:${r.sessionMin}`)) _recentRows = recent;
-        _syncStorage();
     }
-    // The drive bar's slices: the four biggest installs, then the rest as one. Each row's bar takes its slice's colour
+    // The drive bar's slices: the four biggest installs (named), then the rest as one
     readonly property var _driveSlices: {
         const b = _stats?.biggest ?? [];
-        const s = b.slice(0, 4).map((r, i) => ({ slice: i, size: r.size }));
-        const rest = b.slice(4).reduce((t, r) => t + r.size, 0);
-        return rest > 0 ? s.concat([{ slice: 4, size: rest }]) : s;
-    }
-    readonly property var _sliceOf: { // Game id: its slice
-        const m = {};
-        (_stats?.biggest ?? []).forEach((r, i) => m[r.game.id] = Math.min(i, 4));
-        return m;
+        const s = b.slice(0, 4).map((r, i) => ({ slice: i, size: r.size, name: r.game.name, game: r.game }));
+        const rest = b.slice(4);
+        const restSize = rest.reduce((t, r) => t + r.size, 0);
+        return restSize > 0 ? s.concat([{ slice: 4, size: restSize, name: rest.length === 1 ? rest[0].game.name : Translation.tr("%1 more").arg(rest.length), game: null }]) : s;
     }
     function _sliceColor(i) {
         const c = Appearance.colors, p = c.colPrimary, t = Appearance.m3colors.m3tertiary;
         return [p, ColorUtils.mix(p, t, 0.5), t, ColorUtils.mix(p, Appearance.m3colors.m3secondaryContainer, 0.45), c.colSubtext][Math.min(i, 4)];
-    }
-    on_DownloadsChanged: _syncStorage()
-    property var _storageFor: [null, null] // The two lists _storageRows was made from
-    function _syncStorage() {
-        const biggest = _stats?.biggest ?? [];
-        if (_storageFor[0] === _downloads && _storageFor[1] === biggest) return;
-        _storageFor = [_downloads, biggest];
-        // A game both installed and updating is one row: the download's, with its size on disk
-        const sizes = new Map(biggest.map(b => [b.game.id, b.size]));
-        const merged = _downloads.map(d => sizes.has(d.game.id) ? Object.assign({ size: sizes.get(d.game.id) }, d) : d);
-        const downloading = new Set(_downloads.map(d => d.game.id));
-        _storageRows = merged.concat(biggest.filter(b => !downloading.has(b.game.id)));
     }
 
     // Everything below comes from one pass over the library, redone (debounced) when anything it reads changes
@@ -233,7 +216,7 @@ Item {
         const games = GameLauncherService.games;
         const sessions = GameLauncherService.sessionData;
         const now = Date.now();
-        let totalMin = 0, installed = 0, played = 0, diskTotal = 0, backlog = 0, tierGames = 0, recentTotalMin = 0, recentGames = 0;
+        let totalMin = 0, installed = 0, played = 0, diskTotal = 0, backlog = 0, tierGames = 0, recentTotalMin = 0;
         const rows = [], tiers = {};
         for (let i = 0; i < games.length; i++) {
             const g = games[i];
@@ -253,7 +236,7 @@ Item {
             const steamRecentMin = last >= now - root._twoWeeks ? (g.playtime2Weeks || 0) : 0;
             const recentMin = Math.max(steamRecentMin, ownRecentMin);
             totalMin += minutes;
-            if (recentMin > 0) { recentTotalMin += recentMin; recentGames++; }
+            recentTotalMin += recentMin;
             if (isInstalled) { installed++; diskTotal += size; if (minutes === 0) backlog++; }
             if (minutes > 0) played++;
             // ProtonDB for the whole library: rated tiers only ("pending" and unrated games aren't counted)
@@ -267,24 +250,22 @@ Item {
         const keep = (old, next, key) => old && old.length === next.length && old.every((r, i) => key(r) === key(next[i])) ? old : next;
         const mostPlayed = keep(prev?.mostPlayed, _top(rows.filter(r => r.minutes > 0), "minutes", 10), r => `${r.game.id}:${r.minutes}`);
         const recent = keep(prev?.recent, _top(rows.filter(r => r.last > 0), "last", 10), r => `${r.game.id}:${r.last}:${r.recentMin}:${r.sessionMin}`);
-        const biggest = keep(prev?.biggest, _top(rows.filter(r => r.size > 0), "size", Infinity), r => `${r.game.id}:${r.size}`); // Every install: Storage scrolls
-        const tierTotal = tierGames || 1;
+        const biggest = keep(prev?.biggest, _top(rows.filter(r => r.size > 0), "size", Infinity), r => `${r.game.id}:${r.size}`); // Every install: the bar's "N more" counts them
         root._stats = {
-            totalMin, total: games.length, installed, played, backlog, diskTotal, tierGames, recentTotalMin, recentGames,
+            totalMin, total: games.length, installed, played, backlog, diskTotal, tierGames, recentTotalMin,
             averageMin: played > 0 ? totalMin / played : 0,
             mostPlayed, maxMinutes: mostPlayed.length ? mostPlayed[0].minutes : 1,
             // The banner's game: the most played lately, else the most played of all
             lately: _top(rows.filter(r => r.recentMin > 0), "recentMin", 1)[0] ?? null,
-            recent, biggest, maxSize: biggest.length ? biggest[0].size : 1,
+            recent, biggest,
             // Best to worst, the order _tierColors lists them in
-            tiers: Object.keys(root._tierColors).filter(k => tiers[k]).map(k => ({ tier: k, count: tiers[k], fraction: tiers[k] / tierTotal }))
+            tiers: Object.keys(root._tierColors).filter(k => tiers[k]).map(k => ({ tier: k, count: tiers[k] }))
         };
     }
 
     // ─── Layout ───────────────────────────────────────────────
-    // T1b: one object, as the home's toolbar and well: a header strip (back, your hours, the rest as one line of facts)
-    // joined over a block holding Recently played as the hero on the left, and Most played, Storage and Captures
-    // stacked on the right, each its art as a tile beside a well. The fine edge light runs round the whole of it
+    // One object, as the home's toolbar and well: the header strip joined over a block holding Recently played on the
+    // left and the sections' well on the right. The fine edge light runs round the whole of it
     readonly property color _wellColor: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.45)
     ColumnLayout {
         id: page
@@ -303,9 +284,9 @@ Item {
             RippleButton {
                 id: backButton
                 anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
-                implicitWidth: 40; implicitHeight: 40; padding: 0
-                buttonRadius: 12
-                colBackground: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 1)
+                implicitWidth: 36; implicitHeight: 36; padding: 0
+                buttonRadius: height / 2
+                colBackground: Qt.rgba(1, 1, 1, 0.05)
                 colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.92)
                 colRipple: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.85)
                 contentItem: Item { MaterialSymbol { anchors.centerIn: parent; text: "arrow_back"; iconSize: 20; color: Appearance.colors.colOnLayer0 } }
@@ -330,10 +311,10 @@ Item {
                     color: Appearance.colors.colSubtextGlass
                 }
             }
-            Row { // The rest, as the bar's parts: dots between
+            Row { // The rest as chips: glass, the last two weeks lit in the accent, ProtonDB in gold
                 id: facts
-                anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
-                spacing: 12
+                anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                spacing: 6
                 Repeater {
                     // Each with what it doesn't say in its tooltip: the installs never played, ProtonDB's tiers
                     model: [
@@ -342,25 +323,37 @@ Item {
                         { text: Translation.tr("%1 installed · %2").arg(root._stats?.installed ?? 0).arg(root._formatBytes(root._stats?.diskTotal ?? 0)),
                           tip: (root._stats?.backlog ?? 0) === 1 ? Translation.tr("1 of them never played")
                               : (root._stats?.backlog ?? 0) > 1 ? Translation.tr("%1 of them never played").arg(root._stats.backlog) : "" },
-                        { text: Translation.tr("%1 in 2 weeks").arg(root._formatTime(root._stats?.recentTotalMin ?? 0)) },
+                        { text: Translation.tr("%1 in 2 weeks").arg(root._formatTime(root._stats?.recentTotalMin ?? 0)), lit: Appearance.colors.colPrimary },
                         { text: (root._stats?.tierGames ?? 0) > 0 ? Translation.tr("%1 rated on ProtonDB").arg(root._thousands(root._stats.tierGames)) : "",
-                          tip: (root._stats?.tiers ?? []).map(t => t.count + " " + t.tier).join("  ·  ") }
+                          tip: (root._stats?.tiers ?? []).map(t => t.count + " " + t.tier).join("  ·  "), lit: "#f2c14e" }
                     ].filter(f => f.text !== "")
-                    Row {
+                    Item {
+                        id: factChip
                         required property var modelData
                         required property int index
-                        spacing: 12
-                        Rectangle { visible: index > 0; anchors.verticalCenter: parent.verticalCenter; width: 3; height: 3; radius: 1.5
-                            color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.6) }
+                        readonly property bool isLit: !!modelData.lit
+                        width: factText.implicitWidth + 22
+                        height: 28
+                        LitCapsule { visible: factChip.isLit; anchors.fill: parent; colour: factChip.modelData.lit ?? Appearance.colors.colPrimary; strength: 1.4 }
+                        Rectangle {
+                            visible: !factChip.isLit
+                            anchors.fill: parent
+                            radius: height / 2
+                            color: Qt.rgba(1, 1, 1, 0.05)
+                            border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+                        }
                         StyledText {
-                            text: modelData.text
-                            font.pixelSize: Appearance.font.pixelSize.smallie
+                            id: factText
+                            anchors.centerIn: parent
+                            text: factChip.modelData.text
+                            font.pixelSize: Appearance.font.pixelSize.smaller
                             font.family: Appearance.font.family.numbers
                             font.variableAxes: ({})
-                            color: Appearance.colors.colOnLayer0
-                            HoverHandler { id: factHover }
-                            StyledToolTip { text: modelData.tip ?? ""; visible: text !== "" && factHover.hovered }
+                            font.weight: factChip.isLit ? Font.DemiBold : Font.Normal
+                            color: factChip.isLit ? ColorUtils.mix(factChip.modelData.lit, "white", 0.5) : Appearance.colors.colOnLayer0
                         }
+                        HoverHandler { id: factHover }
+                        StyledToolTip { text: factChip.modelData.tip ?? ""; visible: text !== "" && factHover.hovered }
                     }
                 }
             }
@@ -394,11 +387,10 @@ Item {
                         topLeftRadius: Appearance.rounding.normal; topRightRadius: Appearance.rounding.normal
                         game: row?.game ?? null
                         name: row?.game?.name ?? ""
-                        nameSize: Appearance.font.pixelSize.huge
                         line: !row ? "" : lately ? Translation.tr("%1 of your last 2 weeks").arg(root._formatTime(row.recentMin))
                             : GameLauncherService.agoText(row.last) + (row.sessionMin > 0 ? "  ·  " + root._formatTime(row.sessionMin) : "")
                         share: lately ? row.recentMin / Math.max(1, root._stats.recentTotalMin) : -1
-                        chip: share >= 0 ? Math.round(share * 100) + "%" : ""
+                        chip: share >= 0 ? Translation.tr("%1% of your 2 weeks").arg(Math.round(share * 100)) : ""
                         CardTitle { iconName: "history"; title: Translation.tr("Recently played") }
                     }
                     Well {
@@ -410,12 +402,12 @@ Item {
                             id: recentList
                             anchors { fill: parent; margins: 10 }
                             orientation: ListView.Horizontal
-                            spacing: 10
+                            spacing: 8
                             snapMode: ListView.SnapToItem // Scrolled a cover at a time: none left cut off
                             // As many whole covers as fit at about 2:3, widened a little to fill the well exactly. At the
                             // height it ends at (the list clips them until it gets there)
                             readonly property real restingHeight: height + root.growBy
-                            readonly property int fits: Math.max(1, Math.floor((width + spacing) / ((restingHeight - 40) * 2 / 3 + spacing)))
+                            readonly property int fits: Math.max(1, Math.floor((width + spacing) / (restingHeight * 2 / 3 + spacing)))
                             readonly property real posterWidth: Math.floor((width - spacing * (fits - 1)) / fits)
                             model: root._recentRows
                             delegate: PosterTile {
@@ -423,193 +415,311 @@ Item {
                                 width: recentList.posterWidth
                                 height: recentList.restingHeight
                                 game: modelData.game
-                                // Under the name: when, and the time in the last two weeks (else the last session)
-                                detail: GameLauncherService.agoText(modelData.last) + (modelData.recentMin > 0 ? "  ·  " + root._formatTime(modelData.recentMin)
-                                    : modelData.sessionMin > 0 ? "  ·  " + root._formatTime(modelData.sessionMin) : "")
+                                when: GameLauncherService.agoText(modelData.last)
+                                fresh: Date.now() - modelData.last < 7 * 86400000 // This week: lit
+                                // Its tooltip: the name, and the time in the last two weeks (else the last session)
+                                detail: modelData.recentMin > 0 ? Translation.tr("%1 in 2 weeks").arg(root._formatTime(modelData.recentMin))
+                                    : modelData.sessionMin > 0 ? Translation.tr("%1 last time").arg(root._formatTime(modelData.sessionMin)) : ""
                             }
                         }
                     }
                     Empty { visible: recentList.count === 0 && !root._recentHero; text: Translation.tr("Nothing played yet") }
                 }
 
-                ColumnLayout {
+                Item { // Most played, Storage and Captures: sections in one well
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    spacing: 8
+                    Well { anchors.fill: parent; radius: 24 }
+                    ColumnLayout {
+                        anchors { fill: parent; margins: 10; topMargin: 8 }
+                        spacing: 6
 
-                    SideCard { // Every game you've played, most first
-                        iconName: "emoji_events"
-                        title: Translation.tr("Most played")
-                        game: root._stats?.mostPlayed?.[0]?.game ?? null
-                        value: root._stats?.mostPlayed?.[0] ? root._formatTime(root._stats.mostPlayed[0].minutes) : ""
-                        GameGrid {
-                            id: mostList
-                            anchors { fill: parent; margins: 4 }
-                            model: root._stats?.mostPlayed ?? []
-                            delegate: GameRow {
-                                required property var modelData
-                                required property int index
-                                width: mostList.cellWidth - 4; height: mostList.cellHeight
-                                game: modelData.game
-                                rank: index + 1
-                                trailing: root._formatTime(modelData.minutes)
-                                fraction: modelData.minutes / root._stats.maxMinutes
-                            }
-                        }
-                        Empty { anchors.fill: parent; visible: mostList.count === 0; text: Translation.tr("Nothing played yet") }
-                    }
-
-                    SideCard { // The drive sliced by game, then what's downloading and every install; or what uninstalled games left
-                        id: storageCard
-                        iconName: "hard_drive"
-                        title: root._showLeftovers ? Translation.tr("Left behind") : Translation.tr("Storage")
-                        game: root._stats?.biggest?.[0]?.game ?? null
-                        value: root._freeBytes >= 0 ? Translation.tr("%1 free").arg(root._formatBytes(root._freeBytes)) : ""
-                        readonly property real games: root._stats?.diskTotal ?? 0
-                        readonly property real whole: Math.max(1, games + Math.max(0, root._freeBytes))
-                        under: Item { // On the tile, under what's free: the drive, each of the four biggest a slice, the rest one
-                            id: driveBar
-                            width: parent?.width ?? 0
-                            height: 6
-                            visible: !root._showLeftovers && (root._stats?.biggest?.length ?? 0) > 0
-                            Rectangle { anchors.fill: parent; radius: 3; color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.8) }
-                            Row {
-                                height: parent.height
-                                spacing: 1
-                                Repeater {
-                                    model: root._driveSlices
-                                    Rectangle {
-                                        required property var modelData
-                                        required property int index
-                                        height: driveBar.height
-                                        width: Math.max(3, driveBar.width * modelData.size / storageCard.whole) * (root.animationReady ? 1 : 0)
-                                        color: root._sliceColor(modelData.slice)
-                                        topLeftRadius: index === 0 ? 3 : 1; bottomLeftRadius: topLeftRadius
-                                        topRightRadius: 1; bottomRightRadius: 1
-                                        Behavior on width { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
-                                    }
-                                }
-                            }
-                        }
-                        ColumnLayout {
-                            anchors { fill: parent; margins: 4 }
-                            spacing: 2
+                        SideCard { // Every game you've played, most first
+                            // Two rows of them (GameGrid: rows of at least 42), Captures take what's left
+                            Layout.fillHeight: false
+                            Layout.preferredHeight: 28 + 2 * 49
+                            iconName: "emoji_events"
+                            title: Translation.tr("Most played")
+                            value: root._stats?.mostPlayed?.[0] ? root._formatTime(root._stats.mostPlayed[0].minutes) : ""
                             GameGrid {
-                                id: storageList
-                                visible: !root._showLeftovers && count > 0
-                                // Downloads ({ appid, game }) first, then the installs ({ game, size })
-                                model: root._showLeftovers ? [] : root._storageRows
+                                id: mostList
+                                anchors { fill: parent; margins: 4 }
+                                model: root._stats?.mostPlayed ?? []
                                 delegate: GameRow {
                                     required property var modelData
-                                    readonly property var item: modelData.appid ? root._downloadItem(modelData.appid) : null // Live
-                                    width: storageList.cellWidth - 4; height: storageList.cellHeight
-                                    // Its slice of the drive's colour (a download not yet installed: the accent)
-                                    barColor: modelData.size ? root._sliceColor(root._sliceOf[modelData.game.id] ?? 4) : Appearance.colors.colPrimary
+                                    required property int index
+                                    width: mostList.cellWidth - 4; height: mostList.cellHeight
                                     game: modelData.game
-                                    subtitle: !item ? "" : modelData.size ? root._downloadText(item) + "  ·  " + Translation.tr("%1 left").arg(root._formatBytes(item.toDownload))
-                                        : root._downloadText(item)
-                                    trailing: modelData.size ? root._formatBytes(modelData.size) : item ? root._formatBytes(item.toDownload) : ""
-                                    fraction: modelData.appid ? Math.max(0, item?.progress ?? 0) : modelData.size / root._stats.maxSize
+                                    rank: index + 1
+                                    trailing: root._formatTime(modelData.minutes)
+                                    fraction: modelData.minutes / root._stats.maxMinutes
                                 }
                             }
-                            Empty { visible: storageList.count === 0 && !root._showLeftovers; text: Translation.tr("No install sizes found") }
-                            RippleButton { // "Left by N uninstalled games · size  Review"
-                                Layout.fillWidth: true
-                                implicitHeight: 32
-                                visible: !root._showLeftovers && root._leftovers.length > 0
-                                buttonRadius: 12
-                                colBackground: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 1)
-                                colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.92)
-                                colRipple: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.85)
-                                onClicked: root._showLeftovers = true
-                                contentItem: RowLayout {
-                                    anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
-                                    spacing: 8
-                                    MaterialSymbol { text: "cleaning_services"; iconSize: 16; color: Appearance.colors.colSubtext }
+                            Empty { anchors.fill: parent; visible: mostList.count === 0; text: Translation.tr("Nothing played yet") }
+                        }
+
+                        SideCard { // The games as a bar sliced by game, free space in a chip, what's downloading as lit
+                            // chips under it; or what uninstalled games left
+                            id: storageCard
+                            iconName: "hard_drive"
+                            title: root._showLeftovers ? Translation.tr("Left behind") : Translation.tr("Storage")
+                            value: root._showLeftovers ? "" : Translation.tr("%1 in games").arg(root._formatBytes(games))
+                            readonly property real games: root._stats?.diskTotal ?? 0
+                            // As tall as the bar and what's downloading (Captures take the rest); the review, all it can
+                            Layout.fillHeight: root._showLeftovers
+                            Layout.preferredHeight: root._showLeftovers ? 1 : 28 + storageCol.implicitHeight + 8
+                            ColumnLayout {
+                                id: storageCol
+                                anchors { fill: parent; margins: 4 }
+                                spacing: 6
+                                Item { // The games: each of the four biggest a named slice in its colour (a click opens it), the rest one; free in a chip after
+                                    id: driveBar
+                                    Layout.fillWidth: true
+                                    implicitHeight: 26
+                                    visible: !root._showLeftovers && (root._stats?.biggest?.length ?? 0) > 0
+                                    Item { // Free of the drive, its fill as a little line
+                                        id: freeChip
+                                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                        visible: root._freeBytes >= 0
+                                        width: visible ? freeRow.implicitWidth + 24 : 0; height: 26
+                                        Rectangle { anchors.fill: parent; radius: height / 2; color: Qt.rgba(1, 1, 1, 0.05); border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) } }
+                                        Row {
+                                            id: freeRow
+                                            anchors.centerIn: parent
+                                            spacing: 8
+                                            Item {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                visible: root._driveBytes > 0
+                                                width: 34; height: 6
+                                                Rectangle { anchors.fill: parent; radius: 3; color: Qt.rgba(1, 1, 1, 0.12) }
+                                                Rectangle {
+                                                    width: parent.width * Math.max(0.05, Math.min(1, 1 - root._freeBytes / Math.max(1, root._driveBytes))) * (root.animationReady ? 1 : 0)
+                                                    height: parent.height; radius: 3
+                                                    color: Appearance.colors.colPrimary
+                                                    Behavior on width { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
+                                                }
+                                            }
+                                            StyledText {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: root._driveBytes > 0 ? Translation.tr("%1 free of %2").arg(root._formatBytes(root._freeBytes)).arg(root._formatBytes(root._driveBytes))
+                                                    : Translation.tr("%1 free").arg(root._formatBytes(root._freeBytes))
+                                                font.pixelSize: Appearance.font.pixelSize.smallest
+                                                font.family: Appearance.font.family.numbers
+                                                font.variableAxes: ({})
+                                                color: Appearance.colors.colOnLayer0
+                                            }
+                                        }
+                                    }
+                                    Row {
+                                        id: slices
+                                        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                                        width: parent.width - freeChip.width - (freeChip.visible ? 8 : 0)
+                                        height: parent.height
+                                        spacing: 3
+                                        // Each at least wide enough for its size; the bigger ones share the rest by size
+                                        readonly property var widths: {
+                                            const sl = root._driveSlices, min = 64;
+                                            const avail = Math.max(0, width - spacing * Math.max(0, sl.length - 1));
+                                            const total = Math.max(1, sl.reduce((t, x) => t + x.size, 0));
+                                            const small = sl.map(x => avail * x.size / total < min);
+                                            const smallCount = small.filter(b => b).length;
+                                            const bigTotal = Math.max(1, sl.reduce((t, x, i) => small[i] ? t : t + x.size, 0));
+                                            const left = Math.max(0, avail - smallCount * min);
+                                            return sl.map((x, i) => small[i] ? min : left * x.size / bigTotal);
+                                        }
+                                        Repeater {
+                                            model: root._driveSlices
+                                            Rectangle {
+                                                id: slice
+                                                required property var modelData
+                                                required property int index
+                                                readonly property string label: `${modelData.name} · ${root._formatBytes(modelData.size)}`
+                                                height: driveBar.height
+                                                width: (slices.widths[index] ?? 0) * (root.animationReady ? 1 : 0)
+                                                radius: height / 2
+                                                color: ColorUtils.transparentize(root._sliceColor(modelData.slice), sliceHover.hovered ? 0.05 : 0.25)
+                                                Behavior on width { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
+                                                Behavior on color { ColorAnimation { duration: 150 } }
+                                                TextMetrics { id: fullLabel; text: slice.label; font.pixelSize: Appearance.font.pixelSize.smallest; font.family: Appearance.font.family.main }
+                                                StyledText { // The name and size; narrower, just the size
+                                                    anchors.centerIn: parent
+                                                    visible: implicitWidth < slice.width - 10
+                                                    text: fullLabel.advanceWidth < slice.width - 20 ? slice.label : root._formatBytes(slice.modelData.size)
+                                                    font.pixelSize: Appearance.font.pixelSize.smallest
+                                                    font.weight: Font.Medium
+                                                    color: "white"
+                                                }
+                                                HoverHandler { id: sliceHover; cursorShape: slice.modelData.game ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                                                TapHandler { enabled: !!slice.modelData.game; onTapped: root.gameSelected(slice.modelData.game) }
+                                                StyledToolTip { text: slice.label; extraVisibleCondition: sliceHover.hovered }
+                                            }
+                                        }
+                                    }
+                                }
+                                Flow { // What's downloading: a lit chip each, how far and what's left (a click opens it)
+                                    Layout.fillWidth: true
+                                    visible: !root._showLeftovers && root._downloads.length > 0
+                                    spacing: 6
+                                    Repeater {
+                                        model: root._showLeftovers ? [] : root._downloads
+                                        Item {
+                                            id: dl
+                                            required property var modelData
+                                            readonly property var item: root._downloadItem(modelData.appid) // Live
+                                            width: dlRow.implicitWidth + 22
+                                            height: 26
+                                            LitCapsule { anchors.fill: parent; strength: dlHover.hovered ? 2 : 1.6 }
+                                            Row {
+                                                id: dlRow
+                                                anchors.centerIn: parent
+                                                spacing: 5
+                                                MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "downloading"; iconSize: 14; fill: 1; color: Appearance.colors.colPrimary }
+                                                StyledText {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    text: [dl.modelData.game.name, dl.item ? root._downloadText(dl.item) : "",
+                                                           dl.item?.toDownload > 0 ? Translation.tr("%1 left").arg(root._formatBytes(dl.item.toDownload)) : ""].filter(t => t).join(" · ")
+                                                    font.pixelSize: Appearance.font.pixelSize.smallest
+                                                    color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5)
+                                                }
+                                            }
+                                            HoverHandler { id: dlHover; cursorShape: Qt.PointingHandCursor }
+                                            TapHandler { onTapped: root.gameSelected(dl.modelData.game) }
+                                        }
+                                    }
+                                }
+                                Empty { visible: (root._stats?.biggest?.length ?? 0) === 0 && !root._showLeftovers; text: Translation.tr("No install sizes found") }
+                                RippleButton { // "Left by N uninstalled games · size  Review": a glass capsule
+                                    Layout.fillWidth: true
+                                    implicitHeight: 30
+                                    visible: !root._showLeftovers && root._leftovers.length > 0
+                                    buttonRadius: height / 2
+                                    colBackground: Qt.rgba(1, 1, 1, 0.04)
+                                    colBackgroundHover: Qt.rgba(1, 1, 1, 0.08)
+                                    colRipple: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.85)
+                                    onClicked: root._showLeftovers = true
+                                    contentItem: RowLayout {
+                                        anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
+                                        spacing: 8
+                                        MaterialSymbol { text: "cleaning_services"; iconSize: 16; color: Appearance.colors.colSubtext }
+                                        StyledText {
+                                            Layout.fillWidth: true
+                                            elide: Text.ElideRight
+                                            font.pixelSize: Appearance.font.pixelSize.smaller
+                                            color: Appearance.colors.colOnLayer2
+                                            text: Translation.tr("Left by %1 uninstalled games · %2").arg(root._leftovers.length).arg(root._formatBytes(root._leftoverTotal))
+                                        }
+                                        StyledText { text: Translation.tr("Review"); font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.Medium; color: Appearance.colors.colPrimary }
+                                    }
+                                }
+                                // ── Review: back, a note, delete all; then one row per game with a delete (click twice) ──
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    visible: root._showLeftovers
+                                    spacing: 6
+                                    RippleButton {
+                                        implicitWidth: 30; implicitHeight: 30
+                                        buttonRadius: Appearance.rounding.segment
+                                        colBackground: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 1)
+                                        colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.92)
+                                        onClicked: root._showLeftovers = false
+                                        contentItem: MaterialSymbol { anchors.centerIn: parent; text: "arrow_back"; iconSize: 16; color: Appearance.colors.colOnLayer3 }
+                                        StyledToolTip { text: Translation.tr("Back to storage") }
+                                    }
                                     StyledText {
                                         Layout.fillWidth: true
                                         elide: Text.ElideRight
                                         font.pixelSize: Appearance.font.pixelSize.smaller
-                                        color: Appearance.colors.colOnLayer2
-                                        text: Translation.tr("Left by %1 uninstalled games · %2").arg(root._leftovers.length).arg(root._formatBytes(root._leftoverTotal))
+                                        color: Appearance.colors.colSubtext
+                                        text: Translation.tr("Saves not in Steam Cloud go too")
                                     }
-                                    StyledText { text: Translation.tr("Review"); font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.Medium; color: Appearance.colors.colPrimary }
-                                }
-                            }
-                            // ── Review: back, a note, delete all; then one row per game with a delete (click twice) ──
-                            RowLayout {
-                                Layout.fillWidth: true
-                                visible: root._showLeftovers
-                                spacing: 6
-                                RippleButton {
-                                    implicitWidth: 30; implicitHeight: 30
-                                    buttonRadius: Appearance.rounding.segment
-                                    colBackground: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 1)
-                                    colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.92)
-                                    onClicked: root._showLeftovers = false
-                                    contentItem: MaterialSymbol { anchors.centerIn: parent; text: "arrow_back"; iconSize: 16; color: Appearance.colors.colOnLayer3 }
-                                    StyledToolTip { text: Translation.tr("Back to storage") }
-                                }
-                                StyledText {
-                                    Layout.fillWidth: true
-                                    elide: Text.ElideRight
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
-                                    color: Appearance.colors.colSubtext
-                                    text: Translation.tr("Saves not in Steam Cloud go too")
-                                }
-                                DeleteButton {
-                                    label: armed ? Translation.tr("Delete all?") : Translation.tr("Delete all")
-                                    onConfirmed: root._removeLeftovers(root._leftovers.map(e => e.appid))
-                                }
-                            }
-                            StatList {
-                                visible: root._showLeftovers
-                                model: root._leftovers
-                                delegate: RowLayout {
-                                    id: leftoverRow
-                                    required property var modelData
-                                    width: ListView.view.width
-                                    spacing: 4
-                                    GameRow {
-                                        game: root._leftoverGame(modelData)
-                                        subtitle: Translation.tr("Last used %1").arg(GameLauncherService.agoText(modelData.modified * 1000).toLowerCase())
-                                        trailing: root._formatBytes(modelData.size)
+                                    DeleteButton {
+                                        label: armed ? Translation.tr("Delete all?") : Translation.tr("Delete all")
+                                        onConfirmed: root._removeLeftovers(root._leftovers.map(e => e.appid))
                                     }
-                                    DeleteButton { onConfirmed: root._removeLeftovers([modelData.appid]) }
+                                }
+                                StatList {
+                                    visible: root._showLeftovers
+                                    model: root._leftovers
+                                    delegate: RowLayout {
+                                        id: leftoverRow
+                                        required property var modelData
+                                        width: ListView.view.width
+                                        spacing: 4
+                                        GameRow {
+                                            game: root._leftoverGame(modelData)
+                                            subtitle: Translation.tr("Last used %1").arg(GameLauncherService.agoText(modelData.modified * 1000).toLowerCase())
+                                            trailing: root._formatBytes(modelData.size)
+                                        }
+                                        DeleteButton { onConfirmed: root._removeLeftovers([modelData.appid]) }
+                                    }
                                 }
                             }
                         }
-                    }
 
-                    SideCard { // The newest screenshots and clips, as many as fit; the totals on the tile
-                        id: capturesCard
-                        readonly property var latest: root._captures?.latest ?? []
-                        iconName: "perm_media"
-                        title: Translation.tr("Captures")
-                        art: latest[0]?.full ? "file://" + latest[0].full : ""
-                        value: root._captures ? [
-                            root._captures.shots === 1 ? Translation.tr("1 shot") : Translation.tr("%1 shots").arg(root._captures.shots),
-                            root._captures.clips === 1 ? Translation.tr("1 clip") : Translation.tr("%1 clips").arg(root._captures.clips)
-                        ].join("  ·  ") : ""
-                        Row {
-                            id: capturesRow
-                            anchors { fill: parent; margins: 8 }
-                            spacing: 6
-                            clip: true
-                            // As many as fit at about 16:9, widened a little to fill the well exactly
-                            readonly property int fits: Math.max(1, Math.floor((width + spacing) / (height * 16 / 9 + spacing)))
-                            readonly property real thumbW: Math.floor((width - spacing * (fits - 1)) / fits)
-                            Repeater {
-                                model: capturesCard.latest.slice(0, capturesRow.fits)
-                                CaptureThumb {
-                                    required property var modelData
-                                    width: capturesRow.thumbW
-                                    height: capturesRow.height
-                                    capture: modelData
+                        SideCard { // The newest screenshots and clips, as many as fit, then the folders
+                            id: capturesCard
+                            readonly property var latest: root._captures?.latest ?? []
+                            iconName: "perm_media"
+                            title: Translation.tr("Captures")
+                            value: root._captures ? [
+                                root._captures.shots === 1 ? Translation.tr("1 shot") : Translation.tr("%1 shots").arg(root._captures.shots),
+                                root._captures.clips === 1 ? Translation.tr("1 clip") : Translation.tr("%1 clips").arg(root._captures.clips)
+                            ].join("  ·  ") : ""
+                            Row {
+                                id: capturesRow
+                                anchors { fill: parent; leftMargin: 4; rightMargin: 4; bottomMargin: 4 }
+                                spacing: 6
+                                clip: true
+                                readonly property real foldersW: 92
+                                // As many as fit at 16:9 beside the folders' tile, widened a little to fill the row exactly
+                                readonly property real room: width - foldersW - spacing
+                                readonly property int fits: Math.max(1, Math.floor((room + spacing) / (height * 16 / 9 + spacing)))
+                                readonly property real thumbW: Math.floor((room - spacing * (fits - 1)) / fits)
+                                Repeater {
+                                    model: capturesCard.latest.slice(0, capturesRow.fits)
+                                    CaptureThumb {
+                                        required property var modelData
+                                        width: capturesRow.thumbW
+                                        height: capturesRow.height
+                                        capture: modelData
+                                    }
+                                }
+                                Rectangle { // The folders: screenshots, clips (each opens in the file manager)
+                                    visible: capturesCard.latest.length > 0
+                                    width: capturesRow.foldersW; height: capturesRow.height
+                                    radius: Appearance.rounding.small
+                                    color: Qt.rgba(1, 1, 1, 0.04)
+                                    border { width: 1; color: Qt.rgba(1, 1, 1, 0.09) }
+                                    Column {
+                                        anchors.centerIn: parent
+                                        spacing: 4
+                                        Repeater {
+                                            model: [
+                                                { icon: "photo_library", text: Translation.tr("Shots"), dir: root._captures?.shotsDir ?? "" },
+                                                { icon: "video_library", text: Translation.tr("Clips"), dir: root._captures?.clipsDir ?? "" }
+                                            ].filter(f => f.dir !== "")
+                                            RippleButton {
+                                                required property var modelData
+                                                implicitWidth: 78; implicitHeight: 28
+                                                buttonRadius: height / 2
+                                                colBackground: "transparent"
+                                                colBackgroundHover: Qt.rgba(1, 1, 1, 0.08)
+                                                colRipple: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.85)
+                                                onClicked: Qt.openUrlExternally("file://" + modelData.dir)
+                                                contentItem: Row {
+                                                    anchors.centerIn: parent
+                                                    spacing: 5
+                                                    MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: modelData.icon; iconSize: 16; color: Appearance.colors.colPrimary }
+                                                    StyledText { anchors.verticalCenter: parent.verticalCenter; text: modelData.text; font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colOnLayer0 }
+                                                }
+                                                StyledToolTip { text: Translation.tr("Open the folder") }
+                                            }
+                                        }
+                                    }
                                 }
                             }
+                            Empty { anchors.fill: parent; visible: root._captures !== null && capturesCard.latest.length === 0; text: Translation.tr("No screenshots or clips yet") }
                         }
-                        Empty { anchors.fill: parent; visible: root._captures !== null && capturesCard.latest.length === 0; text: Translation.tr("No screenshots or clips yet") }
                     }
                 }
             }
@@ -634,18 +744,18 @@ Item {
         color: root._wellColor
         border { width: 1; color: ColorUtils.transparentize("white", 0.9) }
     }
-    // A card's name on its art: the icon in a tinted square, the name, on a glass piece
+    // Recently played's name on its art: the icon and the name, on a glass capsule
     component CardTitle: Rectangle {
         property string iconName
         property string title
         x: 12; y: 12
-        width: ctRow.implicitWidth + 16; height: 30
-        radius: 11
+        width: ctRow.implicitWidth + 20; height: 30
+        radius: height / 2
         color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4)
-        border { width: 1; color: ColorUtils.transparentize("white", 0.9) }
+        border { width: 1; color: ColorUtils.transparentize("white", 0.88) }
         Row {
             id: ctRow
-            x: 6
+            x: 10
             anchors.verticalCenter: parent.verticalCenter
             spacing: 7
             MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: parent.parent.iconName; iconSize: 16; fill: 1; color: Appearance.colors.colPrimary }
@@ -657,69 +767,52 @@ Item {
             }
         }
     }
-    // A card of the right column: its art as a tile on the left (the name and its number on it), a well beside it
-    // joined to it (small inner corners) holding what's inside
+    // A section of the right column's well: a line with its icon and name in the accent and its number, what's inside
+    // under it. Those that fill share the column evenly
     component SideCard: Item {
         id: side
         property string iconName
         property string title
         property string value
-        property var game: null
-        property string art: ""
-        property Component under: null // Anything under the number on the tile (Storage's drive)
-        default property alias content: sideWell.data
+        default property alias content: sideBody.data
         Layout.fillWidth: true
         Layout.fillHeight: true
-        Layout.preferredHeight: 1 // The three share the column evenly
-        ArtBanner {
-            id: sideTile
-            anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-            width: Math.min(170, side.width * 0.26)
-            game: side.game
-            art: side.art
-            showCover: false
-            shadeMid: 0.6; shadeEnd: 0.5
-            topLeftRadius: Appearance.rounding.normal; bottomLeftRadius: Appearance.rounding.normal
-            topRightRadius: Appearance.rounding.joined; bottomRightRadius: Appearance.rounding.joined
-            Column {
-                anchors { left: parent.left; leftMargin: 12; right: parent.right; rightMargin: 8; bottom: parent.bottom; bottomMargin: 10 }
-                spacing: 2
-                Row {
-                    spacing: 7
-                    MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: side.iconName; iconSize: 16; fill: 1; color: Appearance.colors.colPrimary }
-                    StyledText {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: side.title
-                        font.pixelSize: Appearance.font.pixelSize.smallie; font.weight: Font.DemiBold
-                        color: Appearance.colors.colOnLayer0
-                    }
-                }
-                StyledText {
-                    width: parent.width
-                    elide: Text.ElideRight
-                    visible: text !== ""
-                    text: side.value
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    font.family: Appearance.font.family.numbers
-                    font.variableAxes: ({})
-                    color: Appearance.colors.colOnLayer0
-                }
-                Item { width: 1; height: 4; visible: side.under !== null }
-                Loader { width: parent.width; sourceComponent: side.under; visible: side.under !== null }
+        Layout.preferredHeight: 1
+        Row {
+            id: sideHead
+            x: 8
+            height: 24
+            spacing: 7
+            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: side.iconName; iconSize: 16; fill: 1; color: Appearance.colors.colPrimary }
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: side.title
+                font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.DemiBold
+                color: Appearance.colors.colPrimary
+            }
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: text !== ""
+                text: "·  " + side.value
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                font.family: Appearance.font.family.numbers
+                font.variableAxes: ({})
+                color: Appearance.colors.colSubtext
             }
         }
-        Well {
-            id: sideWell
-            anchors { left: sideTile.right; leftMargin: 3; right: parent.right; top: parent.top; bottom: parent.bottom }
-            topLeftRadius: Appearance.rounding.joined; bottomLeftRadius: Appearance.rounding.joined
+        Item {
+            id: sideBody
+            anchors { left: parent.left; right: parent.right; top: sideHead.bottom; topMargin: 4; bottom: parent.bottom }
             clip: true
         }
     }
 
-    // A recently played game: its cover, the name and a line under it. Opens its details
+    // A recently played game: its cover, when on it (the name and time in its tooltip). Opens its details
     component PosterTile: RippleButton { // Its width is the list's (a whole number of them fill it)
         id: poster
         property var game
+        property string when
+        property bool fresh: false
         property string detail
         readonly property string art: GameLauncherService.localArt(game, "boxArt")
         padding: 0
@@ -728,120 +821,135 @@ Item {
         colBackgroundHover: "transparent"
         colRipple: "transparent"
         onClicked: if (poster.game) root.gameSelected(poster.game)
-        contentItem: Item {
-            ClippingRectangle {
-                id: posterArt
-                anchors { left: parent.left; right: parent.right; top: parent.top }
-                height: parent.height - 40
-                radius: Appearance.rounding.small
-                color: Appearance.colors.colLayer4
-                Image {
-                    anchors.fill: parent
-                    source: poster.art
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    // One fixed size: the cover's own follows the page's height, which eases as it opens, and a
-                    // changing sourceSize decodes it again each frame (it flickered, as the grid's once did)
-                    sourceSize.width: 400
-                    scale: poster.hovered ? 1.04 : 1
-                    Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                }
-                MaterialSymbol {
-                    anchors.centerIn: parent
-                    visible: poster.art === ""
-                    text: "sports_esports"; iconSize: 24
-                    color: Appearance.colors.colSubtext
-                }
-                Rectangle { // Hover edge (the clip's own radius: its parent here is its content item)
-                    anchors.fill: parent
-                    radius: posterArt.radius
-                    color: "transparent"
-                    border.width: poster.hovered ? 2 : 1
-                    border.color: poster.hovered ? Appearance.colors.colPrimary : ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.9)
-                }
+        StyledToolTip { text: [poster.game?.name ?? "", poster.detail].filter(t => t).join("  ·  "); visible: poster.hovered && text !== "" }
+        contentItem: ClippingRectangle { // The cover, the whole tile; when on it
+            id: posterArt
+            radius: Appearance.rounding.small
+            color: Appearance.colors.colLayer4
+            Image {
+                anchors.fill: parent
+                source: poster.art
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                // One fixed size: the cover's own follows the page's height, which eases as it opens, and a
+                // changing sourceSize decodes it again each frame (it flickered, as the grid's once did)
+                sourceSize.width: 400
+                scale: poster.hovered ? 1.04 : 1
+                Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
             }
-            Column {
-                anchors { left: parent.left; right: parent.right; top: posterArt.bottom; topMargin: 6 }
-                spacing: 1
+            Column { // No cover: its name
+                anchors.centerIn: parent
+                width: parent.width - 16
+                visible: poster.art === ""
+                spacing: 4
+                MaterialSymbol { anchors.horizontalCenter: parent.horizontalCenter; text: "sports_esports"; iconSize: 24; color: Appearance.colors.colSubtext }
                 StyledText {
                     width: parent.width
-                    elide: Text.ElideRight
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
                     text: poster.game?.name ?? ""
-                    font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.Medium
+                    font.pixelSize: Appearance.font.pixelSize.smallest
                     color: Appearance.colors.colOnLayer2
                 }
-                StyledText {
-                    width: parent.width
-                    elide: Text.ElideRight
-                    text: poster.detail
-                    font.pixelSize: Appearance.font.pixelSize.smallest
-                    color: Appearance.colors.colSubtext
+            }
+            Rectangle { // Shade under the chip
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: Math.min(parent.height, 48)
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "transparent" }
+                    GradientStop { position: 1; color: ColorUtils.transparentize("black", 0.3) }
                 }
+            }
+            Item { // When: lit this week, else dark glass
+                visible: poster.when !== ""
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 6 }
+                width: Math.min(parent.width - 8, whenText.implicitWidth + 14); height: 20
+                Rectangle {
+                    anchors.fill: parent
+                    radius: height / 2
+                    color: ColorUtils.transparentize("black", poster.fresh ? 0.6 : 0.5)
+                    border { width: poster.fresh ? 0 : 1; color: ColorUtils.transparentize("white", 0.86) }
+                }
+                LitCapsule { visible: poster.fresh; anchors.fill: parent; strength: 2.4 }
+                StyledText {
+                    id: whenText
+                    anchors.centerIn: parent
+                    width: Math.min(implicitWidth, parent.width - 10)
+                    elide: Text.ElideRight
+                    text: poster.when
+                    font.pixelSize: Appearance.font.pixelSize.smallest
+                    font.weight: poster.fresh ? Font.DemiBold : Font.Medium
+                    color: poster.fresh ? ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.55) : ColorUtils.transparentize("white", 0.12)
+                }
+            }
+            Rectangle { // Hover edge
+                anchors.fill: parent
+                radius: posterArt.radius
+                color: "transparent"
+                border.width: poster.hovered ? 2 : 1
+                border.color: poster.hovered ? Appearance.colors.colPrimary : ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.9)
             }
         }
     }
 
-    // One of the newest captures: its picture (a play mark on clips); opens its game's Captures on it. Large: the
-    // card's newest, its full picture with the game and when over it
+    // One of the newest captures: its picture, its game's cover in a little round, a clip's length; opens its game's
+    // Captures on it
     component CaptureThumb: ClippingRectangle {
         id: thumb
         property var capture
-        property bool large: false
         readonly property var game: capture?.kind ? root._captureGame(capture) : null
         readonly property bool lit: thumbHover.hovered && !!thumb.game
         radius: Appearance.rounding.small
         color: Appearance.colors.colLayer4
         Image {
             anchors.fill: parent
-            readonly property string file: (thumb.large ? thumb.capture?.full : thumb.capture?.image) ?? ""
+            readonly property string file: thumb.capture?.image ?? ""
             source: file ? "file://" + file : ""
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
-            // By width only, in steps (a fixed one for the small ones): the card's height eases as the page opens,
-            // and a changing sourceSize decodes it again each frame, which flickers
-            sourceSize.width: thumb.large ? Math.ceil(thumb.width * 1.5 / 256) * 256 : 320
+            sourceSize.width: 320 // Fixed: the section's height eases as the page opens (a changing one flickers)
             scale: thumb.lit ? 1.03 : 1
             Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         }
-        Rectangle { // Large: shade under the caption
-            visible: thumb.large
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            height: Math.min(parent.height, 64)
-            gradient: Gradient {
-                GradientStop { position: 0; color: "transparent" }
-                GradientStop { position: 1; color: ColorUtils.transparentize("black", 0.35) }
+        ClippingRectangle { // Its game's cover, in a little round
+            id: thumbGame
+            readonly property string art: GameLauncherService.localArt(thumb.game, "boxArt")
+            visible: art !== ""
+            anchors { left: parent.left; top: parent.top; margins: 6 }
+            width: 22; height: 22; radius: 11
+            color: ColorUtils.transparentize("black", 0.5)
+            border { width: 1; color: ColorUtils.transparentize("white", 0.8) }
+            Image {
+                anchors.fill: parent
+                source: thumbGame.art // (parent here is the clip's content item)
+                fillMode: Image.PreserveAspectCrop
+                verticalAlignment: Image.AlignTop
+                asynchronous: true
+                sourceSize.width: 64
             }
         }
-        Row { // Large: what it is, from what game, when
-            visible: thumb.large
-            anchors { left: parent.left; leftMargin: 12; right: parent.right; rightMargin: 12; bottom: parent.bottom; bottomMargin: 10 }
-            spacing: 8
-            MaterialSymbol {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: thumb.capture?.kind === "clip"
-                text: "play_circle"; iconSize: 20; fill: 1
-                color: "white"
-            }
-            Column {
-                anchors.verticalCenter: parent.verticalCenter
+        Rectangle { // A clip: play and its length
+            visible: thumb.capture?.kind === "clip"
+            anchors { right: parent.right; bottom: parent.bottom; margins: 6 }
+            width: clipLen.implicitWidth + 12; height: 18
+            radius: height / 2
+            color: ColorUtils.transparentize("black", 0.45)
+            Row {
+                id: clipLen
+                anchors.centerIn: parent
+                spacing: 2
+                MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "play_arrow"; iconSize: 12; fill: 1; color: "white" }
                 StyledText {
-                    text: thumb.game?.name ?? thumb.capture?.game ?? ""
-                    font.pixelSize: Appearance.font.pixelSize.small; font.weight: Font.DemiBold
+                    anchors.verticalCenter: parent.verticalCenter
+                    readonly property int secs: Math.round(thumb.capture?.duration ?? 0)
+                    visible: secs > 0
+                    text: Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0")
+                    font.pixelSize: Appearance.font.pixelSize.smallest
+                    font.family: Appearance.font.family.numbers
+                    font.variableAxes: ({})
                     color: "white"
                 }
-                StyledText {
-                    text: (thumb.capture?.time ?? 0) > 0 ? GameLauncherService.agoText(thumb.capture.time * 1000) + "  ·  "
-                        + new Date(thumb.capture.time * 1000).toLocaleTimeString(Qt.locale(), Locale.ShortFormat) : ""
-                    font.pixelSize: Appearance.font.pixelSize.smallest
-                    color: ColorUtils.transparentize("white", 0.25)
-                }
             }
-        }
-        MaterialSymbol { // Small: the play mark
-            anchors { right: parent.right; bottom: parent.bottom; margins: 5 }
-            visible: !thumb.large && thumb.capture?.kind === "clip"
-            text: "play_circle"; iconSize: 16; fill: 1
-            color: "white"
         }
         Rectangle { // Hover edge (the clip's own corners: its parent here is its content item)
             anchors.fill: parent
@@ -853,7 +961,7 @@ Item {
         }
         HoverHandler { id: thumbHover; cursorShape: thumb.game ? Qt.PointingHandCursor : Qt.ArrowCursor }
         TapHandler { enabled: !!thumb.game; onTapped: root.capturesSelected(thumb.game, thumb.capture.kind === "clip" ? "clips" : "shots") }
-        StyledToolTip { text: thumb.game?.name ?? ""; visible: !thumb.large && thumbHover.hovered && text !== "" }
+        StyledToolTip { text: thumb.game?.name ?? ""; visible: thumbHover.hovered && text !== "" }
     }
 
     // Rows in a short, wide well: as many rows as fit, in columns about 240 px wide that fill it exactly, the rest
@@ -879,9 +987,8 @@ Item {
         animateAppearance: false // Rows would pop in again whenever a list changes
     }
 
-    // A list's headline: a game on its art (the card's title chips over its top), its name and a line at the bottom
-    // left, a value in an accent chip on the right (a share, the rank) and the share as a bar along the bottom.
-    // Opens the game. Anything added goes over the art (Storage's drive)
+    // Recently played's headline: a game on its art (the title over its top), its name and a line at the bottom left,
+    // its share as a lit chip on the right and a bar along the bottom. Opens the game
     component Headline: ArtBanner {
         id: headline
         property string name
@@ -889,8 +996,6 @@ Item {
         property string chip: ""
         property real share: -1 // < 0: no bar
         property bool solo: false // Nothing joined under it: rounded at the bottom too
-        property bool clickable: true
-        property int nameSize: Appearance.font.pixelSize.large
         Layout.fillWidth: true
         Layout.preferredHeight: 106
         showCover: false
@@ -898,8 +1003,8 @@ Item {
         topLeftRadius: Appearance.rounding.small; topRightRadius: Appearance.rounding.small
         bottomLeftRadius: solo ? Appearance.rounding.small : Appearance.rounding.joined
         bottomRightRadius: bottomLeftRadius
-        TapHandler { enabled: headline.clickable && !!headline.game; onTapped: root.gameSelected(headline.game) }
-        HoverHandler { cursorShape: headline.clickable && headline.game ? Qt.PointingHandCursor : Qt.ArrowCursor }
+        TapHandler { enabled: !!headline.game; onTapped: root.gameSelected(headline.game) }
+        HoverHandler { cursorShape: headline.game ? Qt.PointingHandCursor : Qt.ArrowCursor }
         Column {
             visible: headline.name !== ""
             anchors { left: parent.left; leftMargin: 12; right: headChip.left; rightMargin: 12; bottom: parent.bottom; bottomMargin: headline.share >= 0 ? 16 : 12 }
@@ -908,7 +1013,7 @@ Item {
                 width: parent.width
                 elide: Text.ElideRight
                 text: headline.name
-                font.pixelSize: headline.nameSize; font.weight: Font.DemiBold
+                font.pixelSize: Appearance.font.pixelSize.huge; font.weight: Font.DemiBold
                 color: Appearance.colors.colOnLayer0
             }
             StyledText {
@@ -919,21 +1024,21 @@ Item {
                 color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.22)
             }
         }
-        Rectangle { // Top right, level with the card's title
+        Item { // Top right, level with the card's title: lit
             id: headChip
             visible: headline.chip !== ""
             anchors { right: parent.right; rightMargin: 12; top: parent.top; topMargin: 13 }
-            width: Math.max(28, headChipText.implicitWidth + 16); height: 28
-            radius: 8
-            color: Appearance.colors.colLayer3Accent
+            width: headChipText.implicitWidth + 22; height: 28
+            Rectangle { anchors.fill: parent; radius: height / 2; color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.45) }
+            LitCapsule { anchors.fill: parent; strength: 1.6 }
             StyledText {
                 id: headChipText
                 anchors.centerIn: parent
                 text: headline.chip
-                font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.Bold
+                font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.DemiBold
                 font.family: Appearance.font.family.numbers
                 font.variableAxes: ({}) // Not Roboto Flex's tuning
-                color: Appearance.colors.colPrimary
+                color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5)
             }
         }
         Item { // The share
@@ -960,12 +1065,20 @@ Item {
         property string subtitle
         property string trailing
         property real fraction: -1 // < 0: no bar
-        property color barColor: Appearance.colors.colPrimary
         Layout.fillWidth: true
         implicitHeight: 44
+        buttonRadius: 16
+        colBackground: Qt.rgba(1, 1, 1, 0.035)
+        colBackgroundHover: Qt.rgba(1, 1, 1, 0.08)
         onClicked: if (row.game && !row.game._placeholder) root.gameSelected(row.game)
+        Rectangle { // The capsule's rim
+            anchors.fill: parent
+            radius: 16
+            color: "transparent"
+            border { width: 1; color: Qt.rgba(1, 1, 1, 0.08) }
+        }
         contentItem: RowLayout {
-            anchors { fill: parent; leftMargin: 6; rightMargin: 10 }
+            anchors { fill: parent; leftMargin: 8; rightMargin: 12 }
             spacing: 10
             StyledText {
                 visible: row.rank > 0
@@ -975,7 +1088,7 @@ Item {
                 font.family: Appearance.font.family.numbers
                 font.variableAxes: ({}) // Not Roboto Flex's tuning (its light wght would win over font.weight)
                 font.weight: Font.Bold
-                color: Appearance.colors.colSubtext
+                color: row.rank === 1 ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
             }
             Item {
                 implicitWidth: 26; implicitHeight: 34
@@ -1028,12 +1141,16 @@ Item {
                     Layout.fillWidth: true
                     implicitHeight: 4
                     radius: 2
-                    color: Appearance.colors.colLayer4
-                    Rectangle {
+                    color: Qt.rgba(1, 1, 1, 0.08)
+                    Rectangle { // Lit: from the faint to the full colour
                         width: parent.width * Math.max(0.03, Math.min(1, row.fraction)) * (root.animationReady ? 1 : 0)
                         height: parent.height
                         radius: 2
-                        color: row.barColor
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) }
+                            GradientStop { position: 1; color: Appearance.colors.colPrimary }
+                        }
                         Behavior on width { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
                     }
                 }
