@@ -1,7 +1,7 @@
 import qs.services
 import QtQuick
 import qs.modules.onScreenDisplay
-// Caps Lock: the compact row (no bar): the ring full and lit while on, the shell's switch saying on or off
+// Caps Lock: the compact row (no level): the ring full and lit while on, the shell's switch saying on or off
 OsdValueIndicator {
     active: CapsLock.capsLockActive
     showBar: false
