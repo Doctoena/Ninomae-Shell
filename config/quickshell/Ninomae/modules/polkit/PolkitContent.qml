@@ -7,14 +7,14 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 
 /**
- * The password prompt's card, joined pieces like the app search: what's asking (a shield with a halo, the
- * action's own description, its message with the names in bold, Details), the password field (you, the dots,
- * Caps Lock, show/hide) and Cancel / Authenticate. Checking: the dots dim and a spinner turns. Wrong: it all
- * turns red (Polkit.qml shakes it).
+ * The password prompt's card, lit (PW1): what's asking in a round well (a shield on a solid round, the action's own
+ * description, its message with the names in bold, Details), the password field a lit capsule (you, the dots, Caps
+ * Lock, show/hide), Cancel glass and Authenticate lit, built like the game page's Play. Checking: the dots dim and a
+ * spinner turns. Wrong: the shield and the field turn red (Polkit.qml shakes it).
  */
 ColumnLayout {
     id: root
-    spacing: 4
+    spacing: 8
     readonly property var flow: PolkitService.flow
     readonly property bool wrong: PolkitService.failed
     readonly property bool checking: !PolkitService.interactionAvailable && !wrong
@@ -23,6 +23,8 @@ ColumnLayout {
     property bool detailsOpen: false
     property color tint: wrong ? Appearance.colors.colError : Appearance.colors.colPrimary
     Behavior on tint { ColorAnimation { duration: 250 } }
+    readonly property color glass: Qt.rgba(1, 1, 1, 0.05)
+    readonly property color glassHover: Qt.rgba(1, 1, 1, 0.1)
 
     // Kept from the request, so the card still reads right while it slides away after it ends
     property string message: ""
@@ -72,17 +74,11 @@ ColumnLayout {
     }
 
     // ── What's asking ──
-    Rectangle {
+    GlassWell {
         id: card
         Layout.fillWidth: true
-        implicitHeight: cardColumn.implicitHeight + 32
-        topLeftRadius: Appearance.rounding.normal
-        topRightRadius: Appearance.rounding.normal
-        bottomLeftRadius: Appearance.rounding.joined
-        bottomRightRadius: Appearance.rounding.joined
-        color: ColorUtils.mix(Appearance.colors.colLayer3, root.tint, 0.88)
-        border.width: 1.5
-        border.color: ColorUtils.transparentize(root.tint, 0.6)
+        implicitHeight: cardColumn.implicitHeight + 34
+        radius: 24
         clip: true
         Behavior on implicitHeight {
             NumberAnimation { duration: 220; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel }
@@ -90,33 +86,30 @@ ColumnLayout {
 
         Halo { // A soft halo behind the shield
             colour: root.tint
-            strength: 0.38
-            reach: 42
+            strength: 0.32
+            reach: 44
             centreX: shieldTile.x + shieldTile.width / 2
             centreY: shieldTile.y + shieldTile.height / 2
         }
         Rectangle {
             id: shieldTile
-            x: 16
-            y: 16
+            x: 18
+            y: 18
             width: 56
             height: 56
-            radius: width * 0.28
-            color: Appearance.colors.colLayer4
-            border.width: 1
-            border.color: Qt.rgba(1, 1, 1, 0.06)
+            radius: width / 2
+            color: root.tint
             MaterialSymbol {
-                anchors.fill: parent
-                horizontalAlignment: Text.AlignHCenter
+                anchors.centerIn: parent
                 text: root.wrong ? "gpp_bad" : "shield_lock"
-                iconSize: 32
+                iconSize: 30
                 fill: 1
-                color: root.tint
+                color: root.wrong ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
             }
         }
         ColumnLayout {
             id: cardColumn
-            anchors { left: shieldTile.right; right: parent.right; top: parent.top; leftMargin: 16; rightMargin: 16; topMargin: 16 }
+            anchors { left: shieldTile.right; right: parent.right; top: parent.top; leftMargin: 16; rightMargin: 16; topMargin: 18 }
             spacing: 2
             StyledText {
                 Layout.fillWidth: true
@@ -124,7 +117,7 @@ ColumnLayout {
                 font.family: Appearance.font.family.title
                 font.weight: Font.Black
                 font.pixelSize: Appearance.font.pixelSize.larger
-                color: root.wrong ? Appearance.colors.colError : Appearance.colors.colOnLayer3
+                color: root.wrong ? ColorUtils.mix(Appearance.colors.colError, "white", 0.3) : "white"
             }
             StyledText { // The action's own description ("Manage system services or other units")
                 Layout.fillWidth: true
@@ -152,16 +145,19 @@ ColumnLayout {
                 color: (root.flow?.supplementaryIsError ?? false) ? Appearance.colors.colError : Appearance.colors.colSubtext
             }
             RippleButton { // Details: what exactly is being allowed, and whose it is
-                Layout.topMargin: 6
-                Layout.leftMargin: -8
+                Layout.topMargin: 8
                 implicitHeight: 26
-                implicitWidth: detailsRow.implicitWidth + 16
-                buttonRadius: Appearance.rounding.small
-                colBackground: "transparent"
-                colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.9)
-                colRipple: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.8)
+                implicitWidth: detailsRow.implicitWidth + 24
+                padding: 0
+                horizontalPadding: 0 // The style's own is padding + 2
+                buttonRadius: height / 2
+                colBackground: root.glass
+                colBackgroundHover: root.glassHover
+                colRipple: Qt.rgba(1, 1, 1, 0.16)
+                focusPolicy: Qt.NoFocus // Keys stay in the field
                 onClicked: root.detailsOpen = !root.detailsOpen
                 contentItem: Item {
+                    GlassRim {}
                     RowLayout {
                         id: detailsRow
                         anchors.centerIn: parent
@@ -219,34 +215,26 @@ ColumnLayout {
     }
 
     // ── The password ──
-    Rectangle {
+    LitCapsule {
         id: field
         Layout.fillWidth: true
         implicitHeight: 48
-        radius: Appearance.rounding.joined
-        color: Appearance.colors.colLayer3
-        border.width: 1.5
-        border.color: root.wrong ? Appearance.colors.colError
-            : ColorUtils.transparentize(Appearance.colors.colPrimary, root.checking ? 0.85 : 0.55)
-        Behavior on border.color { ColorAnimation { duration: 200 } }
+        colour: root.tint
+        strength: root.checking ? 0.8 : 1.5
+        Behavior on strength { NumberAnimation { duration: 200 } }
         RowLayout {
-            anchors { fill: parent; leftMargin: 10; rightMargin: 12 }
+            anchors { fill: parent; leftMargin: 8; rightMargin: 9 }
             spacing: 10
             Avatar { // Whose password it wants
-                implicitWidth: 28
-                implicitHeight: 28
+                implicitWidth: 32
+                implicitHeight: 32
                 editable: false
-                border.width: 0
+                border.color: root.tint
             }
             StyledText {
                 text: root.flow?.selectedIdentity?.displayName || SystemInfo.username
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 color: Appearance.colors.colSubtext
-            }
-            Rectangle {
-                implicitWidth: 1
-                implicitHeight: 20
-                color: Appearance.colors.colLayer4
             }
             StyledTextInput {
                 id: inputField
@@ -277,16 +265,16 @@ ColumnLayout {
                         const prompt = (root.flow?.inputPrompt ?? "").trim().replace(/:$/, "");
                         return prompt || (root.secret ? Translation.tr("Password") : Translation.tr("Answer"));
                     }
-                    color: root.wrong ? Appearance.colors.colError : Appearance.colors.colSubtext
+                    color: root.wrong ? ColorUtils.mix(Appearance.colors.colError, "white", 0.3) : Appearance.colors.colSubtext
                     font.pixelSize: Appearance.font.pixelSize.small
                 }
             }
-            Rectangle { // Caps Lock: the usual reason for a wrong password
+            LitCapsule { // Caps Lock: the usual reason for a wrong password
                 visible: CapsLock.capsLockActive && root.secret
-                implicitWidth: capsRow.implicitWidth + 14
+                implicitWidth: capsRow.implicitWidth + 18
                 implicitHeight: 24
-                radius: 7
-                color: ColorUtils.transparentize(Appearance.colors.colError, 0.84)
+                colour: Appearance.colors.colError
+                strength: 1.4
                 RowLayout {
                     id: capsRow
                     anchors.centerIn: parent
@@ -294,12 +282,12 @@ ColumnLayout {
                     MaterialSymbol {
                         text: "keyboard_capslock"
                         iconSize: 14
-                        color: Appearance.colors.colError
+                        color: ColorUtils.mix(Appearance.colors.colError, "white", 0.5)
                     }
                     StyledText {
                         text: Translation.tr("Caps Lock")
                         font.pixelSize: Appearance.font.pixelSize.smallest
-                        color: Appearance.colors.colError
+                        color: ColorUtils.mix(Appearance.colors.colError, "white", 0.5)
                     }
                 }
             }
@@ -307,7 +295,8 @@ ColumnLayout {
                 visible: root.checking
                 text: "progress_activity"
                 iconSize: 18
-                color: Appearance.colors.colPrimary
+                Layout.rightMargin: 6
+                color: root.tint
                 RotationAnimation on rotation {
                     running: root.checking
                     from: 0; to: 360
@@ -319,10 +308,10 @@ ColumnLayout {
                 visible: root.secret && !root.checking
                 implicitWidth: 30
                 implicitHeight: 30
-                buttonRadius: Appearance.rounding.small
+                buttonRadius: height / 2
                 colBackground: "transparent"
-                colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.9)
-                colRipple: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.8)
+                colBackgroundHover: root.glassHover
+                colRipple: Qt.rgba(1, 1, 1, 0.16)
                 focusPolicy: Qt.NoFocus
                 onClicked: root.showText = !root.showText
                 StyledToolTip { text: root.showText ? Translation.tr("Hide password") : Translation.tr("Show password") }
@@ -339,12 +328,11 @@ ColumnLayout {
     // ── Cancel / Authenticate ──
     RowLayout {
         Layout.fillWidth: true
-        spacing: 4
+        spacing: 8
         PromptButton {
             // Narrow after a wrong password: trying again is the big target
-            Layout.preferredWidth: root.wrong ? 120 : (root.width - 4) / 2
+            Layout.preferredWidth: root.wrong ? 120 : (root.width - 8) / 2
             Behavior on Layout.preferredWidth { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-            buttonRadiusBottomLeft: Appearance.rounding.normal // The group's bottom-left corner
             label: Translation.tr("Cancel")
             keyHint: "Esc"
             onClicked: PolkitService.cancel()
@@ -352,43 +340,74 @@ ColumnLayout {
         PromptButton {
             Layout.fillWidth: true
             primary: true
+            symbol: "lock_open"
             enabled: PolkitService.interactionAvailable
-            buttonRadiusBottomRight: Appearance.rounding.normal // The group's bottom-right corner
             label: root.checking ? Translation.tr("Checking…") : Translation.tr("Authenticate")
             keyHint: root.checking ? "" : "↵"
             onClicked: root.submit()
         }
     }
 
+    component GlassRim: Rectangle { // A glass capsule's fine rim
+        anchors.fill: parent
+        radius: height / 2
+        color: "transparent"
+        border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+    }
     component PromptButton: RippleButton {
         id: promptButton
         property bool primary: false
         property string label
+        property string symbol
         property string keyHint
         implicitHeight: 44
-        buttonRadius: Appearance.rounding.joined
+        padding: 0
+        horizontalPadding: 0 // The style's own is padding + 2
+        buttonRadius: height / 2
         focusPolicy: Qt.NoFocus // Keys stay in the field
-        colBackground: primary ? Appearance.colors.colPrimary : Appearance.colors.colLayer3
-        colBackgroundHover: primary ? Appearance.colors.colPrimaryHover : Appearance.colors.colLayer3Hover
-        colRipple: primary ? Appearance.colors.colPrimaryActive : Appearance.colors.colLayer3Active
-        buttonColor: hovered ? colBackgroundHover : colBackground // Keeps its fill while disabled (it dims instead)
+        colRipple: primary ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7) : Qt.rgba(1, 1, 1, 0.16)
+        buttonColor: hovered ? root.glassHover : primary ? ColorUtils.transparentize(root.glassHover, 1) : root.glass
         opacity: enabled ? 1 : 0.55
         contentItem: Item {
-            RowLayout {
-                anchors.centerIn: parent
-                spacing: 6
-                StyledText {
-                    text: promptButton.label
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    font.weight: Font.Medium
-                    color: promptButton.primary ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3
+            GlassRim { visible: !promptButton.primary }
+            LitCapsule {
+                anchors.fill: parent
+                visible: promptButton.primary
+                strength: 2
+            }
+            Rectangle {
+                id: disc
+                visible: promptButton.primary
+                anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
+                width: 32
+                height: 32
+                radius: 16
+                color: Appearance.colors.colPrimary
+                MaterialSymbol {
+                    anchors.centerIn: parent
+                    text: promptButton.symbol
+                    iconSize: 18
+                    fill: 1
+                    color: Appearance.colors.colOnPrimary
                 }
-                StyledText {
-                    visible: promptButton.keyHint !== ""
-                    text: promptButton.keyHint
-                    font.pixelSize: Appearance.font.pixelSize.smallest
-                    color: promptButton.primary ? ColorUtils.transparentize(Appearance.colors.colOnPrimary, 0.35) : Appearance.colors.colSubtext
+            }
+            StyledText {
+                anchors {
+                    left: promptButton.primary ? disc.right : parent.left
+                    right: keyChip.visible ? keyChip.left : parent.right
+                    verticalCenter: parent.verticalCenter
                 }
+                horizontalAlignment: Text.AlignHCenter
+                text: promptButton.label
+                font.pixelSize: Appearance.font.pixelSize.small
+                font.weight: Font.Medium
+                color: promptButton.primary ? "white" : Appearance.colors.colOnLayer0
+            }
+            RoundKey {
+                id: keyChip
+                visible: promptButton.keyHint !== ""
+                anchors { right: parent.right; rightMargin: 13; verticalCenter: parent.verticalCenter }
+                key: promptButton.keyHint
             }
         }
     }

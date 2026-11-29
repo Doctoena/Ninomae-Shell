@@ -1,7 +1,6 @@
 import qs
 import qs.services
 import qs.modules.common
-import qs.modules.common.functions
 import qs.modules.common.widgets
 import QtQuick
 import Quickshell
@@ -19,8 +18,16 @@ Scope {
     property bool built: false
     onOpenChanged: if (open) built = true
 
-    LazyLoader {
+    DrawerDim {
+        id: dim
         active: root.built
+        screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? null
+        strength: 0.45
+        shown: 1 - (loader.item?.offsetScale ?? 1)
+    }
+    LazyLoader {
+        id: loader
+        active: dim.ready
         PanelWindow {
             id: win
             readonly property real sideMargin: 40 // Room for the gooey joins beside the drawer
@@ -49,7 +56,7 @@ Scope {
 
             visible: root.open || offsetScale < 1 // Stay mapped while it slides back
             onVisibleChanged: if (!visible) root.built = false
-            screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? null
+            screen: dim.screen
             color: "transparent"
             WlrLayershell.namespace: "quickshell:polkit"
             WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -57,12 +64,7 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             anchors { top: true; bottom: true; left: true; right: true }
 
-            Rectangle { // Scrim: the rest of the screen dims a little, and clicks there do nothing
-                anchors.fill: parent
-                color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.55)
-                opacity: 1 - win.offsetScale
-                MouseArea { anchors.fill: parent }
-            }
+            MouseArea { anchors.fill: parent } // Clicks outside the card do nothing
 
             DrawerReadiness {
                 id: readiness

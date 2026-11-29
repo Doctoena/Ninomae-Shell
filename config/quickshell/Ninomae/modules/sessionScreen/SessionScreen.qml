@@ -73,30 +73,15 @@ Scope {
         running: root.keepWindow && !GlobalStates.sessionOpen
         onTriggered: root.keepWindow = false
     }
-    // Dims the screen, in step with the drawer. Its own window, under the bar: in the drawer's it lay under the drawer's
-    // glass but not the bar's, so the two didn't match (the drawer's blur is the bar's, only the wallpaper: GlassBlur)
-    Loader {
-        id: dimLoader
-        readonly property bool wanted: GlobalStates.sessionOpen || root.keepWindow
-        active: wanted
-        sourceComponent: PanelWindow {
-            exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.namespace: "quickshell:sessionDim"
-            WlrLayershell.layer: GlobalStates.barShownOn(root.focusedScreen) ? WlrLayer.Top : WlrLayer.Overlay
-            color: "transparent"
-            mask: Region {} // Clicks are the drawer window's
-            anchors { top: true; bottom: true; left: true; right: true }
-            Rectangle {
-                anchors.fill: parent
-                color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.35)
-                opacity: 1 - (sessionLoader.item?.offsetScale ?? 1)
-            }
-        }
+    DrawerDim {
+        id: dim
+        active: GlobalStates.sessionOpen || root.keepWindow
+        screen: root.focusedScreen ?? null
+        shown: 1 - (sessionLoader.item?.offsetScale ?? 1)
     }
     Loader {
         id: sessionLoader
-        // Over a fullscreen window both are on the overlay level, where the later one is on top: the dim goes first
-        active: dimLoader.wanted && (GlobalStates.barShownOn(root.focusedScreen) || (dimLoader.item?.backingWindowVisible ?? false))
+        active: dim.ready
         onActiveChanged: {
             if (sessionLoader.active) root.detectRunningStuff();
         }

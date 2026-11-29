@@ -99,23 +99,11 @@ RippleButton {
             colour: button.accent
             strength: button.pending ? 2.4 : 1.8
         }
-        Rectangle { // A tile's key, a chip in its corner
+        RoundKey { // A tile's key, in its corner
             visible: !button.compact && button.keyHint !== "" && !button.pending
             anchors { top: parent.top; right: parent.right; topMargin: 9; rightMargin: 9 }
-            implicitWidth: Math.max(implicitHeight, keyText.implicitWidth + 10)
-            implicitHeight: 18
-            radius: height / 2
-            color: ColorUtils.transparentize("black", 0.7)
-            border { width: 1; color: ColorUtils.transparentize("white", 0.86) }
             opacity: button.active ? 1 : 0.7
-            StyledText {
-                id: keyText
-                anchors.centerIn: parent
-                text: button.keyHint
-                font.pixelSize: 10
-                font.weight: Font.Bold
-                color: Appearance.colors.colSubtext
-            }
+            key: button.keyHint
         }
         // Tile: a round with the icon (or the countdown), the label underneath
         ColumnLayout {
