@@ -463,53 +463,15 @@ PanelWindow {
             id: foot
             Layout.fillWidth: true
             visible: submenu.canOpen || submenu.quitEntry !== null
-            RippleButton {
-                id: openButton
+            DiscButton {
                 visible: submenu.canOpen
                 Layout.fillWidth: true
-                implicitWidth: openLabel.implicitWidth + 96
-                implicitHeight: 44
-                padding: 0
-                horizontalPadding: 0 // The style's own is padding + 2
-                buttonRadius: height / 2
-                colBackground: ColorUtils.transparentize(Appearance.colors.colPrimary, 1)
-                colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
-                colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7)
+                symbol: "north_east"
+                label: Translation.tr("Open %1").arg(root.appTitle)
                 releaseAction: () => {
                     if (submenu.openEntry) submenu.openEntry.triggered();
                     else root.trayItem.activate();
                     root.close();
-                }
-                contentItem: Item {
-                    LitCapsule {
-                        anchors.fill: parent
-                        strength: 2
-                    }
-                    Rectangle {
-                        x: 6
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 32
-                        height: 32
-                        radius: 16
-                        color: Appearance.colors.colPrimary
-                        MaterialSymbol {
-                            anchors.centerIn: parent
-                            text: "north_east"
-                            iconSize: 18
-                            color: Appearance.colors.colOnPrimary
-                        }
-                    }
-                    StyledText {
-                        id: openLabel
-                        anchors { fill: parent; leftMargin: 44; rightMargin: 14 }
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        text: Translation.tr("Open %1").arg(root.appTitle)
-                        elide: Text.ElideRight
-                        font.pixelSize: Appearance.font.pixelSize.smallie
-                        font.weight: Font.Medium
-                        color: "white"
-                    }
                 }
             }
             RippleButton { // Quit: a red round beside Open, named where there's no Open

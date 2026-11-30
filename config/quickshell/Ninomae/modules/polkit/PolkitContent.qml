@@ -329,19 +329,42 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         spacing: 8
-        PromptButton {
+        RippleButton {
             // Narrow after a wrong password: trying again is the big target
             Layout.preferredWidth: root.wrong ? 120 : (root.width - 8) / 2
             Behavior on Layout.preferredWidth { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-            label: Translation.tr("Cancel")
-            keyHint: "Esc"
+            implicitHeight: 44
+            padding: 0
+            horizontalPadding: 0 // The style's own is padding + 2
+            buttonRadius: height / 2
+            focusPolicy: Qt.NoFocus
+            colBackground: root.glass
+            colBackgroundHover: root.glassHover
+            colRipple: Qt.rgba(1, 1, 1, 0.16)
             onClicked: PolkitService.cancel()
+            contentItem: Item {
+                GlassRim {}
+                StyledText {
+                    anchors { left: parent.left; right: escKey.left; verticalCenter: parent.verticalCenter }
+                    horizontalAlignment: Text.AlignHCenter
+                    text: Translation.tr("Cancel")
+                    font.pixelSize: Appearance.font.pixelSize.smallie
+                    font.weight: Font.Medium
+                    color: Appearance.colors.colOnLayer0
+                }
+                RoundKey {
+                    id: escKey
+                    anchors { right: parent.right; rightMargin: 13; verticalCenter: parent.verticalCenter }
+                    key: "Esc"
+                }
+            }
         }
-        PromptButton {
+        DiscButton {
             Layout.fillWidth: true
-            primary: true
-            symbol: "lock_open"
+            focusPolicy: Qt.NoFocus // Keys stay in the field
             enabled: PolkitService.interactionAvailable
+            opacity: enabled ? 1 : 0.55
+            symbol: "lock_open"
             label: root.checking ? Translation.tr("Checking…") : Translation.tr("Authenticate")
             keyHint: root.checking ? "" : "↵"
             onClicked: root.submit()
@@ -353,62 +376,5 @@ ColumnLayout {
         radius: height / 2
         color: "transparent"
         border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
-    }
-    component PromptButton: RippleButton {
-        id: promptButton
-        property bool primary: false
-        property string label
-        property string symbol
-        property string keyHint
-        implicitHeight: 44
-        padding: 0
-        horizontalPadding: 0 // The style's own is padding + 2
-        buttonRadius: height / 2
-        focusPolicy: Qt.NoFocus // Keys stay in the field
-        colRipple: primary ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7) : Qt.rgba(1, 1, 1, 0.16)
-        buttonColor: hovered ? root.glassHover : primary ? ColorUtils.transparentize(root.glassHover, 1) : root.glass
-        opacity: enabled ? 1 : 0.55
-        contentItem: Item {
-            GlassRim { visible: !promptButton.primary }
-            LitCapsule {
-                anchors.fill: parent
-                visible: promptButton.primary
-                strength: 2
-            }
-            Rectangle {
-                id: disc
-                visible: promptButton.primary
-                anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
-                width: 32
-                height: 32
-                radius: 16
-                color: Appearance.colors.colPrimary
-                MaterialSymbol {
-                    anchors.centerIn: parent
-                    text: promptButton.symbol
-                    iconSize: 18
-                    fill: 1
-                    color: Appearance.colors.colOnPrimary
-                }
-            }
-            StyledText {
-                anchors {
-                    left: promptButton.primary ? disc.right : parent.left
-                    right: keyChip.visible ? keyChip.left : parent.right
-                    verticalCenter: parent.verticalCenter
-                }
-                horizontalAlignment: Text.AlignHCenter
-                text: promptButton.label
-                font.pixelSize: Appearance.font.pixelSize.small
-                font.weight: Font.Medium
-                color: promptButton.primary ? "white" : Appearance.colors.colOnLayer0
-            }
-            RoundKey {
-                id: keyChip
-                visible: promptButton.keyHint !== ""
-                anchors { right: parent.right; rightMargin: 13; verticalCenter: parent.verticalCenter }
-                key: promptButton.keyHint
-            }
-        }
     }
 }
