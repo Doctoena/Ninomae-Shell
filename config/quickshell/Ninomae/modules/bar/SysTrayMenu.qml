@@ -10,10 +10,11 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Widgets
 
-// Right-click menu of a tray icon. Drops out of the bar under the icon as a gooey drawer, like the
-// other bar drawers (BarDrawerPopup.qml). T2b: a header centred over the menu (the app's icon on a squircle of its
-// colour, its name, its status line if it sends one; Open at the right), then every row in one well, the app's
-// sections split by hairlines (SysTrayMenuEntry). Submenus open in place, the header becoming Back with where you are.
+// Right-click menu of a tray icon. Drops out of the bar under the icon as a gooey drawer, like the other bar drawers
+// (BarDrawerPopup.qml). T1d: the app on top (its icon large in a ring of its colour, its name, its status line as a lit
+// chip), its entries in one well, split by hairlines, the row you're on lit by a capsule that glides between them
+// (SysTrayMenuEntry; a few choices as one segmented capsule, SysTrayMenuChoices), and Open and Quit in a strip at the
+// foot, always in the same place. Submenus open in place, the header becoming Back with where you are.
 PanelWindow {
     id: root
     required property QsMenuHandle trayItemMenuHandle
@@ -30,7 +31,7 @@ PanelWindow {
 
     readonly property real sideMargin: 40 // Room for the gooey joins beside the drawer
     readonly property real padding: 10
-    readonly property real bottomRadius: Appearance.rounding.large
+    readonly property real bottomRadius: 32 // Round the foot's capsule
     readonly property real hiddenExtra: 60
     readonly property real barBottom: GlobalStates.drawerTopOn(screen) // Below the bar, or near the top without one
     // Content size, animated when a submenu opens or closes (but not while the menu first fills in)
@@ -160,7 +161,7 @@ PanelWindow {
             y: root.drawerY + root.padding
             width: root.contentWidth
             height: root.contentHeight
-            clip: true // While resizing for a submenu
+            clip: root.contentWidth !== stackView.implicitWidth || root.contentHeight !== stackView.implicitHeight // While resizing for a submenu
             opacity: 1 - root.offsetScale
             transform: [
                 BarSideFlip { size: contentHolder.height }, // Upright in a flipped stage
@@ -211,25 +212,125 @@ PanelWindow {
             menu: submenu.handle
         }
         property string title: "" // A submenu's: the entry it came from
-        spacing: 6
-        // Header, straight on the glass and centred over the menu: the app's icon on a squircle of its colour (with a
-        // glow), its name and status line (Open is the well's first row, so nothing beside it pulls it off centre).
-        // A submenu: Back at the left, where you are and in which app
-        Item {
+        spacing: 8
+        // ── What's shown, and how ──
+        readonly property var entries: menuOpener.children.values
+        // The app's own way out, at the foot instead (the last one, if it has several)
+        readonly property var quitEntry: submenu.isSubMenu ? null
+            : entries.filter(e => !e.isSeparator && !e.hasChildren && /^(quit|exit)\b/i.test(e.text ?? "")).pop() ?? null
+        readonly property bool canOpen: !submenu.isSubMenu && root.trayItem !== null && !(root.trayItem?.onlyMenu ?? false)
+        // The app's own "Open" (Proton Pass, Vesktop): the foot's Open is that one then
+        readonly property var openEntry: !submenu.canOpen ? null
+            : entries.find(e => !e.isSeparator && !e.hasChildren && e.enabled !== false
+                                && [`open ${root.appTitle}`.toLowerCase(), "open"].includes((e.text ?? "").toLowerCase())) ?? null
+        // The top level's disabled "app name" row duplicates the header
+        function isRow(e) {
+            return !e.isSeparator && e !== submenu.quitEntry && e !== submenu.openEntry
+                && !(!submenu.isSubMenu && root.appTitle.length > 0 && e.enabled === false && e.text === root.appTitle);
+        }
+        // Each entry's part: "row", "separator" (only between rows), "choices" (the first of two or three radio
+        // entries side by side with short names), "" (not shown, or among those choices)
+        readonly property var parts: {
+            const list = submenu.entries;
+            const out = list.map(e => submenu.isRow(e) ? "row" : "");
+            const isRadio = e => e.buttonType === QsMenuButtonType.RadioButton && !e.hasChildren;
+            for (let i = 0; i < list.length; i++) {
+                if (out[i] !== "row" || !isRadio(list[i])) continue;
+                let end = i;
+                while (end + 1 < list.length && out[end + 1] === "row" && isRadio(list[end + 1])) end++;
+                const run = list.slice(i, end + 1);
+                if (run.length > 1 && run.length < 4 && run.every(e => e.enabled !== false && (e.text ?? "").length <= 32 / run.length)) {
+                    out[i] = "choices";
+                    for (let k = i + 1; k <= end; k++) out[k] = "";
+                }
+                i = end;
+            }
+            let pending = -1, any = false; // A separator shows once there's a row on both sides of it
+            for (let i = 0; i < list.length; i++) {
+                if (list[i].isSeparator) { if (any && pending < 0) pending = i; }
+                else if (out[i] !== "") {
+                    if (pending >= 0) out[pending] = "separator";
+                    pending = -1;
+                    any = true;
+                }
+            }
+            return out;
+        }
+        function choicesFrom(i) {
+            let end = i + 1;
+            while (end < submenu.entries.length && submenu.isRow(submenu.entries[end])
+                   && submenu.entries[end].buttonType === QsMenuButtonType.RadioButton && submenu.parts[end] === "") end++;
+            return submenu.entries.slice(i, end);
+        }
+        Item { // The app, or in a submenu Back and where you are
             id: header
             visible: submenu.isSubMenu || root.appTitle.length > 0
             Layout.fillWidth: true
-            implicitHeight: !submenu.isSubMenu && root.appStatus !== "" ? 50 : 44
+            implicitHeight: submenu.isSubMenu ? 44 : appColumn.implicitHeight + 4
             // A submenu: room either side for Back, so the centred middle never runs under it
-            readonly property real sideRoom: backButton.visible ? backButton.implicitWidth + 8 : 0
-            implicitWidth: middle.implicitWidth + sideRoom * 2
+            implicitWidth: submenu.isSubMenu ? where.implicitWidth + (backButton.implicitWidth + 8) * 2 : appName.implicitWidth
             Halo {
                 visible: !submenu.isSubMenu
                 colour: root.tint
-                strength: 0.45
-                reach: 22
-                centreX: middle.x + appTile.x + appTile.width / 2
-                centreY: header.height / 2
+                strength: 0.4
+                reach: 44
+                centreX: header.width / 2
+                centreY: appTile.y + appTile.height / 2
+            }
+            ColumnLayout {
+                id: appColumn
+                visible: !submenu.isSubMenu
+                anchors { left: parent.left; right: parent.right; top: parent.top }
+                spacing: 4
+                Rectangle {
+                    id: appTile
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: 6
+                    implicitWidth: 52
+                    implicitHeight: 52
+                    radius: 26
+                    color: Appearance.m3colors.m3background
+                    border { width: 2; color: ColorUtils.mix(root.tint, "white", 0.75) } // A dark colour (Steam's) still shows
+                    IconImage {
+                        anchors.centerIn: parent
+                        source: root.appIcon
+                        implicitSize: 28
+                        asynchronous: true
+                        mipmap: true
+                    }
+                }
+                StyledText {
+                    id: appName
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    text: root.appTitle
+                    elide: Text.ElideRight
+                    font.family: Appearance.font.family.title
+                    font.weight: Font.Black
+                    font.pixelSize: Appearance.font.pixelSize.large
+                    color: "white"
+                }
+                Item { // Its status line
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: root.appStatus !== ""
+                    implicitWidth: Math.min(statusText.implicitWidth + 20, header.width)
+                    implicitHeight: 20
+                    LitCapsule {
+                        anchors.fill: parent
+                        colour: root.tint
+                        strength: 1.6
+                    }
+                    StyledText {
+                        id: statusText
+                        anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
+                        verticalAlignment: Text.AlignVCenter
+                        text: root.appStatus
+                        elide: Text.ElideRight
+                        maximumLineCount: 1
+                        font.pixelSize: 11
+                        color: "white"
+                    }
+                }
             }
             RippleButton { // Back, in a submenu
                 id: backButton
@@ -237,7 +338,7 @@ PanelWindow {
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                 implicitWidth: 30
                 implicitHeight: 30
-                buttonRadius: 10
+                buttonRadius: height / 2
                 colBackground: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.91)
                 colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.84)
                 colRipple: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.76)
@@ -250,144 +351,227 @@ PanelWindow {
                     color: Appearance.colors.colOnLayer3
                 }
             }
-            RowLayout { // The middle: the app's tile, its name and status (a submenu: where you are, in which app)
-                id: middle
+            ColumnLayout { // Where you are, and in which app
+                id: where
+                visible: submenu.isSubMenu
                 anchors.centerIn: parent
-                width: Math.min(implicitWidth, header.width - header.sideRoom * 2)
-                spacing: 10
-                Rectangle {
-                    id: appTile
-                    visible: !submenu.isSubMenu
-                    implicitWidth: 30
-                    implicitHeight: 30
-                    radius: 10
-                    color: ColorUtils.transparentize(root.tint, 0.78)
-                    IconImage {
-                        anchors.centerIn: parent
-                        source: root.appIcon
-                        implicitSize: 18
-                        asynchronous: true
-                        mipmap: true
-                    }
-                }
-                ColumnLayout {
+                width: Math.min(implicitWidth, header.width - (backButton.implicitWidth + 8) * 2)
+                spacing: 0
+                StyledText {
                     Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    spacing: 0
-                    StyledText {
-                        Layout.fillWidth: true
-                        horizontalAlignment: submenu.isSubMenu ? Text.AlignHCenter : Text.AlignLeft
-                        text: submenu.isSubMenu ? submenu.title : root.appTitle
-                        elide: Text.ElideRight
-                        font.family: Appearance.font.family.title
-                        font.weight: Font.Black
-                        font.pixelSize: Appearance.font.pixelSize.normal
-                        color: Appearance.colors.colOnLayer3
-                    }
-                    StyledText {
-                        Layout.fillWidth: true
-                        visible: text !== ""
-                        horizontalAlignment: submenu.isSubMenu ? Text.AlignHCenter : Text.AlignLeft
-                        text: submenu.isSubMenu ? root.appTitle : root.appStatus
-                        elide: Text.ElideRight
-                        font.pixelSize: Appearance.font.pixelSize.smallest
-                        color: Appearance.colors.colSubtextGlass
-                    }
+                    horizontalAlignment: Text.AlignHCenter
+                    text: submenu.title
+                    elide: Text.ElideRight
+                    font.family: Appearance.font.family.title
+                    font.weight: Font.Black
+                    font.pixelSize: Appearance.font.pixelSize.normal
+                    color: "white"
+                }
+                StyledText {
+                    Layout.fillWidth: true
+                    visible: text !== ""
+                    horizontalAlignment: Text.AlignHCenter
+                    text: root.appTitle
+                    elide: Text.ElideRight
+                    font.pixelSize: Appearance.font.pixelSize.smallest
+                    color: Appearance.colors.colSubtextGlass
                 }
             }
         }
-        // Every row in one well, the app's sections split by hairlines
-        Item {
+        Item { // The app's entries, in one well
             Layout.fillWidth: true
+            visible: submenu.parts.some(p => p !== "")
             implicitWidth: rows.implicitWidth + 8
             implicitHeight: rows.implicitHeight + 8
             GlassWell {
                 anchors.fill: parent
+                radius: 22
+            }
+            LitCapsule { // The row you're on: glides between them, fading in where you come in
+                id: glide
+                property Item row: null
+                property Item last: null
+                property color rowColour: Appearance.colors.colPrimary
+                function point(item, colour) {
+                    glideY.enabled = row !== null;
+                    row = item;
+                    last = item;
+                    rowColour = colour;
+                }
+                x: rows.x
+                y: rows.y + (last?.y ?? 0)
+                width: rows.width
+                height: last?.height ?? 36
+                radius: 18
+                colour: rowColour
+                strength: 1.8
+                opacity: row !== null ? 1 : 0
+                Behavior on y {
+                    id: glideY
+                    enabled: false
+                    NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+                }
+                Behavior on colour { ColorAnimation { duration: 140 } }
+                Behavior on opacity { NumberAnimation { duration: 120 } }
             }
             ColumnLayout {
                 id: rows
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 4 }
                 spacing: 0
-                RippleButton { // Open: the same as left-clicking the icon. A row like the app's, a hairline under it
-                    id: openRow
-                    visible: !submenu.isSubMenu && root.trayItem !== null && !(root.trayItem?.onlyMenu ?? false)
-                    Layout.fillWidth: true
-                    implicitWidth: openLabel.implicitWidth + 60
-                    implicitHeight: 34
-                    buttonRadius: Appearance.rounding.normal - 4
-                    colBackground: "transparent"
-                    colBackgroundHover: Appearance.colors.colWellRowHover
-                    colRipple: Appearance.colors.colWellRowActive
-                    releaseAction: () => {
-                        root.trayItem.activate();
-                        root.close();
-                    }
-                    LitBar {
-                        shown: openRow.hovered
-                        color: Appearance.colors.colPrimary
-                    }
-                    contentItem: RowLayout {
-                        anchors { verticalCenter: parent.verticalCenter; left: parent.left; right: parent.right; leftMargin: 14; rightMargin: 10 }
-                        spacing: 10
-                        StyledText {
-                            id: openLabel
-                            Layout.fillWidth: true
-                            text: Translation.tr("Open %1").arg(root.appTitle)
-                            elide: Text.ElideRight
-                            font.pixelSize: Appearance.font.pixelSize.smallie
-                            color: openRow.hovered ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
-                        }
-                        MaterialSymbol {
-                            text: "north_east"
-                            iconSize: 16
-                            color: openRow.hovered ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
-                        }
-                    }
-                }
-                Rectangle {
-                    visible: openRow.visible
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 10
-                    Layout.rightMargin: 10
-                    Layout.topMargin: 3
-                    Layout.bottomMargin: 3
-                    implicitHeight: 1
-                    color: Appearance.colors.colWellHairline
-                }
                 Repeater {
+                    // An icon column for all when any row has an icon
+                    readonly property bool iconColumnNeeded: submenu.entries.some((e, i) => submenu.parts[i] === "row" && e.icon.length > 0)
                     id: menuEntriesRepeater
-                    // The top level's disabled "app name" row duplicates the header; hide it and its separator
-                    function isRedundant(i) {
-                        const v = menuOpener.children.values;
-                        const isNameRow = e => e && !e.isSeparator && e.enabled === false && e.text === root.appTitle;
-                        if (submenu.isSubMenu || root.appTitle.length === 0) return false;
-                        if (isNameRow(v[i])) return true;
-                        return v[i]?.isSeparator && i > 0 && isNameRow(v[i - 1]) && v.slice(0, i - 1).every(e => isNameRow(e));
-                    }
-                    property bool iconColumnNeeded: {
-                        for (let i = 0; i < menuOpener.children.values.length; i++) {
-                            if (menuOpener.children.values[i].icon.length > 0 && !isRedundant(i))
-                                return true;
-                        }
-                        return false;
-                    }
                     model: menuOpener.children
-                    delegate: SysTrayMenuEntry {
+                    delegate: Loader {
+                        id: slot
                         required property QsMenuEntry modelData
                         required property int index
-                        visible: !menuEntriesRepeater.isRedundant(index)
-                        forceIconColumn: menuEntriesRepeater.iconColumnNeeded
-                        menuEntry: modelData
-                        onDismiss: root.close()
-                        onOpenSubmenu: (handle, title) => {
-                            stackView.push(subMenuComponent.createObject(null, {
-                                handle: handle,
-                                isSubMenu: true,
-                                title: title
-                            }));
+                        readonly property string part: submenu.parts[index] ?? ""
+                        Layout.fillWidth: true
+                        active: part !== ""
+                        visible: active
+                        sourceComponent: part === "choices" ? choicesComponent : part === "separator" ? hairlineComponent : rowComponent
+                        Component {
+                            id: rowComponent
+                            SysTrayMenuEntry {
+                                forceIconColumn: menuEntriesRepeater.iconColumnNeeded
+                                menuEntry: slot.modelData
+                                onLitChanged: {
+                                    if (lit) glide.point(slot, accent);
+                                    else if (glide.row === slot) glide.row = null;
+                                }
+                                onDismiss: root.close()
+                                onOpenSubmenu: (handle, title) => {
+                                    stackView.push(subMenuComponent.createObject(null, {
+                                        handle: handle,
+                                        isSubMenu: true,
+                                        title: title
+                                    }));
+                                }
+                            }
+                        }
+                        Component {
+                            id: choicesComponent
+                            SysTrayMenuChoices { entries: submenu.choicesFrom(slot.index) }
                         }
                     }
                 }
+            }
+        }
+        GlassStrip { // Open (the app's own, else as left-clicking its icon) and the app's own Quit, in the same place for every app
+            id: foot
+            Layout.fillWidth: true
+            visible: submenu.canOpen || submenu.quitEntry !== null
+            RippleButton {
+                id: openButton
+                visible: submenu.canOpen
+                Layout.fillWidth: true
+                implicitWidth: openLabel.implicitWidth + 96
+                implicitHeight: 44
+                padding: 0
+                horizontalPadding: 0 // The style's own is padding + 2
+                buttonRadius: height / 2
+                colBackground: ColorUtils.transparentize(Appearance.colors.colPrimary, 1)
+                colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+                colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7)
+                releaseAction: () => {
+                    if (submenu.openEntry) submenu.openEntry.triggered();
+                    else root.trayItem.activate();
+                    root.close();
+                }
+                contentItem: Item {
+                    LitCapsule {
+                        anchors.fill: parent
+                        strength: 2
+                    }
+                    Rectangle {
+                        x: 6
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 32
+                        height: 32
+                        radius: 16
+                        color: Appearance.colors.colPrimary
+                        MaterialSymbol {
+                            anchors.centerIn: parent
+                            text: "north_east"
+                            iconSize: 18
+                            color: Appearance.colors.colOnPrimary
+                        }
+                    }
+                    StyledText {
+                        id: openLabel
+                        anchors { fill: parent; leftMargin: 44; rightMargin: 14 }
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        text: Translation.tr("Open %1").arg(root.appTitle)
+                        elide: Text.ElideRight
+                        font.pixelSize: Appearance.font.pixelSize.smallie
+                        font.weight: Font.Medium
+                        color: "white"
+                    }
+                }
+            }
+            RippleButton { // Quit: a red round beside Open, named where there's no Open
+                id: quitButton
+                readonly property color ink: ColorUtils.mix(Appearance.colors.colError, "white", hovered ? 0.35 : 0.55)
+                visible: submenu.quitEntry !== null
+                enabled: submenu.quitEntry?.enabled ?? false
+                Layout.fillWidth: !submenu.canOpen
+                implicitWidth: submenu.canOpen ? 44 : quitRow.implicitWidth + 40
+                implicitHeight: 44
+                padding: 0
+                horizontalPadding: 0
+                buttonRadius: height / 2
+                colBackground: "transparent"
+                colBackgroundHover: "transparent"
+                colRipple: ColorUtils.transparentize(Appearance.colors.colError, 0.75)
+                releaseAction: () => {
+                    submenu.quitEntry?.triggered();
+                    root.close();
+                }
+                contentItem: Item {
+                    Rectangle {
+                        anchors { fill: parent; margins: 5 }
+                        radius: height / 2
+                        color: ColorUtils.transparentize(Appearance.colors.colError, quitButton.hovered ? 0.55 : 0.75)
+                        Behavior on color { ColorAnimation { duration: 120 } }
+                    }
+                    Row {
+                        id: quitRow
+                        anchors.centerIn: parent
+                        spacing: 6
+                        MaterialSymbol {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "power_settings_new"
+                            iconSize: 18
+                            color: quitButton.ink
+                        }
+                        StyledText {
+                            visible: !submenu.canOpen
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: submenu.quitEntry?.text ?? ""
+                            font.pixelSize: Appearance.font.pixelSize.smallie
+                            font.weight: Font.Medium
+                            color: quitButton.ink
+                        }
+                    }
+                }
+                StyledToolTip { // The app's own wording ("Exit Steam")
+                    extraVisibleCondition: quitButton.hovered && submenu.canOpen
+                    text: submenu.quitEntry?.text ?? ""
+                }
+            }
+        }
+    }
+    Component { // Between the app's sections
+        id: hairlineComponent
+        Item {
+            implicitHeight: 7
+            Rectangle {
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 12; rightMargin: 12 }
+                height: 1
+                color: Appearance.colors.colWellHairline
             }
         }
     }

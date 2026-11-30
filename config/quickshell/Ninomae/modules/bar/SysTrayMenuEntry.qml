@@ -1,16 +1,17 @@
 pragma ComponentBehavior: Bound
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Widgets
 
 /**
- * One row of a tray icon's menu (T2b), straight on the menu's well. Compact: 34 px. The row you're on is the glass's
- * soft card with a short accent bar at its left edge, its name the accent and an arrow; a submenu has a ›. On/off
- * entries are switches, choices radio buttons, on the right. "Quit" / "Exit" are red. Entries the app greys out
- * stay dim. A separator (the app's sections) is a hairline.
+ * One row of a tray icon's menu (T1d), straight on the menu's well, 36 px. The row you're on is white with an arrow,
+ * over the menu's gliding lit capsule (SysTrayMenu); a submenu has a ›. On/off entries are switches, the row lit while
+ * it's on; choices radio buttons, on the right. "Quit" / "Exit" are red (in a submenu: the top level's is at the
+ * menu's foot). Entries the app greys out stay dim.
  */
 RippleButton {
     id: root
@@ -22,29 +23,24 @@ RippleButton {
     signal dismiss()
     signal openSubmenu(handle: QsMenuHandle, title: string)
     readonly property bool danger: /^(quit|exit)\b/i.test(menuEntry.text ?? "")
-    readonly property bool lit: hovered && enabled && !menuEntry.isSeparator
+    readonly property bool lit: hovered && enabled
     readonly property color accent: danger ? Appearance.colors.colError : Appearance.colors.colPrimary
 
-    enabled: !menuEntry.isSeparator && menuEntry.enabled !== false
-    opacity: menuEntry.isSeparator || menuEntry.enabled !== false ? 1 : 0.45
-    implicitWidth: Math.max(220, contentItem.implicitWidth + 28)
-    implicitHeight: menuEntry.isSeparator ? 7 : 34
-    Layout.fillWidth: true
+    enabled: menuEntry.enabled !== false
+    opacity: enabled ? 1 : 0.45
+    implicitWidth: Math.max(240, contentItem.implicitWidth + 28)
+    implicitHeight: 36
 
-    buttonRadius: Appearance.rounding.normal - 4 // 4 px in from the well's edge: concentric with its corners
+    buttonRadius: height / 2
     colBackground: "transparent"
-    colBackgroundHover: menuEntry.isSeparator ? "transparent" : Appearance.colors.colWellRowHover
-    colRipple: Appearance.colors.colWellRowActive
+    colBackgroundHover: "transparent" // The menu's capsule lights it
+    colRipple: ColorUtils.transparentize(accent, 0.8)
 
-    Rectangle { // A separator: a hairline across the well
-        visible: root.menuEntry.isSeparator
-        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 10; rightMargin: 10 }
-        height: 1
-        color: Appearance.colors.colWellHairline
-    }
-    LitBar {
-        shown: root.lit
-        color: root.accent
+    LitCapsule { // A switch that's on lights its row
+        z: -0.5 // Over the background, under the row
+        anchors { fill: parent; margins: 1 }
+        visible: root.isCheck && root.menuEntry.checkState === Qt.Checked
+        strength: 0.9
     }
 
     releaseAction: () => {
@@ -68,7 +64,6 @@ RippleButton {
             rightMargin: 10
         }
         spacing: 10
-        visible: !root.menuEntry.isSeparator
         Item { // The entry's own icon, when the app sends one (a column for all when any has one)
             visible: root.hasIcon || root.forceIconColumn
             implicitWidth: 18
@@ -89,7 +84,7 @@ RippleButton {
             text: root.menuEntry.text
             elide: Text.ElideRight
             font.pixelSize: Appearance.font.pixelSize.smallie
-            color: root.danger || root.lit ? root.accent : Appearance.colors.colOnLayer3
+            color: root.danger ? ColorUtils.mix(root.accent, "white", 0.75) : root.lit ? "white" : Appearance.colors.colOnLayer3
             Behavior on color { ColorAnimation { duration: 120 } }
         }
         Loader { // On / off: a switch; one of a few choices: a radio button (made only for those rows)
@@ -101,12 +96,13 @@ RippleButton {
             visible: root.menuEntry.hasChildren || (root.lit && !root.isCheck && !root.isRadio)
             text: root.menuEntry.hasChildren ? "chevron_right" : "arrow_forward"
             iconSize: 17
-            color: root.lit ? root.accent : Appearance.colors.colSubtext
+            color: root.lit ? "white" : Appearance.colors.colSubtext
         }
     }
     Component {
         id: switchComponent
         StyledSwitch {
+            sizeScale: 0.45
             enabled: false // The row toggles it
             checked: root.menuEntry.checkState === Qt.Checked
         }
