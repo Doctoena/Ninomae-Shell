@@ -10,7 +10,8 @@ Prints a line whenever it changes:
   focus 1 / focus 0   whether the focused window is the game's own (for the crosshair): it belongs to the
                       game's processes (its launcher's process tree, or its Flatpak's sandbox), whatever
                       its size. Only printed while Hyprland's event socket can be read
-It looks every second (reading /proc takes ~2 ms) and catches games however they were started: from the
+It looks when a window opens, every second while a game is starting or running, and every few seconds
+otherwise (a look reads every process's command line), and catches games however they were started: from the
 launcher, Steam or Lutris. Focus follows Hyprland's events at once.
 A game only counts once one of its windows has opened: Steam also runs a game's install scripts and shader
 processing under its launch wrapper while it updates, and those have none. Without Hyprland it can't tell,
@@ -23,7 +24,8 @@ import socket
 import sys
 import time
 
-INTERVAL = 1.0
+INTERVAL = 1.0  # While a game is starting or running
+IDLE_INTERVAL = 5.0  # Otherwise: a game only counts once its window opens, and that looks at once
 # Programs that start other things: by their name a game would always look running
 GENERIC = {"sh", "bash", "dash", "zsh", "fish", "env", "python", "python3", "java", "wine", "wine64", "flatpak",
            "gamemoderun", "prime-run", "gtk-launch", "xdg-open", "steam", "lutris", "mangohud", "gamescope"}
@@ -169,6 +171,7 @@ class Hyprland:
         self.events = None
         self.buf = b""
         self.opened = False  # A window opened since the last look (window_owned clears it)
+        self.look = False  # A window opened: look for a game now (the look clears it)
         try:
             self.events = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             self.events.connect(f"{base}/.socket2.sock")
@@ -209,7 +212,9 @@ class Hyprland:
             return False
         self.buf += chunk
         *lines, self.buf = self.buf.split(b"\n")
-        self.opened |= any(l.startswith(b"openwindow>>") for l in lines)
+        opened = any(l.startswith(b"openwindow>>") for l in lines)
+        self.opened |= opened
+        self.look |= opened
         return any(l.startswith((b"activewindowv2>>", b"closewindow>>", b"openwindow>>")) for l in lines)
 
 
@@ -240,7 +245,8 @@ def main():
     while True:
         now = time.monotonic()
         changed = False
-        if now >= next_scan:
+        if now >= next_scan or hypr.look:
+            hypr.look = False
             custom.refresh()
             current, owns, appid = find_game(custom)
             if current == "none":
@@ -255,9 +261,12 @@ def main():
             if current != last:
                 print(current, flush=True)
                 last, changed = current, True
-            next_scan = now + INTERVAL
+            idle = confirmed is None and waiting is None and hypr.events is not None
+            next_scan = now + (IDLE_INTERVAL if idle else INTERVAL)
         if hypr.events is not None:
-            ready, _, _ = select.select([hypr.events], [], [], max(0.0, next_scan - time.monotonic()))
+            # The focus is told at once after a change, not at the next look
+            wait = 0.0 if changed or last_focus is None else max(0.0, next_scan - time.monotonic())
+            ready, _, _ = select.select([hypr.events], [], [], wait)
             if ready and hypr.focus_changed():
                 changed = True
             if changed or last_focus is None:

@@ -2,7 +2,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.services
-import qs.modules.common
 
 /**
  * Settings search: an index of every option, read from the pages' own QML, so it never needs updating by hand.

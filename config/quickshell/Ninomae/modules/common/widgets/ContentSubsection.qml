@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import qs.modules.common
 import qs.modules.common.widgets
 
 // A smaller group inside a ContentSection: its name, then its rows (cards of their own)

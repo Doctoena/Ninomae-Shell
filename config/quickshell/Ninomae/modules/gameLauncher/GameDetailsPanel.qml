@@ -1768,7 +1768,7 @@ Item {
                         }
                     }
                     Column { // What it does, and the line under it (your time in it is in the facts)
-                        anchors { left: playIcon.right; leftMargin: 11; right: percent.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                        anchors { left: playIcon.right; leftMargin: 11; right: percent.visible ? percent.left : parent.right; rightMargin: percent.visible ? 8 : percent.anchors.rightMargin; verticalCenter: parent.verticalCenter }
                         spacing: -1
                         StyledText {
                             width: parent.width
@@ -1791,7 +1791,6 @@ Item {
                         id: percent
                         anchors { right: parent.right; rightMargin: chooserButton.visible ? 8 : 18; verticalCenter: parent.verticalCenter }
                         visible: root._downloadPhase !== "" && root.downloadProgress >= 0
-                        width: visible ? implicitWidth : 0
                         text: Math.floor(root.downloadProgress * 100) + " %"
                         color: "white"
                         font.pixelSize: Appearance.font.pixelSize.small

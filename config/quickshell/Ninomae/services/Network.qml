@@ -6,7 +6,6 @@ import Quickshell.Networking
 import QtQuick
 import qs
 import qs.services.network
-import qs.modules.common
 /**
  * Network state and Wi-Fi control, from Quickshell.Networking (NetworkManager over D-Bus). Event
  * driven: no nmcli processes. Wi-Fi scanning only runs while the Wi-Fi dialog is open.

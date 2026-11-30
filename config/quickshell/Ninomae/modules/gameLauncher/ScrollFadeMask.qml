@@ -3,8 +3,7 @@ import QtQuick.Effects
 
 /**
  * Fades a scrolling list's own edges to nothing, for `layer.effect`, so its items slide out of view on glass.
- * SheetEdgeFade lays the sheet's colour over the edge instead, which on see-through glass shows as a darker
- * band. Each edge fades only while there's more to scroll to on that side (topActive / bottomActive).
+ * (Laying the sheet's colour over the edge instead shows on see-through glass as a darker band.) Each edge fades only while there's more to scroll to on that side (topActive / bottomActive).
  */
 MultiEffect {
     id: root
@@ -12,7 +11,7 @@ MultiEffect {
     property real bottomFade: 28
     property bool topActive: false
     property bool bottomActive: false
-    // 0..1: how far each edge has faded in, eased like SheetEdgeFade's opacity
+    // 0..1: how far each edge has faded in, eased
     property real _top: topActive ? 1 : 0
     property real _bottom: bottomActive ? 1 : 0
     Behavior on _top { NumberAnimation { duration: 150 } }

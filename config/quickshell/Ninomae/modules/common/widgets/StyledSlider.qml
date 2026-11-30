@@ -42,9 +42,7 @@ Slider {
     property string tooltipContent: `${Math.round(value * 100)}%`
     property bool wavy: configuration === StyledSlider.Configuration.Wavy // If true, the progress bar will have a wavy fill effect
     property bool animateWave: true
-    property real waveAmplitudeMultiplier: wavy ? 0.5 : 0
     property real waveFrequency: 6
-    property real waveFps: 60
     leftPadding: handleMargins
     rightPadding: handleMargins
     property real effectiveDraggingWidth: width - leftPadding - rightPadding

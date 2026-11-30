@@ -9,7 +9,7 @@ Rectangle {
     width: size; height: size; radius: size / 2
     color: Appearance.colors.colPrimary
     SequentialAnimation on opacity {
-        running: root.visible
+        running: root.visible && (root.Window.window?.visible ?? true) // A hidden window's items still say visible
         loops: Animation.Infinite
         NumberAnimation { to: 0.35; duration: 900; easing.type: Easing.InOutSine }
         NumberAnimation { to: 1; duration: 900; easing.type: Easing.InOutSine }

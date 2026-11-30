@@ -4,8 +4,6 @@ Item {
     id: root
     enum CornerEnum { TopLeft, TopRight, BottomLeft, BottomRight }
     property var corner: RoundCorner.CornerEnum.TopLeft
-    property alias rightVisualMargin: shape.anchors.rightMargin
-    property alias bottomVisualMargin: shape.anchors.bottomMargin
     property int implicitSize: 25
     property color color: "#000000"
     property bool drawCorner: true // Off: the item stays (for what's inside it) but draws nothing

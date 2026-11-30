@@ -500,7 +500,6 @@ MouseArea {
                     height: parent.height
                     radius: 2
                     color: ColorUtils.mix(Appearance.colors.colOnLayer0, lockPlayer.tint, 0.4)
-                    Behavior on width { NumberAnimation { duration: 900; easing.type: Easing.Linear } }
                 }
             }
         }

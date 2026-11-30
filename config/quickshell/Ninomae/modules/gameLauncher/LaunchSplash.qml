@@ -517,7 +517,7 @@ Scope {
                             visible: !logo.visible
                             text: root.game?.name ?? ""
                             font.family: Appearance.font.family.title
-                            font.pixelSize: text.length > 32 ? Appearance.font.pixelSize.huge : Appearance.font.pixelSize.hugeass // A long one smaller, not cut
+                            font.pixelSize: text.length > 60 ? Appearance.font.pixelSize.normal : text.length > 32 ? Appearance.font.pixelSize.huge : Appearance.font.pixelSize.hugeass // A long one smaller, not cut
                             font.weight: Font.Black
                             color: "white"
                             elide: Text.ElideRight

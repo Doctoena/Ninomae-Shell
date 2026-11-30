@@ -48,6 +48,8 @@ PanelWindow {
     readonly property real panelWidth: contentWidth + padding * 2
     readonly property real fullHeight: contentHeight + padding * 2
 
+    readonly property real maxRowsHeight: Math.max(200, (screen?.height ?? 1080) - barBottom - 230) // The header and foot, and room under it
+
     // Apps send their menu entries over D-Bus a moment after it opens (Steam in several batches), so
     // the size keeps changing at first. Wait until it has held still briefly before sliding out,
     // or the drawer jumps and the rows shift while it moves
@@ -382,78 +384,84 @@ PanelWindow {
             Layout.fillWidth: true
             visible: submenu.parts.some(p => p !== "")
             implicitWidth: rows.implicitWidth + 8
-            implicitHeight: rows.implicitHeight + 8
+            implicitHeight: Math.min(rows.implicitHeight + 8, root.maxRowsHeight)
             GlassWell {
                 anchors.fill: parent
                 radius: 22
             }
-            LitCapsule { // The row you're on: glides between them, fading in where you come in
-                id: glide
-                property Item row: null
-                property Item last: null
-                property color rowColour: Appearance.colors.colPrimary
-                function point(item, colour) {
-                    glideY.enabled = row !== null;
-                    row = item;
-                    last = item;
-                    rowColour = colour;
+            StyledFlickable { // Scrolls when the screen is too short for all of it
+                anchors { fill: parent; margins: 4 }
+                contentHeight: rows.implicitHeight
+                interactive: contentHeight > height
+                clip: interactive
+                LitCapsule { // The row you're on: glides between them, fading in where you come in
+                    id: glide
+                    property Item row: null
+                    property Item last: null
+                    property color rowColour: Appearance.colors.colPrimary
+                    function point(item, colour) {
+                        glideY.enabled = row !== null;
+                        row = item;
+                        last = item;
+                        rowColour = colour;
+                    }
+                    x: 0
+                    y: last?.y ?? 0
+                    width: rows.width
+                    height: last?.height ?? 36
+                    radius: 18
+                    colour: rowColour
+                    strength: 1.8
+                    opacity: row !== null ? 1 : 0
+                    Behavior on y {
+                        id: glideY
+                        enabled: false
+                        NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+                    }
+                    Behavior on colour { ColorAnimation { duration: 140 } }
+                    Behavior on opacity { NumberAnimation { duration: 120 } }
                 }
-                x: rows.x
-                y: rows.y + (last?.y ?? 0)
-                width: rows.width
-                height: last?.height ?? 36
-                radius: 18
-                colour: rowColour
-                strength: 1.8
-                opacity: row !== null ? 1 : 0
-                Behavior on y {
-                    id: glideY
-                    enabled: false
-                    NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
-                }
-                Behavior on colour { ColorAnimation { duration: 140 } }
-                Behavior on opacity { NumberAnimation { duration: 120 } }
-            }
-            ColumnLayout {
-                id: rows
-                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 4 }
-                spacing: 0
-                Repeater {
-                    // An icon column for all when any row has an icon
-                    readonly property bool iconColumnNeeded: submenu.entries.some((e, i) => submenu.parts[i] === "row" && e.icon.length > 0)
-                    id: menuEntriesRepeater
-                    model: menuOpener.children
-                    delegate: Loader {
-                        id: slot
-                        required property QsMenuEntry modelData
-                        required property int index
-                        readonly property string part: submenu.parts[index] ?? ""
-                        Layout.fillWidth: true
-                        active: part !== ""
-                        visible: active
-                        sourceComponent: part === "choices" ? choicesComponent : part === "separator" ? hairlineComponent : rowComponent
-                        Component {
-                            id: rowComponent
-                            SysTrayMenuEntry {
-                                forceIconColumn: menuEntriesRepeater.iconColumnNeeded
-                                menuEntry: slot.modelData
-                                onLitChanged: {
-                                    if (lit) glide.point(slot, accent);
-                                    else if (glide.row === slot) glide.row = null;
-                                }
-                                onDismiss: root.close()
-                                onOpenSubmenu: (handle, title) => {
-                                    stackView.push(subMenuComponent.createObject(null, {
-                                        handle: handle,
-                                        isSubMenu: true,
-                                        title: title
-                                    }));
+                ColumnLayout {
+                    id: rows
+                    width: parent.width
+                    spacing: 0
+                    Repeater {
+                        // An icon column for all when any row has an icon
+                        readonly property bool iconColumnNeeded: submenu.entries.some((e, i) => submenu.parts[i] === "row" && e.icon.length > 0)
+                        id: menuEntriesRepeater
+                        model: menuOpener.children
+                        delegate: Loader {
+                            id: slot
+                            required property QsMenuEntry modelData
+                            required property int index
+                            readonly property string part: submenu.parts[index] ?? ""
+                            Layout.fillWidth: true
+                            active: part !== ""
+                            visible: active
+                            sourceComponent: part === "choices" ? choicesComponent : part === "separator" ? hairlineComponent : rowComponent
+                            Component {
+                                id: rowComponent
+                                SysTrayMenuEntry {
+                                    forceIconColumn: menuEntriesRepeater.iconColumnNeeded
+                                    menuEntry: slot.modelData
+                                    onLitChanged: {
+                                        if (lit) glide.point(slot, accent);
+                                        else if (glide.row === slot) glide.row = null;
+                                    }
+                                    onDismiss: root.close()
+                                    onOpenSubmenu: (handle, title) => {
+                                        stackView.push(subMenuComponent.createObject(null, {
+                                            handle: handle,
+                                            isSubMenu: true,
+                                            title: title
+                                        }));
+                                    }
                                 }
                             }
-                        }
-                        Component {
-                            id: choicesComponent
-                            SysTrayMenuChoices { entries: submenu.choicesFrom(slot.index) }
+                            Component {
+                                id: choicesComponent
+                                SysTrayMenuChoices { entries: submenu.choicesFrom(slot.index) }
+                            }
                         }
                     }
                 }

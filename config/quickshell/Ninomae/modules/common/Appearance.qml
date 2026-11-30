@@ -161,7 +161,6 @@ Singleton {
         property color colSurfaceContainerLow: m3colors.m3surfaceContainerLow
         property color colSurfaceContainer: m3colors.m3surfaceContainer
         property color colSurfaceContainerHigh: m3colors.m3surfaceContainerHigh
-        property color colSurfaceContainerHighest: m3colors.m3surfaceContainerHighest
         property color colOnSurface: m3colors.m3onSurface
         property color colOnSurfaceVariant: m3colors.m3onSurfaceVariant
         // Dark surface like the rest of the shell (Material's inverse surface comes out near-white in dark mode)

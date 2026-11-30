@@ -29,7 +29,6 @@ Singleton {
     readonly property alias favoritesRevision: _favoritesStore.revision
     readonly property alias customArtRevision: _customArtStore.revision
     readonly property alias completedGamesRevision: _completedStore.revision
-    readonly property alias sessionDataRevision: _sessionStore.revision
     readonly property alias tagsRevision: _tagsStore.revision
     readonly property alias particleOverridesRevision: _particleOverrideStore.revision
     readonly property alias particleTweaksRevision: _particleTweakStore.revision
