@@ -20,7 +20,8 @@ Item {
     property string iconName: "" // A window's: its class, looked up as an app icon
     property real radius: Appearance.rounding.verysmall
     property bool showLabel: Config.options.regionSelector.targetRegions.showLabel // Every window's name in its corner
-    readonly property color colAccent: isPicture ? Appearance.colors.colTertiary : Appearance.colors.colPrimary
+    property color colour: Appearance.colors.colPrimary // The action's
+    readonly property color colAccent: isPicture ? Appearance.colors.colTertiary : colour
     readonly property color colCard: Appearance.colors.colGlassUnblurred
     readonly property string iconSource: iconName !== "" ? Quickshell.iconPath(AppSearch.guessIcon(iconName), "image-missing") : ""
     z: 2
@@ -44,21 +45,43 @@ Item {
         Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
     }
 
-    // A picture's tag, in its corner
+    // A picture's tag, in its corner: a capsule lit in its colour, brighter under the cursor
     Rectangle {
-        visible: root.isPicture && root.width >= implicitWidth + 16 && root.height >= 38
+        visible: root.isPicture && root.width >= implicitWidth + 16 && root.height >= 46
         x: 8; y: 8
-        implicitWidth: tagText.implicitWidth + 14
-        implicitHeight: 22
-        radius: 7
-        color: ColorUtils.transparentize(root.colAccent, root.targeted ? 0 : 0.15)
-        StyledText {
-            id: tagText
-            anchors.centerIn: parent
-            text: root.targeted ? Translation.tr("Click to take this picture") : Translation.tr("Picture")
-            font.pixelSize: Appearance.font.pixelSize.smaller
-            font.weight: Font.Medium
-            color: Appearance.m3colors.m3onTertiary
+        implicitWidth: tagRow.implicitWidth + 18
+        implicitHeight: 30
+        radius: 15
+        color: root.colCard
+        LitCapsule {
+            anchors.fill: parent
+            colour: root.colAccent
+            strength: root.targeted ? 2 : 1
+        }
+        Row {
+            id: tagRow
+            x: 4
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 7
+            Rectangle {
+                width: 22; height: 22
+                radius: 11
+                color: root.colAccent
+                MaterialSymbol {
+                    anchors.centerIn: parent
+                    text: "image"
+                    iconSize: 14
+                    fill: 1
+                    color: Appearance.m3colors.m3onTertiary
+                }
+            }
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.targeted ? Translation.tr("Click to take this picture") : Translation.tr("Picture")
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                font.weight: Font.Medium
+                color: "white"
+            }
         }
     }
 
@@ -66,7 +89,7 @@ Item {
     Rectangle {
         visible: root.showLabel && !root.isPicture
         x: 10; y: 10
-        radius: 8
+        radius: height / 2
         color: root.colCard
         border { width: 1; color: Appearance.colors.colGlassFieldRim }
         implicitWidth: labelRow.implicitWidth + 20

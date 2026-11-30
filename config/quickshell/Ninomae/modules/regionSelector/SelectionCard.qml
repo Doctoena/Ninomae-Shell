@@ -1,65 +1,74 @@
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.functions
 import QtQuick
 
-// The card on the box: the action on its accent squircle and its name, the size, what letting go does, dots between.
-// The selector's dark unblurred glass with a fine rim (solid with Glass panels off)
+// The card on the box: a capsule lit in the action's colour, its icon on a round, its name over what letting go does,
+// then the size where it isn't on the box's edges. Over the selector's dark unblurred glass
 Rectangle {
     id: root
     property string actionIcon
     property string actionName
-    property string size
+    property color colour: Appearance.colors.colPrimary
+    property string size: ""
     property string release
-    implicitWidth: row.implicitWidth + 16
-    implicitHeight: 38
+    implicitWidth: row.implicitWidth + 24
+    implicitHeight: 44
     width: implicitWidth
     height: implicitHeight
-    radius: Appearance.rounding.small
+    radius: height / 2
     color: Appearance.colors.colGlassUnblurred
-    border { width: 1; color: Appearance.colors.colGlassFieldRim }
+    LitCapsule {
+        anchors.fill: parent
+        colour: root.colour
+        strength: 1.7
+    }
     Row {
         id: row
-        x: 5
+        x: 6
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 8
+        spacing: 11
         Rectangle {
-            width: 28; height: 28
-            radius: Appearance.rounding.chip
-            color: Appearance.colors.colPrimary
+            width: 32; height: 32
+            radius: 16
+            color: root.colour
             MaterialSymbol {
                 anchors.centerIn: parent
                 text: root.actionIcon
-                iconSize: 18
+                iconSize: 19
                 fill: 1
-                color: Appearance.colors.colOnPrimary
+                color: RegionFunctions.inkOn(root.colour)
             }
         }
-        StyledText {
+        Column {
             anchors.verticalCenter: parent.verticalCenter
-            text: root.actionName
-            font.pixelSize: Appearance.font.pixelSize.smallie
-            font.weight: Font.DemiBold
-            color: Appearance.colors.colOnLayer0
+            StyledText {
+                text: root.actionName
+                font.pixelSize: Appearance.font.pixelSize.smallie
+                font.weight: Font.DemiBold
+                color: "white"
+            }
+            StyledText {
+                text: root.release
+                font.pixelSize: Appearance.font.pixelSize.smallest
+                color: ColorUtils.transparentize("white", 0.22)
+            }
         }
-        Dot {}
+        Rectangle {
+            visible: root.size !== ""
+            anchors.verticalCenter: parent.verticalCenter
+            width: 1; height: 22
+            color: Qt.rgba(1, 1, 1, 0.14)
+        }
         StyledText {
+            visible: root.size !== ""
             anchors.verticalCenter: parent.verticalCenter
             text: root.size
-            font.pixelSize: Appearance.font.pixelSize.smallie
-            color: Appearance.colors.colOnLayer0
+            font.family: Appearance.font.family.numbers
+            font.features: { "tnum": 1 } // Digits keep their width as it changes
+            font.pixelSize: Appearance.font.pixelSize.normal
+            font.weight: Font.Bold
+            color: "white"
         }
-        Dot {}
-        StyledText {
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.release
-            font.pixelSize: Appearance.font.pixelSize.smallie
-            color: Appearance.colors.colSubtextGlass
-        }
-    }
-    component Dot: Rectangle {
-        anchors.verticalCenter: parent.verticalCenter
-        width: 4; height: 4; radius: 2
-        color: Appearance.colors.colSubtextGlass
-        opacity: 0.6
     }
 }

@@ -54,9 +54,10 @@ Item {
         x: Math.max(8, Math.min(root.width - width - 8, (root.bounds?.x ?? 0) + ((root.bounds?.w ?? 0) - width) / 2))
         y: below + height <= root.height - root.bottomReserve ? below
             : above >= 8 ? above
-            : below - height - 16
+            : Math.min(below - 8, root.height - root.bottomReserve) - height - 8
         actionIcon: root.actionInfo.icon
         actionName: root.actionInfo.name
+        colour: root.color
         size: `${Math.round((root.bounds?.w ?? 0) * root.pixelRatio)} × ${Math.round((root.bounds?.h ?? 0) * root.pixelRatio)}`
         release: root.actionInfo.release
     }

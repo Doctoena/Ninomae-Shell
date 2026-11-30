@@ -40,7 +40,7 @@ PanelWindow {
     property string screenshotDir: Directories.screenshotTemp
     property string imageSearchEngineBaseUrl: Config.options.search.imageSearch.imageSearchEngineBaseUrl
     property color overlayColor: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.35)
-    property color selectionBorderColor: Appearance.colors.colPrimary
+    readonly property color actionColour: RegionFunctions.actionInfo(releaseAction).colour // The box, its card and the button take it
     // Floating windows first: they're on top, so a click picks them over a tiled one under them
     readonly property var windows: [...HyprlandData.windowList].sort((a, b) => (b.floating ? 1 : 0) - (a.floating ? 1 : 0))
     readonly property var layers: HyprlandData.layers
@@ -258,7 +258,7 @@ PanelWindow {
                     const last = root.points.length > 0 ? root.points[root.points.length - 1] : null;
                     if (!last || Math.abs(mouse.x - last.x) + Math.abs(mouse.y - last.y) >= 3)
                         root.points.push(Qt.point(mouse.x, mouse.y));
-                } else {
+                } else if (root.draggedAway) { // Not for a slightly wobbly click
                     root.setRegion(Math.min(root.dragStartX, mouse.x), Math.min(root.dragStartY, mouse.y),
                         Math.abs(mouse.x - root.dragStartX), Math.abs(mouse.y - root.dragStartY));
                 }
@@ -274,11 +274,11 @@ PanelWindow {
                     regionHeight: root.regionHeight
                     mouseX: mouseArea.mouseX
                     mouseY: mouseArea.mouseY
-                    color: root.selectionBorderColor
+                    color: root.actionColour
                     overlayColor: root.overlayColor
                     pixelRatio: root.monitorScale
                     action: root.releaseAction
-                    bottomReserve: toolbar.height
+                    bottomReserve: root.draggedAway ? toolbar.tabHeight + 8 : toolbar.height
                 }
             }
             Loader {
@@ -286,12 +286,12 @@ PanelWindow {
                 anchors.fill: parent
                 active: root.selectionMode === RegionSelection.SelectionMode.Circle
                 sourceComponent: CircleSelectionDetails {
-                    color: root.selectionBorderColor
+                    color: root.actionColour
                     overlayColor: root.overlayColor
                     points: root.points
                     pixelRatio: root.monitorScale
                     action: root.releaseAction
-                    bottomReserve: toolbar.height
+                    bottomReserve: root.draggedAway ? toolbar.tabHeight + 8 : toolbar.height
                 }
             }
             // Window regions
@@ -306,6 +306,7 @@ PanelWindow {
                     targeted: root.isTargeted(modelData)
                     opacity: root.draggedAway ? 0 : 1
                     outlineOpacity: root.targetRegionOpacity
+                    colour: root.actionColour
                     name: modelData.name
                     iconName: modelData.class
                     radius: Appearance.rounding.windowRounding
@@ -323,6 +324,7 @@ PanelWindow {
                     targeted: root.isTargeted(modelData)
                     opacity: root.draggedAway ? 0 : 1
                     outlineOpacity: root.targetRegionOpacity
+                    colour: root.actionColour
                     name: modelData.namespace
                     radius: Appearance.rounding.windowRounding
                 }
@@ -352,6 +354,8 @@ PanelWindow {
                 Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
                 Behavior on anchors.bottomMargin { animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
                 action: root.action
+                releaseAction: root.releaseAction
+                tucked: root.draggedAway // Out of the way while you draw
                 selectionMode: root.selectionMode
                 onActionPicked: a => root.actionRequested(a)
                 onSelectionModePicked: m => root.selectionModeRequested(m)
