@@ -1,5 +1,4 @@
 import qs.modules.common
-import qs.modules.common.widgets
 import QtQuick
 
 // One of the actions in a glass capsule (GlassStrip): its icon, if any, and name; lit, the one you'd most likely

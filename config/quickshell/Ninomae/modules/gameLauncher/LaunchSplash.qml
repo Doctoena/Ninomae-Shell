@@ -13,9 +13,9 @@ import Quickshell.Widgets
 
 /**
  * Launch drawer: when a game is started from the launcher, a drawer slides out of the middle of the
- * bar (like the volume pop-up): a small banner of the game's hero art and logo, with the steps Steam
- * has been through as a row of ticked squircles, what it's doing right now (updating, cloud sync,
- * processing shaders…, with real progress along the bottom edge where there is a number) and how long
+ * bar (like the volume pop-up): the game's hero art with its logo big in the middle, and under it a capsule (S2L1)
+ * with what Steam is doing right now (updating, cloud sync, processing shaders…), which fills with its progress as
+ * the volume pop-up's does (a light runs along it while there's no number), its percentage and how long
  * it's been. scripts/game-launcher/launch_watch.py follows the launch. Once one of the game's own
  * windows opens (Steam's dialogs and other apps don't count) it slides back at once, ticking
  * "Launched" on the way. It stays up until then, pointer or not. If the game quits before showing a
@@ -44,20 +44,17 @@ Scope {
     readonly property bool failedState: isFailure(stage)
     readonly property bool canSkip: stage === "shaders" && (game?.id ?? "").startsWith("steam_")
     function isFailure(stage) { return stage === "exited" || stage === "failed"; }
-    // Steps already done this launch, oldest first ({ stage }): filled in by the drawer as it shows each one
-    property ListModel doneSteps: ListModel {}
     readonly property bool launched: stage === "launched"
     // Games the watcher can't follow (not Steam or Lutris): the first new window that isn't Steam's
     property bool _fallback: false
 
     function stageText(stage) {
-        const pct = root.progress >= 0 ? ` · ${Math.round(root.progress * 100)}%` : "";
         switch (stage) {
         case "preparing": return Translation.tr("Getting ready");
-        case "updating": return progress >= 0 ? Translation.tr("Updating") + pct : Translation.tr("Checking for updates");
+        case "updating": return progress >= 0 ? Translation.tr("Updating") : Translation.tr("Checking for updates");
         case "setup": return Translation.tr("Running first-time setup");
         case "cloud": return Translation.tr("Syncing cloud saves");
-        case "shaders": return Translation.tr("Processing shaders") + pct;
+        case "shaders": return Translation.tr("Processing shaders");
         case "choose": return Translation.tr("Pick a launch option in Steam");
         case "exited": return error ? Translation.tr("Closed: %1").arg(error) : Translation.tr("Closed before its window opened");
         case "failed": return Translation.tr("Steam couldn't start it") + (error ? ` (${error})` : "");
@@ -86,13 +83,16 @@ Scope {
         return (game?.boxArt ?? "").startsWith("/") ? game.boxArt : "";
     }
     // The banner: the same art as the details page's, else the cover (blurred)
-    readonly property string heroSource: {
+    readonly property string bannerSource: {
         if (!game) return "";
         if ((_customArt.heroArt ?? "").startsWith("/")) return _customArt.heroArt;
         if ((game.heroArt ?? "").startsWith("/")) return game.heroArt;
         if ((game.derivedHeroArt ?? "").length > 0) return game.derivedHeroArt;
         return coverSource;
     }
+    // A banner that won't open (a path worked out from the cover's that isn't there): the cover
+    property string brokenBanner: ""
+    readonly property string heroSource: bannerSource === brokenBanner ? coverSource : bannerSource
     readonly property bool heroIsCover: heroSource !== "" && heroSource === coverSource
     readonly property string logoSource: GameLauncherService.logoArt(game) // A custom logo, else Steam's
 
@@ -116,7 +116,6 @@ Scope {
         root.progress = -1;
         root.error = "";
         root.logFile = "";
-        root.doneSteps.clear();
         if (!root.shown) root.screenName = Hyprland.focusedMonitor?.name ?? ""; // A retry stays put
         root.shown = true;
         const id = game?.id ?? "";
@@ -296,7 +295,7 @@ Scope {
         id: drawer
         readonly property real sideMargin: 40 // Room for the gooey joins beside the drawer
         readonly property real padding: 10
-        readonly property real bottomRadius: 26
+        readonly property real bottomRadius: 34
         readonly property real hiddenExtra: 60
         readonly property real barBottom: GlobalStates.drawerTopOn(screen) // Below the bar, or near the top without one
         readonly property real panelWidth: card.width + padding * 2
@@ -317,7 +316,7 @@ Scope {
         readonly property real drawerHeight: fullHeight + Math.max(0, drawerTop) // Overshoot stretches
         readonly property real visibleHeight: Math.max(0, drawerY + drawerHeight)
 
-        // Entrance: the banner settles, then the logo, the steps and the progress line arrive in turn
+        // Entrance: the art settles, then the logo and the capsule arrive in turn
         property real entrance: 1
         onOpeningChanged: if (opening) { entrance = 0; entranceAnim.restart(); }
         NumberAnimation {
@@ -332,22 +331,11 @@ Scope {
             return 1 - Math.pow(1 - t, 3);
         }
 
-        // The step on screen: follows root.stage, but swaps with a slide while the drawer is out.
-        // The step it replaces joins the ticked ones (not the "starting" every launch begins on)
+        // The step on screen: follows root.stage, but swaps with a slide while the drawer is out
         property string shownStage: "starting"
         readonly property bool shownFailed: root.isFailure(shownStage)
         property real swapOpacity: 1
         property real swapShift: 0
-        function applyStage(stage) {
-            const prev = drawer.shownStage;
-            drawer.shownStage = stage;
-            if (prev === stage || root.isFailure(prev) || root.isFailure(stage)) return;
-            for (let i = root.doneSteps.count - 1; i >= 0; i--) // Back to a step from before: it isn't done
-                if (root.doneSteps.get(i).stage === stage) root.doneSteps.remove(i);
-            let seen = false;
-            for (let i = 0; i < root.doneSteps.count; i++) seen = seen || root.doneSteps.get(i).stage === prev;
-            if (prev !== "starting" && !seen) root.doneSteps.append({ stage: prev });
-        }
         Connections {
             target: root
             function onStageChanged() {
@@ -359,7 +347,7 @@ Scope {
                 swapAnim.stop();
                 drawer.swapOpacity = 1;
                 drawer.swapShift = 0;
-                drawer.applyStage(root.stage);
+                drawer.shownStage = root.stage;
                 if (launched) chipPop.restart();
             }
         }
@@ -371,7 +359,7 @@ Scope {
             }
             ScriptAction {
                 script: {
-                    drawer.applyStage(root.stage);
+                    drawer.shownStage = root.stage;
                     drawer.swapShift = 6;
                 }
             }
@@ -413,7 +401,6 @@ Scope {
                 active: drawer.visible
             }
             DrawerBackground {
-                edgeLight: false // It isn't hanging from the bar
                 followBar: true // A card while there's no bar (a fullscreen game)
                 id: background
                 anchors.fill: parent
@@ -426,262 +413,283 @@ Scope {
                 fallbackRadius: drawer.bottomRadius
             }
 
-            ClippingRectangle {
+            Item {
                 id: card
                 x: drawer.sideMargin + drawer.padding
                 y: drawer.drawerY + drawer.padding
                 width: 520
-                height: 140
-                radius: drawer.bottomRadius - drawer.padding
-                color: Appearance.colors.colLayer1
+                height: art.height + 8 + capsule.height
                 opacity: 1 - drawer.offsetScale
                 transform: Matrix4x4 { matrix: background.deformMatrix } // Wobble with the blob
 
-                Image { // The banner: settles from a slight zoom, then drifts slowly side to side
-                    id: hero
-                    property real loaded: status === Image.Ready ? 1 : 0
-                    Behavior on loaded { NumberAnimation { duration: 350 } }
-                    width: parent.width * 1.12
-                    height: parent.height * 1.12
-                    y: (parent.height - height) / 2
-                    source: root.heroSource
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    sourceSize.width: root.heroIsCover ? 240 : Math.ceil(width * Screen.devicePixelRatio) // A cover gets blurred: small is fine
-                    visible: status === Image.Ready
-                    opacity: loaded * drawer.reveal(0)
-                    scale: 1 + 0.1 * (1 - drawer.reveal(0))
-                    layer.enabled: visible && root.heroIsCover // A cover stretched this wide only works blurred
-                    layer.effect: MultiEffect {
-                        blurEnabled: true
-                        blur: 1.0
-                        blurMax: 32
-                        saturation: 0.35
-                    }
-                    SequentialAnimation on x {
-                        running: drawer.visible && hero.visible
-                        loops: Animation.Infinite
-                        NumberAnimation { from: 0; to: card.width - hero.width; duration: 10000; easing.type: Easing.InOutSine }
-                        NumberAnimation { from: card.width - hero.width; to: 0; duration: 10000; easing.type: Easing.InOutSine }
-                    }
-                }
-                // Shade so the logo and steps read on any art (the background colour can be translucent:
-                // made solid here): darker at the bottom and on the left, where they sit
-                Rectangle {
-                    id: scrim
-                    anchors.fill: parent
-                    readonly property color base: Appearance.m3colors.m3background
-                    function shade(a) { return Qt.rgba(base.r, base.g, base.b, a); }
-                    gradient: Gradient {
-                        GradientStop { position: 0.0; color: scrim.shade(0.2) }
-                        GradientStop { position: 0.5; color: scrim.shade(0.45) }
-                        GradientStop { position: 1.0; color: scrim.shade(0.9) }
-                    }
-                }
-                Rectangle {
-                    anchors.fill: parent
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0.0; color: scrim.shade(0.55) }
-                        GradientStop { position: 0.6; color: scrim.shade(0) }
-                    }
-                }
+                ClippingRectangle {
+                    id: art
+                    width: parent.width
+                    height: 132
+                    radius: drawer.bottomRadius - drawer.padding
+                    color: Qt.rgba(1, 1, 1, 0.05)
 
-                Item { // Logo, else the name, with a soft shadow to stand out from the art
-                    id: logoArea
-                    x: 20; y: 16
-                    width: 240; height: 58
-                    opacity: drawer.reveal(0.15)
-                    transform: Translate { y: 8 * (1 - drawer.reveal(0.15)) }
-                    layer.enabled: drawer.visible
-                    layer.effect: MultiEffect {
-                        shadowEnabled: true
-                        shadowColor: scrim.base
-                        shadowBlur: 0.6
-                        shadowOpacity: 0.7
-                    }
-                    Image {
-                        id: logo
-                        anchors.fill: parent
-                        source: root.logoSource
-                        // Cropped to what shows, so the logo itself sits centred (Warframe's has 22 px of nothing
-                        // above it and 64 below). In the file's own pixels: no sourceSize (logos are small)
-                        sourceClipRect: GameLauncherService.logoClip(root.logoSource)
-                        fillMode: Image.PreserveAspectFit
-                        horizontalAlignment: Image.AlignLeft
-                        verticalAlignment: Image.AlignVCenter
+                    Image { // The banner: settles from a slight zoom, then drifts slowly side to side
+                        id: hero
+                        property real loaded: status === Image.Ready ? 1 : 0
+                        Behavior on loaded { NumberAnimation { duration: 350 } }
+                        width: parent.width * 1.12
+                        height: parent.height * 1.12
+                        y: (parent.height - height) / 2
+                        source: root.heroSource
+                        onStatusChanged: if (status === Image.Error && !root.heroIsCover) root.brokenBanner = root.bannerSource
+                        fillMode: Image.PreserveAspectCrop
                         asynchronous: true
-                        mipmap: true // Drawn well below its size
+                        sourceSize.width: root.heroIsCover ? 240 : Math.ceil(width * Screen.devicePixelRatio) // A cover gets blurred: small is fine
                         visible: status === Image.Ready
+                        opacity: loaded * drawer.reveal(0)
+                        scale: 1 + 0.1 * (1 - drawer.reveal(0))
+                        layer.enabled: visible && root.heroIsCover // A cover stretched this wide only works blurred
+                        layer.effect: MultiEffect {
+                            blurEnabled: true
+                            blur: 1.0
+                            blurMax: 32
+                            saturation: 0.35
+                        }
+                        SequentialAnimation on x {
+                            running: drawer.visible && hero.visible
+                            loops: Animation.Infinite
+                            NumberAnimation { from: 0; to: card.width - hero.width; duration: 10000; easing.type: Easing.InOutSine }
+                            NumberAnimation { from: card.width - hero.width; to: 0; duration: 10000; easing.type: Easing.InOutSine }
+                        }
                     }
-                    StyledText {
-                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                        visible: !logo.visible
-                        text: root.game?.name ?? ""
-                        font.pixelSize: Appearance.font.pixelSize.huge
-                        font.weight: Font.Bold
-                        color: Appearance.colors.colOnLayer0
-                        elide: Text.ElideRight
-                        maximumLineCount: 2
-                        wrapMode: Text.Wrap
+                    // Shade so the logo reads on any art (the background colour can be translucent: made solid here): darker
+                    // at the bottom and in the middle, where it sits
+                    Rectangle {
+                        id: scrim
+                        anchors.fill: parent
+                        readonly property color base: Appearance.m3colors.m3background
+                        function shade(a) { return Qt.rgba(base.r, base.g, base.b, a); }
+                        gradient: Gradient {
+                            GradientStop { position: 0.0; color: scrim.shade(0.1) }
+                            GradientStop { position: 1.0; color: scrim.shade(0.55) }
+                        }
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0.0; color: scrim.shade(0) }
+                            GradientStop { position: 0.5; color: scrim.shade(0.45) }
+                            GradientStop { position: 1.0; color: scrim.shade(0) }
+                        }
+                    }
+                    Rectangle { // Its fine rim
+                        anchors.fill: parent
+                        radius: art.radius
+                        color: "transparent"
+                        border { width: 1; color: Qt.rgba(1, 1, 1, 0.14) }
+                    }
+
+                    Item { // Logo, else the name, with a soft shadow to stand out from the art
+                        id: logoArea
+                        anchors { fill: parent; leftMargin: 60; rightMargin: 60; topMargin: 14; bottomMargin: 14 }
+                        opacity: drawer.reveal(0.15)
+                        transform: Translate { y: 8 * (1 - drawer.reveal(0.15)) }
+                        layer.enabled: drawer.visible
+                        layer.effect: MultiEffect {
+                            shadowEnabled: true
+                            shadowColor: scrim.base
+                            shadowBlur: 0.6
+                            shadowOpacity: 0.7
+                        }
+                        Image {
+                            id: logo
+                            anchors.fill: parent
+                            source: root.logoSource
+                            // Cropped to what shows, so the logo itself sits centred (Warframe's has 22 px of nothing
+                            // above it and 64 below). In the file's own pixels: no sourceSize (logos are small)
+                            sourceClipRect: GameLauncherService.logoClip(root.logoSource)
+                            fillMode: Image.PreserveAspectFit
+                            asynchronous: true
+                            mipmap: true // Drawn well below its size
+                            visible: status === Image.Ready
+                        }
+                        StyledText {
+                            anchors.fill: parent
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            visible: !logo.visible
+                            text: root.game?.name ?? ""
+                            font.family: Appearance.font.family.title
+                            font.pixelSize: text.length > 32 ? Appearance.font.pixelSize.huge : Appearance.font.pixelSize.hugeass // A long one smaller, not cut
+                            font.weight: Font.Black
+                            color: "white"
+                            elide: Text.ElideRight
+                            maximumLineCount: 2
+                            wrapMode: Text.Wrap
+                        }
                     }
                 }
 
-                Item { // Steps done, the one now, and the time. Or what went wrong, with Retry / Dismiss
-                    id: stepsArea
-                    anchors { left: parent.left; leftMargin: 18; right: parent.right; rightMargin: 16; bottom: parent.bottom; bottomMargin: 14 }
-                    height: 34
+                Rectangle { // What it's doing, filling with its progress. Or what went wrong, with Retry / Log / Dismiss
+                    id: capsule
+                    readonly property color tint: drawer.shownFailed ? Appearance.colors.colError : Appearance.colors.colPrimary
+                    readonly property bool counted: root.progress >= 0 && !drawer.shownFailed
+                    y: art.height + 8
+                    width: parent.width
+                    height: 46
+                    radius: height / 2
+                    color: scrim.shade(0.55)
+                    border { width: 1; color: Qt.rgba(1, 1, 1, 0.12) }
                     opacity: drawer.reveal(0.3)
                     transform: Translate { y: 8 * (1 - drawer.reveal(0.3)) }
 
-                    Row {
-                        id: stepsRow
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: 6
-                        Repeater { // Ticked steps: the step's icon on a dark squircle with an accent edge
-                            model: root.doneSteps
-                            delegate: Rectangle {
-                                required property string stage
-                                visible: !drawer.shownFailed // Room for what went wrong
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 22; height: 22
-                                radius: 7
-                                color: scrim.shade(0.7)
-                                border.width: 1
-                                border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6)
-                                MaterialSymbol {
-                                    anchors.centerIn: parent
-                                    text: root.stageIcon(stage)
-                                    iconSize: 14
-                                    color: Appearance.colors.colPrimary
-                                }
-                            }
+                    LitCapsule { // The progress, or all of it in red on a failure
+                        x: 3
+                        y: 3
+                        height: parent.height - 6
+                        width: Math.max(height, (parent.width - 6) * (drawer.shownFailed ? 1 : Math.min(1, Math.max(0, root.progress))))
+                        colour: capsule.tint
+                        strength: drawer.shownFailed ? 1.3 : 2
+                        opacity: capsule.counted || drawer.shownFailed ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: 250 } }
+                        Behavior on width { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
+                    }
+                    Rectangle { // No number: a light that runs along
+                        id: sweep
+                        property real along: 0 // 0–1
+                        readonly property bool on: !capsule.counted && !drawer.shownFailed
+                        property real shown: on ? 1 : 0 // Animated apart from the sweep, which moves every frame
+                        Behavior on shown { NumberAnimation { duration: 250 } }
+                        x: 3 + (parent.width - 6 - width) * along
+                        y: 3
+                        width: 180
+                        height: parent.height - 6
+                        radius: height / 2
+                        visible: shown > 0
+                        opacity: shown * Math.min(1, along * 5, (1 - along) * 5) // Fades in and out at the ends
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0; color: "transparent" }
+                            GradientStop { position: 0.5; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6) }
+                            GradientStop { position: 1; color: "transparent" }
                         }
-                        add: Transition {
-                            NumberAnimation { property: "scale"; from: 0.4; to: 1; duration: 300; easing.type: Easing.OutBack }
-                            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 200 }
-                        }
-                        move: Transition {
-                            NumberAnimation { properties: "x"; duration: 280; easing.type: Easing.OutCubic }
-                        }
-
-                        Rectangle { // The step now: solid accent squircle (red on a failure)
-                            id: chip
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 26; height: 26
-                            radius: 8
-                            color: drawer.shownFailed ? Appearance.colors.colError : Appearance.colors.colPrimary
-                            Behavior on color { ColorAnimation { duration: 200 } }
-                            MaterialSymbol {
-                                anchors.centerIn: parent
-                                text: root.stageIcon(drawer.shownStage)
-                                iconSize: 17
-                                fill: 1
-                                color: drawer.shownFailed ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
-                                opacity: drawer.swapOpacity
-                            }
-                            SequentialAnimation {
-                                id: chipPop
-                                NumberAnimation { target: chip; property: "scale"; to: 1.25; duration: 140; easing.type: Easing.OutCubic }
-                                NumberAnimation { target: chip; property: "scale"; to: 1; duration: 260; easing.type: Easing.OutBack }
-                            }
-                        }
-                        StyledText {
-                            leftPadding: 2
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.verticalCenterOffset: drawer.swapShift
-                            width: Math.min(implicitWidth, stepsArea.width - x - (drawer.shownFailed ? failButtons.width : elapsedRow.width) - 12)
-                            text: root.stageText(drawer.shownStage)
-                            font.pixelSize: Appearance.font.pixelSize.small
-                            font.weight: Font.Medium
-                            color: drawer.shownFailed ? Appearance.colors.colError : Appearance.colors.colOnLayer0
-                            opacity: drawer.swapOpacity
-                            elide: Text.ElideRight
+                        NumberAnimation on along {
+                            running: drawer.visible && sweep.visible
+                            loops: Animation.Infinite
+                            from: 0; to: 1
+                            duration: 1800
+                            easing.type: Easing.InOutQuad
                         }
                     }
-
-                    Row { // Skip while shaders process, then the time
-                        id: elapsedRow
-                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        spacing: 10
-                        DialogButton {
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: root.canSkip && drawer.shownStage === "shaders"
-                            enabled: !skipProc.running
-                            buttonText: Translation.tr("Skip")
-                            onClicked: root.skipShaders()
-                            StyledToolTip { text: Translation.tr("Start now and build shaders while you play") }
+                    Rectangle { // The step, on a round
+                        id: chip
+                        x: 7
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 32
+                        height: 32
+                        radius: 16
+                        color: capsule.tint
+                        Behavior on color { ColorAnimation { duration: 200 } }
+                        MaterialSymbol {
+                            anchors.centerIn: parent
+                            text: root.stageIcon(drawer.shownStage)
+                            iconSize: 18
+                            fill: 1
+                            color: drawer.shownFailed ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
+                            opacity: drawer.swapOpacity
                         }
+                        SequentialAnimation {
+                            id: chipPop
+                            NumberAnimation { target: chip; property: "scale"; to: 1.25; duration: 140; easing.type: Easing.OutCubic }
+                            NumberAnimation { target: chip; property: "scale"; to: 1; duration: 260; easing.type: Easing.OutBack }
+                        }
+                    }
+                    StyledText {
+                        id: stepText
+                        anchors {
+                            left: chip.right; leftMargin: 11
+                            right: drawer.shownFailed ? failButtons.left : side.left; rightMargin: 12
+                            verticalCenter: parent.verticalCenter
+                            verticalCenterOffset: drawer.swapShift
+                        }
+                        text: root.stageText(drawer.shownStage)
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.weight: Font.DemiBold
+                        color: "white"
+                        opacity: drawer.swapOpacity
+                        elide: Text.ElideRight
+                        HoverHandler { id: stepHover }
+                        StyledToolTip { // A reason that doesn't fit, in full
+                            extraVisibleCondition: stepHover.hovered && stepText.truncated
+                            text: stepText.text
+                        }
+                    }
+                    Row { // The time, the number, and Skip while shaders process
+                        id: side
+                        anchors { right: parent.right; rightMargin: skip.visible ? 6 : 18; verticalCenter: parent.verticalCenter }
+                        spacing: 10
+                        opacity: drawer.shownFailed || drawer.shownStage === "launched" ? 0 : 1
+                        visible: opacity > 0
+                        Behavior on opacity { NumberAnimation { duration: 200 } }
                         StyledText {
-                            id: elapsedLabel
                             anchors.verticalCenter: parent.verticalCenter
-                            opacity: drawer.shownFailed || drawer.shownStage === "launched" ? 0 : 0.75
-                            Behavior on opacity { NumberAnimation { duration: 200 } }
                             text: root.elapsedText
                             font.pixelSize: Appearance.font.pixelSize.smaller
                             font.family: Appearance.font.family.numbers
                             font.variableAxes: ({}) // Not Roboto Flex's tuning
-                            color: Appearance.colors.colOnLayer0
+                            font.features: { "tnum": 1 } // Digits keep their width as it counts
+                            color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.2)
+                        }
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: capsule.counted
+                            text: Math.round(root.progress * 100) + "%"
+                            font.pixelSize: Appearance.font.pixelSize.normal
+                            font.family: Appearance.font.family.numbers
+                            font.weight: Font.Bold
+                            font.features: { "tnum": 1 }
+                            color: "white"
+                        }
+                        GlassStrip {
+                            id: skip
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: root.canSkip && drawer.shownStage === "shaders"
+                            color: scrim.shade(0.6)
+                            StripAction {
+                                implicitHeight: 34
+                                first: true
+                                last: true
+                                lit: true
+                                enabled: !skipProc.running
+                                label: Translation.tr("Skip")
+                                tip: Translation.tr("Start now and build shaders while you play")
+                                onClicked: root.skipShaders()
+                            }
                         }
                     }
-                    Row {
+                    GlassStrip {
                         id: failButtons
-                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        spacing: 8
+                        anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+                        color: scrim.shade(0.6)
                         enabled: drawer.shownFailed
                         opacity: drawer.shownFailed ? 1 : 0
                         visible: opacity > 0
                         Behavior on opacity { NumberAnimation { duration: 220 } }
-                        DialogButton {
-                            buttonText: Translation.tr("Retry")
-                            primary: true
+                        StripAction {
+                            implicitHeight: 34
+                            first: true
+                            lit: true
+                            label: Translation.tr("Retry")
                             onClicked: GameLauncherService.launchGame(root.game, GameLauncherService.lastLaunchOption[root.game?.id] ?? -1)
                         }
-                        DialogButton { // What it printed, cleaned up (its last lines are the likeliest why)
+                        StripAction { // What it printed, cleaned up (its last lines are the likeliest why)
+                            implicitHeight: 34
                             visible: root.logFile !== ""
-                            buttonText: Translation.tr("Log")
+                            label: Translation.tr("Log")
                             onClicked: Quickshell.execDetached(["xdg-open", root.logFile])
                         }
-                        DialogButton {
-                            buttonText: Translation.tr("Dismiss")
+                        StripAction {
+                            implicitHeight: 34
+                            last: true
+                            label: Translation.tr("Dismiss")
                             onClicked: root.dismiss()
-                        }
-                    }
-                }
-
-                Item { // Progress along the bottom edge: real when Steam gives a number, else a shimmer
-                    id: track
-                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                    height: 3
-                    // Fades out on a failure (animated apart from the entrance, which moves every frame)
-                    property real shown: drawer.shownFailed ? 0 : 1
-                    Behavior on shown { NumberAnimation { duration: 200 } }
-                    opacity: shown * drawer.reveal(0.4)
-                    Rectangle {
-                        anchors.fill: parent
-                        color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.85)
-                    }
-                    Rectangle {
-                        width: track.width * Math.max(0, root.progress)
-                        height: track.height
-                        color: Appearance.colors.colPrimary
-                        opacity: root.progress >= 0 ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: 250 } }
-                        Behavior on width { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
-                    }
-                    Rectangle {
-                        id: shimmer
-                        width: track.width * 0.3; height: track.height
-                        radius: 1.5
-                        color: Appearance.colors.colPrimary
-                        opacity: root.progress < 0 ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: 250 } }
-                        NumberAnimation on x {
-                            running: drawer.visible && track.shown > 0 && shimmer.opacity > 0
-                            loops: Animation.Infinite
-                            from: -shimmer.width; to: track.width
-                            duration: 1500
-                            easing.type: Easing.InOutQuad
                         }
                     }
                 }

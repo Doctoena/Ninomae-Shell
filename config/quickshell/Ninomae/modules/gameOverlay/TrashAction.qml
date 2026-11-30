@@ -1,5 +1,6 @@
 import qs.modules.common
 import qs.services
+import qs.modules.common.widgets
 import qs.modules.common.functions
 
 // A capture's Trash in its strip: red, and lit while it waits for the second click (armed)
