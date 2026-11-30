@@ -68,8 +68,11 @@ BarDrawerPopup {
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
             spacing: 12
 
-            RowLayout {
-                Layout.fillWidth: true
+            RowLayout { // As wide as its words, so the two sit in the well's middle
+                id: topRow
+                Layout.fillWidth: false // A layout in a layout fills unless told not to
+                Layout.alignment: Qt.AlignHCenter
+                Layout.maximumWidth: mainCol.width
                 spacing: 14
 
                 // ═══════ The clock face ═══════
@@ -154,8 +157,8 @@ BarDrawerPopup {
 
                 // ═══════ The greeting, the time, the date and the weather now ═══════
                 ColumnLayout {
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
+                    Layout.fillWidth: false
+                    Layout.maximumWidth: mainCol.width - dial.implicitWidth - topRow.spacing
                     spacing: 2
                     RowLayout {
                         spacing: 4
