@@ -1,10 +1,6 @@
 <div align="center">
 
-<img src="assets/readme/banner.jpg" alt="Ninomae" width="100%">
-
-# Ninomae
-
-**A Fedora + Hyprland desktop that colours itself from your wallpaper.**
+<img src="assets/readme/banner-2.webp" alt="Ninomae: a Fedora + Hyprland desktop that colours itself from your wallpaper" width="100%">
 
 A custom glass [Quickshell](https://quickshell.org) shell, a game launcher that can stand in for Steam's library,
 and one script that sets it all up. Change the wallpaper and everything follows.
@@ -15,7 +11,7 @@ and one script that sets it all up. Change the wallpaper and everything follows.
 ![kitty + fish](https://img.shields.io/badge/kitty-fish-8b5cf6?style=flat-square&logo=gnometerminal&logoColor=white)
 ![Licence GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-8b5cf6?style=flat-square)
 
-[Screenshots](#screenshots) · [Install](#install) · [Using it](#using-it) · [Keybinds](#keybinds) · [Colours](#wallpaper-and-colours) · [Gaming](#gaming) · [Layout](#where-things-are) · [Help](#troubleshooting)
+[Screenshots](#screenshots) · [Install](#install) · [Using it](#using-it) · [Keybinds](#keybinds) · [Colours](#wallpaper-and-colours) · [Gaming](#gaming) · [Help](#troubleshooting)
 
 </div>
 
@@ -27,10 +23,8 @@ and one script that sets it all up. Change the wallpaper and everything follows.
 |---|---|
 | 🎨 **Wallpaper theming** | One wallpaper recolours the shell, window borders, cursor, folder icons, terminal, Steam, Discord, VS Code and the login screen. Video wallpapers work too. |
 | 🪟 **Glass shell** | Bar, sidebar, drawers and windows in frosted glass, lit by the accent. Turn the glass off and the same design goes solid. |
-| 🎮 **Game launcher** | Steam, Lutris and games you add, with cover art, news, achievements, captures, stats and launch options. |
-| 🕹️ **In-game overlay** | `Super+Shift+G` in a game: clips, screenshots, FPS, performance and each app's volume without leaving it. |
-| 🎬 **Gameplay clips** | Press `` ` `` in a game to save the last minute, with game audio, voice chat and your mic. |
-| 🎯 **Crosshair** | Your own crosshair over the games you pick, built part by part with a live preview. |
+| 🎮 **Game launcher** | Steam, Lutris and any app you add, with cover art, news, achievements, captures, stats and launch options. |
+| 🕹️ **Made for playing** | An overlay, clips of the last minute, screenshots and your own crosshair, in any game. |
 | ⚙️ **Live settings** | Every option in one searchable window, applied the moment you change it. |
 | 💻 **One folder, many machines** | The same setup on a desktop and a laptop. Hardware you don't have is hidden. |
 
@@ -40,13 +34,13 @@ and one script that sets it all up. Change the wallpaper and everything follows.
 
 <div align="center">
 
-<img src="assets/readme/desktop-terminals.jpg" alt="The desktop with fastfetch, btop and cava tiled over the wallpaper" width="100%">
-
-<sub><b>Desktop</b> · the terminal, borders and bar all take their colours from the wallpaper</sub>
-
-<br><br>
-
 <table>
+<tr>
+<td colspan="2" align="center">
+<img src="assets/readme/desktop-terminals.jpg" alt="The desktop with fastfetch, btop and cava tiled over the wallpaper" width="100%"><br>
+<sub><b>Desktop</b> · the terminal, borders and bar all take their colours from the wallpaper</sub>
+</td>
+</tr>
 <tr>
 <td width="50%" align="center">
 <img src="assets/readme/launcher-grid-2.jpg" alt="The game launcher's library: a row of cover art under a toolbar"><br>
@@ -58,36 +52,15 @@ and one script that sets it all up. Change the wallpaper and everything follows.
 </td>
 </tr>
 <tr>
-<td width="50%" align="center">
-<img src="assets/readme/launch-options.jpg" alt="Launch options for a game: GameMode, MangoHud, gamescope, Proton's switches and the launch line"><br>
-<sub><b>Launch options</b> · GameMode, MangoHud, gamescope and Proton, written into Steam</sub>
-</td>
-<td width="50%" align="center">
-<img src="assets/readme/news.jpg" alt="A game's news: the list of posts and the chosen one open beside it"><br>
-<sub><b>News</b> · announcements and patch notes, new posts marked</sub>
-</td>
-</tr>
-<tr>
 <td colspan="2" align="center">
-<img src="assets/readme/stats.jpg" alt="Launcher stats: hours played, recently and most played, storage and captures"><br>
-<sub><b>Stats</b> · your hours, what you've played lately and most, what's taking the space</sub>
+<img src="assets/readme/overlay.jpg" alt="The in-game overlay over a game's menu: the game's panel with quick actions, CPU and GPU dials over a graph, and volumes, and the session's captures and notifications on the right"><br>
+<sub><b>In-game overlay</b> · clips, screenshots, performance and sound without leaving the game</sub>
 </td>
 </tr>
-</table>
-
-<br>
-
-<img src="assets/readme/overlay.jpg" alt="The in-game overlay over a game's menu: the game's panel with quick actions, CPU and GPU dials over a graph, and volumes, and the session's captures and notifications on the right">
-
-<sub><b>In-game overlay</b> · clips, screenshots, FPS, performance and sound without leaving the game</sub>
-
-<br><br>
-
-<table>
 <tr>
 <td width="50%" align="center">
 <img src="assets/readme/overview.jpg" alt="App search dropping from the bar, the chosen app showing its actions"><br>
-<sub><b>App search</b> · apps, settings pages, clipboard, emoji, maths, web</sub>
+<sub><b>App search</b> · apps, settings, clipboard, emoji, maths, web</sub>
 </td>
 <td width="50%" align="center">
 <img src="assets/readme/sidebar-panel.jpg" alt="The sidebar: a greeting with the weather, quick toggles, system stats and notifications"><br>
@@ -104,39 +77,69 @@ and one script that sets it all up. Change the wallpaper and everything follows.
 <sub><b>Power menu</b> · a countdown before anything closes your apps</sub>
 </td>
 </tr>
+</table>
+
+</div>
+
+<details>
+<summary><b>More screenshots</b></summary>
+
+<br>
+
+<div align="center">
+
+<table>
+<tr>
+<td colspan="2" align="center">
+<img src="assets/readme/stats.jpg" alt="Launcher stats: hours played, recently and most played, storage and captures"><br>
+<sub><b>Stats</b> · your hours, what you've played lately and most, what's taking the space</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" align="center">
+<img src="assets/readme/launch-options.jpg" alt="Launch options for a game: GameMode, MangoHud, gamescope, Proton's switches and the launch line"><br>
+<sub><b>Launch options</b> · GameMode, MangoHud, gamescope and Proton</sub>
+</td>
+<td width="50%" align="center">
+<img src="assets/readme/news.jpg" alt="A game's news: the list of posts and the chosen one open beside it"><br>
+<sub><b>News</b> · announcements and patch notes, new posts marked</sub>
+</td>
+</tr>
 <tr>
 <td width="50%" align="center">
 <img src="assets/readme/crosshair-2.jpg" alt="Settings on the Crosshair page: a big preview, styles to start from, colours and the parts"><br>
 <sub><b>Crosshair</b> · start from a style, tune each part</sub>
 </td>
 <td width="50%" align="center">
-<img src="assets/readme/cursor-accent.jpg" alt="The cursor in four accents: lavender, teal, coral and grey"><br>
-<sub><b>Cursor</b> · takes the wallpaper's accent, like the folder icons</sub>
+<img src="assets/readme/control-centre.jpg" alt="The control centre on its Sound page, with Wi-Fi, Bluetooth and Display down the side"><br>
+<sub><b>Control centre</b> · sound, Wi-Fi, Bluetooth and display</sub>
 </td>
 </tr>
 <tr>
-<td width="50%" align="center">
-<img src="assets/readme/control-centre.jpg" alt="The control centre on its Sound page, with Wi-Fi, Bluetooth and Display down the side"><br>
-<sub><b>Control centre</b> · sound, Wi-Fi, Bluetooth and display in one window</sub>
-</td>
 <td width="50%" align="center">
 <img src="assets/readme/polkit.jpg" alt="The password prompt dropping from the bar, saying what is asking and why"><br>
-<sub><b>Password prompt</b> · says what's asking and why, warns about Caps Lock</sub>
+<sub><b>Password prompt</b> · says what's asking and why</sub>
 </td>
-</tr>
-<tr>
-<td colspan="2" align="center">
+<td width="50%" align="center">
 <img src="assets/readme/area-picker.jpg" alt="The screenshot area picker over the dimmed screen, its toolbar at the bottom"><br>
 <sub><b>Area picker</b> · screenshot it, draw on it, search it or copy its text</sub>
 </td>
 </tr>
 </table>
 
+<img src="assets/readme/cursor-accent.jpg" alt="The cursor in four accents: lavender, teal, coral and grey" width="300">
+
+<sub><b>Cursor</b> · takes the wallpaper's accent, like the folder icons</sub>
+
 </div>
+
+</details>
 
 <br>
 
 ## Install
+
+You need **Fedora** (made on 44). The installer adds Hyprland, Quickshell and the rest.
 
 ```sh
 git clone https://github.com/Doctoena/Ninomae-Shell.git ~/Ninomae-Shell
@@ -153,6 +156,22 @@ window walks you through the look, the window layout, your weather location and 
 > - The folder has to live at `~/Ninomae-Shell`. Cloned somewhere else? The installer moves it.
 > - It's safe to run again. It only changes what isn't set up yet.
 
+### Updating and removing
+
+```sh
+ninomae update             # new files, packages and plugins, then a shell restart
+ninomae check              # is everything in place? (changes nothing)
+./install.sh --uninstall   # take the links out and put your backups back
+```
+
+Not using fish? `./install.sh --update` and `./install.sh --check` do the same. Updates never touch your
+settings: `config.json` isn't in git, and your weather city is kept outside the folder.
+
+<details>
+<summary><b>Codecs, Steam and Zen</b></summary>
+
+<br>
+
 **Multimedia codecs** are on by default. They turn on [RPM Fusion](https://rpmfusion.org) for the full
 ffmpeg and video drivers, which gameplay clips need on AMD graphics. Skip them with `--skip codecs`.
 
@@ -160,15 +179,7 @@ ffmpeg and video drivers, which gameplay clips need on AMD graphics. Skip them w
 open it once, sign in and close it, and a notification offers to theme it. Turned it down? Run
 `themes/steam/install-theme.sh` any time.
 
-### Keeping it up to date
-
-```sh
-ninomae update   # new files, packages and plugins, then a shell restart
-ninomae check    # is everything in place? (changes nothing)
-```
-
-Not using fish? `./install.sh --update` and `./install.sh --check` do the same. Updates never touch your
-settings: `config.json` isn't in git, and your weather city is kept outside the folder.
+</details>
 
 <details>
 <summary><b>Installer options</b></summary>
@@ -201,8 +212,14 @@ settings: `config.json` isn't in git, and your weather city is kept outside the 
 | **In-game overlay** | `Super+Shift+G` | While a game runs: clips, screenshots, the crosshair, performance and sound |
 | **Screenshot** | `Super+Shift+A` | A region, window or the whole screen. Save and copy it, draw on it, search the web for it or copy its text |
 | **Settings** | `Super+I` | Every option, applied live, plus your own shortcuts and window rules |
+| **Keybinds** | `Super+/` | Every shortcut, searchable. Change them, turn them off or add your own |
 | **Lock** | `Super+L` | Also locks by itself after 5 minutes |
 | **Power menu** | `Ctrl+Alt+Delete` | Reboot and shut down count down for 5 seconds, and apps are asked to close so they can save |
+
+<details>
+<summary><b>Search prefixes</b></summary>
+
+<br>
 
 Start a search with a symbol to search one thing:
 
@@ -213,12 +230,13 @@ Start a search with a symbol to search one thing:
 | `:` | Emoji | | `?` | The web |
 | `/` | Actions, like `/wallpaper` | | | |
 
+</details>
+
 <br>
 
 ## Keybinds
 
-`Super+/` opens the full, searchable list, where **Edit** changes a shortcut's keys, turns one off or
-adds your own. These are the ones you'll use most.
+The ones you'll use most. `Super+/` has the rest, and **Edit** there changes them.
 
 <table>
 <tr><th>Apps and windows</th><th>Workspaces and desktop</th></tr>
@@ -282,46 +300,48 @@ to its shape, and the pickers show the pair as one wallpaper.
 
 ### The launcher
 
-- **Library.** Steam's games, Lutris's and any app you add (**Add a game**, Flatpaks too), with cover art.
-  Hover a cover for its hours and a ▶ that starts it. A game that updated since you last played says so.
-- **Game pages.** News with new posts marked, achievements, captures, ProtonDB, and **Stats** on the
-  toolbar for your hours and what's taking the space.
-- **Launch options.** **… → Launch options** turns GameMode, MangoHud and gamescope (resolution, refresh
-  rate, FSR) on or off, along with Proton's Wayland, HDR and NTSYNC, and picks the Proton version. Steam
-  uses the same settings.
-- **Customize.** **… → Customize** changes a game's background, cover, logo (from SteamGridDB or a file)
-  and particle effect, previewed as you hover.
-- **Downloads.** Pause, resume and reorder Steam's downloads, and see what Steam is doing while a game
-  starts.
-- **API keys.** Steam and SteamGridDB keys are optional and get better art. Add them in
-  **Settings → Games**. They're kept in your keyring, not in this folder.
+`Super+Shift+O`
+
+- **Library.** Steam, Lutris and any app you add, Flatpaks too. Hover a cover for your hours and a ▶ that
+  starts it. A game that updated since you last played says so.
+- **Game pages.** News, achievements, captures and ProtonDB. **Stats** on the toolbar has your hours and
+  what's taking the space.
+- **Launch options.** GameMode, MangoHud, gamescope and Proton's switches, kept in step with Steam's own.
+- **Customize.** Change a game's background, cover, logo and particles, from SteamGridDB or a file,
+  previewed as you hover.
+- **Downloads.** Pause and resume Steam's downloads, move one to the top, and see what Steam is doing
+  while a game starts.
+- **Proton.** **Settings → Games** installs the latest GE-Proton and removes versions no game uses.
 
 ### While you play
 
-- **In-game overlay.** `Super+Shift+G`. The game's art and hours, the time and battery, quick actions
-  with a letter key each, FPS with MangoHud, CPU and GPU graphs for the session, and each app's volume
-  with the game first. Down the right: this session's captures, and what came in while you played.
-- **Clips.** `` ` `` saves the last minute to `~/Videos/Clips/<game>/`. Nothing records outside games.
-  Change the key and length in **Settings → In game**.
-- **Screenshots.** `F12` in any game, Steam's too, saved to `~/Pictures/Screenshots/Games/<game>`.
-- **Crosshair.** Design one in **Settings → Crosshair**, turn it on per game under Play on its page, and
-  show or hide it with `Super+G`.
-- **Game mode.** A sidebar toggle that turns off animations, blur and gaps.
+| | Key | |
+|---|:---:|---|
+| **Overlay** | `Super+Shift+G` | Quick actions, CPU and GPU dials, FPS with MangoHud, each app's volume, this session's captures and what came in while you played |
+| **Clip** | `` ` `` | Saves the last minute with game audio, voice chat and your mic. Nothing records outside games |
+| **Screenshot** | `F12` | In any game, Steam's too |
+| **Crosshair** | `Super+G` | Design it in **Settings → Crosshair**, turn it on per game under Play |
+| **Game mode** | Sidebar | Turns off animations, blur and gaps |
 
-### Captures and Proton
+Clips go to `~/Videos/Clips/<game>/` and screenshots to `~/Pictures/Screenshots/Games/<game>/`. Both show
+on the game's page, where `T` trims a clip and `Ctrl+C` copies it, ready to paste into Discord. Change the
+clip key and length in **Settings → In game**.
 
-- Each game's page shows its screenshots and clips. Clips play right there, `T` trims one into a new
-  clip, and `Ctrl+C` copies it, ready to paste into Discord.
-- With an [Immich](https://immich.app) server set in **Settings → In game**, the cloud button backs
-  captures up to an album named after the game.
-- **Settings → Games** installs the latest GE-Proton in one click and removes old versions no game uses.
+<details>
+<summary><b>Steam, Immich and API keys</b></summary>
 
-### Steam
+<br>
 
-Steam is themed with [Millennium](https://github.com/SteamClientHomebrew/Millennium) and
-[Material-Theme](https://github.com/kuska1/Material-Theme). A small Ninomae plugin lets the launcher
-control downloads and save launch options without restarting Steam. When a Steam update breaks them
-for a day or two, the launcher opens Steam's own pages instead.
+- **Steam** is themed with [Millennium](https://github.com/SteamClientHomebrew/Millennium) and
+  [Material-Theme](https://github.com/kuska1/Material-Theme). A small Ninomae plugin lets the launcher
+  control downloads and save launch options without restarting Steam. When a Steam update breaks them
+  for a day or two, the launcher opens Steam's own pages instead.
+- **Immich.** Set an [Immich](https://immich.app) server in **Settings → In game**, and the cloud button
+  backs captures up to an album named after the game.
+- **API keys** for Steam and SteamGridDB are optional and get better art. Add them in
+  **Settings → Games**. They're kept in your keyring, not in this folder.
+
+</details>
 
 <br>
 
@@ -338,7 +358,12 @@ The same folder works on a desktop and a laptop.
 
 <br>
 
-## Where things are
+## Under the hood
+
+<details>
+<summary><b>Where things are</b></summary>
+
+<br>
 
 ```text
 ~/Ninomae-Shell
@@ -353,11 +378,6 @@ The same folder works on a desktop and a laptop.
 ├── themes/                     login screen, boot splash, Steam, Zen, Discord, VS Code, YouTube Music
 └── assets/                     fonts, icons, cursors, wallpapers
 ```
-
-<details>
-<summary><b>Inside the shell</b></summary>
-
-<br>
 
 In `config/quickshell/Ninomae/`:
 
@@ -384,6 +404,8 @@ The blob plugin is compiled, and rebuilds itself after Qt updates. Until it has,
 | Something isn't working | `qs log -c Ninomae` shows the shell's log |
 | A setup step failed | `ninomae update`, or run `./install.sh` again |
 | Colours didn't update | **Settings → Appearance → Apply theming changes** |
+
+Still stuck? [Open an issue](https://github.com/Doctoena/Ninomae-Shell/issues) with what `ninomae check` says.
 
 <br>
 

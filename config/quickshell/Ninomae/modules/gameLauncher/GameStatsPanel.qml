@@ -409,6 +409,9 @@ Item {
                             readonly property real restingHeight: height + root.growBy
                             readonly property int fits: Math.max(1, Math.floor((width + spacing) / (restingHeight * 2 / 3 + spacing)))
                             readonly property real posterWidth: Math.floor((width - spacing * (fits - 1)) / fits)
+                            // Resized while the page opens, it could end up a cover past its start
+                            onPosterWidthChanged: Qt.callLater(positionViewAtBeginning)
+                            onCountChanged: Qt.callLater(positionViewAtBeginning)
                             model: root._recentRows
                             delegate: PosterTile {
                                 required property var modelData
@@ -458,14 +461,64 @@ Item {
                             Empty { anchors.fill: parent; visible: mostList.count === 0; text: Translation.tr("Nothing played yet") }
                         }
 
-                        SideCard { // The games as a bar sliced by game, free space in a chip, what's downloading as lit
-                            // chips under it; or what uninstalled games left
+                        SideCard { // The games as a bar sliced by game, free space in a chip, what's downloading and what
+                            // uninstalled games left as chips on its title's line; or the review of those
                             id: storageCard
                             iconName: "hard_drive"
                             title: root._showLeftovers ? Translation.tr("Left behind") : Translation.tr("Storage")
                             value: root._showLeftovers ? "" : Translation.tr("%1 in games").arg(root._formatBytes(games))
                             readonly property real games: root._stats?.diskTotal ?? 0
-                            // As tall as the bar and what's downloading (Captures take the rest); the review, all it can
+                            extras: [ // On the title's line: rows of their own squashed Captures
+                            Repeater {
+                                model: root._showLeftovers ? [] : root._downloads.slice(0, 2) // More are in Downloads
+                                Item {
+                                    id: dl
+                                    required property var modelData
+                                    readonly property var item: root._downloadItem(modelData.appid) // Live
+                                    width: dlRow.implicitWidth + 22
+                                    height: 22
+                                    LitCapsule { anchors.fill: parent; strength: dlHover.hovered ? 2 : 1.6 }
+                                    Row {
+                                        id: dlRow
+                                        anchors.centerIn: parent
+                                        spacing: 5
+                                        MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "downloading"; iconSize: 14; fill: 1; color: Appearance.colors.colPrimary }
+                                        StyledText {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: [dl.modelData.game.name, dl.item ? root._downloadText(dl.item) : "",
+                                                   dl.item?.toDownload > 0 ? Translation.tr("%1 left").arg(root._formatBytes(dl.item.toDownload)) : ""].filter(t => t).join(" · ")
+                                            font.pixelSize: Appearance.font.pixelSize.smallest
+                                            color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5)
+                                        }
+                                    }
+                                    HoverHandler { id: dlHover; cursorShape: Qt.PointingHandCursor }
+                                    TapHandler { onTapped: root.gameSelected(dl.modelData.game) }
+                                }
+                            },
+                                Item { // What uninstalled games left
+                                    visible: !root._showLeftovers && root._leftovers.length > 0
+                                    width: leftRow.implicitWidth + 22
+                                    height: 22
+                                    Rectangle { anchors.fill: parent; radius: height / 2; color: Qt.rgba(1, 1, 1, leftHover.hovered ? 0.1 : 0.05); border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) } }
+                                    Row {
+                                        id: leftRow
+                                        anchors.centerIn: parent
+                                        spacing: 6
+                                        MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "cleaning_services"; iconSize: 14; color: Appearance.colors.colSubtext }
+                                        StyledText {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: (root._leftovers.length === 1 ? Translation.tr("1 uninstalled game left %1")
+                                                : Translation.tr("%1 uninstalled games left %2").arg(root._leftovers.length)).replace(/%[12]/, root._formatBytes(root._leftoverTotal))
+                                            font.pixelSize: Appearance.font.pixelSize.smallest
+                                            color: Appearance.colors.colOnLayer2
+                                        }
+                                        StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Review"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.Medium; color: Appearance.colors.colPrimary }
+                                    }
+                                    HoverHandler { id: leftHover; cursorShape: Qt.PointingHandCursor }
+                                    TapHandler { onTapped: root._showLeftovers = true }
+                                }
+                            ]
+                            // As tall as the bar (Captures take the rest); the review, all it can
                             Layout.fillHeight: root._showLeftovers
                             Layout.preferredHeight: root._showLeftovers ? 1 : 28 + storageCol.implicitHeight + 8
                             ColumnLayout {
@@ -556,61 +609,7 @@ Item {
                                         }
                                     }
                                 }
-                                Flow { // What's downloading: a lit chip each, how far and what's left (a click opens it)
-                                    Layout.fillWidth: true
-                                    visible: !root._showLeftovers && root._downloads.length > 0
-                                    spacing: 6
-                                    Repeater {
-                                        model: root._showLeftovers ? [] : root._downloads
-                                        Item {
-                                            id: dl
-                                            required property var modelData
-                                            readonly property var item: root._downloadItem(modelData.appid) // Live
-                                            width: dlRow.implicitWidth + 22
-                                            height: 26
-                                            LitCapsule { anchors.fill: parent; strength: dlHover.hovered ? 2 : 1.6 }
-                                            Row {
-                                                id: dlRow
-                                                anchors.centerIn: parent
-                                                spacing: 5
-                                                MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "downloading"; iconSize: 14; fill: 1; color: Appearance.colors.colPrimary }
-                                                StyledText {
-                                                    anchors.verticalCenter: parent.verticalCenter
-                                                    text: [dl.modelData.game.name, dl.item ? root._downloadText(dl.item) : "",
-                                                           dl.item?.toDownload > 0 ? Translation.tr("%1 left").arg(root._formatBytes(dl.item.toDownload)) : ""].filter(t => t).join(" · ")
-                                                    font.pixelSize: Appearance.font.pixelSize.smallest
-                                                    color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5)
-                                                }
-                                            }
-                                            HoverHandler { id: dlHover; cursorShape: Qt.PointingHandCursor }
-                                            TapHandler { onTapped: root.gameSelected(dl.modelData.game) }
-                                        }
-                                    }
-                                }
                                 Empty { visible: (root._stats?.biggest?.length ?? 0) === 0 && !root._showLeftovers; text: Translation.tr("No install sizes found") }
-                                RippleButton { // "Left by N uninstalled games · size  Review": a glass capsule
-                                    Layout.fillWidth: true
-                                    implicitHeight: 30
-                                    visible: !root._showLeftovers && root._leftovers.length > 0
-                                    buttonRadius: height / 2
-                                    colBackground: Qt.rgba(1, 1, 1, 0.04)
-                                    colBackgroundHover: Qt.rgba(1, 1, 1, 0.08)
-                                    colRipple: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.85)
-                                    onClicked: root._showLeftovers = true
-                                    contentItem: RowLayout {
-                                        anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
-                                        spacing: 8
-                                        MaterialSymbol { text: "cleaning_services"; iconSize: 16; color: Appearance.colors.colSubtext }
-                                        StyledText {
-                                            Layout.fillWidth: true
-                                            elide: Text.ElideRight
-                                            font.pixelSize: Appearance.font.pixelSize.smaller
-                                            color: Appearance.colors.colOnLayer2
-                                            text: Translation.tr("Left by %1 uninstalled games · %2").arg(root._leftovers.length).arg(root._formatBytes(root._leftoverTotal))
-                                        }
-                                        StyledText { text: Translation.tr("Review"); font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.Medium; color: Appearance.colors.colPrimary }
-                                    }
-                                }
                                 // ── Review: back, a note, delete all; then one row per game with a delete (click twice) ──
                                 RowLayout {
                                     Layout.fillWidth: true
@@ -775,6 +774,7 @@ Item {
         property string title
         property string value
         default property alias content: sideBody.data
+        property alias extras: sideExtras.data // At the title line's right
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.preferredHeight: 1
@@ -799,6 +799,11 @@ Item {
                 font.variableAxes: ({})
                 color: Appearance.colors.colSubtext
             }
+        }
+        Row {
+            id: sideExtras
+            anchors { right: parent.right; rightMargin: 4; verticalCenter: sideHead.verticalCenter }
+            spacing: 6
         }
         Item {
             id: sideBody
