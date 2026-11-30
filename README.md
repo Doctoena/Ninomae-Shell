@@ -77,7 +77,7 @@ and one script that sets it all up. Change the wallpaper and everything follows.
 
 <br>
 
-<img src="assets/readme/overlay.jpg" alt="The in-game overlay over a game's menu: the game's panel with quick actions, graphs and volumes, and the session's captures on the right">
+<img src="assets/readme/overlay.jpg" alt="The in-game overlay over a game's menu: the game's panel with quick actions, CPU and GPU dials over a graph, and volumes, and the session's captures and notifications on the right">
 
 <sub><b>In-game overlay</b> · clips, screenshots, FPS, performance and sound without leaving the game</sub>
 
