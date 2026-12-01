@@ -1,121 +1,109 @@
 #pragma once
 
 #include <qelapsedtimer.h>
-#include <qpointer.h>
-#include <qqmlengine.h>
-#include <qqmllist.h>
+#include <qmatrix4x4.h>
+#include <qquickitem.h>
 
-#include "blobshape.hpp"
+#include "blobgroup.hpp"
+#include "blobmaterial.hpp"
 
 namespace ninomae::blobs {
 
-class BlobRect : public BlobShape {
+// A rounded rect that flows into the others in its group, and squashes and stretches like jelly as it moves
+class BlobRect : public QQuickItem {
     Q_OBJECT
     QML_ELEMENT
-    Q_PROPERTY(qreal stiffness READ stiffness WRITE setStiffness NOTIFY stiffnessChanged)
-    Q_PROPERTY(qreal damping READ damping WRITE setDamping NOTIFY dampingChanged)
-    Q_PROPERTY(qreal deformScale READ deformScale WRITE setDeformScale NOTIFY deformScaleChanged)
-    Q_PROPERTY(QQmlListProperty<ninomae::blobs::BlobRect> exclude READ exclude NOTIFY excludeChanged)
-    Q_PROPERTY(
-        QQmlListProperty<ninomae::blobs::BlobRect> excludeCorners READ excludeCorners NOTIFY excludeCornersChanged)
-    Q_PROPERTY(qreal topLeftRadius READ topLeftRadius WRITE setTopLeftRadius NOTIFY topLeftRadiusChanged)
-    Q_PROPERTY(qreal topRightRadius READ topRightRadius WRITE setTopRightRadius NOTIFY topRightRadiusChanged)
-    Q_PROPERTY(qreal bottomLeftRadius READ bottomLeftRadius WRITE setBottomLeftRadius NOTIFY bottomLeftRadiusChanged)
-    Q_PROPERTY(
-        qreal bottomRightRadius READ bottomRightRadius WRITE setBottomRightRadius NOTIFY bottomRightRadiusChanged)
+    Q_PROPERTY(ninomae::blobs::BlobGroup* group READ group WRITE setGroup NOTIFY groupChanged)
+    Q_PROPERTY(qreal radius READ radius WRITE setRadius NOTIFY radiusChanged)
+    // Where its inside overlaps another rect's, the other one draws (a drawer joining another drawer's group)
+    Q_PROPERTY(bool yields READ yields WRITE setYields NOTIFY yieldsChanged)
+    // How far it stretches for how fast it moves (0: never), and the spring that brings it back
+    Q_PROPERTY(qreal deformScale MEMBER m_deformScale NOTIFY deformScaleChanged)
+    Q_PROPERTY(qreal stiffness MEMBER m_stiffness NOTIFY stiffnessChanged)
+    Q_PROPERTY(qreal damping MEMBER m_damping NOTIFY dampingChanged)
+    // The deformation, about the item's centre: what's on the rect takes it as its transform
+    Q_PROPERTY(QMatrix4x4 deformMatrix READ deformMatrix NOTIFY deformMatrixChanged)
 
 public:
     explicit BlobRect(QQuickItem* parent = nullptr);
     ~BlobRect() override;
 
-    [[nodiscard]] qreal stiffness() const;
-    void setStiffness(qreal s);
+    [[nodiscard]] BlobGroup* group() const { return m_group; }
+    void setGroup(BlobGroup* group);
+    void groupGone(); // The group is being destroyed
 
-    [[nodiscard]] qreal damping() const;
-    void setDamping(qreal damping);
+    [[nodiscard]] qreal radius() const { return m_radius; }
+    void setRadius(qreal radius);
 
-    [[nodiscard]] qreal deformScale() const;
-    void setDeformScale(qreal s);
+    [[nodiscard]] bool yields() const { return m_yields; }
+    void setYields(bool yields);
 
-    QQmlListProperty<BlobRect> exclude();
-    QQmlListProperty<BlobRect> excludeCorners();
+    [[nodiscard]] QMatrix4x4 deformMatrix() const { return m_deformMatrix; }
 
-    [[nodiscard]] qreal topLeftRadius() const;
-    void setTopLeftRadius(qreal r);
-
-    [[nodiscard]] qreal topRightRadius() const;
-    void setTopRightRadius(qreal r);
-
-    [[nodiscard]] qreal bottomLeftRadius() const;
-    void setBottomLeftRadius(qreal r);
-
-    [[nodiscard]] qreal bottomRightRadius() const;
-    void setBottomRightRadius(qreal r);
+    void advance(); // A frame's worth of jelly (BlobGroup::advance)
 
 signals:
+    void groupChanged();
+    void radiusChanged();
+    void yieldsChanged();
+    void deformScaleChanged();
     void stiffnessChanged();
     void dampingChanged();
-    void deformScaleChanged();
-    void excludeChanged();
-    void excludeCornersChanged();
-    void topLeftRadiusChanged();
-    void topRightRadiusChanged();
-    void bottomLeftRadiusChanged();
-    void bottomRightRadiusChanged();
+    void deformMatrixChanged();
 
 protected:
+    void componentComplete() override;
+    void geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) override;
+    void itemChange(ItemChange change, const ItemChangeData& data) override;
     void updatePolish() override;
-    void updatePhysics() override;
-
-    [[nodiscard]] bool isExcluded(const BlobShape* other) const override;
-    [[nodiscard]] bool isCornerExcluded(const BlobShape* other) const override;
-    void cornerRadii(float out[4]) const override;
+    QSGNode* updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data) override;
 
 private:
-    void checkAtRest(float speed);
+    // A symmetric 2x2 matrix
+    struct Sym2 {
+        float xx = 1, xy = 0, yy = 1;
+    };
 
-    // Physics state
-    QPointF m_prevScenePos;
-    QElapsedTimer m_elapsed;
-    bool m_physicsActive = false;
-    bool m_hasPrevPos = false;
+    // Positions are worked out in the parent's frame, never the scene's: see toFrame in the .cpp
+    [[nodiscard]] const QQuickItem* frame() const { return parentItem(); }
+    [[nodiscard]] QPointF toFrame(const QQuickItem* frame, QPointF local) const;
+    [[nodiscard]] QRectF reach(float smoothing) const; // Everything it can draw on, in its own coordinates
+    [[nodiscard]] QRectF reachIn(const QQuickItem* frame, float smoothing) const;
+    [[nodiscard]] BlobRectData dataIn(const QQuickItem* frame) const;
 
-    // Symmetric 2x2 deformation matrix components (3 independent: m00, m01,
-    // m11) Rest state is identity: m00=1, m01=0, m11=1
-    float m_dm00 = 1.0f;
-    float m_dm01 = 0.0f;
-    float m_dm11 = 1.0f;
+    void collectRects(float smoothing);
+    void squareCorners(float smoothing);
+    void findMiddle();
+    void rest();
+    void updateDeformMatrix();
 
-    // Spring velocities for each component
-    float m_dmVel00 = 0.0f;
-    float m_dmVel01 = 0.0f;
-    float m_dmVel11 = 0.0f;
+    BlobGroup* m_group = nullptr;
+    qreal m_radius = 0;
+    bool m_yields = false;
+    quint32 m_serial = 0; // Creation order, for who draws a shared pixel (blob.frag)
 
-    qreal m_stiffness = 200.0;
-    qreal m_damping = 16.0;
+    // The jelly: the deformation, how fast it's changing, and what it was last measured from
     qreal m_deformScale = 0.0005;
+    qreal m_stiffness = 200;
+    qreal m_damping = 16;
+    Sym2 m_deform;
+    Sym2 m_deformSpeed{ 0, 0, 0 };
+    QMatrix4x4 m_deformMatrix;
+    QElapsedTimer m_sinceLast;
+    QPointF m_lastPos;
+    bool m_hasLastPos = false;
+    bool m_moving = false;
 
-    qreal m_topLeftRadius = -1;
-    qreal m_topRightRadius = -1;
-    qreal m_bottomLeftRadius = -1;
-    qreal m_bottomRightRadius = -1;
-
-    QList<QPointer<BlobRect>> m_exclude;
-    QList<QPointer<BlobRect>> m_excludeCorners;
-
-    static void excludeAppend(QQmlListProperty<BlobRect>* prop, BlobRect* rect);
-    static qsizetype excludeCount(QQmlListProperty<BlobRect>* prop);
-    static BlobRect* excludeAt(QQmlListProperty<BlobRect>* prop, qsizetype index);
-    static void excludeClear(QQmlListProperty<BlobRect>* prop);
-    static void excludeReplace(QQmlListProperty<BlobRect>* prop, qsizetype index, BlobRect* rect);
-    static void excludeRemoveLast(QQmlListProperty<BlobRect>* prop);
-
-    static void excludeCornersAppend(QQmlListProperty<BlobRect>* prop, BlobRect* rect);
-    static qsizetype excludeCornersCount(QQmlListProperty<BlobRect>* prop);
-    static BlobRect* excludeCornersAt(QQmlListProperty<BlobRect>* prop, qsizetype index);
-    static void excludeCornersClear(QQmlListProperty<BlobRect>* prop);
-    static void excludeCornersReplace(QQmlListProperty<BlobRect>* prop, qsizetype index, BlobRect* rect);
-    static void excludeCornersRemoveLast(QQmlListProperty<BlobRect>* prop);
+    // Worked out in updatePolish, for updatePaintNode
+    QRectF m_reach; // In its own coordinates
+    QRectF m_reachInFrame;
+    QRectF m_middle; // The part that's plain fill, in its own coordinates. Empty: none
+    std::array<BlobRectData, k_maxRects> m_rects{};
+    int m_count = 0;
+    int m_self = -1;
+    // Its geometry then. Changes are measured against this rather than the previous frame, so an easing's tail, a
+    // fraction of a pixel a frame, still adds up to a repaint
+    QRectF m_drawnGeometry;
 };
 
 } // namespace ninomae::blobs

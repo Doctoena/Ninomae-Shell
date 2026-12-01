@@ -4,55 +4,44 @@
 #include <qsgmaterial.h>
 #include <qsgmaterialshader.h>
 
+#include <array>
+
 namespace ninomae::blobs {
 
-// Max rects the shader smins over; must match the loop bounds in blob.frag
-inline constexpr int k_maxRects = 16;
+// The most rects a drawer can flow into (the bar, the launcher and its panels are four). blob.frag's MAX_RECTS
+inline constexpr int k_maxRects = 8;
 
+// A rect as the shader takes it: 4 vec4s, so this is copied straight into the uniforms
 struct BlobRectData {
-    float cx = 0, cy = 0, hw = 0, hh = 0;
-    float offsetX = 0, offsetY = 0;
-    float minEig = 1.0f;
-    // Inverse of 2x2 deformation matrix, column-major for GLSL
-    float invDeform[4] = { 1, 0, 0, 1 };
-    // Screen-space AABB half-extents of the deformed rect
-    float screenHalfX = 0, screenHalfY = 0;
-    // Who draws a pixel several shapes reach (see blob.frag): the shape's serial (older first) and whether it
-    // yields. The same in every shape's node, unlike their distances
-    float serial = 0;
-    float yields = 0;
-    // Effective per-corner radii (tr, br, bl, tl), pre-computed on CPU
-    float radius[4] = { 0, 0, 0, 0 };
-    // Bitmask of indices in this rect's m_cachedRects that mutually exclude (or are excluded by) this rect.
-    // Used by the shader to skip smin between excluded pairs.
-    int excludeMask = 0;
+    float cx = 0, cy = 0, hw = 0, hh = 0; // Centre and half size, undeformed
+    // Inverse of its deformation, a symmetric 2x2 matrix, and that matrix's smallest eigenvalue (by how much it can
+    // shorten a distance)
+    float inv00 = 1, inv01 = 0, inv11 = 1, minEig = 1;
+    // Half size of the box round the deformed rect. Who draws a pixel several rects reach: the serial (older first)
+    // and whether it yields. The same in every rect's node, unlike their distances
+    float boundX = 0, boundY = 0, serial = 0, yields = 0;
+    std::array<float, 4> radius{}; // Top right, bottom right, bottom left, top left
 };
+static_assert(sizeof(BlobRectData) == 64);
+
+// The start of the uniforms (std140), after the matrix and the opacity
+struct BlobUniforms {
+    float smoothing = 32;
+    int count = 0;
+    int self = -1; // Which of the rects this one is
+    std::array<float, 4> color{};
+};
+static_assert(sizeof(BlobUniforms) == 28);
 
 class BlobMaterial : public QSGMaterial {
 public:
+    BlobMaterial();
     [[nodiscard]] QSGMaterialType* type() const override;
     [[nodiscard]] QSGMaterialShader* createShader(QSGRendererInterface::RenderMode mode) const override;
     int compare(const QSGMaterial* other) const override;
 
-    float m_paddedX = 0;
-    float m_paddedY = 0;
-    float m_paddedW = 0;
-    float m_paddedH = 0;
-    float m_smoothFactor = 32.0f;
-    int m_rectCount = 0;
-    int m_myIndex = -2;
-    QColor m_color{ 0x44, 0x88, 0xff };
-    int m_hasInverted = 0;
-    float m_invertedRadius = 0;
-    float m_invertedOuter[4] = {};
-    float m_invertedInner[4] = {};
-    BlobRectData m_rects[k_maxRects] = {};
-};
-
-class BlobMaterialShader : public QSGMaterialShader {
-public:
-    BlobMaterialShader();
-    bool updateUniformData(RenderState& state, QSGMaterial* newMaterial, QSGMaterial* oldMaterial) override;
+    BlobUniforms uniforms;
+    std::array<BlobRectData, k_maxRects> rects{};
 };
 
 } // namespace ninomae::blobs

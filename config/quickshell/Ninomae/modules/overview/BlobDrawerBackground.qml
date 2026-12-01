@@ -30,7 +30,7 @@ Item {
     property real fillOpacity: 0.92
     // Stand-in bar extent. Defaults to a very wide bar (the real bar spans the screen); a drawer
     // hanging off a small shape (e.g. a pill) sets these to match that shape exactly
-    property real smoothing: 20 // How far the gooey joins reach (caelestia's border smoothing)
+    property real smoothing: 20 // How far the gooey joins reach
     // Drawers near a screen edge pass where their window sits, so the stand-in bar stops where the
     // real (floating, round-ended) bar stops. Otherwise its edge shows past the bar's rounded corner
     // as a line running to the screen edge. screenWidth 0 = don't clamp (centred drawers).

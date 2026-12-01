@@ -1,5 +1,14 @@
 Ninomae.Blobs is derived from the Caelestia.Blobs module of caelestia-dots/shell
 (https://github.com/caelestia-dots/shell), licensed under the GNU GPL v3 (see LICENSE).
 Upstream commit: see UPSTREAM_COMMIT.
-Modifications: renamed the QML module (Caelestia.Blobs -> Ninomae.Blobs) and C++ namespace
-(caelestia::blobs -> ninomae::blobs); standalone CMake build.
+
+Modified for Ninomae-Shell. What has changed since that commit:
+- October 2026: the QML module and the C++ namespace renamed, with a build of its own. Shared geometry worked out in the
+  rects' parent rather than the scene (flipped and rotated drawers). Each pixel drawn by one rect, loops bounded, for
+  see-through fills and Intel's driver. Changes measured against what was last drawn.
+- November 2026: a rect can join a group in another parent and yield to it; who draws a pixel is decided by fixed keys.
+- 2026-11-30: reworked. BlobShape and BlobRect are one class. The inverted rect (a frame round the screen), exclusions,
+  corner exclusions and per-corner radii are gone, unused here. At most 8 rects, in a quarter of the memory. The middle
+  of a rect is filled without working out distances. Pixels exactly on an edge no longer fall between two rects.
+
+Ninomae.Particles (src/particle*, src/shaders/particle.*) is not derived from it.

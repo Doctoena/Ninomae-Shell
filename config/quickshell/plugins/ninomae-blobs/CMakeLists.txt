@@ -1,6 +1,6 @@
 # Ninomae.Blobs: gooey blob renderer for the shell's drawers.
 # Derived from the Caelestia.Blobs module of caelestia-dots/shell (GPL-3.0, see LICENSE and NOTICE;
-# upstream commit in UPSTREAM_COMMIT). Changes: module/namespace renamed to Ninomae.
+# upstream commit in UPSTREAM_COMMIT). NOTICE says what has changed since.
 cmake_minimum_required(VERSION 3.19)
 project(ninomae-blobs LANGUAGES CXX)
 
@@ -19,9 +19,7 @@ qt_add_qml_module(ninomae-blobs
     PLUGIN_TARGET ninomae-blobs
     SOURCES
         src/blobgroup.cpp src/blobgroup.hpp
-        src/blobshape.cpp src/blobshape.hpp
         src/blobrect.cpp src/blobrect.hpp
-        src/blobinvertedrect.cpp src/blobinvertedrect.hpp
         src/blobmaterial.cpp src/blobmaterial.hpp
 )
 target_link_libraries(ninomae-blobs PRIVATE Qt::Core Qt::Gui Qt::Qml Qt::Quick)
