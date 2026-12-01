@@ -107,6 +107,7 @@ Singleton {
         property color colInk: m3colors.darkmode ? "white" : m3colors.m3onBackground
         property color colArtShade: m3colors.darkmode ? m3colors.m3background : "#14121c"
         property color colOnArt: m3colors.darkmode ? m3colors.m3onBackground : "#f3eefa"
+        property color colArtError: m3colors.darkmode ? colError : ColorUtils.mix(colError, "white", 0.4)
         property color colArtAccent: m3colors.darkmode ? colPrimary : ColorUtils.mix(colPrimary, "white", 0.4) // A light theme's is too dark there
         property color colLayer0Border: ColorUtils.mix(root.m3colors.m3outlineVariant, colLayer0, 0.4)
         property color colLayer1: m3colors.m3surfaceContainerLow;
@@ -170,7 +171,6 @@ Singleton {
         property color colSecondaryContainerActive: ColorUtils.mix(m3colors.m3secondaryContainer, m3colors.m3onSecondaryContainer, 0.54)
         property color colTertiary: m3colors.m3tertiary
         property color colOnSecondaryContainer: m3colors.m3onSecondaryContainer
-        property color colSurfaceContainerLow: m3colors.m3surfaceContainerLow
         property color colSurfaceContainer: m3colors.m3surfaceContainer
         property color colSurfaceContainerHigh: m3colors.m3surfaceContainerHigh
         property color colOnSurface: m3colors.m3onSurface
@@ -257,7 +257,6 @@ Singleton {
         readonly property list<real> emphasizedLastHalf: [5 / 24, 0.82, 0.25, 1, 1, 1]
         readonly property list<real> emphasizedAccel: [0.3, 0, 0.8, 0.15, 1, 1]
         readonly property list<real> emphasizedDecel: [0.05, 0.7, 0.1, 1, 1, 1]
-        readonly property list<real> standard: [0.2, 0, 0, 1, 1, 1]
         readonly property list<real> standardDecel: [0, 0, 0, 1, 1, 1]
         // Gooey drawers (launcher, popups, sidebar, OSD, power menu...). Open glides out evenly and
         // settles with a slight (3%) overshoot; close starts at once and eases into the bar.

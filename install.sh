@@ -51,7 +51,9 @@ usage() { # The comment header at the top of this file
 [[ " $* " == *" -h "* || " $* " == *" --help "* ]] && { usage; exit 0; } # Before the library starts a log
 
 source "$DOTFILES/setup/lib.sh"
+# shellcheck source=/dev/null
 for f in common keyboard; do source "$DOTFILES/setup/$f.sh"; done
+# shellcheck source=/dev/null
 for f in "$DOTFILES"/setup/components/*.sh; do source "$f"; done
 
 while (( $# )); do

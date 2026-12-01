@@ -8,7 +8,6 @@ Scope {
     enum ActionEnum { Unlock, Poweroff, Reboot }
     signal shouldReFocus()
     signal unlocked(targetAction: var)
-    signal failed()
     // These properties are in the context and not individual lock surfaces
     // so all surfaces can share the same state.
     property string currentText: ""

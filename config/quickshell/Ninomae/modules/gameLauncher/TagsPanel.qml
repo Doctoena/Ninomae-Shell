@@ -169,7 +169,7 @@ LauncherTopPanel {
                             }
                             font.pixelSize: Appearance.font.pixelSize.smallest
                             font.weight: cell.armed ? Font.DemiBold : Font.Normal
-                            color: cell.armed ? Appearance.colors.colError : Appearance.colors.colOnArt
+                            color: cell.armed ? Appearance.colors.colArtError : Appearance.colors.colOnArt
                         }
                     }
                 }

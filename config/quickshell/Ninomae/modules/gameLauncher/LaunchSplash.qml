@@ -427,7 +427,7 @@ Scope {
                     width: parent.width
                     height: 132
                     radius: drawer.bottomRadius - drawer.padding
-                    color: Qt.rgba(1, 1, 1, 0.05)
+                    color: Appearance.m3colors.darkmode ? Qt.rgba(1, 1, 1, 0.05) : Appearance.colors.colArtShade // Until the banner is there: its words are white
 
                     Image { // The banner: settles from a slight zoom, then drifts slowly side to side
                         id: hero

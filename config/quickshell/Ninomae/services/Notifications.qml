@@ -137,11 +137,6 @@ Singleton {
     // can already contain higher IDs. This is for avoiding id collisions
     property int idOffset
     property bool loaded: false // The saved history has been read (or there was none)
-    signal initDone();
-    signal notify(notification: var);
-    signal discard(id: int);
-    signal discardAll();
-    signal timeout(id: var);
 	NotificationServer {
         id: notifServer
         actionsSupported: true
@@ -176,7 +171,6 @@ Singleton {
                 }
                 root.unread++;
             }
-            root.notify(newNotifObject);
             saveDebounceTimer.restart();
         }
     }
@@ -240,7 +234,6 @@ Singleton {
         if (notifServerIndex !== -1) {
             notifServer.trackedNotifications.values[notifServerIndex].dismiss()
         }
-        root.discard(id); // Emit signal
     }
     function discardAllNotifications() {
         const old = root.list;
@@ -251,7 +244,6 @@ Singleton {
         notifServer.trackedNotifications.values.forEach((notif) => {
             notif.dismiss()
         })
-        root.discardAll();
     }
     // Pause a popup's countdown while it's hovered (notifications with no timeout have no timer)
     function cancelTimeout(id) {
@@ -266,12 +258,8 @@ Singleton {
         const index = root.list.findIndex((notif) => notif.notificationId === id);
         if (root.list[index] != null)
             root.list[index].popup = false;
-        root.timeout(id);
     }
     function timeoutAll() {
-        root.popupList.forEach((notif) => {
-            root.timeout(notif.notificationId);
-        })
         root.popupList.forEach((notif) => {
             notif.popup = false;
         });
@@ -339,7 +327,6 @@ Singleton {
             root.idOffset = maxId
             root.sweepEphemeral() // Yesterday's "is playing" shouldn't greet you on login
             root.loaded = true
-            root.initDone()
         }
         onLoadFailed: (error) => {
             if(error == FileViewError.FileNotFound) {

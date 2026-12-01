@@ -9,8 +9,6 @@ MouseArea {
     property bool interactive: true
     property bool automaticallyReset: true
     readonly property real dragDiffX: _dragDiffX
-    readonly property real dragDiffY: _dragDiffY
-    signal dragPressed(diffX: real, diffY: real)
     signal dragReleased(diffX: real, diffY: real)
     property real startX: 0
     property real startY: 0
@@ -50,8 +48,6 @@ MouseArea {
         if (mouse.buttons & Qt.LeftButton) {
             root._dragDiffX = mouse.x - startX
             root._dragDiffY = mouse.y - startY
-            const dist = Math.sqrt(root._dragDiffX * root._dragDiffX + root._dragDiffY * root._dragDiffY);
-            root.dragPressed(_dragDiffX, _dragDiffY);
             root.dragging = true;
         }
     }

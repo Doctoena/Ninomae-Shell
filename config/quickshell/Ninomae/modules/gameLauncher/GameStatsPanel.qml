@@ -729,7 +729,7 @@ Item {
         radius: Appearance.rounding.normal
         color: "transparent"
         opacity: page.opacity
-        border { width: 1; color: ColorUtils.transparentize("white", 0.84) }
+        border { width: 1; color: Appearance.ink(0.16) }
         EdgeLight {
             anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 40; rightMargin: 40 }
             strength: 0.3

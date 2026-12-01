@@ -18,13 +18,13 @@ ClippingRectangle {
     property string totalText: ""
     implicitHeight: 150
     radius: 24
-    color: Qt.rgba(1, 1, 1, 0.05)
+    color: Appearance.m3colors.darkmode ? Qt.rgba(1, 1, 1, 0.05) : Appearance.colors.colArtShade // Without art its words are still white
     MaterialSymbol {
         visible: root.art === ""
         anchors { left: parent.left; top: parent.top; margins: 14 }
         text: "sports_esports"
         iconSize: 72
-        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6)
+        color: ColorUtils.transparentize(Appearance.colors.colArtAccent, 0.6)
     }
     Image {
         anchors.fill: parent
@@ -55,7 +55,7 @@ ClippingRectangle {
         implicitHeight: 28
         radius: height / 2
         color: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.25)
-        border { width: 1; color: Qt.rgba(1, 1, 1, 0.14) }
+        border { width: 1; color: Appearance.ink(0.14) }
         RowLayout {
             id: statusRow
             anchors.centerIn: parent

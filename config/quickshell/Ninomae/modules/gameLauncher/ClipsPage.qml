@@ -426,8 +426,8 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 radius: height / 2
-                color: Qt.rgba(1, 1, 1, seekArea.containsMouse ? 0.08 : 0.05)
-                border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+                color: Appearance.ink(seekArea.containsMouse ? 0.08 : 0.05)
+                border { width: 1; color: Appearance.ink(0.1) }
             }
             Rectangle {
                 width: Math.max(timeGone.implicitWidth + 24, seek.width * seek.fraction)
@@ -435,7 +435,8 @@ Item {
                 radius: height / 2
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6) }
+                    // The time on it is white: a light theme's fill is strong all along
+                    GradientStop { position: 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, Appearance.m3colors.darkmode ? 0.6 : 0.15) }
                     GradientStop { position: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.15) }
                 }
                 EdgeLight {
@@ -731,7 +732,7 @@ Item {
                 text: ob.iconName
                 iconSize: 17
                 fill: ob.lit ? 1 : 0
-                color: ob.armed ? Appearance.colors.colOnError : ob.lit ? Appearance.colors.colPrimary : ob.danger ? Appearance.colors.colError : "white"
+                color: ob.armed ? Appearance.colors.colOnError : ob.lit ? Appearance.colors.colArtAccent : ob.danger ? Appearance.colors.colArtError : "white"
             }
         }
         StyledToolTip { text: ob.tip }

@@ -434,9 +434,9 @@ LauncherTopPanel {
         width: 28; height: 28
         buttonRadiusLeft: -1; buttonRadiusRight: -1
         buttonRadius: height / 2
-        colBackground: active ? (danger ? Appearance.colors.colError : Appearance.colors.colLayer3Accent) : ColorUtils.transparentize("white", 1)
+        colBackground: active ? (danger ? Appearance.colors.colError : Appearance.colors.colLayer3Accent) : ColorUtils.transparentize(Appearance.colors.colInk, 1)
         colBackgroundHover: active ? (danger ? Appearance.colors.colError : Appearance.colors.colLayer3AccentHover)
-            : danger ? ColorUtils.transparentize(Appearance.colors.colError, 0.85) : ColorUtils.transparentize("white", 0.92)
+            : danger ? ColorUtils.transparentize(Appearance.colors.colError, 0.85) : Appearance.ink(0.08)
     }
 
     SheetEmptyState {
@@ -709,7 +709,7 @@ LauncherTopPanel {
                 anchors.centerIn: parent
                 text: sbtn.iconName
                 iconSize: 17
-                color: sbtn.armed ? Appearance.colors.colOnError : sbtn.danger ? Appearance.colors.colError : "white"
+                color: sbtn.armed ? Appearance.colors.colOnError : sbtn.danger ? Appearance.colors.colArtError : "white"
             }
         }
         StyledToolTip { text: sbtn.tip }

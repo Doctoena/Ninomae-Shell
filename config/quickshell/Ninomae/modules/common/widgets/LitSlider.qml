@@ -16,6 +16,7 @@ Item {
     property real level: 0
     property color colour: Appearance.colors.colPrimary
     property color ink: Appearance.colors.colOnPrimary
+    property bool overDark: false // On a dark card whatever the theme: the figure off the fill is white
     property real from: 0
     property real to: 1
     property real factor: 100
@@ -44,7 +45,7 @@ Item {
     Rectangle { // The capsule
         anchors.fill: parent
         radius: height / 2
-        color: Appearance.ink(0.04)
+        color: root.overDark ? Qt.rgba(1, 1, 1, 0.04) : Appearance.ink(0.04)
         border { width: 1; color: ColorUtils.transparentize(root.colour, 0.7) }
     }
     Rectangle { // The fill
@@ -117,6 +118,8 @@ Item {
         to: root.to * root.factor
         decimals: root.decimals
         opacity: root.dimmed ? 0.6 : 1
+        onFill: root.overDark && !Appearance.m3colors.darkmode
+        fillInk: "white"
         onAccepted: newValue => root.moved(newValue / root.factor)
     }
     Item { // The figure again in the ink, only where the fill is under it: it splits cleanly at the fill's edge

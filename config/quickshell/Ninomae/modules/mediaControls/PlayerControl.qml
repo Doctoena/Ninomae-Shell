@@ -40,13 +40,13 @@ Item {
     // ── Cover art (fetched by services/CoverArt.qml, shared with the bar and the sidebar) and its colours ──
     readonly property string displayedArtFilePath: CoverArt.coverFor(player)
     readonly property bool hasArt: cover.status === Image.Ready || oldCover.status === Image.Ready
-    CoverTint { id: tint; cover: root.displayedArtFilePath }
+    CoverTint { id: tint; overDark: true; cover: root.displayedArtFilePath }
     // The colours glide to the next cover's. Each through a hidden Rectangle's own colour: a Behavior on a custom
     // property at this delegate's root crashed quickshell (QQmlData::deferData) whenever the drawer opened
     readonly property color pieceColor: pieceFade.color // The card while there's no picture
     readonly property color accent: accentFade.color
     readonly property color subtext: subtextFade.color
-    ColourFade { id: pieceFade; color: tint.surface(Appearance.colors.colLayer2, 0.2) }
+    ColourFade { id: pieceFade; color: tint.surface(Appearance.m3colors.darkmode ? Appearance.colors.colLayer2 : Appearance.colors.colArtShade, 0.2) }
     ColourFade { id: accentFade; color: tint.accent }
     ColourFade { id: subtextFade; color: tint.subtext }
 
@@ -411,6 +411,7 @@ Item {
             LitSlider { // The app's volume: the speaker mutes it
                 visible: root.hasVolume
                 implicitHeight: 44
+                overDark: true
                 colour: Qt.rgba(1, 1, 1, 0.85)
                 ink: Qt.rgba(0.08, 0.07, 0.1, 1) // Near black on the white fill (the accent's dark ink went purple)
                 symbol: root.muted || root.volume === 0 ? "volume_off" : "volume_up"

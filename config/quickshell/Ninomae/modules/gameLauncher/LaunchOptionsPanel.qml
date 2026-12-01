@@ -706,7 +706,7 @@ LauncherTopPanel {
         height: Math.min(body.y + bodyColumn.implicitHeight, body.y + body.height) - banner.y
         radius: Appearance.rounding.normal
         color: "transparent"
-        border { width: 1; color: ColorUtils.transparentize("white", 0.84) }
+        border { width: 1; color: Appearance.ink(0.16) }
     }
 
     // A column under the banner: its name in its colour, then a well of capsule rows. The outer two meet the banner's

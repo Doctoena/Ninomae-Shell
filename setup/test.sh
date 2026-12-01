@@ -2,6 +2,7 @@
 # Tests the installer by running it for real in a sandbox: an empty home, no network, the system read-only,
 # and stand-ins for sudo, dnf, rpm and the rest. Nothing outside the sandbox can be changed.
 #   setup/test.sh            (needs bubblewrap and git)
+# shellcheck disable=SC2034 # Set for lib.sh and the components, sourced in the tests
 set -uo pipefail
 if [[ -z ${IN_SANDBOX:-} ]]; then
     repo="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"

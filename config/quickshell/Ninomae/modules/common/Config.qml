@@ -9,7 +9,6 @@ Singleton {
     property alias options: configOptionsJsonAdapter
     property bool ready: false
     property int readWriteDelay: 50 // milliseconds
-    property bool blockWrites: false
     // Paths are stored with "~/" instead of the home folder, so config.json has no user-specific paths
     // (it's part of the dotfiles). Read the wallpaper through these, not options.background directly
     readonly property string wallpaperPath: expandHome(options.background.wallpaperPath)
@@ -58,7 +57,6 @@ Singleton {
         id: configFileView
         path: root.filePath
         watchChanges: true
-        blockWrites: root.blockWrites
         onFileChanged: fileReloadTimer.restart()
         onAdapterUpdated: fileWriteTimer.restart()
         onLoaded: root.ready = true

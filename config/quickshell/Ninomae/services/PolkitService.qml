@@ -5,7 +5,6 @@ import Quickshell
 import Quickshell.Services.Polkit
 Singleton {
     id: root
-    property alias agent: polkitAgent
     property alias active: polkitAgent.isActive
     property alias flow: polkitAgent.flow
     property bool interactionAvailable: false
