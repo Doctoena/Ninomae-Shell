@@ -192,6 +192,7 @@ open it once, sign in and close it, and a notification offers to theme it. Turne
 | `--uninstall` | Remove the links and restore your backups (packages and this folder stay) |
 | `--dry-run` | Show what would happen without changing anything |
 | `-y` | Don't ask, use the defaults |
+| `--redo` | Set up again what already is (a re-run skips it) |
 | `--only a,b` / `--skip a,b` | Pick components: `packages` `codecs` `configs` `shell` `apps` `steam` `music` `sddm` `boot` `fish` |
 | `--boot` | Also install the boot splash (off by default) |
 | `--music` | Also install YouTube Music, the [Pear Desktop](https://github.com/pear-devs/pear-desktop) app themed with your wallpaper (off by default) |
