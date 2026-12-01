@@ -24,7 +24,11 @@ mkdir -p "$LOG_DIR"
 find "$LOG_DIR" -name '*.log' -mtime +30 -delete 2>/dev/null # Keep a month of logs
 LOG="${NINOMAE_LOG:-$LOG_DIR/$(date +%Y%m%d-%H%M%S).log}" # Set when the installer restarts itself: one log per run
 : >>"$LOG"
-log() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" >>"$LOG"; }
+log() { # Without the colours some messages carry
+    local m=$* c
+    for c in "$c_bold" "$c_off"; do [[ -n $c ]] && m=${m//"$c"/}; done
+    printf '[%(%H:%M:%S)T] %s\n' -1 "$m" >>"$LOG"
+}
 
 # ── Text helpers ────────────────────────────────────────────────────────────
 # fit "text" N: cut plain text to N visible characters, with an ellipsis
@@ -45,7 +49,8 @@ ok()   { log "ok: $*"; if (( IN_STEP )); then step_line "✓ $*"; else line ✓ 
 info() { log "info: $*"; if (( IN_STEP )); then step_line "$*"; else line · "$c_dim" "$*"; fi; }
 warn() { log "warn: $*"; if (( IN_STEP )); then step_note "! $*"; else line '!' "$c_warn" "$*"; fi; }
 err()  { log "error: $*"; if (( IN_STEP )); then step_note "✗ $*"; else line ✗ "$c_err" "$*"; fi; }
-die()  { list_leave; IN_STEP=0; printf '\n  %s✗ %s%s\n\n' "$c_err" "$*" "$c_off" >&2; log "fatal: $*"; exit 1; }
+ON_DIE="" # A function to run if the run is cut short: puts right what is half done
+die()  { local undo=$ON_DIE; ON_DIE=""; [[ -n $undo ]] && "$undo"; list_leave; IN_STEP=0; printf '\n  %s✗ %s%s\n\n' "$c_err" "$*" "$c_off" >&2; log "fatal: $*"; exit 1; }
 
 # ── Running commands ────────────────────────────────────────────────────────
 dry() { log "dry run: $*"; printf '    %s[dry-run] %s%s\n' "$c_dim" "$(fit "$*" $((WIDTH - 14)))" "$c_off"; }
@@ -53,16 +58,16 @@ dry() { log "dry run: $*"; printf '    %s[dry-run] %s%s\n' "$c_dim" "$(fit "$*" 
 run() {
     log "\$ $*"
     if (( DRY_RUN )); then dry "$@"; return 0; fi
-    "$@" >>"$LOG" 2>&1
+    "$@" >>"$LOG" 2>&1 8>&- # 8: the lock. Whatever is started here may outlive the run
 }
 # run_visible CMD…: like run, but the command's own output is shown as well as logged, for steps
 # that talk to the user (the Steam theme's installer, say)
 run_visible() {
     log "\$ $*"
     if (( DRY_RUN )); then dry "$@"; return 0; fi
-    if (( LIVE )) && sudo -n true 2>/dev/null; then background "${DETAIL[-1]:-$CUR_STEP}" "$@"; return; fi
+    if (( LIVE )) && sudo -n true 2>/dev/null; then background "$CUR_STEP" "$@"; local s=$?; rm -f "$OUT"; return "$s"; fi
     list_leave # It may ask for a password: out of the list's way
-    "$@" 2>&1 | tee -a "$LOG" | sed -u "s/^\s*/      /"
+    "$@" 2>&1 8>&- | tee -a "$LOG" | sed -u "s/^\s*/      /"
     return "${PIPESTATUS[0]}"
 }
 OUT=""
@@ -71,7 +76,7 @@ OUT=""
 background() {
     local title=$1; shift
     OUT=$(mktemp "$LOG_DIR/cmd.XXXXXX")
-    "$@" >"$OUT" 2>&1 </dev/null &
+    "$@" >"$OUT" 2>&1 </dev/null 8>&- &
     local pid=$! start=$SECONDS i=0 status last=""
     # Ctrl+C stops the command as well: a script's background job ignores SIGINT, so it kept running
     # (dnf, say) after the installer had quit. pkill -P: its children too (sudo → dnf)
@@ -94,7 +99,7 @@ background() {
 }
 # spin "Title" CMD…: runs a long command behind a spinner. On failure, shows its last lines
 spin() {
-    local title=$1 status out; shift
+    local title=$1 status out l; shift
     log "\$ $*"
     if (( DRY_RUN )); then dry "$@"; return 0; fi
     background "$title" "$@"; status=$?; out=$OUT
@@ -308,7 +313,7 @@ report() { # report "Next-steps line" …
     fi
     local need=$(( REPORT_TODO + ${#TODO[@]} ))
     echo
-    if (( REPORT_FAILED )); then printf '  %s✗ %d of %d failed.%s Run it again to retry just those.\n' "$c_err$c_bold" "$REPORT_FAILED" "${#RES_STATUS[@]}" "$c_off"
+    if (( REPORT_FAILED )); then printf '  %s✗ %d of %d failed.%s Run it again to retry.\n' "$c_err$c_bold" "$REPORT_FAILED" "${#RES_STATUS[@]}" "$c_off"
     elif (( need )); then printf '  %s! Nearly there%s\n' "$c_warn$c_bold" "$c_off"
     else printf '  %s✓ All set%s\n' "$c_ok$c_bold" "$c_off"; fi
     if (( ${#TODO[@]} )); then

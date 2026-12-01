@@ -95,14 +95,8 @@ flock -n 8 || die "The installer is already running in another terminal."
 
 # ── Welcome ─────────────────────────────────────────────────────────────────
 fedora_version="$(rpm -E %fedora 2>/dev/null || echo '?')"
-subtitle="Fedora $fedora_version · $USER"
 RESTARTED=0; [[ -n ${NINOMAE_PULLED:-} && $MODE == update ]] && RESTARTED=1 # By update, after its pull
-(( RESTARTED )) || case $MODE in
-    install) banner "installer" "$subtitle" ;;
-    update) banner "update" "$subtitle" ;;
-    uninstall) banner "uninstall" "$subtitle" ;;
-    check) banner "check" "$subtitle" ;;
-esac
+(( RESTARTED )) || banner "${MODE/#install/installer}" "Fedora $fedora_version · $USER"
 (( DRY_RUN && ! RESTARTED )) && printf '  %sDry run: nothing will be changed%s\n' "$c_warn" "$c_off"
 
 # ── Checks ──────────────────────────────────────────────────────────────────
@@ -112,9 +106,7 @@ command -v dnf >/dev/null || die "dnf not found."
 if (( ! INTERACTIVE && ! ASSUME_YES )) && [[ $MODE != check ]]; then die "Not running in a terminal: add -y to install with the defaults."; fi
 if [[ $MODE == install ]]; then
     free_gb=$(( $(df --output=avail -k "$HOME" | tail -1) / 1024 / 1024 ))
-    if (( free_gb < 4 )); then warn "Only ${free_gb} GB free in your home, the install needs about 4 GB"
-    fi
-    if ! curl -fsS --max-time 5 -o /dev/null https://repos.fyralabs.com 2>/dev/null; then warn "Couldn't reach the package servers, package steps may fail"; fi
+    (( free_gb < 4 )) && warn "Only ${free_gb} GB free in your home, the install needs about 4 GB"
 fi
 
 # Some configs (matugen's output paths) refer to ~/Ninomae-Shell directly, so the script auto puts the files into that directory and symlinks them
@@ -217,7 +209,10 @@ install)
     printf '  %sKeyboard%s   %s\n' "$c_bold" "$c_off" "$(keyboard_name "$KEYBOARD")"
     printf '\n  %sAnything replaced is backed up to %s%s\n' "$c_dim" "${BACKUP_DIR/#$HOME/\~}" "$( (( needs_sudo )) && echo '. You are asked for your password once')$c_off"
     confirm "Start?" || die "Cancelled; nothing was changed."
-    (( needs_sudo )) && sudo_keepalive
+    if (( needs_sudo )); then
+        curl -fsS --max-time 5 -o /dev/null https://repos.fyralabs.com 2>/dev/null || warn "Couldn't reach the package servers, package steps may fail"
+        sudo_keepalive
+    fi
 
     # Write the layout first: the configs and login screen steps both use it
     if [[ ! -f $KEYBOARD_LUA || $KEYBOARD != "$(keyboard_current)" ]]; then
@@ -246,7 +241,7 @@ update)
     names=("Latest files" "Packages" "Codecs" "Configs" "Shell extras" "Steam" "Login screen" "App themes")
     if (( ! RESTARTED )); then
         confirm "Update everything?" || die "Cancelled; nothing was changed."
-        echo; update_files; pulled=$?
+        STEP_TOTAL=${#steps[@]}; echo; update_files; pulled=$?
         if (( pulled )) && ! confirm "Carry on with the files as they are?" no; then
             report "Sort out the pull (${c_bold}git -C ${DOTFILES/#$HOME/\~} status${c_off}), then update again"; exit 1
         fi

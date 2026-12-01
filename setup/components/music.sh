@@ -7,7 +7,7 @@
 comp_music() {
     step "YouTube Music"
     local failed=0
-    if rpm -q pear-desktop >/dev/null 2>&1; then ok "Pear Desktop (already installed)"
+    if has_pkg pear-desktop; then ok "Pear Desktop (already installed)"
     else
         ensure_terra || failed=1 # When the packages step was skipped
         spin "Installing Pear Desktop" sudo dnf install -y pear-desktop || failed=1

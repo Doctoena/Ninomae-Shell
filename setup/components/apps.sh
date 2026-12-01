@@ -18,9 +18,11 @@ discord_theme() {
         fi
         reopen=1
     fi
-    run "$DOTFILES/themes/discord/install-theme.sh" || return 1
-    (( reopen && ! DRY_RUN )) && setsid -f vesktop >/dev/null 2>&1
-    return 0
+    local failed=0
+    run "$DOTFILES/themes/discord/install-theme.sh" || failed=1
+    # Opened again even if the theme failed, without the installer's lock (8)
+    (( reopen && ! DRY_RUN )) && setsid -f vesktop >/dev/null 2>&1 </dev/null 8>&-
+    return $failed
 }
 comp_apps() {
     step "App themes"

@@ -66,5 +66,6 @@ COMPONENTS=(
 COMPONENT_KEYS=() # The keys above, in order
 for c in "${COMPONENTS[@]}"; do c=${c#*|}; COMPONENT_KEYS+=("${c%%|*}"); done
 component_label() { local c; for c in "${COMPONENTS[@]}"; do [[ $c == *"|$1|"* ]] && { echo "${c%%|*}"; return; }; done; }
+has_pkg() { rpm -q "$1" >/dev/null 2>&1; }
 component_name() { local l; l=$(component_label "$1"); l=${l%% — *}; case $1 in packages) l=Packages ;; codecs) l=Codecs ;; fish) l="fish shell" ;; esac; echo "$l"; }
 component_needs_sudo() { [[ $(component_label "$1") == *"(needs sudo)"* ]]; }

@@ -53,7 +53,7 @@ PACKAGES=(
 missing_packages() {
     rpm -q --qf '' "${PACKAGES[@]}" 2>/dev/null | sed -n 's/^package \(.*\) is not installed$/\1/p' |
         # RPM Fusion's full ffmpeg (the codecs component swaps it in) stands in for Fedora's ffmpeg-free
-        { if rpm -q ffmpeg >/dev/null 2>&1; then grep -vx 'ffmpeg-free'; else cat; fi; }
+        { if has_pkg ffmpeg; then grep -vx 'ffmpeg-free'; else cat; fi; }
 }
 
 has_gpu() { # has_gpu VENDOR_ID: a display controller (PCI class 0x03xxxx) from that vendor is present
@@ -72,16 +72,20 @@ NV_MODULES_CONF=/etc/modules-load.d/nvidia-drm.conf
 need_nvidia_early() { has_gpu 0x10de && modinfo nvidia_drm >/dev/null 2>&1 && [[ ! -f $NV_MODULES_CONF ]]; }
 # Intel iGPU firmware: without it i915 can't load its DMC firmware and turns off the GPU's runtime power
 # management (battery drain on the laptop). Fedora doesn't always pull it in.
-need_intel_firmware() { has_gpu 0x8086 && ! rpm -q intel-gpu-firmware >/dev/null 2>&1; }
+need_intel_firmware() { has_gpu 0x8086 && ! has_pkg intel-gpu-firmware; }
 # Desktop monitors (the AMD desktop's ultrawide): no backlight, so brightness goes over the cable (DDC/CI)
 # with ddcutil, which the shell's brightness keys and OSD use when it's there (services/Brightness.qml).
 # Fedora's package loads i2c-dev and grants access itself. Laptops dim their own panel, so they skip it
-need_ddcutil() { ! compgen -G "/sys/class/backlight/*" >/dev/null && ! rpm -q ddcutil >/dev/null 2>&1; }
+need_ddcutil() { ! compgen -G "/sys/class/backlight/*" >/dev/null && ! has_pkg ddcutil; }
 # Gameplay clips and the Clips page's trim encode H.264 on the GPU through VA-API. Without RPM Fusion
 # (the codecs component, below, puts in the full drivers) Intel still gets Fedora's iHD driver here;
 # AMD needs RPM Fusion's (Fedora's Mesa leaves H.264 encoding out)
-rpmfusion_free() { dnf repolist --enabled 2>/dev/null | grep -q '^rpmfusion-free\b'; }
-need_intel_vaapi() { has_gpu 0x8086 && ! rpm -q libva-intel-media-driver >/dev/null 2>&1 && ! rpm -q intel-media-driver >/dev/null 2>&1; }
+repo_on() { # repo_on ID…: all of them are enabled
+    local on id; on=$'\n'$(dnf repolist --enabled 2>/dev/null)
+    for id; do [[ $on == *$'\n'"$id "* ]] || return 1; done
+}
+rpmfusion_free() { repo_on rpmfusion-free; }
+need_intel_vaapi() { has_gpu 0x8086 && ! has_pkg libva-intel-media-driver && ! has_pkg intel-media-driver; }
 hardware_fixes_pending() { need_nvidia_early || need_intel_firmware || need_ddcutil || need_intel_vaapi; }
 # Older installs used noctalia's Quickshell fork (archived July 2026, no Qt 6.12 support). It owns
 # /usr/bin/qs like upstream Quickshell does, so it's swapped rather than installed alongside
@@ -112,7 +116,7 @@ hardware_fixes() {
     if need_intel_vaapi; then spin "Intel video encoding (gameplay clips)" sudo dnf install -y libva-intel-media-driver || failed=1; fi
     return $failed
 }
-has_terra() { rpm -q terra-release >/dev/null 2>&1; }
+has_terra() { has_pkg terra-release; }
 has_copr() { dnf copr list 2>/dev/null | grep -q '/lionheartp/Hyprland$'; }
 ensure_terra() {
     has_terra && { ok "Terra repository (already enabled)"; return 0; }
@@ -121,7 +125,7 @@ ensure_terra() {
 }
 ensure_repos() {
     local failed=0
-    if ! rpm -q dnf5-plugins >/dev/null 2>&1; then run sudo dnf install -y dnf5-plugins || failed=1; fi
+    if ! has_pkg dnf5-plugins; then run sudo dnf install -y dnf5-plugins || failed=1; fi
     ensure_terra || failed=1
     if has_copr; then ok "COPR lionheartp/Hyprland (already enabled)"
     else spin "COPR lionheartp/Hyprland" sudo dnf copr enable -y lionheartp/Hyprland || failed=1; fi
@@ -140,7 +144,7 @@ install_packages() {
 }
 ready_packages() {
     [[ -z $(missing_packages) && -z $(old_quickshell) ]] && has_terra && has_copr \
-        && rpm -q sddm-wayland-plasma >/dev/null 2>&1 && ! hardware_fixes_pending \
+        && has_pkg sddm-wayland-plasma && ! hardware_fixes_pending \
         && systemctl -q is-enabled NetworkManager bluetooth power-profiles-daemon 2>/dev/null
 }
 comp_packages() {
@@ -158,8 +162,8 @@ comp_packages() {
 
     # KWin as the greeter compositor; the default Weston one (sddm-wayland-generic) shows no cursor on
     # amdgpu. The two conflict, so swap rather than install alongside.
-    if rpm -q sddm-wayland-plasma >/dev/null 2>&1; then ok "Login screen compositor: KWin (already)"
-    elif rpm -q sddm-wayland-generic >/dev/null 2>&1; then
+    if has_pkg sddm-wayland-plasma; then ok "Login screen compositor: KWin (already)"
+    elif has_pkg sddm-wayland-generic; then
         spin "Login screen compositor: Weston → KWin" sudo dnf swap -y sddm-wayland-generic sddm-wayland-plasma || failed=1
     else spin "Login screen compositor: KWin" sudo dnf install -y sddm-wayland-plasma || failed=1; fi
 
@@ -175,7 +179,7 @@ comp_packages() {
     fi
 
     # The portal config uses xdg-desktop-portal-gnome for the file picker; KDE's portal isn't used
-    if rpm -q xdg-desktop-portal-kde >/dev/null 2>&1 && confirm "Remove xdg-desktop-portal-kde (KDE's file picker, not used here)?" yes no; then
+    if has_pkg xdg-desktop-portal-kde && confirm "Remove xdg-desktop-portal-kde (KDE's file picker, not used here)?" yes no; then
         spin "Removed the KDE portal" sudo dnf remove -y xdg-desktop-portal-kde || failed=1
     fi
 

@@ -6,7 +6,7 @@ LINKED=0 BACKED_UP=0
 link_one() {
     local target="$HOME/$1" source="$DOTFILES/$2"
     if [[ ! -e $source ]]; then warn "Missing in the repo, skipped: $2"; return 0; fi
-    if [[ -L $target && "$(readlink -f "$target")" == "$(readlink -f "$source")" ]]; then return 0; fi
+    linked_right "$1|$2" && return 0
     if [[ -e $target || -L $target ]]; then
         run mkdir -p "$BACKUP_DIR/$(dirname "$1")"
         run mv "$target" "$BACKUP_DIR/$1" || return 1
@@ -16,6 +16,11 @@ link_one() {
     run mkdir -p "$(dirname "$target")"
     run ln -s "$source" "$target" || return 1
     LINKED=$((LINKED + 1))
+}
+portal_config_newer() { # Written since the portal started
+    local since; since=$(systemctl --user show -P ActiveEnterTimestamp xdg-desktop-portal 2>/dev/null)
+    since=$(date -d "${since:-x}" +%FT%T%:z 2>/dev/null) || return 1 # ISO: not every find reads systemd's own format
+    [[ -n $(find "$DOTFILES/config/xdg-desktop-portal" -type f -newermt "$since" 2>/dev/null) ]]
 }
 comp_configs() {
     step "Configs"
@@ -28,12 +33,11 @@ comp_configs() {
 
     # Nautilus: folders open in it, and it's the file picker in other apps (config/xdg-desktop-portal)
     run xdg-mime default org.gnome.Nautilus.desktop inode/directory && ok "Folders open in Nautilus"
-    if systemctl --user -q is-active xdg-desktop-portal 2>/dev/null; then
+    # Only when there's a new config for it to read: a restart closes an open file picker
+    if { (( LINKED )) || portal_config_newer; } && systemctl --user -q is-active xdg-desktop-portal 2>/dev/null; then
         run systemctl --user restart xdg-desktop-portal
     fi
 
-    # Settings that store absolute paths: point any other user's home in them at this one. Whole-path
-    # matches only (followed by / or "), so a re-run changes nothing and /home/ann won't touch /home/anna
     # Each machine's own copies (git ignores them): the first time, from the shipped defaults
     local entry_copy made=()
     for entry_copy in "${LOCAL_COPIES[@]}"; do
@@ -43,6 +47,8 @@ comp_configs() {
     done
     (( ${#made[@]} )) && ok "From the defaults: ${made[*]#config/}"
 
+    # Settings that store absolute paths: point any other user's home in them at this one. Whole-path
+    # matches only (followed by / or "), so a re-run changes nothing and /home/ann won't touch /home/anna
     local f="config/ninomae-shell/config.json" other
     if [[ -f "$DOTFILES/$f" ]]; then
         while IFS= read -r other; do
@@ -58,13 +64,23 @@ comp_configs() {
     done < <(find "$DOTFILES/config" "$DOTFILES/themes" "$DOTFILES/setup" -type f \( -name '*.sh' -o -name '*.py' \) ! -perm -u+x -print0)
     (( fixed )) && ok "Made $fixed script(s) executable"
 
-    spin "Font cache" fc-cache -f || failed=1
+    spin "Font cache" fc-cache || failed=1
 
     if (( failed )); then result fail "Some links failed, see the log"
     elif (( BACKED_UP )); then result done "$LINKED linked · $BACKED_UP backed up"
     else result done "${#LINKS[@]} configs linked"; fi
 }
 
+put_back_yours() { # Within update_files: it uses its variables
+    local f
+    for f in "${mine_files[@]}"; do
+        [[ -f $kept_dir/$f ]] || continue
+        # Gone (no longer tracked), or set back before the pull: yours again. Otherwise the pull's update stands
+        if [[ ! -f $DOTFILES/$f ]] || [[ " ${reset[*]} " == *" $f "* ]]; then
+            run cp -p "$kept_dir/$f" "$DOTFILES/$f" && restored+=("${f#config/}")
+        fi
+    done
+}
 update_files() {
     step "Latest files"
     if [[ -d "$DOTFILES/.git" ]] && command -v git >/dev/null; then
@@ -72,6 +88,7 @@ update_files() {
         # pull that stops tracking a file deletes it, and refuses to run at all if you've changed it: keep a copy,
         # set an edited one back to git's version so the pull goes ahead, and put yours back after
         local kept_dir="$LOG_DIR/kept-before-update" f entry_copy reset=() restored=()
+        ON_DIE=put_back_yours # Cancelled during the pull: they go back all the same
         local mine_files=("${KEEP_ACROSS_PULL[@]}")
         for entry_copy in "${LOCAL_COPIES[@]}"; do mine_files+=("${entry_copy%%|*}"); done
         run rm -rf "$kept_dir"
@@ -85,13 +102,7 @@ update_files() {
         done
         local pulled=1 before; before=$(git -C "$DOTFILES" rev-parse HEAD)
         spin "git pull" git -C "$DOTFILES" pull --ff-only || pulled=0
-        for f in "${mine_files[@]}"; do
-            [[ -f $kept_dir/$f ]] || continue
-            # Gone (no longer tracked), or set back above: yours again. Otherwise the pull's update stands
-            if [[ ! -f $DOTFILES/$f ]] || [[ " ${reset[*]} " == *" $f "* ]]; then
-                run cp -p "$kept_dir/$f" "$DOTFILES/$f" && restored+=("${f#config/}")
-            fi
-        done
+        put_back_yours; ON_DIE=""
         (( ${#restored[@]} )) && ok "Kept yours: ${restored[*]}"
         # Hyprland may have reloaded while the pull had your keyboard layout out of place: load it again
         [[ " ${restored[*]} " == *" hypr/hyprland/keyboard.lua "* && -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] \

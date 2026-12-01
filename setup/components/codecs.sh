@@ -10,25 +10,25 @@
 # NVIDIA's driver (RPM Fusion too) has its own encoder; installing it is left to you.
 RPMFUSION_URL="https://mirrors.rpmfusion.org"
 codec_swaps_pending() {
-    rpm -q ffmpeg-free >/dev/null 2>&1 && return 0
-    has_gpu 0x1002 && ! rpm -q mesa-va-drivers-freeworld >/dev/null 2>&1 && return 0
-    has_gpu 0x8086 && ! rpm -q intel-media-driver >/dev/null 2>&1 && return 0
+    has_pkg ffmpeg-free && return 0
+    has_gpu 0x1002 && ! has_pkg mesa-va-drivers-freeworld && return 0
+    has_gpu 0x8086 && ! has_pkg intel-media-driver && return 0
     return 1
 }
 codec_swaps() { # The swaps themselves; RPM Fusion must be enabled
     local failed=0
-    if rpm -q ffmpeg-free >/dev/null 2>&1; then
+    if has_pkg ffmpeg-free; then
         spin "ffmpeg: Fedora's → RPM Fusion's (full codecs)" sudo dnf swap -y ffmpeg-free ffmpeg --allowerasing || failed=1
     else ok "ffmpeg: full codecs (already)"; fi
     if has_gpu 0x1002; then
-        if rpm -q mesa-va-drivers-freeworld >/dev/null 2>&1; then ok "AMD video encoding (already)"
-        elif rpm -q mesa-va-drivers >/dev/null 2>&1; then
+        if has_pkg mesa-va-drivers-freeworld; then ok "AMD video encoding (already)"
+        elif has_pkg mesa-va-drivers; then
             spin "AMD video encoding: Mesa's → RPM Fusion's (H.264 for clips)" sudo dnf swap -y mesa-va-drivers mesa-va-drivers-freeworld || failed=1
         else spin "AMD video encoding (H.264 for clips)" sudo dnf install -y mesa-va-drivers-freeworld || failed=1; fi
     fi
     if has_gpu 0x8086; then
-        if rpm -q intel-media-driver >/dev/null 2>&1; then ok "Intel video driver: full (already)"
-        elif rpm -q libva-intel-media-driver >/dev/null 2>&1; then
+        if has_pkg intel-media-driver; then ok "Intel video driver: full (already)"
+        elif has_pkg libva-intel-media-driver; then
             spin "Intel video driver: Fedora's → RPM Fusion's (full)" sudo dnf swap -y libva-intel-media-driver intel-media-driver --allowerasing || failed=1
         else spin "Intel video driver (full)" sudo dnf install -y intel-media-driver || failed=1; fi
     fi
@@ -37,7 +37,7 @@ codec_swaps() { # The swaps themselves; RPM Fusion must be enabled
 comp_codecs() {
     step "Multimedia codecs"
     local failed=0 fedora; fedora=$(rpm -E %fedora)
-    if rpmfusion_free && dnf repolist --enabled 2>/dev/null | grep -q '^rpmfusion-nonfree\b'; then
+    if repo_on rpmfusion-free rpmfusion-nonfree; then
         ok "RPM Fusion (already enabled)"
     else
         spin "RPM Fusion repositories (free and nonfree)" sudo dnf install -y \
@@ -58,4 +58,4 @@ update_codecs() { # --update: the swaps, where RPM Fusion is on (it isn't turned
     if codec_swaps; then result done "Full codecs and video drivers"; else result fail "See the log"; fi
 }
 
-ready_codecs() { rpmfusion_free && dnf repolist --enabled 2>/dev/null | grep -q '^rpmfusion-nonfree\b' && ! codec_swaps_pending; }
+ready_codecs() { repo_on rpmfusion-free rpmfusion-nonfree && ! codec_swaps_pending; }

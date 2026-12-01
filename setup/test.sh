@@ -120,6 +120,22 @@ inst --update -y
 check "a failed pull stops it" test $STATUS -ne 0
 check "before anything is installed" not hit "dnf install"
 
+t "Cancelled during the pull"
+fresh; inst -y --only configs
+echo old >/tmp/origin/config/gtk-3.0/bookmarks; git -C /tmp/origin add -Af; git -C /tmp/origin commit -qm b; git -C "$S" pull -q
+echo mine >"$S/config/gtk-3.0/bookmarks"
+stub git '[[ " $* " == *" pull "* ]] && { touch /tmp/pulling; exec sleep 20; }; exec /usr/bin/git "$@"'
+bash "$S/install.sh" --update -y >/tmp/out 2>&1 </dev/null & pid=$!
+for _ in $(seq 100); do [[ -e /tmp/pulling ]] && break; sleep 0.1; done; sleep 0.3; kill -TERM $pid; wait $pid; rm -f $BIN/git
+check "edited files are put back" grep -qx mine "$S/config/gtk-3.0/bookmarks"
+check "no temporary files are left" not compgen -G "$HOME/.cache/ninomae-install/cmd.*"
+
+t "What it starts doesn't keep the lock"
+fresh
+stub fc-cache '(sleep 8 </dev/null >/dev/null 2>&1 &)'; inst -y --only configs
+stub fc-cache 'exit 0'; inst -y --only configs --redo
+check "a program left running" not out "already running"
+
 t "The rest"
 fresh; inst --check
 check "check fails on an empty home" test $STATUS -ne 0

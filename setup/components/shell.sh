@@ -2,28 +2,31 @@
 # shellcheck disable=SC1010,SC2034,SC2154 # result done, and names the other setup files use
 # Shell extras: Python helpers, the drawer plugin, colours
 
-python_env() { # python_env [--upgrade]
+BLOBS="$DOTFILES/config/quickshell/plugins/ninomae-blobs"
+BLOBS_BUILT="$HOME/.local/lib/qt6/qml/Ninomae/Blobs/.built-against"
+PIP_STAMP="$VENV/.upgraded" # When the helpers were last upgraded
+python_env() { # python_env [--upgrade]: with it, also when they work but were last upgraded over a week ago
     if [[ ! -x "$VENV/bin/python" ]]; then
         run mkdir -p "$(dirname "$VENV")"
         spin "Python environment" python3 -m venv "$VENV" || return 1
     fi
-    if [[ ${1:-} != --upgrade ]] && python_works; then
+    if python_works && [[ ${1:-} != --upgrade || -n $(find "$PIP_STAMP" -mtime -7 2>/dev/null) ]]; then
         ok "Python helpers (already set up)"; return 0
     fi
     run "$VENV/bin/python" -m pip uninstall --quiet -y opencv-python-headless # Clashes with the contrib build
     # opencv contrib: the region selector's image detection needs cv2.ximgproc
     spin "Python helpers (colours, image search)" "$VENV/bin/python" -m pip install --quiet --upgrade \
-        pip materialyoucolor pillow numpy opencv-contrib-python-headless
+        pip materialyoucolor pillow numpy opencv-contrib-python-headless \
+        || return 1
+    run touch "$PIP_STAMP"
 }
 build_blobs() { # build_blobs [--if-needed]: with it, skip when the build matches Qt and the sources
-    local plugin="$DOTFILES/config/quickshell/plugins/ninomae-blobs"
-    local built="$HOME/.local/lib/qt6/qml/Ninomae/Blobs/.built-against"
-    if [[ ${1:-} == --if-needed && -f $built && "$("$plugin/ensure-built.sh" --stamp 2>/dev/null)" == "$(cat "$built")" ]]; then
+    if [[ ${1:-} == --if-needed ]] && blobs_current; then
         ok "Gooey drawer plugin (up to date)"
         return 0
     fi
-    if command -v cmake >/dev/null && rpm -q qt6-qtshadertools-devel >/dev/null 2>&1; then
-        spin "Gooey drawer plugin (Ninomae.Blobs)" "$plugin/build.sh"
+    if command -v cmake >/dev/null && has_pkg qt6-qtshadertools-devel; then
+        spin "Gooey drawer plugin (Ninomae.Blobs)" "$BLOBS/build.sh"
     else
         warn "Build tools missing (install the packages first), the shell falls back to plain drawers"
         return 1
@@ -80,15 +83,13 @@ update_shell() {
     local failed=0
     python_env --upgrade || failed=1
     build_blobs --if-needed || failed=1 # It has to match the installed Qt
-    if (( failed )); then result fail "See the log"; else result done "Python helpers upgraded, plugin up to date"; fi
+    if (( failed )); then result fail "See the log"; else result done "Python helpers and drawer plugin up to date"; fi
 }
 
 check_plugin() {
     step "Gooey drawer plugin"
-    local plugin="$DOTFILES/config/quickshell/plugins/ninomae-blobs"
-    local built="$HOME/.local/lib/qt6/qml/Ninomae/Blobs/.built-against"
-    if [[ ! -f $built ]]; then result todo "Not built, run ninomae update"
-    elif [[ "$("$plugin/ensure-built.sh" --stamp 2>/dev/null)" != "$(cat "$built")" ]]; then result todo "Out of date, run ninomae update"
+    if [[ ! -f $BLOBS_BUILT ]]; then result todo "Not built, run ninomae update"
+    elif ! blobs_current; then result todo "Out of date, run ninomae update"
     else result done "Up to date"; fi
 }
 
@@ -128,7 +129,6 @@ missing_colours() { # The generated colour files that aren't there, one per line
 }
 python_works() { "$VENV/bin/python" -c "import materialyoucolor, PIL, numpy, cv2; cv2.ximgproc" 2>/dev/null; }
 blobs_current() {
-    local built="$HOME/.local/lib/qt6/qml/Ninomae/Blobs/.built-against"
-    [[ -f $built && "$("$DOTFILES/config/quickshell/plugins/ninomae-blobs/ensure-built.sh" --stamp 2>/dev/null)" == "$(cat "$built")" ]]
+    [[ -f $BLOBS_BUILT && "$("$BLOBS/ensure-built.sh" --stamp 2>/dev/null)" == "$(<"$BLOBS_BUILT")" ]]
 }
 ready_shell() { python_works && blobs_current && [[ -z $(missing_colours) ]]; }
