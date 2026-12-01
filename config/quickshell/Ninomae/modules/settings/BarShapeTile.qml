@@ -3,7 +3,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 
 /**
- * A bar shape to pick (Settings → Bar & dock, the welcome window), drawn on a little screen the way it'd look in
+ * A bar shape to pick (Settings → Bar & dock), drawn on a little screen the way it'd look in
  * the chosen position. `shape` is bar.cornerStyle: 0 Hug, 1 Float, 2 Square.
  */
 PreviewTile {

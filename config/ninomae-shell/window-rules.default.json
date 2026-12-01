@@ -178,14 +178,14 @@
   },
   {
     "name": "welcome",
-    "note": "The first-run window floats in the middle at Settings' size",
+    "note": "The first-run window floats in the middle",
     "enabled": true,
     "match": {
       "title": "^.*Welcome$"
     },
     "effects": {
       "float": true,
-      "size": "1477 859",
+      "size": "1240 744",
       "center": true
     },
     "builtin": true

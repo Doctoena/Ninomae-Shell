@@ -185,6 +185,12 @@ ContentPage {
                 }
                 RippleButtonWithIcon {
                     Layout.alignment: Qt.AlignRight
+                    materialIcon: "waving_hand"
+                    mainText: Translation.tr("Run setup again")
+                    onClicked: Quickshell.execDetached([Quickshell.shellPath("scripts/open-welcome.sh")])
+                }
+                RippleButtonWithIcon {
+                    Layout.alignment: Qt.AlignRight
                     materialIcon: "folder_open"
                     mainText: Translation.tr("Open the dotfiles folder")
                     onClicked: Qt.openUrlExternally(`file://${Quickshell.env("HOME")}/Ninomae-Shell`)

@@ -129,7 +129,7 @@
   "gameLauncher": {
     "clipKey": "grave",
     "clipKeyLabel": "`",
-    "clipMic": true,
+    "clipMic": false,
     "clipSeconds": 60,
     "clipsEnabled": true,
     "overlayEnabled": true,

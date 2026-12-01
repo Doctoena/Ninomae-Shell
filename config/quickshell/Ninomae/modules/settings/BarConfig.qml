@@ -34,6 +34,21 @@ ContentPage {
         }
     }
     ContentSection {
+        title: Translation.tr("Clock")
+        icon: "schedule"
+        spacing: 10
+        ConfigChoiceRow {
+            text: Translation.tr("Time")
+            option: "time.format"
+            options: [{ displayName: Translation.tr("12-hour"), value: "h:mm AP" }, { displayName: Translation.tr("24-hour"), value: "HH:mm" }]
+        }
+        ConfigChoiceRow {
+            text: Translation.tr("Date")
+            option: "time.dateFormat"
+            options: [{ displayName: Translation.tr("Day first"), value: "ddd, dd/MM" }, { displayName: Translation.tr("Month first"), value: "ddd, MM/dd" }]
+        }
+    }
+    ContentSection {
         title: Translation.tr("On the bar")
         icon: "widgets"
         spacing: 10

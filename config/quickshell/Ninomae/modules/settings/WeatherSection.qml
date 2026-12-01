@@ -5,7 +5,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 
 /**
- * The weather options (Settings → Bar & dock, the welcome window): on or off, your location or a city, units and
+ * The weather options (Settings → Bar & dock): on or off, your location or a city, units and
  * how often it updates.
  */
 ContentSection {

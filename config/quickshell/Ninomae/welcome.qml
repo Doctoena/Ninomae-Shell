@@ -1,77 +1,102 @@
 //@ pragma UseQApplication
 //@ pragma Env QS_NO_RELOAD_POPUP=1
+// Tells the services they're in a window of their own, not the shell (no battery warnings or shutdown countdown)
+//@ pragma Env NINOMAE_SETTINGS_APP=1
 //@ pragma Env QT_QUICK_CONTROLS_STYLE=Basic
 //@ pragma Env QT_QUICK_FLICKABLE_WHEEL_DECELERATION=10000
-// Adjust this to make the app smaller or larger
 //@ pragma Env QT_SCALE_FACTOR=1
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Widgets
+import Quickshell.Io
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import qs.modules.settings
+import qs.modules.welcome
 
-// First-run setup, opened once after install (services/FirstRunExperience.qml). Built as Settings is: you and the
-// steps on the left (done ones checked), the step's big title on top and its options as Settings' rows, with the
-// same pieces Settings uses (wallpaper carousel, tiling and bar shape tiles, weather). Welcome → look → layout →
-// weather → gaming → shortcuts → done. Every choice applies straight away and can be changed later in Settings.
+// First-run setup (W3a): a small desktop on the left that shows what each step sets, live, and the steps, words and
+// choices in a well on the right. Opened at login until it's finished or skipped (services/FirstRunExperience.qml),
+// at the step it was left on; and again from Settings → About or `ninomae setup`. Every choice applies straight away
 ApplicationWindow {
     id: root
-    readonly property string firstRunFilePath: FileUtils.trimFileProtocol(`${Directories.state}/user/first_run.txt`)
-    readonly property string firstRunFileContent: "This file is just here to confirm you've been greeted :>"
-    readonly property string group: Translation.tr("Setup")
+    readonly property string userState: FileUtils.trimFileProtocol(`${Directories.state}/user`)
+    readonly property string doneFile: `${userState}/first_run.txt`
+    readonly property string stepFile: `${userState}/welcome_step.txt`
     readonly property var steps: [
-        { name: Translation.tr("Welcome"), icon: "waving_hand" },
+        { name: Translation.tr("Welcome"), icon: "waving_hand", title: Translation.tr("Welcome, %1").arg(SystemInfo.username),
+            about: Translation.tr("A desktop that takes its colours from your wallpaper. A few quick choices and you're set, in about two minutes.") },
         { name: Translation.tr("Look"), icon: "palette", title: Translation.tr("Make it yours"),
-            description: Translation.tr("Pick a wallpaper. The shell, your apps, the browser and the login screen take their colours from it") },
+            about: Translation.tr("The shell, your apps, the browser and the login screen take their colours from the wallpaper") },
+        { name: Translation.tr("Input"), icon: "mouse", title: Translation.tr("Screens and input"),
+            about: Translation.tr("How big things are, and how the mouse and keyboard feel") },
         { name: Translation.tr("Layout"), icon: "dashboard", title: Translation.tr("Arrange your windows"),
-            description: Translation.tr("How windows tile, and the bar's shape and place. Changes apply straight away") },
-        { name: Translation.tr("Weather"), icon: "partly_cloudy_day", title: Translation.tr("Your weather"),
-            description: Translation.tr("The clock drawer shows the weather and the next hours. Pick a city or let it find you") },
+            about: TilingLayouts.about(TilingLayouts.chosen) },
+        { name: Translation.tr("Time"), icon: "schedule", title: Translation.tr("Time and weather"),
+            about: Translation.tr("On the bar, the lock screen and in the clock drawer") },
         { name: Translation.tr("Gaming"), icon: "sports_esports", title: Translation.tr("Built for games"),
-            description: Translation.tr("Your Steam, Lutris and other games in one launcher, with clips and a crosshair when you play") },
-        { name: Translation.tr("Shortcuts"), icon: "keyboard", title: Translation.tr("The essentials"),
-            description: Translation.tr("A few shortcuts to get around. The full list is one shortcut away") },
-        { name: Translation.tr("Done"), icon: "check_circle", title: Translation.tr("You're all set"),
-            description: Translation.tr("Everything here, and much more, is in Settings") }
+            about: Translation.tr("Your Steam, Lutris and other games in one launcher") },
+        { name: Translation.tr("Basics"), icon: "keyboard", title: Translation.tr("Getting around"),
+            about: Translation.tr("Point at one to see its keys") }
     ]
-    readonly property int pageCount: steps.length
-    // The page list: done steps get a check
-    readonly property var navPages: steps.map((s, i) => ({ name: s.name, icon: i < current ? "check" : s.icon }))
+    readonly property int last: steps.length - 1
     property int current: 0
+    property bool finishedBefore: false // Run again: closing it needs no question
+    property bool asking: false // Closing part way: what then?
+    onKeysPageChanged: { hoverKeys = []; panel.contentY = 0; }
+    property int keysPage: 0 // Basics: windows, then the shell
+    property var hoverKeys: []
+    property var monitors: []
+    property bool hasTouchpad: false
+    readonly property bool typing: activeFocusItem instanceof TextInput // In the city: Enter isn't Next
+
     visible: true
     title: Translation.tr("Ninomae Welcome")
+    width: 1240 // As the window rule "welcome" floats it
+    height: 744
     minimumWidth: 900
     minimumHeight: 620
-    width: 1477 // As Settings, and as the window rule "welcome" floats it
-    height: 859
-    color: Appearance.colors.colLayer0
-    // Snapshots (below) can't be clicked: a stray click on the carousel would change the wallpaper
+    readonly property bool glass: true // As Settings: the rows and fields read it
+    color: Appearance.colors.colWindowGlass
     flags: snapshotDir !== "" ? Qt.Window | Qt.WindowTransparentForInput : Qt.Window
-    onClosing: Qt.quit()
+    onClosing: Qt.quit() // Closed by the compositor: not finished, so it's back at the next login
     Component.onCompleted: {
         MaterialThemeLoader.reapplyTheme();
         Config.readWriteDelay = 0; // Each choice sets one option at a time, no need to batch
     }
+    onCurrentChanged: {
+        asking = false;
+        hoverKeys = [];
+        panel.contentY = 0;
+        if (snapshotDir === "") stepView.setText(String(current));
+    }
 
-    function go(i) { root.current = Math.max(0, Math.min(root.pageCount - 1, i)); }
-    function next() { if (root.current < root.pageCount - 1) go(root.current + 1); else root.close(); }
-    function back() { go(root.current - 1); }
-    function stepPage(i) { // A step as SettingsHeader shows a page
-        const s = root.steps[i];
-        return { name: s.title, group: Translation.tr("%1 · step %2 of %3").arg(root.group).arg(i + 1).arg(root.pageCount),
-            icon: s.icon, description: s.description };
+    function go(i) { root.current = Math.max(0, Math.min(root.last, i)); }
+    function next() {
+        if (root.asking) return;
+        if (root.current < root.last) root.go(root.current + 1);
+        else if (root.keysPage === 0) root.keysPage = 1;
+        else root.finish();
     }
-    function setShowNextTime(show) {
-        if (show) Quickshell.execDetached(["rm", "-f", root.firstRunFilePath]);
-        else Quickshell.execDetached(["bash", "-c", 'printf "%s\\n" "$1" > "$2"', "welcome", root.firstRunFileContent, root.firstRunFilePath]);
+    function back() {
+        if (root.current === root.last && root.keysPage > 0) root.keysPage = 0;
+        else root.go(root.current - 1);
     }
-    // The live shortcut for a bind, by its description in keybinds.lua ("Category: Comment"), so the
-    // rows show the right keys for the keyboard layout (Dvorak or QWERTY)
+    function leave() { // Esc, ✕
+        if (root.finishedBefore) root.later();
+        else root.asking = !root.asking;
+    }
+    function later() { Qt.quit(); }
+    // Done for good. Written by a detached shell, so it completes though the window is closing
+    function finish() {
+        Quickshell.execDetached(["sh", "-c", 'mkdir -p "$(dirname "$1")" && echo "Setup has been finished or skipped" > "$1"; rm -f "$2"', "welcome", root.doneFile, root.stepFile]);
+        Qt.quit();
+    }
+    function settings(page) { Quickshell.execDetached([Quickshell.shellPath("scripts/open-settings.sh"), page]); }
+    // The live shortcut for a bind, by its description in keybinds.lua ("Category: Comment"), so the rows show the
+    // right keys for the keyboard layout
     function bindFor(category, comment) {
         for (const column of HyprlandKeybinds.keybinds.children ?? [])
             for (const section of column.children ?? [])
@@ -81,452 +106,487 @@ ApplicationWindow {
         return [];
     }
     function keyLabel(key) {
-        const names = { "Return": "Enter", "Slash": "/", "Delete": "Del", "Semicolon": ";", "Apostrophe": "'",
-                        "Period": ".", "Comma": ",", "Space": "Space", "Escape": "Esc", "grave": "`" };
+        const names = { "Return": "Enter", "Slash": "/", "Delete": "Del", "Semicolon": ";", "Apostrophe": "'", "Period": ".",
+                        "Comma": ",", "Escape": "Esc", "grave": "`", "Left": "←", "Right": "→", "Up": "↑", "Down": "↓", "mouse:272": Translation.tr("drag") };
         return names[key] ?? key;
     }
 
-    Shortcut { sequences: ["Escape"]; onActivated: root.close() }
-    Shortcut { sequences: ["Return", "Enter"]; onActivated: root.next() }
+    FileView {
+        path: root.doneFile
+        printErrors: false
+        onLoaded: root.finishedBefore = true
+    }
+    FileView { // The step it was left on
+        id: stepView
+        path: root.stepFile
+        printErrors: false
+        onLoaded: if (root.snapshotDir === "" && root.current === 0) root.go(Number(text()) || 0)
+    }
+    Process { // Screens and whether there's a touchpad; again whenever the window comes back (from Settings → Display)
+        id: devices
+        running: true
+        command: ["sh", "-c", 'printf "{\\"m\\":%s,\\"d\\":%s}" "$(hyprctl -j monitors)" "$(hyprctl -j devices)"']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const all = JSON.parse(text);
+                    root.monitors = all.m;
+                    root.hasTouchpad = all.d.mice.some(m => m.name.includes("touchpad"));
+                } catch (e) {}
+            }
+        }
+    }
+    onActiveChanged: if (active) devices.running = true
+    Shortcut { sequences: ["Escape"]; onActivated: root.leave() }
+    Shortcut { sequences: ["Return", "Enter"]; enabled: !root.typing; onActivated: root.next() }
     Shortcut { sequence: "Ctrl+PgDown"; onActivated: root.go(root.current + 1) }
     Shortcut { sequence: "Ctrl+PgUp"; onActivated: root.back() }
 
     // For checking the design: NINOMAE_WELCOME_SNAPSHOT=/dir renders every step to /dir/page-N.png and quits
     readonly property string snapshotDir: Quickshell.env("NINOMAE_WELCOME_SNAPSHOT") ?? ""
-    property int snapshotPage: 0
+    property int shot: -1
     Timer {
         running: root.snapshotDir !== ""
-        interval: 1800
+        interval: 2200
         repeat: true
-        onTriggered: { // Show step N, give it a moment to settle, then capture it
-            const n = root.snapshotPage;
-            if (n >= root.pageCount) { stop(); quitTimer.start(); return; }
-            root.current = n;
-            grabLater.page = n;
-            grabLater.start();
-            root.snapshotPage = n + 1;
+        onTriggered: {
+            const n = root.shot; // Shown since the last tick: capture it, then on to the next
+            const onward = () => {
+                root.shot = n + 1;
+                if (root.shot <= root.last) root.current = root.shot;
+                else if (root.shot === root.last + 1) root.keysPage = 1;
+                else if (root.shot === root.last + 2) root.asking = true;
+                else { stop(); quitTimer.start(); }
+            };
+            if (n < 0) onward();
+            else frame.grabToImage(r => { r.saveToFile(`${root.snapshotDir}/page-${n + 1}.png`); onward(); });
         }
     }
-    Timer {
-        id: grabLater
-        property int page: 0
-        interval: 900
-        onTriggered: frame.grabToImage(result => result.saveToFile(`${root.snapshotDir}/page-${page + 1}.png`))
-    }
-    Timer { id: quitTimer; interval: 800; onTriggered: Qt.quit() }
+    Timer { id: quitTimer; interval: 900; onTriggered: Qt.quit() }
 
     Item { // Everything visible (one item, so it can also be rendered to an image)
         id: frame
         anchors.fill: parent
-        Rectangle { anchors.fill: parent; color: Appearance.colors.colLayer0 }
+        Rectangle { visible: root.snapshotDir !== ""; anchors.fill: parent; color: Appearance.colors.colLayer0 }
+        EdgeLight { anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 160; rightMargin: 160 } strength: 0.4 }
 
-        RowLayout {
-            anchors { fill: parent; margins: 8 }
-            spacing: 8
+        Scene {
+            anchors { left: parent.left; top: parent.top; bottom: parent.bottom; right: well.left; margins: 12 }
+            step: root.current
+            monitors: root.monitors
+            // What's pointed at, else the page's first
+            litKeys: root.hoverKeys.length > 0 ? root.hoverKeys : root.keysPage === 0 ? root.bindFor("Apps", "Terminal") : root.bindFor("Shell", "Toggle overview/launcher")
+        }
+        GlassWell {
+            id: well
+            anchors { right: parent.right; top: parent.top; bottom: parent.bottom; margins: 12 }
+            width: Math.max(420, Math.min(500, root.width * 0.41))
+            radius: 22
 
-            SettingsNav { // You, and the steps
-                id: nav
-                pages: root.navPages
-                currentPage: root.current
-                stateFile: `${FileUtils.trimFileProtocol(Directories.state)}/user/welcome.json`
-                collapsible: false
-                narrow: root.width <= 960
-                subtitle: Translation.tr("Getting set up")
-                onPageChosen: index => root.go(index)
-                NavRow {
-                    Layout.fillWidth: true
-                    expanded: nav.expanded
-                    symbol: "skip_next"
-                    text: Translation.tr("Skip setup")
-                    onClicked: root.close()
+            Rectangle { // The steps
+                id: stepBar
+                anchors { left: parent.left; top: parent.top; right: close.left; leftMargin: 18; topMargin: 18; rightMargin: 10 }
+                height: 46
+                radius: 23
+                color: Appearance.recess(0.25)
+                border { width: 1; color: Appearance.ink(0.1) }
+                RowLayout {
+                    anchors { fill: parent; margins: 3 }
+                    spacing: 0
+                    Repeater {
+                        model: root.steps
+                        RippleButton {
+                            id: stepButton
+                            required property var modelData
+                            required property int index
+                            readonly property bool here: index === root.current
+                            Layout.fillWidth: !here
+                            Layout.preferredWidth: here ? stepName.implicitWidth + 56 : 30
+                            Layout.fillHeight: true
+                            padding: 0
+                            horizontalPadding: 0
+                            buttonRadius: height / 2
+                            colBackground: "transparent"
+                            colBackgroundHover: Appearance.ink(0.08)
+                            colRipple: Appearance.ink(0.16)
+                            onClicked: root.go(index)
+                            contentItem: Item {
+                                LitCapsule { anchors.fill: parent; visible: stepButton.here; strength: 1.8 }
+                                Row {
+                                    anchors.centerIn: parent
+                                    spacing: 7
+                                    MaterialSymbol {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: stepButton.index < root.current ? "check" : stepButton.modelData.icon
+                                        iconSize: 18
+                                        fill: stepButton.here ? 1 : 0
+                                        color: stepButton.here ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+                                    }
+                                    StyledText {
+                                        id: stepName
+                                        visible: stepButton.here
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: stepButton.modelData.name
+                                        font.pixelSize: Appearance.font.pixelSize.smallie
+                                        font.weight: Font.Medium
+                                        color: Appearance.colors.colInk
+                                    }
+                                }
+                            }
+                            StyledToolTip { extraVisibleCondition: stepButton.hovered && !stepButton.here; text: stepButton.modelData.name }
+                        }
+                    }
                 }
             }
+            RippleButton {
+                id: close
+                anchors { right: parent.right; rightMargin: 18; verticalCenter: stepBar.verticalCenter }
+                implicitWidth: 36; implicitHeight: 36
+                padding: 0
+                buttonRadius: 18
+                colBackground: Appearance.ink(0.04)
+                colBackgroundHover: Appearance.ink(0.1)
+                colRipple: Appearance.ink(0.16)
+                onClicked: root.leave()
+                contentItem: Item { MaterialSymbol { anchors.centerIn: parent; text: "close"; iconSize: 18; color: Appearance.colors.colOnLayer1 } }
+            }
 
-            Item { // The step, then Back / Next under it, lined up with the step's column
-                id: content
+            component Step: Loader { // A step's choices: built when it's first shown, then kept
+                property int at
+                property bool seen: false
+                readonly property bool here: root.current === at
+                onHereChanged: if (here) seen = true
+                Component.onCompleted: if (here) seen = true
                 Layout.fillWidth: true
-                Layout.fillHeight: true
+                active: seen
+                visible: here
+            }
+            StyledFlickable {
+                id: panel
+                anchors { left: parent.left; right: parent.right; top: stepBar.bottom; bottom: foot.top; leftMargin: 24; rightMargin: 24; topMargin: 22; bottomMargin: 12 }
+                contentHeight: column.implicitHeight
                 clip: true
-                readonly property real columnWidth: Math.min(width - 40, 1260) // ContentPage's: 20 px margin, 1260 at most
+                ColumnLayout {
+                    id: column
+                    width: panel.width
+                    // The first step's words sit in the middle of the panel
+                    y: root.current === 0 ? Math.max(0, (panel.height - implicitHeight) / 2 - 20) : 0
+                    spacing: 10
+                    Avatar { visible: root.current === 0; implicitWidth: 92; implicitHeight: 92; Layout.bottomMargin: 8; tooltipBeside: true }
+                    StyledText {
+                        visible: root.current === 0
+                        text: "NINOMAE"
+                        color: Appearance.colors.colPrimary
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 6
+                    }
+                    StyledText {
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        text: root.steps[root.current].title
+                        font.family: Appearance.font.family.title
+                        font.pixelSize: root.current === 0 ? 44 : 30
+                        font.weight: root.current === 0 ? Font.Black : Font.Bold
+                        color: Appearance.colors.colOnLayer0
+                    }
+                    StyledText {
+                        Layout.fillWidth: true
+                        Layout.topMargin: -6
+                        Layout.bottomMargin: 8
+                        wrapMode: Text.Wrap
+                        text: root.steps[root.current].about
+                        font.pixelSize: root.current === 0 ? Appearance.font.pixelSize.normal : Appearance.font.pixelSize.smallie
+                        color: Appearance.colors.colSubtext
+                    }
 
-                StackLayout {
-                    anchors { left: parent.left; right: parent.right; top: parent.top; bottom: footer.top; bottomMargin: 12 }
-                    currentIndex: root.current
-
-                    // 1 · Welcome: the wallpaper, and a greeting in its corner (as the lock screen)
-                    ClippingRectangle {
-                        radius: Appearance.rounding.windowRounding
-                        color: Appearance.colors.colLayer1
-                        Image {
-                            anchors.fill: parent
-                            source: Config.wallpaperPath ? "file://" + Config.wallpaperPath : ""
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                            sourceSize.width: 1600
-                        }
-                        Rectangle {
-                            anchors.fill: parent
-                            gradient: Gradient {
-                                GradientStop { position: 0.0; color: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.85) }
-                                GradientStop { position: 0.55; color: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.45) }
-                                GradientStop { position: 1.0; color: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.05) }
+                    // 1 · Welcome
+                    Step {
+                        at: 0
+                        sourceComponent: ColumnLayout {
+                            spacing: 10
+                            WelcomeRow {
+                                visible: !Network.ethernet && Network.wifiStatus !== "connected"
+                                symbol: "wifi_off"
+                                text: Translation.tr("You're not online")
+                                detail: Translation.tr("The weather and your games need it")
+                                RippleButtonWithIcon { materialIcon: "wifi"; mainText: Translation.tr("Choose Wi-Fi"); onClicked: Quickshell.execDetached(["qs", "-c", "Ninomae", "ipc", "call", "controlCenter", "open", "wifi"]) }
                             }
-                        }
-                        ColumnLayout {
-                            anchors { left: parent.left; bottom: parent.bottom; margins: 44 }
-                            width: Math.min(parent.width - 88, 620)
-                            spacing: 8
-                            StyledText {
-                                text: "NINOMAE"
-                                color: Appearance.colors.colPrimary
-                                font.pixelSize: Appearance.font.pixelSize.small
-                                font.weight: Font.DemiBold
-                                font.letterSpacing: 6
-                            }
-                            StyledText {
-                                Layout.fillWidth: true
-                                wrapMode: Text.Wrap
-                                text: Translation.tr("Welcome, %1").arg(SystemInfo.username)
-                                color: Appearance.colors.colOnLayer0
-                                font.family: Appearance.font.family.title
-                                font.pixelSize: 56
-                                font.weight: Font.Black
-                            }
-                            StyledText {
-                                Layout.fillWidth: true
-                                wrapMode: Text.Wrap
-                                text: Translation.tr("A desktop that takes its colours from your wallpaper. A few quick choices and you're set, in about a minute.")
-                                color: Appearance.colors.colOnLayer0
-                                opacity: 0.8
-                                font.pixelSize: Appearance.font.pixelSize.large
+                            WelcomeRow {
+                                symbol: "account_circle"
+                                text: Translation.tr("Your picture")
+                                detail: Translation.tr("On the lock screen, login screen and sidebar")
+                                RippleButtonWithIcon { materialIcon: "edit"; mainText: Translation.tr("Choose"); onClicked: Quickshell.execDetached([Quickshell.shellPath("scripts/set-avatar.sh")]) }
                             }
                         }
                     }
 
-                    // 2 · Look: the wallpaper carousel and light or dark, as in Settings → Appearance
+                    // 2 · Look
                     Step {
-                        index: 1
-                        ContentSection {
-                            title: Translation.tr("Wallpaper")
-                            SettingsCard {
-                                WallpaperSelector { Layout.fillWidth: true }
-                            }
-                            SettingRow {
+                        at: 1
+                        sourceComponent: ColumnLayout {
+                            spacing: 10
+                            WelcomeRow {
+                                symbol: "contrast"
                                 text: Translation.tr("Light or dark")
-                                description: Translation.tr("Makes the colours again from the same wallpaper")
                                 ConfigSelectionArray {
                                     Layout.fillWidth: false
                                     currentValue: Appearance.m3colors.darkmode
                                     onSelected: dark => Quickshell.execDetached(["bash", Directories.wallpaperSwitchScriptPath, "--mode", dark ? "dark" : "light", "--noswitch"])
-                                    options: [
-                                        { displayName: Translation.tr("Light"), icon: "light_mode", value: false },
-                                        { displayName: Translation.tr("Dark"), icon: "dark_mode", value: true }
-                                    ]
+                                    options: [{ displayName: Translation.tr("Light"), icon: "light_mode", value: false }, { displayName: Translation.tr("Dark"), icon: "dark_mode", value: true }]
+                                }
+                            }
+                            WelcomeRow { symbol: "blur_on"; text: Translation.tr("Glass panels"); detail: Translation.tr("What's behind shows through, blurred"); option: "appearance.glass" }
+                            WallpaperTiles { Layout.fillWidth: true }
+                        }
+                    }
+
+                    // 3 · Screens and input
+                    Step {
+                        at: 2
+                        sourceComponent: ColumnLayout {
+                            spacing: 10
+                            WelcomeRow {
+                                symbol: "monitor"
+                                text: Translation.tr("Screens")
+                                detail: Translation.tr("Scale, refresh rate and arrangement")
+                                RippleButtonWithIcon { materialIcon: "tune"; mainText: Translation.tr("Change"); onClicked: root.settings("Display") }
+                            }
+                            WelcomeRow {
+                                symbol: "keyboard"
+                                text: Translation.tr("Keyboard layout")
+                                detail: KeyboardLayout.current
+                                RippleButtonWithIcon { materialIcon: "tune"; mainText: Translation.tr("Change"); onClicked: root.settings("Input") }
+                            }
+                            WelcomeRow { visible: root.hasTouchpad; symbol: "touchpad_mouse"; text: Translation.tr("Natural scrolling"); detail: Translation.tr("Touchpad: the page follows your fingers"); option: "input.touchpad.naturalScroll" }
+                            WelcomeRow { visible: root.hasTouchpad; symbol: "touch_app"; text: Translation.tr("Tap to click"); option: "input.touchpad.tapToClick" }
+                            WelcomeRow {
+                                symbol: "mouse"
+                                text: Translation.tr("Mouse acceleration")
+                                ConfigSelectionArray {
+                                    Layout.fillWidth: false
+                                    option: "input.mouse.accelProfile"
+                                    options: [{ displayName: Translation.tr("Off"), value: "flat" }, { displayName: Translation.tr("On"), value: "adaptive" }]
+                                }
+                            }
+                            WelcomeRow {
+                                symbol: "speed"
+                                text: Translation.tr("Pointer speed")
+                                ConfigSelectionArray {
+                                    Layout.fillWidth: false
+                                    option: "input.mouse.sensitivity"
+                                    options: [{ displayName: Translation.tr("Slow"), value: -0.5 }, { displayName: Translation.tr("Normal"), value: 0 }, { displayName: Translation.tr("Fast"), value: 0.5 }]
                                 }
                             }
                         }
                     }
 
-                    // 3 · Layout: tiling, and the bar's shape and position
+                    // 4 · Layout
                     Step {
-                        index: 2
-                        ContentSection {
-                            title: Translation.tr("Tiling layout")
-                            TilingLayoutPicker {}
-                        }
-                        ContentSection {
-                            title: Translation.tr("Bar")
-                            SettingsCard {
-                                RowLayout { // The three shapes share the card's width
-                                    Layout.fillWidth: true
-                                    spacing: 20
-                                    uniformCellSizes: true
-                                    BarShapeTile { shape: 0; name: Translation.tr("Hug") }
-                                    BarShapeTile { shape: 1; name: Translation.tr("Float") }
-                                    BarShapeTile { shape: 2; name: Translation.tr("Square") }
+                        at: 3
+                        sourceComponent: ColumnLayout {
+                            spacing: 10
+                            LayoutTiles { Layout.fillWidth: true }
+                            WelcomeRow {
+                                symbol: "toast"
+                                text: Translation.tr("Bar")
+                                ConfigSelectionArray {
+                                    Layout.fillWidth: false
+                                    option: "bar.cornerStyle"
+                                    options: [{ displayName: Translation.tr("Hug"), value: 0 }, { displayName: Translation.tr("Float"), value: 1 }, { displayName: Translation.tr("Square"), value: 2 }]
                                 }
                             }
-                            ConfigChoiceRow {
+                            WelcomeRow {
+                                symbol: "swap_vert"
                                 text: Translation.tr("Position")
-                                description: Translation.tr("Along the top or the bottom of the screen. Its drawers open from there")
-                                option: "bar.bottom"
-                                options: [
-                                    { displayName: Translation.tr("Top"), icon: "arrow_upward", value: false },
-                                    { displayName: Translation.tr("Bottom"), icon: "arrow_downward", value: true }
+                                ConfigSelectionArray {
+                                    Layout.fillWidth: false
+                                    option: "bar.bottom"
+                                    options: [{ displayName: Translation.tr("Top"), icon: "arrow_upward", value: false }, { displayName: Translation.tr("Bottom"), icon: "arrow_downward", value: true }]
+                                }
+                            }
+                        }
+                    }
+
+                    // 5 · Time and weather
+                    Step {
+                        at: 4
+                        sourceComponent: ColumnLayout {
+                            spacing: 10
+                            WelcomeRow {
+                                symbol: "schedule"
+                                text: Translation.tr("Clock")
+                                ConfigSelectionArray {
+                                    Layout.fillWidth: false
+                                    option: "time.format"
+                                    options: [{ displayName: Translation.tr("12-hour"), value: "h:mm AP" }, { displayName: Translation.tr("24-hour"), value: "HH:mm" }]
+                                }
+                            }
+                            WelcomeRow {
+                                symbol: "event"
+                                text: Translation.tr("Date")
+                                ConfigSelectionArray {
+                                    Layout.fillWidth: false
+                                    option: "time.dateFormat"
+                                    options: [{ displayName: Translation.tr("Day first"), value: "ddd, dd/MM" }, { displayName: Translation.tr("Month first"), value: "ddd, MM/dd" }]
+                                }
+                            }
+                            WelcomeRow { symbol: "partly_cloudy_day"; text: Translation.tr("Weather"); option: "bar.weather.enable" }
+                            WelcomeRow { visible: Config.options.bar.weather.enable; symbol: "my_location"; text: Translation.tr("Use my location"); option: "bar.weather.enableGPS" }
+                            WelcomeRow {
+                                visible: Config.options.bar.weather.enable && !Config.options.bar.weather.enableGPS
+                                symbol: "location_city"
+                                text: Translation.tr("City")
+                                detail: root.cityStatus
+                                StyledTextField {
+                                    implicitWidth: 190
+                                    text: WeatherLocation.city
+                                    onTextEdited: WeatherLocation.setCity(text)
+                                    onAccepted: focus = false
+                                }
+                            }
+                            WelcomeRow {
+                                visible: Config.options.bar.weather.enable
+                                symbol: "device_thermostat"
+                                text: Translation.tr("Units")
+                                ConfigSelectionArray {
+                                    Layout.fillWidth: false
+                                    option: "bar.weather.useUSCS"
+                                    options: [{ displayName: "°C", value: false }, { displayName: "°F", value: true }]
+                                }
+                            }
+                        }
+                    }
+
+                    // 6 · Gaming
+                    Step {
+                        at: 5
+                        sourceComponent: ColumnLayout {
+                            spacing: 10
+                            WelcomeRow { symbol: "sports_esports"; text: Translation.tr("Game launcher"); detail: Translation.tr("Covers, playtime, news, achievements"); keys: root.bindFor("Shell", "Toggle game launcher") }
+                            WelcomeRow { symbol: "movie"; text: Translation.tr("Gameplay clips"); detail: Translation.tr("While you play, %1 saves the last minute").arg((l => l === "`" ? Translation.tr("the ~ ` key") : l)(Config.options.gameLauncher.clipKeyLabel || "`")); option: "gameLauncher.clipsEnabled" }
+                            WelcomeRow { visible: Config.options.gameLauncher.clipsEnabled; symbol: "mic"; text: Translation.tr("Your mic in clips"); detail: Translation.tr("Off: only the game's sound"); option: "gameLauncher.clipMic" }
+                            WelcomeRow { symbol: "point_scan"; text: Translation.tr("Crosshair"); detail: Translation.tr("Turned on per game, from its page"); keys: root.bindFor("Shell", "Show/hide crosshair") }
+                            WelcomeRow {
+                                symbol: "login"
+                                text: "Steam"
+                                detail: Translation.tr("Open it once and sign in, then close it. A notification offers to theme it")
+                                RippleButtonWithIcon { materialIcon: "open_in_new"; mainText: Translation.tr("Open"); onClicked: Quickshell.execDetached(["sh", "-c", "command -v steam >/dev/null && exec steam || notify-send -a Ninomae Steam \"It isn't installed\""]) }
+                            }
+                        }
+                    }
+
+                    // 7 · Basics: windows, then the shell
+                    Step {
+                        at: 6
+                        sourceComponent: ColumnLayout {
+                            spacing: 10
+                            ConfigSelectionArray {
+                                Layout.fillWidth: true
+                                minimumWidth: column.width
+                                currentValue: root.keysPage
+                                onSelected: page => root.keysPage = page
+                                options: [{ displayName: Translation.tr("Windows"), icon: "select_window", value: 0 }, { displayName: Translation.tr("The shell"), icon: "widgets", value: 1 }]
+                            }
+                            Repeater {
+                                model: root.keysPage === 0 ? [
+                                    ["terminal", Translation.tr("Open a terminal"), "Apps", "Terminal"],
+                                    ["close", Translation.tr("Close the window"), "Window", "Close active window"],
+                                    ["counter_1", Translation.tr("Go to a workspace"), "Workspace", "Go to workspace 1-10"],
+                                    ["move_item", Translation.tr("Move the window to one"), "Workspace", "Move window to workspace 1-10"],
+                                    ["drag_pan", Translation.tr("Move the window"), "Window", "Move"],
+                                    ["picture_in_picture", Translation.tr("Float or tile"), "Window", "Float/Tile"],
+                                    ["fullscreen", Translation.tr("Fullscreen"), "Window", "Fullscreen"]
+                                ] : [
+                                    ["apps", Translation.tr("Apps and search"), "Shell", "Toggle overview/launcher"],
+                                    ["side_navigation", Translation.tr("Sidebar"), "Shell", "Toggle right sidebar"],
+                                    ["settings", Translation.tr("Settings"), "Apps", "Ninomae Settings"],
+                                    ["content_paste", Translation.tr("Clipboard history"), "Shell", "Clipboard history"],
+                                    ["screenshot_region", Translation.tr("Screenshot"), "Screen", "Screenshot"],
+                                    ["power_settings_new", Translation.tr("Power menu"), "Shell", "Power menu"],
+                                    ["keyboard", Translation.tr("Every shortcut"), "Shell", "Keybinds"]
                                 ]
-                            }
-                        }
-                    }
-
-                    // 4 · Weather: Settings' weather rows, and the weather for the place as a check
-                    Step {
-                        index: 3
-                        WeatherSection { title: Translation.tr("Options") }
-                        ContentSection {
-                            title: Translation.tr("Right now")
-                            visible: Config.options.bar.weather.enable
-                            SettingsCard { WeatherCheck { Layout.fillWidth: true } }
-                        }
-                    }
-
-                    // 5 · Gaming
-                    Step {
-                        index: 4
-                        ContentSection {
-                            title: Translation.tr("Your games")
-                            ShortcutRow {
-                                text: Translation.tr("Game launcher")
-                                description: Translation.tr("Every game in one place: covers, playtime, news, achievements and screenshots")
-                                keys: root.bindFor("Shell", "Toggle game launcher")
-                            }
-                        }
-                        ContentSection {
-                            title: Translation.tr("While you play")
-                            ConfigSwitch {
-                                text: Translation.tr("Gameplay clips")
-                                description: Translation.tr("While a game runs, one key saves the last minute. Clips land in ~/Videos/Clips")
-                                option: "gameLauncher.clipsEnabled"
-                            }
-                            ShortcutRow {
-                                visible: Config.options.gameLauncher.clipsEnabled
-                                text: Translation.tr("Save a clip")
-                                description: Translation.tr("You can change the key in Settings → In game")
-                                // The backtick alone is too small to read on a keycap: shown as the key's ~ ` legend
-                                keys: [((l) => l === "`" ? "~ `" : l)(Config.options.gameLauncher.clipKeyLabel || "`")]
-                            }
-                            ShortcutRow {
-                                text: Translation.tr("Crosshair")
-                                description: Translation.tr("An on-screen crosshair, turned on per game from its page. Design it in Settings")
-                                keys: root.bindFor("Shell", "Show/hide crosshair")
-                            }
-                        }
-                    }
-
-                    // 6 · Shortcuts
-                    Step {
-                        index: 5
-                        ContentSection {
-                            title: Translation.tr("Getting around")
-                            ShortcutRow { text: Translation.tr("Launcher, apps and search"); keys: root.bindFor("Shell", "Toggle overview/launcher") }
-                            ShortcutRow { text: Translation.tr("Sidebar: toggles and notifications"); keys: root.bindFor("Shell", "Toggle right sidebar") }
-                            ShortcutRow { text: Translation.tr("Settings"); keys: root.bindFor("Apps", "Ninomae Settings") }
-                            ShortcutRow {
-                                text: Translation.tr("Every shortcut, searchable")
-                                labelColor: Appearance.colors.colPrimary
-                                keys: root.bindFor("Shell", "Keybinds")
-                            }
-                        }
-                        ContentSection {
-                            title: Translation.tr("Handy")
-                            ShortcutRow { text: Translation.tr("Clipboard history"); keys: root.bindFor("Shell", "Clipboard history") }
-                            ShortcutRow { text: Translation.tr("Screenshot"); keys: root.bindFor("Screen", "Screenshot") }
-                        }
-                        ContentSection {
-                            title: Translation.tr("Session")
-                            ShortcutRow { text: Translation.tr("Lock"); keys: root.bindFor("Session", "Lock screen") }
-                            ShortcutRow { text: Translation.tr("Power menu"); keys: root.bindFor("Shell", "Power menu") }
-                        }
-                    }
-
-                    // 7 · Done
-                    Step {
-                        index: 6
-                        ContentSection {
-                            title: Translation.tr("Where to next")
-                            SettingRow {
-                                text: Translation.tr("Settings")
-                                description: Translation.tr("Wallpaper, bar, displays, games and everything else")
-                                RippleButtonWithIcon {
-                                    materialIcon: "settings"
-                                    mainText: Translation.tr("Open Settings")
-                                    onClicked: {
-                                        Quickshell.execDetached([Quickshell.shellPath("scripts/open-settings.sh")]);
-                                        root.close();
-                                    }
+                                WelcomeRow {
+                                    required property var modelData
+                                    symbol: modelData[0]
+                                    text: modelData[1]
+                                    keys: root.bindFor(modelData[2], modelData[3])
+                                    visible: keys.length > 0
+                                    onHoveredChanged: if (hovered) root.hoverKeys = keys
                                 }
                             }
-                            SettingRow {
-                                text: Translation.tr("Every shortcut")
-                                description: Translation.tr("Searchable, and you can change them")
-                                RippleButtonWithIcon {
-                                    materialIcon: "keyboard_alt"
-                                    mainText: Translation.tr("All shortcuts")
-                                    onClicked: Quickshell.execDetached([Quickshell.shellPath("scripts/open-settings.sh"), "keybinds"])
-                                }
-                            }
-                            SettingRow {
-                                text: Translation.tr("A new wallpaper any time")
-                                description: Translation.tr("Type /wallpaper in the launcher")
-                            }
-                        }
-                        ContentSection {
-                            title: Translation.tr("This window")
-                            SettingRow {
-                                text: Translation.tr("Show this again at next login")
-                                StyledSwitch {
-                                    onClicked: root.setShowNextTime(checked)
-                                }
+                            StyledText {
+                                visible: root.keysPage === 1
+                                Layout.fillWidth: true
+                                Layout.topMargin: 4
+                                wrapMode: Text.Wrap
+                                text: Translation.tr("Left alone, it locks after 5 minutes and sleeps after 15. Run setup again from Settings → About.")
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                color: Appearance.colors.colSubtext
                             }
                         }
                     }
                 }
+            }
 
-                // ── Back · Next ──
-                RowLayout {
-                    id: footer
-                    anchors { bottom: parent.bottom; bottomMargin: 12 }
-                    x: (parent.width - width) / 2
-                    width: content.columnWidth
-                    height: 44
-                    RippleButton {
-                        implicitWidth: backRow.implicitWidth + 28; implicitHeight: 44
-                        buttonRadius: Appearance.rounding.container
-                        opacity: root.current > 0 ? 1 : 0
-                        enabled: root.current > 0
-                        Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
-                        colBackground: "transparent"
-                        colBackgroundHover: Appearance.colors.colLayer1Hover
-                        colRipple: Appearance.colors.colLayer1Active
-                        onClicked: root.back()
-                        contentItem: Item {
-                            RowLayout {
-                                id: backRow
-                                anchors.centerIn: parent
-                                spacing: 4
-                                MaterialSymbol { text: "chevron_left"; iconSize: 20; color: Appearance.colors.colOnLayer0 }
-                                StyledText { text: Translation.tr("Back"); color: Appearance.colors.colOnLayer0 }
-                            }
-                        }
+            Item { // Back and Next, or what closing it part way means
+                id: foot
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 24; rightMargin: 24; bottomMargin: 18 }
+                height: root.asking ? 92 : 46
+                Behavior on height { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                component Quiet: RippleButton {
+                    id: quiet
+                    property string label
+                    implicitHeight: 44
+                    implicitWidth: quietText.implicitWidth + 28
+                    padding: 0
+                    buttonRadius: 22
+                    colBackground: "transparent"
+                    colBackgroundHover: Appearance.ink(0.07)
+                    colRipple: Appearance.ink(0.14)
+                    contentItem: Item { StyledText { id: quietText; anchors.centerIn: parent; text: quiet.label; color: Appearance.colors.colSubtext } }
+                }
+                Item {
+                    visible: !root.asking && foot.height < 60
+                    anchors.fill: parent
+                    Quiet {
+                        anchors { left: parent.left; leftMargin: -10; verticalCenter: parent.verticalCenter }
+                        label: root.current === 0 ? Translation.tr("Skip setup") : Translation.tr("Back")
+                        onClicked: root.current === 0 ? root.leave() : root.back()
                     }
-                    Item { Layout.fillWidth: true }
-                    RippleButton {
-                        implicitWidth: nextRow.implicitWidth + 40; implicitHeight: 44
-                        buttonRadius: Appearance.rounding.container
-                        colBackground: Appearance.colors.colPrimary
-                        colBackgroundHover: Appearance.colors.colPrimaryHover
-                        colRipple: Appearance.colors.colPrimaryActive
+                    DiscButton {
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        readonly property bool end: root.current === root.last && root.keysPage === 1
+                        symbol: end ? "check" : "arrow_forward"
+                        label: root.current === 0 ? Translation.tr("Get started") : end ? Translation.tr("Finish") : Translation.tr("Next")
+                        keyHint: "↵"
+                        implicitWidth: 190
                         onClicked: root.next()
-                        contentItem: Item {
-                            RowLayout {
-                                id: nextRow
-                                anchors.centerIn: parent
-                                spacing: 6
-                                StyledText {
-                                    text: root.current === 0 ? Translation.tr("Get started")
-                                        : root.current === root.pageCount - 1 ? Translation.tr("Finish") : Translation.tr("Next")
-                                    color: Appearance.colors.colOnPrimary
-                                    font.weight: Font.Medium
-                                }
-                                MaterialSymbol {
-                                    text: root.current === root.pageCount - 1 ? "check" : "chevron_right"
-                                    iconSize: 20
-                                    color: Appearance.colors.colOnPrimary
-                                }
-                            }
-                        }
                     }
                 }
-            }
-        }
-    }
-
-    // ── Pieces ──────────────────────────────────────────────────────────────
-    // A step as a Settings page: its big title on top (SettingsHeader, with Close), its rows under it
-    component Step: Item {
-        id: step
-        required property int index
-        default property alias rows: rowsPage.contentData
-        SettingsHeader {
-            id: stepHeader
-            anchors { top: parent.top; topMargin: 20 } // Close sits as far from the top edge as from the right
-            width: content.columnWidth
-            x: (parent.width - width) / 2
-            page: root.stepPage(step.index)
-            searchable: false
-            onCloseClicked: root.close()
-        }
-        ContentPage {
-            id: rowsPage
-            anchors { top: stepHeader.bottom; topMargin: 18; left: parent.left; right: parent.right; bottom: parent.bottom }
-            margin: 20
-            bottomContentPadding: 8
-        }
-    }
-
-    // A row saying what a shortcut does, with its keys as keycaps on the right. Hidden when the bind isn't there
-    component ShortcutRow: SettingRow {
-        id: sr
-        property var keys: []
-        visible: keys.length > 0
-        Row {
-            spacing: 4
-            Repeater {
-                model: sr.keys
-                KeyboardKey { required property string modelData; key: modelData }
-            }
-        }
-    }
-
-    // The weather for the chosen place once it's found, as a check that it's the right one; else what's missing
-    component WeatherCheck: Item {
-        id: wc
-        readonly property bool gps: Config.options.bar.weather.enableGPS
-        readonly property string city: WeatherLocation.city.trim()
-        readonly property bool found: Weather.locationValid && Weather.data.temp !== ""
-            && (gps || (!Weather.cityNotFound && Weather._geocodedCity.trim() === city))
-        readonly property string status: {
-            if (gps) return Weather.gpsActive ? Translation.tr("Finding your location…")
-                : Translation.tr("Couldn't get your location. Pick a city instead.");
-            if (city.length === 0) return Translation.tr("Type a city to see its weather here.");
-            if (Weather.cityNotFound) return Translation.tr("No place called “%1” found. Check the spelling.").arg(city);
-            return Translation.tr("Looking up %1…").arg(city);
-        }
-        implicitHeight: 64
-        RowLayout { // Found: the weather and where it's for
-            visible: wc.found
-            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-            spacing: 14
-            Rectangle {
-                implicitWidth: 48; implicitHeight: 48
-                radius: Appearance.rounding.small
-                color: Appearance.colors.colPrimary
-                MaterialSymbol { anchors.centerIn: parent; text: Weather.data.icon || "cloud"; iconSize: 26; fill: 1; color: Appearance.colors.colOnPrimary }
-            }
-            StyledText {
-                text: Weather.data.temp
-                font.family: Appearance.font.family.title
-                font.pixelSize: 30
-                font.weight: Font.DemiBold
-                color: Appearance.colors.colOnLayer1
-            }
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 0
-                StyledText { text: Weather.data.condition; color: Appearance.colors.colOnLayer1 }
-                StyledText {
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    text: wc.gps ? Weather.resolvedCity : Weather.resolvedPlace
-                    color: Appearance.colors.colSubtext
-                    font.pixelSize: Appearance.font.pixelSize.smaller
+                Item {
+                    visible: root.asking && foot.height > 80
+                    anchors.fill: parent
+                    StyledText {
+                        width: parent.width
+                        text: Translation.tr("Leave setup? Later opens it again at your next login")
+                        font.pixelSize: Appearance.font.pixelSize.smallie
+                        color: Appearance.colors.colOnLayer1
+                    }
+                    Quiet { anchors { left: parent.left; leftMargin: -10; bottom: parent.bottom } label: Translation.tr("Keep going"); onClicked: root.asking = false }
+                    Quiet { anchors { right: laterButton.left; rightMargin: 4; bottom: parent.bottom } label: Translation.tr("Skip for good"); onClicked: root.finish() }
+                    DiscButton { id: laterButton; anchors { right: parent.right; bottom: parent.bottom } implicitWidth: 136; symbol: "schedule"; label: Translation.tr("Later"); onClicked: root.later() }
                 }
             }
         }
-        RowLayout { // Not found (yet): what's happening or what's missing
-            visible: !wc.found
-            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-            spacing: 12
-            MaterialSymbol {
-                text: Weather.cityNotFound && !wc.gps ? "wrong_location" : "travel_explore"
-                iconSize: 26
-                color: Appearance.colors.colSubtext
-            }
-            StyledText {
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                text: wc.status
-                color: Appearance.colors.colSubtext
-            }
-        }
+    }
+
+    // Under the city: the place it found, or what's wrong
+    readonly property string cityStatus: {
+        const city = WeatherLocation.city.trim();
+        if (city === "") return Translation.tr("Type a city");
+        if (Weather.cityNotFound) return Translation.tr("Not found. Check the spelling");
+        if (Weather.locationValid && Weather._geocodedCity.trim() === city) return Weather.resolvedPlace;
+        return Translation.tr("Looking it up…");
     }
 }

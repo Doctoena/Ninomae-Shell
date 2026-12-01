@@ -149,7 +149,8 @@ cd ~/Ninomae-Shell
 
 The installer shows a checklist of what to set up and asks for your keyboard layout, offering the one
 this computer uses now. Then reboot and pick the **Hyprland** session on the login screen. A welcome
-window walks you through the look, the window layout, your weather location and the gaming features.
+window walks you through the look, screens and input, the window layout, time and weather, gaming and
+the shortcuts, showing each choice as you make it.
 
 > [!NOTE]
 > - Anything it replaces is backed up to `~/.dotfiles-backup-<date>`.
@@ -161,6 +162,7 @@ window walks you through the look, the window layout, your weather location and 
 ```sh
 ninomae update             # new files, packages and plugins, then a shell restart
 ninomae check              # is everything in place? (changes nothing)
+ninomae setup              # the welcome window again
 ./install.sh --uninstall   # take the links out and put your backups back
 ```
 
