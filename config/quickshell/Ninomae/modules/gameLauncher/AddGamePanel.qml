@@ -132,7 +132,7 @@ LauncherTopPanel {
     //    name, what it is, and Add to library (one that's in: its page and a bin) ──
     readonly property bool currentIn: !!current?.customId
     readonly property bool hasArt: !!(art?.grid || art?.hero || art?.logo)
-    readonly property color inColour: "#7bd88f" // In your library: green, as Downloads' Ready
+    readonly property color inColour: Appearance.readable("#7bd88f") // In your library: green, as Downloads' Ready
     ClippingRectangle {
         id: preview
         anchors { left: parent.left; top: parent.top; bottom: parent.bottom; margins: 16 }
@@ -191,7 +191,7 @@ LauncherTopPanel {
                 anchors.fill: parent
                 radius: Appearance.rounding.small
                 color: "transparent"
-                border { width: 1; color: ColorUtils.transparentize("white", 0.84) }
+                border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.84) }
             }
             TileGlassPiece { // As the library shows it: Add (▶ once it's in, which starts it)
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 6 }
@@ -254,8 +254,8 @@ LauncherTopPanel {
                             anchors.fill: parent
                             visible: !factChip.modelData.lit
                             radius: height / 2
-                            color: ColorUtils.transparentize("black", 0.75)
-                            border { width: 1; color: ColorUtils.transparentize("white", 0.88) }
+                            color: Appearance.recess(0.25)
+                            border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.88) }
                         }
                         LitCapsule { anchors.fill: parent; visible: !!factChip.modelData.lit; colour: root.inColour; strength: 1.6 }
                         Row {
@@ -265,14 +265,14 @@ LauncherTopPanel {
                             MaterialSymbol {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: factChip.modelData.icon; iconSize: 14; fill: 1
-                                color: factChip.modelData.lit ? ColorUtils.mix(root.inColour, "white", 0.4) : Appearance.colors.colOnLayer0
+                                color: factChip.modelData.lit ? ColorUtils.mix(root.inColour, Appearance.colors.colInk, 0.4) : Appearance.colors.colOnLayer0
                             }
                             StyledText {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: factChip.modelData.text
                                 font.pixelSize: Appearance.font.pixelSize.smallest
                                 font.weight: factChip.modelData.lit ? Font.DemiBold : Font.Medium
-                                color: factChip.modelData.lit ? ColorUtils.mix(root.inColour, "white", 0.5) : Appearance.colors.colOnLayer0
+                                color: factChip.modelData.lit ? ColorUtils.mix(root.inColour, Appearance.colors.colInk, 0.5) : Appearance.colors.colOnLayer0
                             }
                         }
                     }
@@ -290,7 +290,7 @@ LauncherTopPanel {
                 padding: 0
                 buttonRadius: height / 2
                 colBackground: "transparent"
-                colBackgroundHover: root.currentIn ? Qt.rgba(1, 1, 1, 0.06) : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.88)
+                colBackgroundHover: root.currentIn ? Appearance.ink(0.06) : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.88)
                 colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
                 onClicked: root.currentIn ? root.open(root.current) : root.add(root.current)
                 contentItem: Item {
@@ -298,15 +298,15 @@ LauncherTopPanel {
                         anchors.fill: parent
                         visible: root.currentIn
                         radius: height / 2
-                        color: ColorUtils.transparentize("black", 0.7)
-                        border { width: 1; color: ColorUtils.transparentize("white", 0.86) }
+                        color: Appearance.recess(0.3)
+                        border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.86) }
                     }
                     LitCapsule { anchors.fill: parent; visible: !root.currentIn; strength: mainButton.hovered ? 2.6 : 2.2 }
                     Rectangle { // The disc
                         id: mainDisc
                         x: 7; anchors.verticalCenter: parent.verticalCenter
                         width: 44; height: 44; radius: 22
-                        color: root.currentIn ? ColorUtils.transparentize("white", 0.88) : Appearance.colors.colPrimary
+                        color: root.currentIn ? ColorUtils.transparentize(Appearance.colors.colInk, 0.88) : Appearance.colors.colPrimary
                         MaterialSymbol {
                             anchors.centerIn: parent
                             text: root.currentIn ? "open_in_new" : "library_add"
@@ -322,7 +322,7 @@ LauncherTopPanel {
                             elide: Text.ElideRight
                             text: root.currentIn ? Translation.tr("Open its page") : Translation.tr("Add to library")
                             font.pixelSize: Appearance.font.pixelSize.small; font.weight: Font.Bold
-                            color: "white"
+                            color: Appearance.colors.colInk
                         }
                         StyledText { // What comes with it: its art (once found), else nothing
                             width: parent.width
@@ -331,7 +331,7 @@ LauncherTopPanel {
                             text: root.currentIn ? Translation.tr("Launch options, art, captures")
                                 : root.hasArt ? Translation.tr("Its art comes with it") : ""
                             font.pixelSize: Appearance.font.pixelSize.smallest
-                            color: root.currentIn ? Appearance.colors.colSubtext : ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.55)
+                            color: root.currentIn ? Appearance.colors.colSubtext : ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.55)
                         }
                     }
                 }
@@ -343,12 +343,12 @@ LauncherTopPanel {
                 visible: root.currentIn
                 implicitWidth: 44; implicitHeight: 44; padding: 0
                 buttonRadius: height / 2
-                colBackground: armed ? ColorUtils.transparentize(Appearance.colors.colError, 0.75) : ColorUtils.transparentize("black", 0.7)
+                colBackground: armed ? ColorUtils.transparentize(Appearance.colors.colError, 0.75) : Appearance.recess(0.3)
                 colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colError, armed ? 0.65 : 0.75)
                 colRipple: ColorUtils.transparentize(Appearance.colors.colError, 0.6)
                 onClicked: root.remove(root.current)
                 contentItem: Item {
-                    Rectangle { anchors.fill: parent; radius: height / 2; color: "transparent"; border { width: 1; color: ColorUtils.transparentize("white", 0.86) } }
+                    Rectangle { anchors.fill: parent; radius: height / 2; color: "transparent"; border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.86) } }
                     MaterialSymbol {
                         anchors.centerIn: parent
                         text: bin.armed ? "delete_forever" : "delete"
@@ -441,8 +441,8 @@ LauncherTopPanel {
                     anchors.fill: parent
                     visible: !row.lit
                     radius: 18
-                    color: Qt.rgba(1, 1, 1, 0.035)
-                    border { width: 1; color: Qt.rgba(1, 1, 1, 0.08) }
+                    color: Appearance.ink(0.035)
+                    border { width: 1; color: Appearance.ink(0.08) }
                 }
                 LitCapsule { anchors.fill: parent; visible: row.lit; radius: 18; strength: 1.6 } // Chosen
                 HoverHandler {
@@ -454,7 +454,7 @@ LauncherTopPanel {
                     id: rowIcon
                     anchors { left: parent.left; leftMargin: 7; verticalCenter: parent.verticalCenter }
                     width: 32; height: 32; radius: 16
-                    color: Qt.rgba(1, 1, 1, 0.06)
+                    color: Appearance.ink(0.06)
                     IconImage {
                         anchors.centerIn: parent
                         implicitSize: 22
@@ -470,7 +470,7 @@ LauncherTopPanel {
                         text: row.modelData.name
                         font.pixelSize: Appearance.font.pixelSize.small
                         font.weight: Font.Medium
-                        color: row.lit ? "white" : Appearance.colors.colOnLayer3
+                        color: row.lit ? Appearance.colors.colInk : Appearance.colors.colOnLayer3
                     }
                     Row {
                         spacing: 4
@@ -479,7 +479,7 @@ LauncherTopPanel {
                             Item {
                                 required property string modelData
                                 width: kindText.implicitWidth + 12; height: 16
-                                Rectangle { anchors.fill: parent; radius: height / 2; color: Qt.rgba(1, 1, 1, 0.06); border { width: 1; color: Qt.rgba(1, 1, 1, 0.08) } }
+                                Rectangle { anchors.fill: parent; radius: height / 2; color: Appearance.ink(0.06); border { width: 1; color: Appearance.ink(0.08) } }
                                 StyledText { id: kindText; anchors.centerIn: parent; text: parent.modelData; font.pixelSize: 10; color: Appearance.colors.colSubtext }
                             }
                         }
@@ -500,12 +500,12 @@ LauncherTopPanel {
                             id: inRow
                             anchors.centerIn: parent
                             spacing: 4
-                            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "check_circle"; iconSize: 13; fill: 1; color: ColorUtils.mix(root.inColour, "white", 0.4) }
+                            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "check_circle"; iconSize: 13; fill: 1; color: ColorUtils.mix(root.inColour, Appearance.colors.colInk, 0.4) }
                             StyledText {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: Translation.tr("In your library")
                                 font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold
-                                color: ColorUtils.mix(root.inColour, "white", 0.5)
+                                color: ColorUtils.mix(root.inColour, Appearance.colors.colInk, 0.5)
                             }
                         }
                     }
@@ -519,12 +519,12 @@ LauncherTopPanel {
                             id: addRow
                             anchors.centerIn: parent
                             spacing: 5
-                            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "library_add"; iconSize: 16; fill: 1; color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.4) }
+                            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "library_add"; iconSize: 16; fill: 1; color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.4) }
                             StyledText {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: Translation.tr("Add")
                                 font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.DemiBold
-                                color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5)
+                                color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.5)
                             }
                         }
                     }

@@ -231,21 +231,21 @@ LauncherTopPanel {
                 contentItem: RowLayout {
                     anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
                     spacing: 9
-                    MaterialSymbol { text: partTab.modelData.icon; iconSize: 18; fill: 1; color: partTab.active ? ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.3) : Appearance.colors.colSubtext }
+                    MaterialSymbol { text: partTab.modelData.icon; iconSize: 18; fill: 1; color: partTab.active ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.3) : Appearance.colors.colSubtext }
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
                         StyledText {
                             text: partTab.modelData.label
                             font.pixelSize: Appearance.font.pixelSize.smallie; font.weight: Font.DemiBold
-                            color: partTab.active ? "white" : Appearance.colors.colOnLayer3
+                            color: partTab.active ? Appearance.colors.colInk : Appearance.colors.colOnLayer3
                         }
                         StyledText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             text: root.partSource(partTab.modelData.key)
                             font.pixelSize: Appearance.font.pixelSize.smallest
-                            color: partTab.active ? ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.55) : Appearance.colors.colSubtext
+                            color: partTab.active ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.55) : Appearance.colors.colSubtext
                         }
                     }
                 }
@@ -417,13 +417,13 @@ LauncherTopPanel {
                     id: previewRow
                     anchors.centerIn: parent
                     spacing: 4
-                    MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: parent.parent.hovering ? "visibility" : "check_circle"; iconSize: 14; fill: 1; color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.4) }
+                    MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: parent.parent.hovering ? "visibility" : "check_circle"; iconSize: 14; fill: 1; color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.4) }
                     StyledText {
                         anchors.verticalCenter: parent.verticalCenter
                         text: parent.parent.hovering ? Translation.tr("Preview") : Translation.tr("In use")
                         font.pixelSize: Appearance.font.pixelSize.smaller
                         font.weight: Font.DemiBold
-                        color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5)
+                        color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.5)
                     }
                 }
             }
@@ -503,7 +503,7 @@ LauncherTopPanel {
         property string caption
         property bool primary: false
         property bool spinning: false
-        readonly property color fg: primary ? ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5) : Appearance.colors.colOnLayer3
+        readonly property color fg: primary ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.5) : Appearance.colors.colOnLayer3
         implicitHeight: 40
         implicitWidth: caption === "" ? implicitHeight : pillRow.implicitWidth + 32
         padding: 0
@@ -517,7 +517,7 @@ LauncherTopPanel {
                 visible: !pill.primary
                 radius: height / 2
                 color: "transparent"
-                border { width: 1; color: ColorUtils.transparentize("white", 0.88) }
+                border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.88) }
             }
             LitCapsule { anchors.fill: parent; visible: pill.primary; strength: pill.hovered ? 2.4 : 2 }
             Row {
@@ -540,8 +540,8 @@ LauncherTopPanel {
         property bool on: false
         padding: 0
         buttonRadius: height / 2
-        colBackground: on ? "transparent" : Qt.rgba(1, 1, 1, 0.03)
-        colBackgroundHover: on ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.9) : Qt.rgba(1, 1, 1, 0.07)
+        colBackground: on ? "transparent" : Appearance.ink(0.03)
+        colBackgroundHover: on ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.9) : Appearance.ink(0.07)
         colRipple: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.85)
         Rectangle { // Its rim (behind its contents)
             z: -1
@@ -549,7 +549,7 @@ LauncherTopPanel {
             visible: !litRow.on
             radius: height / 2
             color: "transparent"
-            border { width: 1; color: Qt.rgba(1, 1, 1, 0.08) }
+            border { width: 1; color: Appearance.ink(0.08) }
         }
         LitCapsule { z: -1; anchors.fill: parent; visible: litRow.on; strength: 1.8 }
     }
@@ -714,7 +714,7 @@ LauncherTopPanel {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: cell.applying ? "progress_activity" : "check_circle"
                                 iconSize: 14; fill: 1
-                                color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.4)
+                                color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.4)
                                 RotationAnimation on rotation { running: cell.applying; from: 0; to: 360; duration: 900; loops: Animation.Infinite }
                             }
                             StyledText {
@@ -722,7 +722,7 @@ LauncherTopPanel {
                                 text: cell.applying ? Translation.tr("Saving") : Translation.tr("In use")
                                 font.pixelSize: Appearance.font.pixelSize.smallest
                                 font.weight: Font.DemiBold
-                                color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5)
+                                color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.5)
                             }
                         }
                     }
@@ -736,8 +736,8 @@ LauncherTopPanel {
                             id: useThisRow
                             anchors.centerIn: parent
                             spacing: 4
-                            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "touch_app"; iconSize: 14; fill: 1; color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.4) }
-                            StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Use this"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold; color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5) }
+                            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "touch_app"; iconSize: 14; fill: 1; color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.4) }
+                            StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Use this"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold; color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.5) }
                         }
                     }
                     Item { // Its size, as SteamGridDB says it
@@ -814,7 +814,7 @@ LauncherTopPanel {
                             spacing: 12
                             Rectangle { // Its icon in a round
                                 implicitWidth: 32; implicitHeight: 32; radius: 16
-                                color: effectTile.inUse ? Appearance.colors.colPrimary : Qt.rgba(1, 1, 1, 0.06)
+                                color: effectTile.inUse ? Appearance.colors.colPrimary : Appearance.ink(0.06)
                                 MaterialSymbol {
                                     anchors.centerIn: parent
                                     text: effectTile.modelData.icon; iconSize: 17; fill: 1
@@ -827,7 +827,7 @@ LauncherTopPanel {
                                 text: effectTile.modelData.label
                                 font.pixelSize: Appearance.font.pixelSize.small
                                 font.weight: effectTile.inUse ? Font.DemiBold : Font.Normal
-                                color: effectTile.inUse ? "white" : Appearance.colors.colOnLayer3
+                                color: effectTile.inUse ? Appearance.colors.colInk : Appearance.colors.colOnLayer3
                             }
                         }
                     }

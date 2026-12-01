@@ -128,7 +128,7 @@ LauncherTopPanel {
         }
         return amount(row);
     }
-    readonly property color readyColour: "#7bd88f" // Finished: ready to play
+    readonly property color readyColour: Appearance.readable("#7bd88f") // Finished: ready to play
     function ago(at) {
         const secs = root.now - at;
         return secs < 60 ? Translation.tr("just now") : Translation.tr("%1 ago").arg(duration(secs));
@@ -292,14 +292,14 @@ LauncherTopPanel {
                                 anchors.right: parent.right
                                 visible: banner.live && root.data.rate > 0
                                 spacing: 4
-                                MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "south"; iconSize: 13; color: Appearance.colors.colPrimary }
+                                MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "south"; iconSize: 13; color: Appearance.colors.colArtAccent }
                                 StyledText {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: root.size(root.data.rate) + "/s"
                                     font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.Medium
                                     font.family: Appearance.font.family.numbers
                                     font.variableAxes: ({})
-                                    color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5)
+                                    color: ColorUtils.mix(Appearance.colors.colArtAccent, "white", 0.5)
                                 }
                             }
                         }
@@ -393,7 +393,7 @@ LauncherTopPanel {
                             visible: total > 0
                             anchors { right: parent.right; rightMargin: 2; verticalCenter: parent.verticalCenter }
                             width: driveRow.implicitWidth + 24; height: 28
-                            Rectangle { anchors.fill: parent; radius: height / 2; color: Qt.rgba(1, 1, 1, 0.05); border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) } }
+                            Rectangle { anchors.fill: parent; radius: height / 2; color: Appearance.ink(0.05); border { width: 1; color: Appearance.ink(0.1) } }
                             Row {
                                 id: driveRow
                                 anchors.centerIn: parent
@@ -402,7 +402,7 @@ LauncherTopPanel {
                                 Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 34; height: 6
-                                    Rectangle { anchors.fill: parent; radius: 3; color: Qt.rgba(1, 1, 1, 0.12) }
+                                    Rectangle { anchors.fill: parent; radius: 3; color: Appearance.ink(0.12) }
                                     Rectangle {
                                         width: parent.width * Math.max(0.05, Math.min(1, 1 - drive.free / drive.total))
                                         height: parent.height; radius: 3
@@ -460,7 +460,7 @@ LauncherTopPanel {
                 height: 22; implicitWidth: clearLabel.implicitWidth + 16; padding: 0
                 buttonRadius: height / 2
                 colBackground: "transparent"
-                colBackgroundHover: Qt.rgba(1, 1, 1, 0.08)
+                colBackgroundHover: Appearance.ink(0.08)
                 onClicked: GameLauncherService.clearFinishedDownloads(section.rows)
                 contentItem: StyledText {
                     id: clearLabel
@@ -508,8 +508,8 @@ LauncherTopPanel {
             anchors.fill: parent
             radius: 18
             color: rowItem.stopped ? ColorUtils.transparentize(rowItem.tint, rowHover.hovered ? 0.88 : 0.93)
-                : Qt.rgba(1, 1, 1, rowHover.hovered && rowItem.game ? 0.07 : 0.035)
-            border { width: 1; color: rowItem.stopped ? ColorUtils.transparentize(rowItem.tint, 0.7) : Qt.rgba(1, 1, 1, 0.08) }
+                : Appearance.ink(rowHover.hovered && rowItem.game ? 0.07 : 0.035)
+            border { width: 1; color: rowItem.stopped ? ColorUtils.transparentize(rowItem.tint, 0.7) : Appearance.ink(0.08) }
             Behavior on color { ColorAnimation { duration: 120 } }
         }
         HoverHandler { id: rowHover; cursorShape: rowItem.game ? Qt.PointingHandCursor : Qt.ArrowCursor }
@@ -588,7 +588,7 @@ LauncherTopPanel {
             visible: rowItem.stopped && (rowItem.row.progress ?? -1) > 0
             anchors { left: rowCover.right; leftMargin: 12; bottom: parent.bottom; bottomMargin: 5 }
             width: 300; height: 3; radius: 1.5
-            color: Qt.rgba(1, 1, 1, 0.08)
+            color: Appearance.ink(0.08)
             Rectangle {
                 width: parent.width * Math.min(1, rowItem.row.progress ?? 0)
                 height: parent.height; radius: parent.radius
@@ -636,7 +636,7 @@ LauncherTopPanel {
             anchors.centerIn: parent
             text: chip.word
             font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold
-            color: ColorUtils.mix(chip.colour, "white", 0.5)
+            color: ColorUtils.mix(chip.colour, Appearance.colors.colInk, 0.5)
         }
     }
 
@@ -671,9 +671,9 @@ LauncherTopPanel {
         implicitWidth: label !== "" ? capsuleRow.implicitWidth + 26 : implicitHeight
         padding: 0
         buttonRadius: height / 2
-        colBackground: lit ? "transparent" : Qt.rgba(1, 1, 1, 0.05)
+        colBackground: lit ? "transparent" : Appearance.ink(0.05)
         colBackgroundHover: lit ? ColorUtils.transparentize(colour, 0.88)
-            : danger ? ColorUtils.transparentize(Appearance.colors.colError, 0.8) : Qt.rgba(1, 1, 1, 0.1)
+            : danger ? ColorUtils.transparentize(Appearance.colors.colError, 0.8) : Appearance.ink(0.1)
         colRipple: danger ? ColorUtils.transparentize(Appearance.colors.colError, 0.7) : ColorUtils.transparentize(lit ? colour : Appearance.colors.colOnLayer3, 0.8)
         contentItem: Item {
             Rectangle { // The glass one's rim
@@ -681,7 +681,7 @@ LauncherTopPanel {
                 visible: !capsule.lit
                 radius: height / 2
                 color: "transparent"
-                border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+                border { width: 1; color: Appearance.ink(0.1) }
             }
             LitCapsule { anchors.fill: parent; visible: capsule.lit; colour: capsule.colour; strength: capsule.hovered ? 2.2 : 1.8 }
             Row {
@@ -693,7 +693,7 @@ LauncherTopPanel {
                     text: capsule.symbol
                     iconSize: capsule.size >= 40 ? Math.round(capsule.size * 0.45) : capsule.size <= 26 ? 14 : 17
                     fill: 1
-                    color: capsule.lit ? ColorUtils.mix(capsule.colour, "white", 0.4)
+                    color: capsule.lit ? ColorUtils.mix(capsule.colour, Appearance.colors.colInk, 0.4)
                         : capsule.danger && capsule.hovered ? Appearance.colors.colError : Appearance.colors.colOnLayer3
                     Behavior on color { ColorAnimation { duration: 120 } }
                 }
@@ -703,7 +703,7 @@ LauncherTopPanel {
                     text: capsule.label
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     font.weight: capsule.lit ? Font.DemiBold : Font.Medium
-                    color: capsule.lit ? ColorUtils.mix(capsule.colour, "white", 0.5) : Appearance.colors.colOnLayer3
+                    color: capsule.lit ? ColorUtils.mix(capsule.colour, Appearance.colors.colInk, 0.5) : Appearance.colors.colOnLayer3
                 }
             }
         }

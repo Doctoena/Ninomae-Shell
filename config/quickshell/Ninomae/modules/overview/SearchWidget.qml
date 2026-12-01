@@ -392,8 +392,8 @@ Item { // Wrapper
                     Rectangle {
                         anchors.fill: parent
                         radius: height / 2
-                        color: Qt.rgba(1, 1, 1, 0.04)
-                        border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+                        color: Appearance.ink(0.04)
+                        border { width: 1; color: Appearance.ink(0.1) }
                     }
                     Row { // Equal segments, a fading divider between each
                         id: shellRow
@@ -439,7 +439,7 @@ Item { // Wrapper
                                     height: parent.height - 14
                                     gradient: Gradient {
                                         GradientStop { position: 0; color: "transparent" }
-                                        GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.14) }
+                                        GradientStop { position: 0.5; color: Appearance.ink(0.14) }
                                         GradientStop { position: 1; color: "transparent" }
                                     }
                                 }

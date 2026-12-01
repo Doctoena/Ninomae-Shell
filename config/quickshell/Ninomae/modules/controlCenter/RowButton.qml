@@ -29,14 +29,14 @@ RippleButton {
     buttonRadius: capsuleRadius
     buttonRadiusTop: capsuleRadius
     buttonRadiusBottom: capsuleRadius
-    colBackground: current ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84) : Qt.rgba(1, 1, 1, 0.04)
-    colBackgroundHover: current ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78) : Qt.rgba(1, 1, 1, 0.08)
+    colBackground: current ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84) : Appearance.ink(0.04)
+    colBackgroundHover: current ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78) : Appearance.ink(0.08)
     colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.75)
     Rectangle { // Its rim: glass, or the accent for the one in use
         anchors.fill: parent
         radius: root.capsuleRadius
         color: "transparent"
-        border { width: 1; color: root.current ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : Qt.rgba(1, 1, 1, 0.1) }
+        border { width: 1; color: root.current ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : Appearance.ink(0.1) }
     }
     contentItem: ColumnLayout {
         spacing: 10

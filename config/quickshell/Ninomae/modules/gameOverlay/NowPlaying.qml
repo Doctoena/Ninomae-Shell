@@ -13,8 +13,8 @@ Rectangle {
     visible: player !== null
     implicitHeight: 64
     radius: height / 2
-    color: Qt.rgba(1, 1, 1, 0.05)
-    border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+    color: Appearance.ink(0.05)
+    border { width: 1; color: Appearance.ink(0.1) }
     RowLayout {
         anchors { fill: parent; margins: 8; rightMargin: 10 }
         spacing: 10
@@ -46,7 +46,7 @@ Rectangle {
                 text: root.player?.trackTitle || AppSearch.playerName(root.player)
                 font.pixelSize: Appearance.font.pixelSize.small
                 font.weight: Font.DemiBold
-                color: "white"
+                color: Appearance.colors.colInk
             }
             StyledText {
                 Layout.fillWidth: true

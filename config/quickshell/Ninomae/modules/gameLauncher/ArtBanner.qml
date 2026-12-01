@@ -19,11 +19,7 @@ ClippingRectangle {
     property real shadeStart: 0.9 // The shade's opacity at the left edge, in the middle and at the right edge
     property real shadeMid: 0.78
     property real shadeEnd: 0.6
-    // Light mode: the shade is near white, and a white veil washes art out far more than a dark one darkens it, so
-    // there the left edge is lighter and the middle and right are scaled down. Panels whose controls sit on their own
-    // chips go lower still (Captures, Stats)
-    property real lightShadeStart: 0.82
-    property real lightScale: 0.5
+    // The shade is dark in light mode too, and the text on it light (colArtShade, colOnArt): logos are mostly white
     property bool showLogo: false // The game's logo in the cover's place (News), when it has one
     property real coverInset: 0 // Room left of the cover, for something of the panel's own (the stats page's back button)
     property string art: "" // A picture of its own (a URL or path), over the game's art
@@ -117,15 +113,13 @@ ClippingRectangle {
         id: shade
         anchors.fill: parent
         z: -3
-        readonly property color base: Appearance.m3colors.m3background
+        readonly property color base: Appearance.colors.colArtShade
         function at(a) { return Qt.rgba(base.r, base.g, base.b, a); }
-        readonly property bool light: !Appearance.m3colors.darkmode
-        function across(a) { return light ? a * root.lightScale : a; }
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: shade.at(shade.light ? root.lightShadeStart : root.shadeStart) }
-            GradientStop { position: 0.5; color: shade.at(shade.across(root.shadeMid)) }
-            GradientStop { position: 1.0; color: shade.at(shade.across(root.shadeEnd)) }
+            GradientStop { position: 0.0; color: shade.at(root.shadeStart) }
+            GradientStop { position: 0.5; color: shade.at(root.shadeMid) }
+            GradientStop { position: 1.0; color: shade.at(root.shadeEnd) }
         }
     }
     Rectangle { // With a stack: a dark wash behind it, so the covers stand off the art

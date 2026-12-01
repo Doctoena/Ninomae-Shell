@@ -48,7 +48,7 @@ RippleButton {
             elide: Text.ElideRight
             font.pixelSize: Appearance.font.pixelSize.smallie
             font.weight: Font.Medium
-            color: "white"
+            color: Appearance.colors.colInk
         }
         RoundKey {
             id: key

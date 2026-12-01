@@ -93,7 +93,7 @@ Item {
         transform: Matrix4x4 { matrix: root.deformMatrix } // It wobbles with the blob
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
-            strokeColor: Qt.rgba(1, 1, 1, 0.1) // The bar's rim (white 12 % under its 80 % glass)
+            strokeColor: Appearance.ink(0.1) // The bar's rim (white 12 % under its 80 % glass)
             strokeWidth: 1
             fillColor: "transparent"
             capStyle: ShapePath.FlatCap

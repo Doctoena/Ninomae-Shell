@@ -286,7 +286,7 @@ Item {
                 anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
                 implicitWidth: 36; implicitHeight: 36; padding: 0
                 buttonRadius: height / 2
-                colBackground: Qt.rgba(1, 1, 1, 0.05)
+                colBackground: Appearance.ink(0.05)
                 colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.92)
                 colRipple: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.85)
                 contentItem: Item { MaterialSymbol { anchors.centerIn: parent; text: "arrow_back"; iconSize: 20; color: Appearance.colors.colOnLayer0 } }
@@ -325,7 +325,7 @@ Item {
                               : (root._stats?.backlog ?? 0) > 1 ? Translation.tr("%1 of them never played").arg(root._stats.backlog) : "" },
                         { text: Translation.tr("%1 in 2 weeks").arg(root._formatTime(root._stats?.recentTotalMin ?? 0)), lit: Appearance.colors.colPrimary },
                         { text: (root._stats?.tierGames ?? 0) > 0 ? Translation.tr("%1 rated on ProtonDB").arg(root._thousands(root._stats.tierGames)) : "",
-                          tip: (root._stats?.tiers ?? []).map(t => t.count + " " + t.tier).join("  ·  "), lit: "#f2c14e" }
+                          tip: (root._stats?.tiers ?? []).map(t => t.count + " " + t.tier).join("  ·  "), lit: Appearance.readable("#f2c14e") }
                     ].filter(f => f.text !== "")
                     Item {
                         id: factChip
@@ -339,8 +339,8 @@ Item {
                             visible: !factChip.isLit
                             anchors.fill: parent
                             radius: height / 2
-                            color: Qt.rgba(1, 1, 1, 0.05)
-                            border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+                            color: Appearance.ink(0.05)
+                            border { width: 1; color: Appearance.ink(0.1) }
                         }
                         StyledText {
                             id: factText
@@ -350,7 +350,7 @@ Item {
                             font.family: Appearance.font.family.numbers
                             font.variableAxes: ({})
                             font.weight: factChip.isLit ? Font.DemiBold : Font.Normal
-                            color: factChip.isLit ? ColorUtils.mix(factChip.modelData.lit, "white", 0.5) : Appearance.colors.colOnLayer0
+                            color: factChip.isLit ? ColorUtils.mix(factChip.modelData.lit, Appearance.colors.colInk, 0.5) : Appearance.colors.colOnLayer0
                         }
                         HoverHandler { id: factHover }
                         StyledToolTip { text: factChip.modelData.tip ?? ""; visible: text !== "" && factHover.hovered }
@@ -488,7 +488,7 @@ Item {
                                             text: [dl.modelData.game.name, dl.item ? root._downloadText(dl.item) : "",
                                                    dl.item?.toDownload > 0 ? Translation.tr("%1 left").arg(root._formatBytes(dl.item.toDownload)) : ""].filter(t => t).join(" · ")
                                             font.pixelSize: Appearance.font.pixelSize.smallest
-                                            color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5)
+                                            color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.5)
                                         }
                                     }
                                     HoverHandler { id: dlHover; cursorShape: Qt.PointingHandCursor }
@@ -499,7 +499,7 @@ Item {
                                     visible: !root._showLeftovers && root._leftovers.length > 0
                                     width: leftRow.implicitWidth + 22
                                     height: 22
-                                    Rectangle { anchors.fill: parent; radius: height / 2; color: Qt.rgba(1, 1, 1, leftHover.hovered ? 0.1 : 0.05); border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) } }
+                                    Rectangle { anchors.fill: parent; radius: height / 2; color: Appearance.ink(leftHover.hovered ? 0.1 : 0.05); border { width: 1; color: Appearance.ink(0.1) } }
                                     Row {
                                         id: leftRow
                                         anchors.centerIn: parent
@@ -535,7 +535,7 @@ Item {
                                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                                         visible: root._freeBytes >= 0
                                         width: visible ? freeRow.implicitWidth + 24 : 0; height: 26
-                                        Rectangle { anchors.fill: parent; radius: height / 2; color: Qt.rgba(1, 1, 1, 0.05); border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) } }
+                                        Rectangle { anchors.fill: parent; radius: height / 2; color: Appearance.ink(0.05); border { width: 1; color: Appearance.ink(0.1) } }
                                         Row {
                                             id: freeRow
                                             anchors.centerIn: parent
@@ -544,7 +544,7 @@ Item {
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 visible: root._driveBytes > 0
                                                 width: 34; height: 6
-                                                Rectangle { anchors.fill: parent; radius: 3; color: Qt.rgba(1, 1, 1, 0.12) }
+                                                Rectangle { anchors.fill: parent; radius: 3; color: Appearance.ink(0.12) }
                                                 Rectangle {
                                                     width: parent.width * Math.max(0.05, Math.min(1, 1 - root._freeBytes / Math.max(1, root._driveBytes))) * (root.animationReady ? 1 : 0)
                                                     height: parent.height; radius: 3
@@ -687,8 +687,8 @@ Item {
                                     visible: capturesCard.latest.length > 0
                                     width: capturesRow.foldersW; height: capturesRow.height
                                     radius: Appearance.rounding.small
-                                    color: Qt.rgba(1, 1, 1, 0.04)
-                                    border { width: 1; color: Qt.rgba(1, 1, 1, 0.09) }
+                                    color: Appearance.ink(0.04)
+                                    border { width: 1; color: Appearance.ink(0.09) }
                                     Column {
                                         anchors.centerIn: parent
                                         spacing: 4
@@ -702,7 +702,7 @@ Item {
                                                 implicitWidth: 78; implicitHeight: 28
                                                 buttonRadius: height / 2
                                                 colBackground: "transparent"
-                                                colBackgroundHover: Qt.rgba(1, 1, 1, 0.08)
+                                                colBackgroundHover: Appearance.ink(0.08)
                                                 colRipple: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.85)
                                                 onClicked: Qt.openUrlExternally("file://" + modelData.dir)
                                                 contentItem: Row {
@@ -741,7 +741,7 @@ Item {
     component Well: Rectangle {
         radius: Appearance.rounding.normal
         color: root._wellColor
-        border { width: 1; color: ColorUtils.transparentize("white", 0.9) }
+        border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.9) }
     }
     // Recently played's name on its art: the icon and the name, on a glass capsule
     component CardTitle: Rectangle {
@@ -751,7 +751,7 @@ Item {
         width: ctRow.implicitWidth + 20; height: 30
         radius: height / 2
         color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4)
-        border { width: 1; color: ColorUtils.transparentize("white", 0.88) }
+        border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.88) }
         Row {
             id: ctRow
             x: 10
@@ -884,7 +884,7 @@ Item {
                     text: poster.when
                     font.pixelSize: Appearance.font.pixelSize.smallest
                     font.weight: poster.fresh ? Font.DemiBold : Font.Medium
-                    color: poster.fresh ? ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.55) : ColorUtils.transparentize("white", 0.12)
+                    color: poster.fresh ? ColorUtils.mix(Appearance.colors.colArtAccent, "white", 0.55) : ColorUtils.transparentize("white", 0.12)
                 }
             }
             Rectangle { // Hover edge
@@ -1019,14 +1019,14 @@ Item {
                 elide: Text.ElideRight
                 text: headline.name
                 font.pixelSize: Appearance.font.pixelSize.huge; font.weight: Font.DemiBold
-                color: Appearance.colors.colOnLayer0
+                color: Appearance.colors.colOnArt
             }
             StyledText {
                 width: parent.width
                 elide: Text.ElideRight
                 text: headline.line
                 font.pixelSize: Appearance.font.pixelSize.smaller
-                color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.22)
+                color: ColorUtils.transparentize(Appearance.colors.colOnArt, 0.22)
             }
         }
         Item { // Top right, level with the card's title: lit
@@ -1043,19 +1043,19 @@ Item {
                 font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.DemiBold
                 font.family: Appearance.font.family.numbers
                 font.variableAxes: ({}) // Not Roboto Flex's tuning
-                color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5)
+                color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.5)
             }
         }
         Item { // The share
             visible: headline.share >= 0
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 12; rightMargin: 12; bottomMargin: 7 }
             height: 4
-            Rectangle { anchors.fill: parent; radius: 2; color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.85) }
+            Rectangle { anchors.fill: parent; radius: 2; color: ColorUtils.transparentize(Appearance.colors.colOnArt, 0.85) }
             Rectangle {
                 width: parent.width * Math.max(0.02, Math.min(1, headline.share)) * (root.animationReady ? 1 : 0)
                 height: parent.height
                 radius: 2
-                color: Appearance.colors.colPrimary
+                color: Appearance.colors.colArtAccent
                 Behavior on width { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
             }
         }
@@ -1073,14 +1073,14 @@ Item {
         Layout.fillWidth: true
         implicitHeight: 44
         buttonRadius: 16
-        colBackground: Qt.rgba(1, 1, 1, 0.035)
-        colBackgroundHover: Qt.rgba(1, 1, 1, 0.08)
+        colBackground: Appearance.ink(0.035)
+        colBackgroundHover: Appearance.ink(0.08)
         onClicked: if (row.game && !row.game._placeholder) root.gameSelected(row.game)
         Rectangle { // The capsule's rim
             anchors.fill: parent
             radius: 16
             color: "transparent"
-            border { width: 1; color: Qt.rgba(1, 1, 1, 0.08) }
+            border { width: 1; color: Appearance.ink(0.08) }
         }
         contentItem: RowLayout {
             anchors { fill: parent; leftMargin: 8; rightMargin: 12 }
@@ -1146,7 +1146,7 @@ Item {
                     Layout.fillWidth: true
                     implicitHeight: 4
                     radius: 2
-                    color: Qt.rgba(1, 1, 1, 0.08)
+                    color: Appearance.ink(0.08)
                     Rectangle { // Lit: from the faint to the full colour
                         width: parent.width * Math.max(0.03, Math.min(1, row.fraction)) * (root.animationReady ? 1 : 0)
                         height: parent.height

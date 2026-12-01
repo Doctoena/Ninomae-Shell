@@ -22,7 +22,7 @@ RippleButton {
     implicitHeight: lit ? 32 : 28
     buttonRadius: lit ? height / 2 : Appearance.rounding.segment
     colBackground: on && !lit ? Appearance.colors.colLayer3Accent : ColorUtils.transparentize(Appearance.colors.colLayer3Accent, 1)
-    colBackgroundHover: on ? (lit ? "transparent" : Appearance.colors.colLayer3AccentHover) : ColorUtils.transparentize("white", 0.92)
+    colBackgroundHover: on ? (lit ? "transparent" : Appearance.colors.colLayer3AccentHover) : ColorUtils.transparentize(Appearance.colors.colInk, 0.92)
     colRipple: Appearance.colors.colLayer3Active
     onClicked: picked()
     contentItem: Item {
@@ -52,7 +52,7 @@ RippleButton {
                 font.pixelSize: seg.lit ? Appearance.font.pixelSize.small : Appearance.font.pixelSize.smallie
                 font.weight: seg.on ? Font.DemiBold : Font.Medium
                 color: !seg.on ? Appearance.colors.colOnLayer0
-                    : seg.lit ? ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.45) : Appearance.colors.colPrimary
+                    : seg.lit ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.45) : Appearance.colors.colPrimary
             }
             Item { // Lit: the count as a small badge, lit on the one that's on
                 visible: seg.lit && seg.count >= 0
@@ -60,7 +60,7 @@ RippleButton {
                 width: Math.max(20, badgeText.implicitWidth + 10)
                 height: 20
                 LitCapsule { anchors.fill: parent; visible: seg.on; strength: 2 }
-                Rectangle { anchors.fill: parent; visible: !seg.on; radius: height / 2; color: Qt.rgba(1, 1, 1, 0.08) }
+                Rectangle { anchors.fill: parent; visible: !seg.on; radius: height / 2; color: Appearance.ink(0.08) }
                 StyledText {
                     id: badgeText
                     anchors.centerIn: parent

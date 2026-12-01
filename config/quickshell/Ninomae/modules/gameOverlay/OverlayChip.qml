@@ -15,15 +15,15 @@ RippleButton {
     padding: 0
     horizontalPadding: 0 // The style's own is padding + 2
     buttonRadius: height / 2
-    colBackground: Qt.rgba(1, 1, 1, 0.05)
-    colBackgroundHover: Qt.rgba(1, 1, 1, 0.1)
-    colRipple: Qt.rgba(1, 1, 1, 0.16)
+    colBackground: Appearance.ink(0.05)
+    colBackgroundHover: Appearance.ink(0.1)
+    colRipple: Appearance.ink(0.16)
     contentItem: Item {
         Rectangle { // Its fine rim
             anchors.fill: parent
             radius: height / 2
             color: "transparent"
-            border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+            border { width: 1; color: Appearance.ink(0.1) }
         }
         RowLayout {
             id: row

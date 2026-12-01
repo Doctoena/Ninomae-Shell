@@ -419,7 +419,7 @@ Item {
         Rectangle { // Its rim (in the accent, as the bar's capsules), a shade when pointed at
             anchors.fill: parent
             radius: height / 2
-            color: tileMouse.containsMouse && !tile.selected ? Qt.rgba(1, 1, 1, 0.07) : tile.selected ? "transparent" : Qt.rgba(1, 1, 1, 0.04)
+            color: tileMouse.containsMouse && !tile.selected ? Appearance.ink(0.07) : tile.selected ? "transparent" : Appearance.ink(0.04)
             border { width: 1; color: ColorUtils.transparentize(tile.accent, 0.72) }
             Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
         }
@@ -438,7 +438,7 @@ Item {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: parent.height / 2; rightMargin: parent.height / 2; bottomMargin: 6 }
             height: 3
             radius: 1.5
-            color: Qt.rgba(1, 1, 1, 0.08)
+            color: Appearance.ink(0.08)
             Rectangle {
                 width: tile.asleep ? 0 : Math.max(3, parent.width * Math.min(1, tile.usage))
                 height: parent.height

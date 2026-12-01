@@ -46,7 +46,7 @@ Item {
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 1; height: 14
-                color: Qt.rgba(1, 1, 1, 0.14)
+                color: Appearance.ink(0.14)
             }
             TabPart {
                 readonly property bool circle: root.selectionMode === RegionSelection.SelectionMode.Circle
@@ -175,7 +175,7 @@ Item {
             text: chip.label
             font.pixelSize: Appearance.font.pixelSize.smallie
             font.weight: Font.Medium
-            color: "white"
+            color: Appearance.colors.colInk
         }
         MouseArea {
             id: mouse
@@ -213,7 +213,7 @@ Item {
             text: part.text
             font.pixelSize: Appearance.font.pixelSize.smaller
             font.weight: Font.Medium
-            color: "white"
+            color: Appearance.colors.colInk
         }
     }
     // A drawer on the bottom edge: its sides rise from it in curves, round at its top, with a fine rim from one curve's

@@ -14,7 +14,7 @@ Singleton {
     }
     readonly property color searchColour: turned(-0.2)
     readonly property color textColour: turned(-0.38)
-    function inkOn(colour) { return ColorUtils.mix("black", colour, 0.78); }
+    function inkOn(colour) { return Appearance.m3colors.darkmode ? ColorUtils.mix("black", colour, 0.78) : "white"; }
     // What an action is called, its icon and colour, its button's tooltip (with its key) and what letting go does with it
     function actionInfo(action) {
         switch (action) {

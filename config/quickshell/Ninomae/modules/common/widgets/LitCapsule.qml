@@ -11,17 +11,18 @@ Rectangle {
     // How much of the colour: the accent is more vivid than a cover's colour, so the accent ones are at 0.75, as soft
     // as the player's glow at 1
     property real strength: 0.75
+    readonly property real lit: Appearance.m3colors.darkmode ? strength : strength * 0.6 // A light theme's accent is far stronger
     radius: height / 2
     color: "transparent"
-    border { width: 1; color: ColorUtils.transparentize(capsule.colour, 1 - 0.25 * capsule.strength) }
+    border { width: 1; color: ColorUtils.transparentize(capsule.colour, 1 - 0.25 * capsule.lit) }
     Rectangle {
         anchors { fill: parent; margins: 1 }
         radius: Math.max(0, capsule.radius - 1) // Follows a set radius too (the app search's chosen row)
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: ColorUtils.transparentize(capsule.colour, 1 - 0.28 * capsule.strength) }
-            GradientStop { position: 0.55; color: ColorUtils.transparentize(capsule.colour, 1 - 0.08 * capsule.strength) }
-            GradientStop { position: 1; color: ColorUtils.transparentize(capsule.colour, 1 - 0.05 * capsule.strength) }
+            GradientStop { position: 0; color: ColorUtils.transparentize(capsule.colour, 1 - 0.28 * capsule.lit) }
+            GradientStop { position: 0.55; color: ColorUtils.transparentize(capsule.colour, 1 - 0.08 * capsule.lit) }
+            GradientStop { position: 1; color: ColorUtils.transparentize(capsule.colour, 1 - 0.05 * capsule.lit) }
         }
     }
 }

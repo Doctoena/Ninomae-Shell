@@ -24,8 +24,8 @@ RippleButton {
     horizontalPadding: glass ? 14 : 10
     // In a glass window (W4a): a glass capsule, the icon in the accent
     buttonRadius: glass ? height / 2 : Appearance.rounding.container
-    colBackground: glass ? Qt.rgba(1, 1, 1, 0.04) : Appearance.m3colors.m3surfaceContainerHigh
-    colBackgroundHover: glass ? Qt.rgba(1, 1, 1, 0.09) : Appearance.m3colors.m3surfaceContainerHighest
+    colBackground: glass ? Appearance.ink(0.04) : Appearance.m3colors.m3surfaceContainerHigh
+    colBackgroundHover: glass ? Appearance.ink(0.09) : Appearance.m3colors.m3surfaceContainerHighest
     colRipple: glass ? Appearance.colors.colWellRowActive : Appearance.m3colors.m3surfaceContainerHighest
     GlassFinish {
         visible: buttonWithIconRoot.glass

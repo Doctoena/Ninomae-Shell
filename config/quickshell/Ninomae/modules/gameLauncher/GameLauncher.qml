@@ -561,8 +561,8 @@ Scope {
                                                 implicitWidth: countText.implicitWidth + 18
                                                 implicitHeight: 26
                                                 radius: height / 2
-                                                color: Qt.rgba(1, 1, 1, 0.05)
-                                                border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+                                                color: Appearance.ink(0.05)
+                                                border { width: 1; color: Appearance.ink(0.1) }
                                                 StyledText {
                                                 id: countText
                                                 anchors.centerIn: parent
@@ -582,7 +582,7 @@ Scope {
                                                 width: 26; height: 26
                                                 radius: width / 2
                                                 visible: visibleSearchBar.text.length > 0
-                                                color: Qt.rgba(1, 1, 1, clearMouseArea.containsMouse ? 0.12 : 0.06)
+                                                color: Appearance.ink(clearMouseArea.containsMouse ? 0.12 : 0.06)
                                                 Behavior on color { ColorAnimation { duration: 100 } }
                                                 MaterialSymbol {
                                                     anchors.centerIn: parent
@@ -618,8 +618,8 @@ Scope {
                                             implicitHeight: 42
                                             padding: 0 // The fill reaches the chip's edges only without the default inset
                                             buttonRadius: height / 2
-                                            colBackground: Qt.rgba(1, 1, 1, 0.04)
-                                            colBackgroundHover: Qt.rgba(1, 1, 1, 0.08)
+                                            colBackground: Appearance.ink(0.04)
+                                            colBackgroundHover: Appearance.ink(0.08)
                                             colRipple: Appearance.colors.colLayer3Active
                                             onClicked: root.gridPanel = open ? "" : "downloads"
                                             StyledToolTip { text: downloadsContainer.open ? Translation.tr("Close") : Translation.tr("Downloads") }
@@ -628,7 +628,7 @@ Scope {
                                                     anchors.fill: parent
                                                     radius: height / 2
                                                     color: "transparent"
-                                                    border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+                                                    border { width: 1; color: Appearance.ink(0.1) }
                                                 }
                                                 LitCapsule { // Its panel open (nothing downloading): lit
                                                     visible: downloadsContainer.open && !downloadsContainer.showsProgress
@@ -1334,8 +1334,8 @@ Scope {
         Rectangle {
             anchors.fill: parent
             radius: height / 2
-            color: Qt.rgba(1, 1, 1, 0.04)
-            border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+            color: Appearance.ink(0.04)
+            border { width: 1; color: Appearance.ink(0.1) }
         }
         Row {
             id: stripRow
@@ -1360,7 +1360,7 @@ Scope {
         padding: 0
         buttonRadius: height / 2
         colBackground: "transparent"
-        colBackgroundHover: on ? "transparent" : Qt.rgba(1, 1, 1, 0.07)
+        colBackgroundHover: on ? "transparent" : Appearance.ink(0.07)
         colRipple: Appearance.colors.colLayer3Active
         contentItem: Item {
             LitCapsule {
@@ -1398,7 +1398,7 @@ Scope {
                     elide: implicitWidth > 160 ? Text.ElideRight : Text.ElideNone
                     text: sb.label
                     font.pixelSize: Appearance.font.pixelSize.smallie
-                    color: sb.on ? ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.6) : Appearance.colors.colOnLayer3
+                    color: sb.on ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.6) : Appearance.colors.colOnLayer3
                     Behavior on color { ColorAnimation { duration: 150 } }
                     Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                     Behavior on text {

@@ -33,9 +33,9 @@ Rectangle {
     readonly property bool lifted: root.field.hovered && !root.field.activeFocus
     color: !root.glass ? (lifted ? root.hoverColor : root.restColor)
         : root.asRow ? (lifted ? Appearance.colors.colWellRowHover : "transparent")
-        : Qt.rgba(1, 1, 1, lifted ? 0.08 : 0.04)
+        : Appearance.ink(lifted ? 0.08 : 0.04)
     border.width: root.field.activeFocus ? 2 : root.glass && !root.asRow ? 1 : 0
-    border.color: root.field.activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) : root.glass ? Qt.rgba(1, 1, 1, 0.1) : Appearance.colors.colGlassFieldRim
+    border.color: root.field.activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) : root.glass ? Appearance.ink(0.1) : Appearance.colors.colGlassFieldRim
     Behavior on color {
         animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
     }

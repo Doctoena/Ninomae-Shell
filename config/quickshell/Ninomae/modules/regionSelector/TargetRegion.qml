@@ -80,7 +80,7 @@ Item {
                 text: root.targeted ? Translation.tr("Click to take this picture") : Translation.tr("Picture")
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 font.weight: Font.Medium
-                color: "white"
+                color: Appearance.colors.colInk
             }
         }
     }

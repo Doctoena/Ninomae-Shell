@@ -78,8 +78,8 @@ GroupButton {
         Rectangle { // Off: a faint glass outline; on and off: the shade when pointed at
             anchors.fill: parent
             radius: height / 2
-            color: root.toggled ? root.color : Qt.tint(Qt.rgba(1, 1, 1, 0.03), root.color)
-            border { width: 1; color: root.toggled ? "transparent" : Qt.rgba(1, 1, 1, 0.1) }
+            color: root.toggled ? root.color : Qt.tint(Appearance.ink(0.03), root.color)
+            border { width: 1; color: root.toggled ? "transparent" : Appearance.ink(0.1) }
             Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
         }
         EdgeLight {

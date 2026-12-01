@@ -61,7 +61,7 @@ Item {
                 bottomLeftRadius: radiusPrev
                 topRightRadius: radiusNext
                 bottomRightRadius: radiusNext
-                color: Qt.rgba(1, 1, 1, 0.08)
+                color: Appearance.ink(0.08)
                 opacity: root.occupied(workspaceId) ? 1 : 0
                 Behavior on opacity { animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
                 Behavior on radiusPrev { animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }

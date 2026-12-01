@@ -105,7 +105,7 @@ Item {
             font.features: { "tnum": 1 }
             font.pixelSize: Appearance.font.pixelSize.smallie
             font.weight: Font.Bold
-            color: "white"
+            color: Appearance.colors.colInk
         }
     }
     readonly property bool drawn: regionWidth > 0 && regionHeight > 0

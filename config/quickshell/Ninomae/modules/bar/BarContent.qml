@@ -37,7 +37,7 @@ Item { // Bar content region
                 height: barBackground.height
                 radius: barBackground.radius
                 color: "transparent"
-                border { width: 1; color: Qt.rgba(1, 1, 1, 0.12) }
+                border { width: 1; color: Appearance.ink(0.12) }
             }
         }
         Rectangle { // Glass: the light along the top, brightest in the middle (not with the bar along the bottom: the
@@ -48,7 +48,7 @@ Item { // Bar content region
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0; color: "transparent" }
-                GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.35) }
+                GradientStop { position: 0.5; color: Appearance.ink(0.35) }
                 GradientStop { position: 1; color: "transparent" }
             }
         }
@@ -180,8 +180,8 @@ Item { // Bar content region
                 colBackground: "transparent"
                 colBackgroundHover: "transparent"
                 colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7)
-                colBackgroundToggled: Qt.rgba(1, 1, 1, 0.08)
-                colBackgroundToggledHover: Qt.rgba(1, 1, 1, 0.12)
+                colBackgroundToggled: Appearance.ink(0.08)
+                colBackgroundToggledHover: Appearance.ink(0.12)
                 colRippleToggled: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7)
                 toggled: GlobalStates.sidebarRightOpen
                 property color colText: toggled ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0

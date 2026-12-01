@@ -21,7 +21,7 @@ RippleButton {
     implicitHeight: 44
     buttonRadius: lit ? height / 2 : Appearance.rounding.normal
     colBackground: "transparent"
-    colBackgroundHover: lit ? Qt.rgba(1, 1, 1, 0.07) : marked ? Appearance.colors.colWellRowHover : Appearance.m3colors.m3surfaceContainerHigh
+    colBackgroundHover: lit ? Appearance.ink(0.07) : marked ? Appearance.colors.colWellRowHover : Appearance.m3colors.m3surfaceContainerHigh
     colBackgroundToggled: lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7) : marked ? "transparent" : Appearance.m3colors.m3surfaceContainerHigh
     colBackgroundToggledHover: lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.64) : marked ? Appearance.colors.colWellRowHover : Appearance.m3colors.m3surfaceContainerHighest
     colRipple: marked ? Appearance.colors.colWellRowActive : Appearance.colors.colLayer1Active

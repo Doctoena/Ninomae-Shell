@@ -190,7 +190,7 @@ Item {
             width: _stateRow.width + 16
             height: 26
             radius: 9
-            border { width: 1; color: ColorUtils.transparentize("white", 0.9) } // A glass piece, as the hover piece
+            border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.9) } // A glass piece, as the hover piece
             readonly property string _state: { const _ = GameLauncherService.games; return GameLauncherService.installState(game); }
             // Running now (GameClips' watcher: however it was started, once its window is up): over the rest
             readonly property bool _playing: !!game && GameClips.gameId === game.id

@@ -98,7 +98,7 @@ ColumnLayout {
                     text: featured.n?.summary ?? ""
                     font.pixelSize: Appearance.font.pixelSize.small
                     font.weight: Font.DemiBold
-                    color: "white"
+                    color: Appearance.colors.colInk
                 }
                 OverlayTag {
                     implicitHeight: 20
@@ -178,13 +178,13 @@ ColumnLayout {
                     Rectangle {
                         anchors { fill: parent; margins: 4 }
                         radius: 18
-                        color: Qt.rgba(1, 1, 1, row.openable && rowMouse.containsMouse ? 0.06 : 0)
+                        color: Appearance.ink(row.openable && rowMouse.containsMouse ? 0.06 : 0)
                     }
                     Rectangle {
                         visible: row.index > 0
                         anchors { left: parent.left; right: parent.right; leftMargin: 56; rightMargin: 14 }
                         height: 1
-                        color: Qt.rgba(1, 1, 1, 0.07)
+                        color: Appearance.ink(0.07)
                     }
                     MouseArea {
                         id: rowMouse
@@ -209,7 +209,7 @@ ColumnLayout {
                                 elide: Text.ElideRight
                                 text: row.modelData.summary
                                 font.pixelSize: Appearance.font.pixelSize.smallie
-                                color: "white"
+                                color: Appearance.colors.colInk
                             }
                             StyledText {
                                 Layout.fillWidth: true
@@ -259,8 +259,8 @@ ColumnLayout {
         horizontalPadding: 0
         buttonRadius: height / 2
         colBackground: "transparent"
-        colBackgroundHover: Qt.rgba(1, 1, 1, 0.1)
-        colRipple: Qt.rgba(1, 1, 1, 0.16)
+        colBackgroundHover: Appearance.ink(0.1)
+        colRipple: Appearance.ink(0.16)
         contentItem: MaterialSymbol {
             horizontalAlignment: Text.AlignHCenter
             text: "close"

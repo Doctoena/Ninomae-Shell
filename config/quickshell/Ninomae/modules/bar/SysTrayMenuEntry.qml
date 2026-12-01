@@ -84,7 +84,7 @@ RippleButton {
             text: root.menuEntry.text
             elide: Text.ElideRight
             font.pixelSize: Appearance.font.pixelSize.smallie
-            color: root.danger ? ColorUtils.mix(root.accent, "white", 0.75) : root.lit ? "white" : Appearance.colors.colOnLayer3
+            color: root.danger ? ColorUtils.mix(root.accent, Appearance.colors.colInk, 0.75) : root.lit ? Appearance.colors.colInk : Appearance.colors.colOnLayer3
             Behavior on color { ColorAnimation { duration: 120 } }
         }
         Loader { // On / off: a switch; one of a few choices: a radio button (made only for those rows)
@@ -96,7 +96,7 @@ RippleButton {
             visible: root.menuEntry.hasChildren || (root.lit && !root.isCheck && !root.isRadio)
             text: root.menuEntry.hasChildren ? "chevron_right" : "arrow_forward"
             iconSize: 17
-            color: root.lit ? "white" : Appearance.colors.colSubtext
+            color: root.lit ? Appearance.colors.colInk : Appearance.colors.colSubtext
         }
     }
     Component {

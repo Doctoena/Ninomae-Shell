@@ -551,7 +551,7 @@ Item {
     readonly property color railTint: ColorUtils.mix(Appearance.m3colors.m3background, Appearance.colors.colPrimary, 0.96)
     // ProtonDB's tiers in their own colours, as protondb.com shows them (other ratings: the accent)
     function _tierColor(tier) {
-        return ({ platinum: "#c8d4e3", gold: "#f2c14e", silver: "#b8bec7", bronze: "#cd8b52", borked: Appearance.colors.colError })[tier]
+        return ({ platinum: Appearance.readable("#c8d4e3"), gold: Appearance.readable("#f2c14e"), silver: Appearance.readable("#b8bec7"), bronze: Appearance.readable("#cd8b52"), borked: Appearance.colors.colError })[tier]
             ?? Appearance.colors.colPrimary;
     }
     function _thousands(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
@@ -751,8 +751,8 @@ Item {
                         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                         height: 28
                         radius: height / 2
-                        color: Qt.rgba(1, 1, 1, 0.05)
-                        border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+                        color: Appearance.ink(0.05)
+                        border { width: 1; color: Appearance.ink(0.1) }
                     }
                     Row {
                         id: factChip
@@ -768,7 +768,7 @@ Item {
                             visible: !!factItem.modelData.live
                             anchors.verticalCenter: parent.verticalCenter
                             width: 15; height: 15
-                            readonly property color live: "#6fdc8c"
+                            readonly property color live: Appearance.readable("#6fdc8c")
                             Rectangle {
                                 id: livePulse
                                 anchors.centerIn: parent
@@ -795,7 +795,7 @@ Item {
                             font.family: Appearance.font.family.numbers
                             font.weight: Font.DemiBold
                             font.variableAxes: ({}) // Not Roboto Flex's tuning
-                            color: factItem.litChip ? ColorUtils.mix(factItem.modelData.accent, "white", 0.5) : Appearance.colors.colOnLayer3
+                            color: factItem.litChip ? ColorUtils.mix(factItem.modelData.accent, Appearance.colors.colInk, 0.5) : Appearance.colors.colOnLayer3
                         }
                         StyledText {
                             anchors.verticalCenter: parent.verticalCenter
@@ -814,8 +814,8 @@ Item {
                     visible: !root.factsOpen
                     anchors.centerIn: parent
                     width: 28; height: 28; radius: 14
-                    color: Qt.rgba(1, 1, 1, infoTap.pressed ? 0.12 : 0.05)
-                    border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+                    color: Appearance.ink(infoTap.pressed ? 0.12 : 0.05)
+                    border { width: 1; color: Appearance.ink(0.1) }
                 }
                 LitCapsule {
                     visible: root.factsOpen
@@ -899,8 +899,8 @@ Item {
                         width: parent.width
                         height: 54
                         radius: height / 2
-                        color: Qt.rgba(1, 1, 1, 0.04)
-                        border { width: 1; color: Qt.rgba(1, 1, 1, 0.09) }
+                        color: Appearance.ink(0.04)
+                        border { width: 1; color: Appearance.ink(0.09) }
                         UsageRing {
                             x: 7; anchors.verticalCenter: parent.verticalCenter
                             size: 40; stroke: 3.5
@@ -1094,8 +1094,8 @@ Item {
             x: actionRowSlot.x; y: 8
             width: actionRowSlot.width; height: actionRowSlot.height
             radius: height / 2
-            color: Qt.rgba(1, 1, 1, 0.04)
-            border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+            color: Appearance.ink(0.04)
+            border { width: 1; color: Appearance.ink(0.1) }
         }
     }
     Row { // Game actions, laid out under the Play button (slot reserved in sidebarContent)
@@ -1774,7 +1774,7 @@ Item {
                             width: parent.width
                             elide: Text.ElideRight
                             text: playButton._look.text
-                            color: "white"
+                            color: Appearance.colors.colInk
                             font.pixelSize: Appearance.font.pixelSize.large
                             font.weight: Font.Bold
                         }
@@ -1783,7 +1783,7 @@ Item {
                             visible: playButton.subline !== ""
                             elide: Text.ElideRight
                             text: playButton.subline
-                            color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.55)
+                            color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.55)
                             font.pixelSize: Appearance.font.pixelSize.smallest
                         }
                     }
@@ -1792,7 +1792,7 @@ Item {
                         anchors { right: parent.right; rightMargin: chooserButton.visible ? 8 : 18; verticalCenter: parent.verticalCenter }
                         visible: root._downloadPhase !== "" && root.downloadProgress >= 0
                         text: Math.floor(root.downloadProgress * 100) + " %"
-                        color: "white"
+                        color: Appearance.colors.colInk
                         font.pixelSize: Appearance.font.pixelSize.small
                         font.family: Appearance.font.family.numbers
                         font.variableAxes: ({})
@@ -1817,13 +1817,13 @@ Item {
                     Rectangle { // The divider from Play, in the same capsule
                         anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                         width: 1; height: 26
-                        color: Qt.rgba(1, 1, 1, 0.2)
+                        color: Appearance.ink(0.2)
                     }
                     MaterialSymbol {
                         anchors.centerIn: parent
                         text: "expand_more"
                         iconSize: 22
-                        color: "white"
+                        color: Appearance.colors.colInk
                         rotation: launchMenu.open ? 180 : 0 // Flips while the menu's out
                         Behavior on rotation { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
                     }
@@ -1903,7 +1903,7 @@ Item {
                         || modelData.type === "web" && webMenu.open
                     readonly property bool lit: hovered || activeFocus
                     readonly property bool isLink: !root.panelTypes.includes(modelData.type) && modelData.type !== "web"
-                    buttonColor: panelOpen ? "transparent" : Qt.rgba(1, 1, 1, lit ? 0.08 : 0.04)
+                    buttonColor: panelOpen ? "transparent" : Appearance.ink(lit ? 0.08 : 0.04)
                     // News: how many posts are new since its panel was last opened
                     readonly property bool newsLoaded: modelData.type === "news" && GameLauncherService.newsFor === (game?.id ?? "")
                     readonly property int unread: newsLoaded ? GameLauncherService.unreadNews : 0
@@ -1936,7 +1936,7 @@ Item {
                             anchors.fill: parent
                             radius: height / 2
                             color: "transparent"
-                            border { width: 1; color: Qt.rgba(1, 1, 1, 0.09) }
+                            border { width: 1; color: Appearance.ink(0.09) }
                             visible: !actionBtn.panelOpen
                         }
                         LitCapsule { // Its panel open: lit
@@ -1998,7 +1998,7 @@ Item {
                                         font.family: Appearance.font.family.numbers
                                         font.variableAxes: ({}) // Not Roboto Flex's tuning
                                         font.weight: Font.DemiBold
-                                        color: ColorUtils.mix(actionBtn.valueColor, "white", 0.5)
+                                        color: ColorUtils.mix(actionBtn.valueColor, Appearance.colors.colInk, 0.5)
                                     }
                                     MaterialSymbol {
                                         anchors.verticalCenter: parent.verticalCenter
@@ -2314,7 +2314,7 @@ Item {
         Rectangle { // Pointed at
             anchors { fill: parent; margins: 4 }
             radius: height / 2
-            color: Qt.rgba(1, 1, 1, cell.hot && !cell.on ? 0.07 : 0)
+            color: Appearance.ink(cell.hot && !cell.on ? 0.07 : 0)
             Behavior on color { ColorAnimation { duration: 150 } }
         }
         MaterialSymbol {
@@ -2379,8 +2379,8 @@ Item {
         width: parent?.width ?? 0
         height: 38
         radius: height / 2
-        color: Qt.rgba(1, 1, 1, 0.04)
-        border { width: 1; color: Qt.rgba(1, 1, 1, 0.09) }
+        color: Appearance.ink(0.04)
+        border { width: 1; color: Appearance.ink(0.09) }
         MaterialSymbol {
             x: 13; anchors.verticalCenter: parent.verticalCenter
             text: fr.iconName; iconSize: 16; fill: 1

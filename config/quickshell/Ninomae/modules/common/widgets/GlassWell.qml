@@ -12,7 +12,7 @@ Rectangle {
     id: root
     radius: Appearance.rounding.normal
     color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4)
-    border { width: 1; color: ColorUtils.transparentize("white", 0.9) }
+    border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.9) }
 
     EdgeLight {
         anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 24; rightMargin: 24 }

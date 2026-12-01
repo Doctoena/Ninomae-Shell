@@ -15,7 +15,7 @@ Rectangle {
     radius: size * 0.28
     color: Appearance.colors.colLayer4
     border.width: Math.max(1, size / 48)
-    border.color: Qt.rgba(1, 1, 1, 0.06)
+    border.color: Appearance.ink(0.06)
     MaterialSymbol { // Fills the tile, centred both ways at a whole-pixel size (19.2 px sat 1 px high)
         anchors.fill: parent
         horizontalAlignment: Text.AlignHCenter

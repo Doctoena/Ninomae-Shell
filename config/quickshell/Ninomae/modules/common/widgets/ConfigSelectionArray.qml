@@ -38,8 +38,8 @@ Item {
         visible: !root.wraps
         anchors.fill: parent
         radius: height / 2
-        color: Qt.rgba(1, 1, 1, 0.04)
-        border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+        color: Appearance.ink(0.04)
+        border { width: 1; color: Appearance.ink(0.1) }
     }
     Flow {
         id: flow

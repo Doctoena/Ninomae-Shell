@@ -177,8 +177,8 @@ Item {
                 implicitWidth: buttonRow.implicitWidth + 8
                 implicitHeight: 36
                 radius: height / 2
-                color: Qt.rgba(1, 1, 1, 0.04)
-                border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+                color: Appearance.ink(0.04)
+                border { width: 1; color: Appearance.ink(0.1) }
                 RowLayout {
                     id: buttonRow
                     anchors.centerIn: parent

@@ -147,7 +147,7 @@ LauncherTopPanel {
                         elide: Text.ElideRight
                         text: cell.all ? Translation.tr("All games") : cell.modelData
                         font.pixelSize: Appearance.font.pixelSize.title; font.weight: Font.DemiBold
-                        color: Appearance.colors.colOnLayer0
+                        color: Appearance.colors.colOnArt
                     }
                     Item {
                         width: Math.min(parent.width, countText.implicitWidth + 16); height: 20
@@ -169,7 +169,7 @@ LauncherTopPanel {
                             }
                             font.pixelSize: Appearance.font.pixelSize.smallest
                             font.weight: cell.armed ? Font.DemiBold : Font.Normal
-                            color: cell.armed ? Appearance.colors.colError : Appearance.colors.colOnLayer0
+                            color: cell.armed ? Appearance.colors.colError : Appearance.colors.colOnArt
                         }
                     }
                 }
@@ -196,7 +196,7 @@ LauncherTopPanel {
                             anchors.centerIn: parent
                             text: cell.armed ? "delete_forever" : "delete"
                             iconSize: 18
-                            color: cell.armed || bin.hovered ? Appearance.colors.colError : Appearance.colors.colOnLayer3
+                            color: cell.armed || bin.hovered ? Appearance.colors.colError : Appearance.colors.colOnArt
                         }
                     }
                     StyledToolTip { text: cell.armed ? Translation.tr("Click again to remove") : Translation.tr("Remove from every game") }
@@ -211,8 +211,8 @@ LauncherTopPanel {
                         id: showingRow
                         anchors.centerIn: parent
                         spacing: 4
-                        MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "check_circle"; iconSize: 14; fill: 1; color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.4) }
-                        StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Showing"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold; color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5) }
+                        MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "check_circle"; iconSize: 14; fill: 1; color: ColorUtils.mix(Appearance.colors.colArtAccent, "white", 0.4) }
+                        StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Showing"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold; color: ColorUtils.mix(Appearance.colors.colArtAccent, "white", 0.5) }
                     }
                 }
                 Rectangle { // The fine rim round each card (the one in use has its lit one)
@@ -228,7 +228,7 @@ LauncherTopPanel {
                     radius: cell.cardRadius
                     color: "transparent"
                     border.width: 2
-                    border.color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.5)
+                    border.color: ColorUtils.transparentize(Appearance.colors.colOnArt, 0.5)
                 }
             }
         }

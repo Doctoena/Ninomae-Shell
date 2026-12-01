@@ -74,9 +74,9 @@ GlassWell {
                 padding: 0
                 horizontalPadding: 0
                 buttonRadius: height / 2
-                colBackground: Qt.rgba(1, 1, 1, root.outputMenuOpen ? 0.16 : 0.06)
-                colBackgroundHover: Qt.rgba(1, 1, 1, 0.16)
-                colRipple: Qt.rgba(1, 1, 1, 0.2)
+                colBackground: Appearance.ink(root.outputMenuOpen ? 0.16 : 0.06)
+                colBackgroundHover: Appearance.ink(0.16)
+                colRipple: Appearance.ink(0.2)
                 onClicked: root.outputMenuOpen = !root.outputMenuOpen
                 contentItem: MaterialSymbol {
                     horizontalAlignment: Text.AlignHCenter

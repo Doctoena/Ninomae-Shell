@@ -38,7 +38,7 @@ LauncherTopPanel {
     readonly property var post: posts[selected] ?? null
     property real seenAtOpen: 0 // Posts after this are New (newsSeenFor, as it was when the panel opened)
     // Where a picture will be: faint in its well (a solid box showed as a dark patch)
-    readonly property color placeholderColor: ColorUtils.transparentize("white", 0.95)
+    readonly property color placeholderColor: ColorUtils.transparentize(Appearance.colors.colInk, 0.95)
     // The banner's picture: the post's first. Near its start (often after a line of text) it isn't shown again
     // under it; further down it stays where it is
     readonly property string postArt: firstImage(post)
@@ -230,8 +230,8 @@ LauncherTopPanel {
         Rectangle { // Shade for the title, from a fifth of the way down
             anchors.fill: parent
             gradient: Gradient {
-                GradientStop { position: 0.2; color: ColorUtils.transparentize(Appearance.colors.colLayer0, 1) }
-                GradientStop { position: 1; color: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.08) }
+                GradientStop { position: 0.2; color: ColorUtils.transparentize(Appearance.colors.colArtShade, 1) }
+                GradientStop { position: 1; color: ColorUtils.transparentize(Appearance.colors.colArtShade, 0.08) }
             }
         }
         MouseArea { // The whole picture, uncropped, in the browser (or the video it's from)
@@ -256,13 +256,13 @@ LauncherTopPanel {
                         id: kindRow
                         anchors.centerIn: parent
                         spacing: 4
-                        MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "build"; iconSize: 12; fill: 1; color: Appearance.colors.colPrimary }
+                        MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "build"; iconSize: 12; fill: 1; color: Appearance.colors.colArtAccent }
                         StyledText {
                             anchors.verticalCenter: parent.verticalCenter
                             text: Translation.tr("Update")
                             font.pixelSize: Appearance.font.pixelSize.smallest
                             font.weight: Font.DemiBold
-                            color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5)
+                            color: ColorUtils.mix(Appearance.colors.colArtAccent, "white", 0.5)
                         }
                     }
                 }
@@ -270,7 +270,7 @@ LauncherTopPanel {
                     anchors.verticalCenter: parent.verticalCenter
                     text: [root.formatDate(root.post?.date ?? 0), root.post?.author ?? ""].filter(s => s).join("  ·  ")
                     font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.2)
+                    color: ColorUtils.transparentize(Appearance.colors.colOnArt, 0.2)
                 }
             }
             StyledText {
@@ -279,7 +279,7 @@ LauncherTopPanel {
                 font.family: Appearance.font.family.title
                 font.pixelSize: 26
                 font.weight: Font.DemiBold
-                color: Appearance.colors.colOnLayer0
+                color: Appearance.colors.colOnArt
                 elide: Text.ElideRight
             }
         }
@@ -300,13 +300,13 @@ LauncherTopPanel {
                     id: watchRow
                     anchors.centerIn: parent
                     spacing: 6
-                    MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "play_arrow"; iconSize: 20; fill: 1; color: Appearance.colors.colOnLayer0 }
+                    MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "play_arrow"; iconSize: 20; fill: 1; color: Appearance.colors.colOnArt }
                     StyledText {
                         anchors.verticalCenter: parent.verticalCenter
                         text: Translation.tr("Watch video")
                         font.pixelSize: Appearance.font.pixelSize.smallie
                         font.weight: Font.Medium
-                        color: Appearance.colors.colOnLayer0
+                        color: Appearance.colors.colOnArt
                     }
                 }
             }
@@ -389,8 +389,8 @@ LauncherTopPanel {
                 width: postList.width
                 height: 40
                 radius: height / 2
-                color: current ? "transparent" : Qt.rgba(1, 1, 1, postHover.hovered ? 0.07 : 0.035)
-                border { width: current ? 0 : 1; color: Qt.rgba(1, 1, 1, 0.08) }
+                color: current ? "transparent" : Appearance.ink(postHover.hovered ? 0.07 : 0.035)
+                border { width: current ? 0 : 1; color: Appearance.ink(0.08) }
                 Behavior on color { ColorAnimation { duration: 120 } }
                 LitCapsule { // The chosen one
                     anchors.fill: parent
@@ -407,7 +407,7 @@ LauncherTopPanel {
                     radius: width / 2
                     color: source !== "" ? Appearance.colors.colLayer3
                         : postRow.current ? Appearance.colors.colPrimary
-                        : ColorUtils.transparentize("white", 0.92)
+                        : ColorUtils.transparentize(Appearance.colors.colInk, 0.92)
                     Image {
                         anchors.fill: parent
                         source: thumb.source
@@ -440,7 +440,7 @@ LauncherTopPanel {
                     text: postRow.modelData.title
                     font.pixelSize: Appearance.font.pixelSize.smallie
                     font.weight: postRow.current ? Font.DemiBold : Font.Normal
-                    color: postRow.current ? ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.55) : Appearance.colors.colOnLayer0
+                    color: postRow.current ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.55) : Appearance.colors.colOnLayer0
                     elide: Text.ElideRight
                 }
                 Item { // At the right end: New in a lit chip, else the date
@@ -461,7 +461,7 @@ LauncherTopPanel {
                             text: Translation.tr("New")
                             font.pixelSize: Appearance.font.pixelSize.smallest
                             font.weight: Font.Bold
-                            color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5)
+                            color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.5)
                         }
                     }
                     StyledText {
@@ -470,7 +470,7 @@ LauncherTopPanel {
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.formatDate(postRow.modelData.date)
                         font.pixelSize: Appearance.font.pixelSize.smallest + 1
-                        color: postRow.current ? ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5) : Appearance.colors.colSubtext
+                        color: postRow.current ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.5) : Appearance.colors.colSubtext
                     }
                 }
             }
@@ -519,7 +519,7 @@ LauncherTopPanel {
                             visible: sectionRow.index < sectionList.count - 1
                             x: nest.lineX; y: 14
                             width: 2; height: nest.rowStep
-                            color: sectionRow.read ? Appearance.colors.colPrimary : ColorUtils.transparentize("white", 0.9)
+                            color: sectionRow.read ? Appearance.colors.colPrimary : ColorUtils.transparentize(Appearance.colors.colInk, 0.9)
                             Behavior on color { ColorAnimation { duration: 200 } }
                         }
                         Rectangle { // Its dot: filled once read, ringed while it's read, hollow ahead
@@ -531,7 +531,7 @@ LauncherTopPanel {
                             color: sectionRow.reading ? Appearance.colors.colPrimary
                                 : sectionRow.read ? Appearance.colors.colSubtext : Appearance.colors.colLayer3Accent
                             border.width: sectionRow.reading ? 3 : sectionRow.read ? 0 : 1.5
-                            border.color: sectionRow.reading ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.65) : ColorUtils.transparentize("white", 0.7)
+                            border.color: sectionRow.reading ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.65) : ColorUtils.transparentize(Appearance.colors.colInk, 0.7)
                         }
                         Rectangle {
                             x: 34

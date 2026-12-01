@@ -36,8 +36,8 @@ Item {
         Rectangle { // The track
             anchors.fill: parent
             radius: height / 2
-            color: ColorUtils.transparentize("black", 0.7)
-            border { width: 1; color: ColorUtils.transparentize("white", 0.9) }
+            color: Appearance.recess(0.3)
+            border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.9) }
         }
         Item { // Lit up to the level (never shorter than the icon's round)
             width: Math.max(capsule.height, capsule.width * capsule.level)
@@ -55,7 +55,7 @@ Item {
             x: 6
             anchors.verticalCenter: parent.verticalCenter
             width: 40; height: 40; radius: 20
-            color: root.active ? root.accent : ColorUtils.transparentize("white", 0.92)
+            color: root.active ? root.accent : ColorUtils.transparentize(Appearance.colors.colInk, 0.92)
             Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
             MaterialSymbol {
                 anchors {
@@ -76,7 +76,7 @@ Item {
             anchors { left: disc.right; leftMargin: 10; right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
             spacing: 6
             StyledText {
-                color: "white"
+                color: Appearance.colors.colInk
                 font.pixelSize: Appearance.font.pixelSize.small
                 font.weight: Font.DemiBold
                 text: root.name
@@ -84,12 +84,12 @@ Item {
             StyledText { // The device
                 Layout.fillWidth: true
                 elide: Text.ElideRight
-                color: ColorUtils.transparentize("white", 0.35)
+                color: ColorUtils.transparentize(Appearance.colors.colInk, 0.35)
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 text: root.detail !== "" ? "· " + root.detail : ""
             }
             StyledText {
-                color: root.boosted ? root.accent : root.active ? "white" : Appearance.colors.colSubtextGlass
+                color: root.boosted ? root.accent : root.active ? Appearance.colors.colInk : Appearance.colors.colSubtextGlass
                 font.pixelSize: Appearance.font.pixelSize.normal
                 font.family: Appearance.font.family.numbers
                 font.variableAxes: ({}) // Not Roboto Flex's tuning

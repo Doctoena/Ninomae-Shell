@@ -21,7 +21,7 @@ Rectangle {
     opacity: width > 0 ? 1 : 0
     radius: lit ? height / 2 : Appearance.rounding.segment + 4 // Concentric with what's 4 px inside it
     color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4) // As LauncherTopPanel.glassOverArt
-    border { width: 1; color: ColorUtils.transparentize("white", 0.92) }
+    border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.92) }
 
     Row {
         id: row
@@ -31,7 +31,7 @@ Rectangle {
             visible: root.leadIcon !== ""
             width: 28; height: 28
             radius: root.lit ? width / 2 : Appearance.rounding.segment
-            color: root.lit ? "transparent" : ColorUtils.transparentize("white", 0.92)
+            color: root.lit ? "transparent" : ColorUtils.transparentize(Appearance.colors.colInk, 0.92)
             MaterialSymbol {
                 anchors.centerIn: parent
                 text: root.leadIcon; iconSize: root.lit ? 17 : 18; fill: root.lit ? 1 : 0

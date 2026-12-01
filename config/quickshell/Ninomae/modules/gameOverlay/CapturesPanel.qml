@@ -86,7 +86,7 @@ OverlayPanel {
             visible: root.newest !== null
             implicitHeight: 38
             radius: height / 2
-            color: GameClips.recording ? "transparent" : Qt.rgba(1, 1, 1, 0.05)
+            color: GameClips.recording ? "transparent" : Appearance.ink(0.05)
             LitCapsule {
                 anchors.fill: parent
                 visible: GameClips.recording
@@ -101,14 +101,14 @@ OverlayPanel {
                     text: GameClips.recording ? Translation.tr("Replay on") : Translation.tr("Replay off")
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     font.weight: Font.DemiBold
-                    color: "white"
+                    color: Appearance.colors.colInk
                 }
                 StyledText {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
                     text: root.replayText
                     font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: GameClips.recording ? ColorUtils.mix(replay.tint, "white", 0.35) : Appearance.colors.colSubtext
+                    color: GameClips.recording ? ColorUtils.mix(replay.tint, Appearance.colors.colInk, 0.35) : Appearance.colors.colSubtext
                 }
                 RoundKey { // The clip key
                     visible: GameClips.recording
@@ -147,7 +147,7 @@ OverlayPanel {
                     text: Translation.tr("Nothing captured yet")
                     font.pixelSize: Appearance.font.pixelSize.small
                     font.weight: Font.DemiBold
-                    color: "white"
+                    color: Appearance.colors.colInk
                 }
                 KeyLine { key: GameClips.recording ? Translation.tr("%1 key").arg(GameClips.keyLabel) : ""; text: GameClips.recording ? root.replayText : Translation.tr("Replay off: %1").arg(root.replayText) }
                 KeyLine { key: Translation.tr("%1 key").arg("F12"); text: Translation.tr("takes a screenshot") }
@@ -161,7 +161,7 @@ OverlayPanel {
             visible: root.newest !== null
             implicitHeight: Math.round(width * 9 / 16)
             radius: 22
-            color: Qt.rgba(1, 1, 1, 0.05)
+            color: Appearance.ink(0.05)
             readonly property bool isClip: root.newest?.kind === "clip"
             readonly property bool armed: root.newest !== null && root.trashArmedPath === root.newest.path
             Image {
@@ -268,7 +268,7 @@ OverlayPanel {
                         width: root.smallWidth
                         height: root.smallHeight
                         radius: 16
-                        color: Qt.rgba(1, 1, 1, 0.05)
+                        color: Appearance.ink(0.05)
                         Image {
                             anchors.fill: parent
                             source: tile.modelData.kind === "shot" ? "file://" + tile.modelData.path
@@ -300,9 +300,9 @@ OverlayPanel {
                     padding: 0
                     horizontalPadding: 0
                     buttonRadius: 16
-                    colBackground: Qt.rgba(1, 1, 1, 0.05)
-                    colBackgroundHover: Qt.rgba(1, 1, 1, 0.1)
-                    colRipple: Qt.rgba(1, 1, 1, 0.16)
+                    colBackground: Appearance.ink(0.05)
+                    colBackgroundHover: Appearance.ink(0.1)
+                    colRipple: Appearance.ink(0.16)
                     onClicked: root.showAll = !root.showAll
                     contentItem: Item {
                         Rim { radius: 16 }
@@ -339,7 +339,7 @@ OverlayPanel {
         implicitWidth: size
         implicitHeight: size
         radius: size / 2
-        color: GameClips.recording ? Appearance.colors.colError : Qt.rgba(1, 1, 1, 0.1)
+        color: GameClips.recording ? Appearance.colors.colError : Appearance.ink(0.1)
         MaterialSymbol {
             anchors.centerIn: parent
             text: "radio_button_checked"

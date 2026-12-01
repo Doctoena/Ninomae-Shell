@@ -463,7 +463,7 @@ Scope {
                     Rectangle {
                         id: scrim
                         anchors.fill: parent
-                        readonly property color base: Appearance.m3colors.m3background
+                        readonly property color base: Appearance.colors.colArtShade
                         function shade(a) { return Qt.rgba(base.r, base.g, base.b, a); }
                         gradient: Gradient {
                             GradientStop { position: 0.0; color: scrim.shade(0.1) }
@@ -535,8 +535,8 @@ Scope {
                     width: parent.width
                     height: 46
                     radius: height / 2
-                    color: scrim.shade(0.55)
-                    border { width: 1; color: Qt.rgba(1, 1, 1, 0.12) }
+                    color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.45)
+                    border { width: 1; color: Appearance.ink(0.12) }
                     opacity: drawer.reveal(0.3)
                     transform: Translate { y: 8 * (1 - drawer.reveal(0.3)) }
 
@@ -612,7 +612,7 @@ Scope {
                         text: root.stageText(drawer.shownStage)
                         font.pixelSize: Appearance.font.pixelSize.small
                         font.weight: Font.DemiBold
-                        color: "white"
+                        color: Appearance.colors.colInk
                         opacity: drawer.swapOpacity
                         elide: Text.ElideRight
                         HoverHandler { id: stepHover }
@@ -645,13 +645,13 @@ Scope {
                             font.family: Appearance.font.family.numbers
                             font.weight: Font.Bold
                             font.features: { "tnum": 1 }
-                            color: "white"
+                            color: Appearance.colors.colInk
                         }
                         GlassStrip {
                             id: skip
                             anchors.verticalCenter: parent.verticalCenter
                             visible: root.canSkip && drawer.shownStage === "shaders"
-                            color: scrim.shade(0.6)
+                            color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4)
                             StripAction {
                                 implicitHeight: 34
                                 first: true
@@ -667,7 +667,7 @@ Scope {
                     GlassStrip {
                         id: failButtons
                         anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
-                        color: scrim.shade(0.6)
+                        color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4)
                         enabled: drawer.shownFailed
                         opacity: drawer.shownFailed ? 1 : 0
                         visible: opacity > 0

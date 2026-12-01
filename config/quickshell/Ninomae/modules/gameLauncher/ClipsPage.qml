@@ -657,8 +657,8 @@ Item {
             anchors.fill: parent
             radius: 18
             visible: !lrow.selected
-            color: Qt.rgba(1, 1, 1, rowHover.hovered ? 0.07 : 0.035)
-            border { width: 1; color: Qt.rgba(1, 1, 1, 0.08) }
+            color: Appearance.ink(rowHover.hovered ? 0.07 : 0.035)
+            border { width: 1; color: Appearance.ink(0.08) }
             Behavior on color { ColorAnimation { duration: 120 } }
         }
         Item { id: thumbSlot; x: 6; y: 6; width: 92; height: 52 }
@@ -671,7 +671,7 @@ Item {
                 text: lrow.title
                 font.pixelSize: Appearance.font.pixelSize.smallie
                 font.weight: lrow.selected ? Font.DemiBold : Font.Normal
-                color: lrow.selected ? ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5) : Appearance.colors.colOnLayer3
+                color: lrow.selected ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.5) : Appearance.colors.colOnLayer3
             }
             StyledText {
                 width: parent.width
@@ -702,7 +702,7 @@ Item {
             id: ocRow
             anchors.centerIn: parent
             spacing: 5
-            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: oc.icon; iconSize: 14; color: Appearance.colors.colPrimary }
+            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: oc.icon; iconSize: 14; color: Appearance.colors.colArtAccent }
             StyledText { anchors.verticalCenter: parent.verticalCenter; text: oc.text; font.pixelSize: Appearance.font.pixelSize.smaller; color: "white" }
         }
     }

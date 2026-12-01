@@ -9,8 +9,8 @@ Rectangle {
     implicitWidth: Math.max(implicitHeight, keyText.implicitWidth + 10)
     implicitHeight: 18
     radius: height / 2
-    color: ColorUtils.transparentize("black", 0.7)
-    border { width: 1; color: ColorUtils.transparentize("white", 0.86) }
+    color: Appearance.recess(0.3)
+    border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.86) }
     StyledText {
         id: keyText
         anchors.centerIn: parent

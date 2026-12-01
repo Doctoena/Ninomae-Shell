@@ -54,8 +54,8 @@ ComboBox {
     }
     background: Rectangle { // A glass capsule, a shade lighter when pointed at or open
         radius: height / 2
-        color: Qt.rgba(1, 1, 1, root.down || root.popup.visible || root.hovered ? 0.08 : 0.04)
-        border { width: 1; color: root.popup.visible ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : Qt.rgba(1, 1, 1, 0.1) }
+        color: Appearance.ink(root.down || root.popup.visible || root.hovered ? 0.08 : 0.04)
+        border { width: 1; color: root.popup.visible ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : Appearance.ink(0.1) }
         Behavior on color {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
         }

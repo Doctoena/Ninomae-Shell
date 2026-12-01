@@ -363,7 +363,7 @@ LauncherTopPanel {
             StyledText {
                 text: Translation.tr("Launch options")
                 font.pixelSize: Appearance.font.pixelSize.larger; font.weight: Font.DemiBold
-                color: Appearance.colors.colOnLayer0
+                color: Appearance.colors.colOnArt
             }
             Row {
                 spacing: 6
@@ -381,9 +381,9 @@ LauncherTopPanel {
                     anchors.verticalCenter: parent.verticalCenter
                     font.pixelSize: Appearance.font.pixelSize.smallie
                     color: root.status.startsWith("error:") ? Appearance.colors.colError
-                        : root.status === "saved" ? Appearance.colors.colPrimary
+                        : root.status === "saved" ? Appearance.colors.colArtAccent
                         : root.unreachable && !root.changed && !root.busy ? Appearance.colors.colError
-                        : Appearance.colors.colSubtextGlass
+                        : ColorUtils.transparentize(Appearance.colors.colOnArt, 0.25)
                     text: root.status.startsWith("error:") ? root.status.substring(6)
                         : root.busy ? (root.restartNeeded ? Translation.tr("Restarting Steam…") : Translation.tr("Saving…"))
                         : root.status === "saved" ? Translation.tr("Saved to Steam")
@@ -557,7 +557,7 @@ LauncherTopPanel {
                                                 text: word.modelData.text
                                                 font.family: Appearance.font.family.monospace
                                                 font.pixelSize: Appearance.font.pixelSize.smaller
-                                                color: ColorUtils.mix(word.c, "white", 0.5)
+                                                color: ColorUtils.mix(word.c, Appearance.colors.colInk, 0.5)
                                             }
                                         }
                                     }
@@ -789,14 +789,14 @@ LauncherTopPanel {
         Layout.fillWidth: true
         implicitHeight: 44
         buttonRadius: height / 2
-        colBackground: Qt.rgba(1, 1, 1, 0.04)
-        colBackgroundHover: usable ? Qt.rgba(1, 1, 1, 0.08) : colBackground
+        colBackground: Appearance.ink(0.04)
+        colBackgroundHover: usable ? Appearance.ink(0.08) : colBackground
         onClicked: if (usable) root.toggle(tool)
         Rectangle { // The capsule's rim
             anchors.fill: parent
             radius: height / 2
             color: "transparent"
-            border { width: 1; color: Qt.rgba(1, 1, 1, 0.09) }
+            border { width: 1; color: Appearance.ink(0.09) }
         }
         contentItem: RowLayout {
             anchors { fill: parent; leftMargin: 15; rightMargin: 6 }
@@ -867,8 +867,8 @@ LauncherTopPanel {
         Rectangle {
             anchors.fill: parent
             radius: height / 2
-            color: Qt.rgba(1, 1, 1, 0.04)
-            border { width: 1; color: Qt.rgba(1, 1, 1, 0.09) }
+            color: Appearance.ink(0.04)
+            border { width: 1; color: Appearance.ink(0.09) }
         }
         RowLayout {
             anchors { fill: parent; leftMargin: 15; rightMargin: 5 }
@@ -895,8 +895,8 @@ LauncherTopPanel {
         Rectangle {
             anchors.fill: parent
             radius: height / 2
-            color: Qt.rgba(1, 1, 1, 0.04)
-            border { width: 1; color: Qt.rgba(1, 1, 1, 0.09) }
+            color: Appearance.ink(0.04)
+            border { width: 1; color: Appearance.ink(0.09) }
         }
         RowLayout {
             anchors { fill: parent; margins: 3 }
@@ -912,7 +912,7 @@ LauncherTopPanel {
                     Layout.fillHeight: true
                     radius: height / 2
                     // The picked one lit, a soft capsule when pointed at
-                    color: !active && segMa.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent"
+                    color: !active && segMa.containsMouse ? Appearance.ink(0.07) : "transparent"
                     Behavior on color { ColorAnimation { duration: 120 } }
                     LitCapsule {
                         anchors.fill: parent
@@ -924,7 +924,7 @@ LauncherTopPanel {
                         text: segItem.modelData.label
                         font.pixelSize: Appearance.font.pixelSize.smaller
                         font.weight: segItem.active ? Font.DemiBold : Font.Normal
-                        color: segItem.active ? ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.45) : Appearance.colors.colOnLayer3
+                        color: segItem.active ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.45) : Appearance.colors.colOnLayer3
                     }
                     MouseArea {
                         id: segMa
@@ -960,7 +960,7 @@ LauncherTopPanel {
         // Glass: a darker field with a fine rim (on the banner: a glass piece), as the launcher's search
         color: root.glassOverArt
         border.width: field.activeFocus ? 2 : 1
-        border.color: field.activeFocus ? Appearance.colors.colPrimary : ColorUtils.transparentize("white", 0.9)
+        border.color: field.activeFocus ? Appearance.colors.colPrimary : ColorUtils.transparentize(Appearance.colors.colInk, 0.9)
         HoverHandler { id: boxHover }
         MaterialSymbol {
             visible: box.icon !== ""

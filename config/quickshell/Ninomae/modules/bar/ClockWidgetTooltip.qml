@@ -87,8 +87,8 @@ BarDrawerPopup {
                     Rectangle {
                         anchors.fill: parent
                         radius: width / 2
-                        color: Qt.rgba(1, 1, 1, 0.04)
-                        border { width: 1; color: Qt.rgba(1, 1, 1, 0.12) }
+                        color: Appearance.ink(0.04)
+                        border { width: 1; color: Appearance.ink(0.12) }
                     }
                     Canvas {
                         id: face
@@ -113,7 +113,7 @@ BarDrawerPopup {
                             for (let i = 0; i < 12; i++) { // Hour dots, bigger at 12, 3, 6 and 9
                                 const a = dial.angle(i), big = i % 3 === 0;
                                 c.beginPath(); c.arc(cx + (r - 11) * Math.cos(a), cy + (r - 11) * Math.sin(a), big ? 2.4 : 1.5, 0, Math.PI * 2);
-                                c.fillStyle = Qt.rgba(1, 1, 1, big ? 0.6 : 0.3); c.fill();
+                                c.fillStyle = Appearance.ink(big ? 0.6 : 0.3); c.fill();
                             }
                             const hourAngle = dial.nowAngle, minuteAngle = root.now.getMinutes() / 60 * Math.PI * 2 - Math.PI / 2;
                             const hand = (a, length, width, colour) => {
@@ -122,7 +122,7 @@ BarDrawerPopup {
                             };
                             hand(hourAngle, r * 0.4, 9, tint(0.25)); // Its glow
                             hand(hourAngle, r * 0.4, 3.75, accent);
-                            hand(minuteAngle, r * 0.6, 1.65, "white");
+                            hand(minuteAngle, r * 0.6, 1.65, Appearance.colors.colInk);
                             c.beginPath(); c.arc(cx, cy, 3.75, 0, Math.PI * 2); c.fillStyle = accent; c.fill();
                             c.beginPath(); c.arc(cx, cy, 1.5, 0, Math.PI * 2); c.fillStyle = Appearance.colors.colLayer0; c.fill();
                         }
@@ -245,7 +245,7 @@ BarDrawerPopup {
                 visible: Weather.enabled
                 Layout.fillWidth: true
                 implicitHeight: 1
-                color: Qt.rgba(1, 1, 1, 0.07)
+                color: Appearance.ink(0.07)
             }
             RowLayout {
                 visible: Weather.enabled

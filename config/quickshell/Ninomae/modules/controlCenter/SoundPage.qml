@@ -160,8 +160,8 @@ ColumnLayout {
                     implicitHeight: 36
                     implicitWidth: Math.min(chipRow.implicitWidth + 28, deviceList.width)
                     buttonRadius: height / 2
-                    colBackground: current ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82) : Qt.rgba(1, 1, 1, 0.04)
-                    colBackgroundHover: current ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.76) : Qt.rgba(1, 1, 1, 0.09)
+                    colBackground: current ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82) : Appearance.ink(0.04)
+                    colBackgroundHover: current ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.76) : Appearance.ink(0.09)
                     colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7)
                     onClicked: {
                         if (deviceList.isOutput) Pipewire.preferredDefaultAudioSink = modelData;
@@ -171,7 +171,7 @@ ColumnLayout {
                         anchors.fill: parent
                         radius: height / 2
                         color: "transparent"
-                        border { width: 1; color: chip.current ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : Qt.rgba(1, 1, 1, 0.1) }
+                        border { width: 1; color: chip.current ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : Appearance.ink(0.1) }
                     }
                     contentItem: Item {
                         RowLayout {

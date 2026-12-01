@@ -1,3 +1,4 @@
+import qs.modules.common
 import QtQuick
 import QtQuick.Layouts
 
@@ -7,8 +8,8 @@ Rectangle {
     implicitWidth: row.implicitWidth
     implicitHeight: row.implicitHeight
     radius: height / 2
-    color: Qt.rgba(1, 1, 1, 0.05)
-    border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+    color: Appearance.ink(0.05)
+    border { width: 1; color: Appearance.ink(0.1) }
     RowLayout {
         id: row
         anchors.fill: parent

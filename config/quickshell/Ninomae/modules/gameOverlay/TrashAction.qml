@@ -11,7 +11,7 @@ StripAction {
     last: true
     lit: armed
     colour: Appearance.colors.colError
-    ink: ColorUtils.mix(Appearance.colors.colError, "white", armed ? 0.4 : 0.8)
+    ink: ColorUtils.mix(Appearance.colors.colError, Appearance.colors.colInk, armed ? 0.4 : 0.8)
     symbol: armed ? "delete_forever" : "delete"
     tip: armed ? Translation.tr("Click again to move to the Trash") : hint
 }

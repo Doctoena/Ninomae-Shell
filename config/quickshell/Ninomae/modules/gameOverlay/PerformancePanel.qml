@@ -28,7 +28,7 @@ GlassWell {
     readonly property bool gpuOff: !onIntegrated && ResourceUsage.gpuAsleep
     readonly property real gpuUsage: onIntegrated ? Math.max(0, perf.busy) : gpuOff ? 0 : ResourceUsage.gpuUsage
     readonly property bool vramShown: !onIntegrated && ResourceUsage.vramTotal > 0 && !gpuOff
-    readonly property color fpsColour: ColorUtils.mix("white", Appearance.colors.colPrimary, 0.8)
+    readonly property color fpsColour: ColorUtils.mix(Appearance.colors.colInk, Appearance.colors.colPrimary, 0.8)
     readonly property color gpuColour: Appearance.colors.colTertiary
     readonly property real bigSize: Math.min(150, width * 0.31)
     readonly property real smallSize: hasFps ? Math.min(112, width * 0.23) : bigSize
@@ -119,7 +119,7 @@ GlassWell {
                     y: Math.round((parent.height - 1) * index / 2)
                     width: plot.width
                     height: 1
-                    color: Qt.rgba(1, 1, 1, 0.07)
+                    color: Appearance.ink(0.07)
                 }
             }
             Repeater {

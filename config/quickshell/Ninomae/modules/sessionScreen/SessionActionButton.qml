@@ -37,7 +37,7 @@ RippleButton {
     opacity: dimmed ? 0.45 : 1
     Behavior on opacity { NumberAnimation { duration: 180 } }
     readonly property color accent: destructive ? Appearance.colors.colError : Appearance.colors.colPrimary
-    readonly property color onAccent: destructive ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
+    readonly property color accentInk: destructive ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
     readonly property bool active: button.focus || button.hovered || button.down || button.keyboardDown || button.pending
 
     implicitWidth: compact ? compactRow.implicitWidth + 32 : 128
@@ -55,8 +55,8 @@ RippleButton {
     Behavior on scale {
         animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
     }
-    colBackground: Qt.rgba(1, 1, 1, 0.035)
-    colBackgroundHover: Qt.rgba(1, 1, 1, 0.07)
+    colBackground: Appearance.ink(0.035)
+    colBackgroundHover: Appearance.ink(0.07)
     colRipple: ColorUtils.transparentize(button.accent, 0.75)
     background.implicitWidth: implicitWidth
     background.implicitHeight: implicitHeight
@@ -68,7 +68,7 @@ RippleButton {
         animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
     }
 
-    readonly property color colContent: active ? (compact ? button.accent : "white") : Appearance.colors.colOnLayer1
+    readonly property color colContent: active ? (compact ? button.accent : Appearance.colors.colInk) : Appearance.colors.colOnLayer1
 
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
@@ -90,7 +90,7 @@ RippleButton {
             visible: !button.compact && !button.active
             radius: button.cardRadius
             color: "transparent"
-            border { width: 1; color: Qt.rgba(1, 1, 1, 0.08) }
+            border { width: 1; color: Appearance.ink(0.08) }
         }
         LitCapsule { // A tile while active: lit in its colour (red for the ones that end the session)
             anchors.fill: parent
@@ -132,7 +132,7 @@ RippleButton {
                     preferredRendererType: Shape.CurveRenderer
                     ShapePath {
                         fillColor: "transparent"
-                        strokeColor: ColorUtils.mix(button.accent, "white", 0.3)
+                        strokeColor: ColorUtils.mix(button.accent, Appearance.colors.colInk, 0.3)
                         strokeWidth: 3
                         capStyle: ShapePath.RoundCap
                         PathAngleArc {
@@ -148,7 +148,7 @@ RippleButton {
                     text: button.buttonIcon
                     iconSize: 26
                     fill: button.active ? 1 : 0
-                    color: button.active ? button.onAccent : ColorUtils.mix(button.accent, "white", button.destructive ? 0.15 : 0.3)
+                    color: button.active ? button.accentInk : ColorUtils.mix(button.accent, Appearance.colors.colInk, button.destructive ? 0.15 : 0.3)
                     Behavior on fill { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                     Behavior on color {
                         animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
@@ -161,7 +161,7 @@ RippleButton {
                     font.pixelSize: Appearance.font.pixelSize.huge
                     font.family: Appearance.font.family.numbers
                     font.weight: Font.DemiBold
-                    color: button.onAccent
+                    color: button.accentInk
                 }
             }
             StyledText {

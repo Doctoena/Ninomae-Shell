@@ -45,7 +45,7 @@ Item {
             text: root.icon
             iconSize: 24
             fill: 1
-            color: root.active ? Appearance.colors.colOnPrimary : ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.35)
+            color: root.active ? Appearance.colors.colOnPrimary : ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.35)
         }
     }
     Row {
@@ -54,7 +54,7 @@ Item {
         StyledText {
             text: root.text
             font.pixelSize: 11
-            color: root.active ? "white" : Appearance.colors.colOnLayer0
+            color: root.active ? Appearance.colors.colInk : Appearance.colors.colOnLayer0
         }
         StyledText { // Its key, where there's room
             visible: root.width >= 84

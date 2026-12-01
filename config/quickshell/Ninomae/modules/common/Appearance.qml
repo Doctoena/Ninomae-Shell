@@ -18,6 +18,12 @@ Singleton {
     property QtObject font
     property QtObject sizes
 
+    // A tint of the ink: glass, its rims and hovers. A recess is a dark hollow in it (on light, a pale one)
+    function ink(alpha) { return Qt.rgba(colors.colInk.r, colors.colInk.g, colors.colInk.b, alpha); }
+    // A colour of its own (ProtonDB's gold, a green for ready), dark enough to read on a light theme
+    function readable(colour) { const c = Qt.color(colour); return m3colors.darkmode ? c : Qt.hsla(Math.max(0, c.hslHue), c.hslSaturation * 0.85, Math.min(c.hslLightness, 0.36), 1); }
+    function recess(alpha) { return m3colors.darkmode ? Qt.rgba(0, 0, 0, alpha) : Qt.rgba(1, 1, 1, Math.min(1, alpha * 1.6)); }
+
     m3colors: QtObject {
         property bool darkmode: true
         property bool transparent: false
@@ -96,6 +102,12 @@ Singleton {
         property color colSubtext: m3colors.m3outline
         property color colLayer0: ColorUtils.mix(m3colors.m3background, m3colors.m3primary, Config.options.appearance.extraBackgroundTint ? 0.99 : 1)
         property color colOnLayer0: m3colors.m3onBackground
+        // The strongest text, and what faint glass, rims and lighter inks are made of: white on dark, near black on
+        // light. Text on a picture is white in both: a picture's shade is dark in both (colArtShade)
+        property color colInk: m3colors.darkmode ? "white" : m3colors.m3onBackground
+        property color colArtShade: m3colors.darkmode ? m3colors.m3background : "#14121c"
+        property color colOnArt: m3colors.darkmode ? m3colors.m3onBackground : "#f3eefa"
+        property color colArtAccent: m3colors.darkmode ? colPrimary : ColorUtils.mix(colPrimary, "white", 0.4) // A light theme's is too dark there
         property color colLayer0Border: ColorUtils.mix(root.m3colors.m3outlineVariant, colLayer0, 0.4)
         property color colLayer1: m3colors.m3surfaceContainerLow;
         property color colOnLayer1: m3colors.m3onSurfaceVariant;

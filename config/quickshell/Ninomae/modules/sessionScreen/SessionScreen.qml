@@ -174,7 +174,7 @@ Scope {
                         visible: note.symbol !== ""
                         text: note.symbol
                         iconSize: 18
-                        color: ColorUtils.mix(Appearance.colors.colError, "white", 0.3)
+                        color: ColorUtils.mix(Appearance.colors.colError, Appearance.colors.colInk, 0.3)
                     }
                     Repeater {
                         model: note.apps
@@ -190,7 +190,7 @@ Scope {
                         elide: Text.ElideRight
                         text: note.text
                         font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: note.warn ? ColorUtils.mix(Appearance.colors.colError, "white", 0.35) : "white"
+                        color: note.warn ? ColorUtils.mix(Appearance.colors.colError, Appearance.colors.colInk, 0.35) : Appearance.colors.colInk
                     }
                 }
             }
@@ -336,7 +336,7 @@ Scope {
                             implicitHeight: 64
                             radius: height / 2
                             color: ColorUtils.mix(Appearance.colors.colLayer3, Appearance.colors.colPrimary, 0.92)
-                            border { width: 1; color: Qt.rgba(1, 1, 1, 0.08) }
+                            border { width: 1; color: Appearance.ink(0.08) }
                             readonly property bool showWeather: Weather.enabled && (Weather.data.temp ?? "") !== ""
                             readonly property int battery: Math.round(Battery.percentage * 100)
                             Halo { // Behind your picture
@@ -450,8 +450,8 @@ Scope {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: height / 2
-                                color: Qt.rgba(1, 1, 1, 0.05)
-                                border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+                                color: Appearance.ink(0.05)
+                                border { width: 1; color: Appearance.ink(0.1) }
                             }
                             RowLayout {
                                 id: extraRow

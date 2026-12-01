@@ -1,3 +1,4 @@
+import qs.modules.common
 import qs.modules.common.functions
 import QtQuick
 
@@ -12,5 +13,5 @@ Rectangle {
     topLeftRadius: leftRadius; bottomLeftRadius: leftRadius
     topRightRadius: rightRadius; bottomRightRadius: rightRadius
     color: "transparent"
-    border { width: 1; color: ColorUtils.transparentize("white", root.hovered ? 0.84 : 0.9) }
+    border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, root.hovered ? 0.84 : 0.9) }
 }

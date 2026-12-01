@@ -44,7 +44,7 @@ Item {
     Rectangle { // The capsule
         anchors.fill: parent
         radius: height / 2
-        color: Qt.rgba(1, 1, 1, 0.04)
+        color: Appearance.ink(0.04)
         border { width: 1; color: ColorUtils.transparentize(root.colour, 0.7) }
     }
     Rectangle { // The fill
@@ -92,7 +92,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: width / 2
-            color: Qt.rgba(1, 1, 1, muteArea.containsPress ? 0.2 : muteArea.containsMouse ? 0.12 : 0)
+            color: Appearance.ink(muteArea.containsPress ? 0.2 : muteArea.containsMouse ? 0.12 : 0)
             Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
         }
         MaterialSymbol {

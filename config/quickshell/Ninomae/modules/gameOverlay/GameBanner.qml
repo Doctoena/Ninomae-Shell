@@ -39,7 +39,7 @@ ClippingRectangle {
         visible: root.art !== ""
         gradient: Gradient {
             GradientStop { position: 0.3; color: "transparent" }
-            GradientStop { position: 1.0; color: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.08) }
+            GradientStop { position: 1.0; color: ColorUtils.transparentize(Appearance.colors.colArtShade, 0.08) }
         }
     }
     Rectangle { // Its fine rim

@@ -23,8 +23,8 @@ ColumnLayout {
     property bool detailsOpen: false
     property color tint: wrong ? Appearance.colors.colError : Appearance.colors.colPrimary
     Behavior on tint { ColorAnimation { duration: 250 } }
-    readonly property color glass: Qt.rgba(1, 1, 1, 0.05)
-    readonly property color glassHover: Qt.rgba(1, 1, 1, 0.1)
+    readonly property color glass: Appearance.ink(0.05)
+    readonly property color glassHover: Appearance.ink(0.1)
 
     // Kept from the request, so the card still reads right while it slides away after it ends
     property string message: ""
@@ -117,7 +117,7 @@ ColumnLayout {
                 font.family: Appearance.font.family.title
                 font.weight: Font.Black
                 font.pixelSize: Appearance.font.pixelSize.larger
-                color: root.wrong ? ColorUtils.mix(Appearance.colors.colError, "white", 0.3) : "white"
+                color: root.wrong ? ColorUtils.mix(Appearance.colors.colError, Appearance.colors.colInk, 0.3) : Appearance.colors.colInk
             }
             StyledText { // The action's own description ("Manage system services or other units")
                 Layout.fillWidth: true
@@ -153,7 +153,7 @@ ColumnLayout {
                 buttonRadius: height / 2
                 colBackground: root.glass
                 colBackgroundHover: root.glassHover
-                colRipple: Qt.rgba(1, 1, 1, 0.16)
+                colRipple: Appearance.ink(0.16)
                 focusPolicy: Qt.NoFocus // Keys stay in the field
                 onClicked: root.detailsOpen = !root.detailsOpen
                 contentItem: Item {
@@ -265,7 +265,7 @@ ColumnLayout {
                         const prompt = (root.flow?.inputPrompt ?? "").trim().replace(/:$/, "");
                         return prompt || (root.secret ? Translation.tr("Password") : Translation.tr("Answer"));
                     }
-                    color: root.wrong ? ColorUtils.mix(Appearance.colors.colError, "white", 0.3) : Appearance.colors.colSubtext
+                    color: root.wrong ? ColorUtils.mix(Appearance.colors.colError, Appearance.colors.colInk, 0.3) : Appearance.colors.colSubtext
                     font.pixelSize: Appearance.font.pixelSize.small
                 }
             }
@@ -282,12 +282,12 @@ ColumnLayout {
                     MaterialSymbol {
                         text: "keyboard_capslock"
                         iconSize: 14
-                        color: ColorUtils.mix(Appearance.colors.colError, "white", 0.5)
+                        color: ColorUtils.mix(Appearance.colors.colError, Appearance.colors.colInk, 0.5)
                     }
                     StyledText {
                         text: Translation.tr("Caps Lock")
                         font.pixelSize: Appearance.font.pixelSize.smallest
-                        color: ColorUtils.mix(Appearance.colors.colError, "white", 0.5)
+                        color: ColorUtils.mix(Appearance.colors.colError, Appearance.colors.colInk, 0.5)
                     }
                 }
             }
@@ -311,7 +311,7 @@ ColumnLayout {
                 buttonRadius: height / 2
                 colBackground: "transparent"
                 colBackgroundHover: root.glassHover
-                colRipple: Qt.rgba(1, 1, 1, 0.16)
+                colRipple: Appearance.ink(0.16)
                 focusPolicy: Qt.NoFocus
                 onClicked: root.showText = !root.showText
                 StyledToolTip { text: root.showText ? Translation.tr("Hide password") : Translation.tr("Show password") }
@@ -340,7 +340,7 @@ ColumnLayout {
             focusPolicy: Qt.NoFocus
             colBackground: root.glass
             colBackgroundHover: root.glassHover
-            colRipple: Qt.rgba(1, 1, 1, 0.16)
+            colRipple: Appearance.ink(0.16)
             onClicked: PolkitService.cancel()
             contentItem: Item {
                 GlassRim {}
@@ -375,6 +375,6 @@ ColumnLayout {
         anchors.fill: parent
         radius: height / 2
         color: "transparent"
-        border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+        border { width: 1; color: Appearance.ink(0.1) }
     }
 }

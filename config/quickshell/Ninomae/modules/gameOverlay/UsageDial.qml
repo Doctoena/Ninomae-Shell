@@ -42,7 +42,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         width: root.size
         height: root.size
-        Arc { radius: root.arcRadius; thickness: root.stroke; from: Qt.rgba(1, 1, 1, 0.09); to: from }
+        Arc { radius: root.arcRadius; thickness: root.stroke; from: Appearance.ink(0.09); to: from }
         Arc {
             visible: root.shownFraction > 0
             radius: root.arcRadius
@@ -51,13 +51,13 @@ Item {
             from: ColorUtils.transparentize(root.accent, 0.55)
             to: root.accent
         }
-        Arc { visible: root.inner >= 0; radius: root.arcRadius - root.stroke - 1; thickness: 3.5; from: Qt.rgba(1, 1, 1, 0.09); to: from }
+        Arc { visible: root.inner >= 0; radius: root.arcRadius - root.stroke - 1; thickness: 3.5; from: Appearance.ink(0.09); to: from }
         Arc {
             visible: root.inner > 0
             radius: root.arcRadius - root.stroke - 1
             thickness: 3.5
             fraction: Math.max(0, Math.min(1, root.inner))
-            from: Qt.rgba(1, 1, 1, 0.5)
+            from: Appearance.ink(0.5)
             to: from
         }
         Rectangle { // The session's average, a tick across the arc
@@ -73,7 +73,7 @@ Item {
             Rectangle {
                 anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
                 width: root.stroke + 3
-                color: "white"
+                color: Appearance.colors.colInk
                 antialiasing: true
             }
         }
@@ -88,7 +88,7 @@ Item {
             font.family: Appearance.font.family.numbers
             font.pixelSize: Math.round(root.size * (root.size > 130 ? 0.3 : 0.25))
             font.weight: Font.DemiBold
-            color: root.warning ? ColorUtils.mix(root.accent, "white", 0.6) : "white"
+            color: root.warning ? ColorUtils.mix(root.accent, Appearance.colors.colInk, 0.6) : Appearance.colors.colInk
         }
         StyledText {
             visible: root.unit !== ""
@@ -103,7 +103,7 @@ Item {
         anchors { top: value.bottom; topMargin: -3; horizontalCenter: parent.horizontalCenter }
         text: root.label
         font.pixelSize: Appearance.font.pixelSize.smaller
-        color: ColorUtils.mix(root.accent, "white", 0.5)
+        color: ColorUtils.mix(root.accent, Appearance.colors.colInk, 0.5)
     }
     StyledText {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -112,7 +112,7 @@ Item {
         font.family: Appearance.font.family.numbers
         font.pixelSize: Appearance.font.pixelSize.smaller
         font.weight: Font.DemiBold
-        color: "white"
+        color: Appearance.colors.colInk
     }
     StyledText {
         anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }

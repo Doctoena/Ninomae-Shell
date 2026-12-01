@@ -84,7 +84,7 @@ BarDrawerPopup {
                         width: parent.width - 8
                         height: parent.height
                         radius: 20
-                        color: Qt.rgba(1, 1, 1, 0.04)
+                        color: Appearance.ink(0.04)
                         border { width: 1.5; color: ColorUtils.transparentize(root.accent, 0.55) }
                         EdgeLight {
                             anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 24; rightMargin: 24 }

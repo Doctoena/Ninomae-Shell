@@ -34,7 +34,7 @@ RowLayout {
             text: root.title
             font.pixelSize: Appearance.font.pixelSize.small
             font.weight: Font.DemiBold
-            color: "white"
+            color: Appearance.colors.colInk
         }
         StyledText {
             Layout.fillWidth: true

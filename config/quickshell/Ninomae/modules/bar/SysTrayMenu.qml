@@ -292,7 +292,7 @@ PanelWindow {
                     implicitHeight: 52
                     radius: 26
                     color: Appearance.m3colors.m3background
-                    border { width: 2; color: ColorUtils.mix(root.tint, "white", 0.75) } // A dark colour (Steam's) still shows
+                    border { width: 2; color: ColorUtils.mix(root.tint, Appearance.colors.colInk, 0.75) } // A dark colour (Steam's) still shows
                     IconImage {
                         anchors.centerIn: parent
                         source: root.appIcon
@@ -310,7 +310,7 @@ PanelWindow {
                     font.family: Appearance.font.family.title
                     font.weight: Font.Black
                     font.pixelSize: Appearance.font.pixelSize.large
-                    color: "white"
+                    color: Appearance.colors.colInk
                 }
                 Item { // Its status line
                     Layout.alignment: Qt.AlignHCenter
@@ -330,7 +330,7 @@ PanelWindow {
                         elide: Text.ElideRight
                         maximumLineCount: 1
                         font.pixelSize: 11
-                        color: "white"
+                        color: Appearance.colors.colInk
                     }
                 }
             }
@@ -367,7 +367,7 @@ PanelWindow {
                     font.family: Appearance.font.family.title
                     font.weight: Font.Black
                     font.pixelSize: Appearance.font.pixelSize.normal
-                    color: "white"
+                    color: Appearance.colors.colInk
                 }
                 StyledText {
                     Layout.fillWidth: true
@@ -484,7 +484,7 @@ PanelWindow {
             }
             RippleButton { // Quit: a red round beside Open, named where there's no Open
                 id: quitButton
-                readonly property color ink: ColorUtils.mix(Appearance.colors.colError, "white", hovered ? 0.35 : 0.55)
+                readonly property color ink: ColorUtils.mix(Appearance.colors.colError, Appearance.colors.colInk, hovered ? 0.35 : 0.55)
                 visible: submenu.quitEntry !== null
                 enabled: submenu.quitEntry?.enabled ?? false
                 Layout.fillWidth: !submenu.canOpen

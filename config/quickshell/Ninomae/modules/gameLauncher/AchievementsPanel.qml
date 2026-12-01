@@ -101,7 +101,7 @@ LauncherTopPanel {
                         PathAngleArc { centerX: ring.size / 2; centerY: ring.size / 2; radiusX: (ring.size - ring.stroke) / 2; radiusY: radiusX; startAngle: 0; sweepAngle: 360 }
                     }
                     ShapePath { // How far, from the top, clockwise
-                        strokeColor: Appearance.colors.colPrimary; strokeWidth: ring.stroke; fillColor: "transparent"
+                        strokeColor: Appearance.colors.colArtAccent; strokeWidth: ring.stroke; fillColor: "transparent"
                         capStyle: ShapePath.RoundCap
                         PathAngleArc { centerX: ring.size / 2; centerY: ring.size / 2; radiusX: (ring.size - ring.stroke) / 2; radiusY: radiusX; startAngle: -90; sweepAngle: 360 * ring.shownFraction }
                     }
@@ -143,13 +143,13 @@ LauncherTopPanel {
                         font.pixelSize: 32
                         font.family: Appearance.font.family.numbers
                         font.variableAxes: ({}) // Not Roboto Flex's tuning
-                        color: Appearance.colors.colOnLayer0
+                        color: Appearance.colors.colOnArt
                     }
                     StyledText {
                         anchors.baseline: percentText.baseline
                         text: Translation.tr("%1 of %2 unlocked").arg(root.unlockedCount).arg(root.total)
                         font.pixelSize: Appearance.font.pixelSize.small
-                        color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.25)
+                        color: ColorUtils.transparentize(Appearance.colors.colOnArt, 0.25)
                     }
                 }
                 Row { // The latest and the rarest you have as chips, each a click away in the list
@@ -237,8 +237,8 @@ LauncherTopPanel {
                 x: cell.index % 2 === 1 ? 6 : 0
                 width: cell.width - 6; height: cell.height - 6
                 radius: 22
-                color: flashing ? "transparent" : Qt.rgba(1, 1, 1, rowHover.hovered ? 0.07 : 0.035)
-                border { width: flashing ? 0 : 1; color: Qt.rgba(1, 1, 1, 0.08) }
+                color: flashing ? "transparent" : Appearance.ink(rowHover.hovered ? 0.07 : 0.035)
+                border { width: flashing ? 0 : 1; color: Appearance.ink(0.08) }
                 Behavior on color { ColorAnimation { duration: 220 } }
                 HoverHandler { id: rowHover }
                 LitCapsule { // Shown from the banner's Latest or Rarest: lit a moment
@@ -253,7 +253,7 @@ LauncherTopPanel {
                     anchors { left: parent.left; leftMargin: 9; verticalCenter: parent.verticalCenter }
                     width: 38; height: 38
                     radius: 11
-                    color: ColorUtils.transparentize("white", 0.94)
+                    color: ColorUtils.transparentize(Appearance.colors.colInk, 0.94)
                     Image {
                         anchors.fill: parent
                         visible: !row.hidden
@@ -269,7 +269,7 @@ LauncherTopPanel {
                         text: "lock"
                         iconSize: row.hidden ? 18 : 16
                         fill: 1
-                        color: row.hidden ? Appearance.colors.colSubtext : "white"
+                        color: row.hidden ? Appearance.colors.colSubtext : Appearance.colors.colInk
                     }
                 }
                 Column {
@@ -333,7 +333,7 @@ LauncherTopPanel {
                         visible: row.counted
                         width: 110; height: 6
                         radius: 3
-                        color: Qt.rgba(1, 1, 1, 0.08)
+                        color: Appearance.ink(0.08)
                         Rectangle {
                             width: Math.max(height, parent.width * Math.min(1, (cell.modelData.current ?? 0) / Math.max(1, cell.modelData.max ?? 1)))
                             height: parent.height
@@ -362,8 +362,8 @@ LauncherTopPanel {
                             visible: row.locked
                             anchors.fill: parent
                             radius: height / 2
-                            color: Qt.rgba(1, 1, 1, 0.05)
-                            border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+                            color: Appearance.ink(0.05)
+                            border { width: 1; color: Appearance.ink(0.1) }
                         }
                         Row {
                             id: shareRow
@@ -383,7 +383,7 @@ LauncherTopPanel {
                                 font.family: Appearance.font.family.numbers
                                 font.variableAxes: ({})
                                 font.weight: Font.DemiBold
-                                color: row.locked ? Appearance.colors.colOnLayer3 : ColorUtils.mix(shareChip.colour, "white", 0.5)
+                                color: row.locked ? Appearance.colors.colOnLayer3 : ColorUtils.mix(shareChip.colour, Appearance.colors.colInk, 0.5)
                             }
                         }
                         HoverHandler { id: shareHover }
@@ -395,8 +395,8 @@ LauncherTopPanel {
                         width: revealRow.implicitWidth + 16
                         height: 22
                         radius: height / 2
-                        color: Qt.rgba(1, 1, 1, revealHover.hovered ? 0.1 : 0.05)
-                        border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+                        color: Appearance.ink(revealHover.hovered ? 0.1 : 0.05)
+                        border { width: 1; color: Appearance.ink(0.1) }
                         Row {
                             id: revealRow
                             anchors.centerIn: parent
@@ -447,7 +447,7 @@ LauncherTopPanel {
         property var achievement: null
         property string detail
         property bool lit: false
-        readonly property color colour: lit ? Appearance.colors.colTertiary : Appearance.colors.colPrimary
+        readonly property color colour: lit ? ColorUtils.mix(Appearance.colors.colTertiary, "white", Appearance.m3colors.darkmode ? 1 : 0.4) : Appearance.colors.colArtAccent
         width: hlRow.implicitWidth + 20
         height: 24
         LitCapsule {
@@ -472,14 +472,14 @@ LauncherTopPanel {
                 anchors.verticalCenter: parent.verticalCenter
                 text: hl.label
                 font.pixelSize: Appearance.font.pixelSize.smallest
-                color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.35)
+                color: ColorUtils.transparentize(Appearance.colors.colOnArt, 0.35)
             }
             StyledText {
                 anchors.verticalCenter: parent.verticalCenter
                 text: hl.achievement ? `${hl.achievement.name} · ${hl.detail}` : ""
                 font.pixelSize: Appearance.font.pixelSize.smallest
                 font.weight: Font.DemiBold
-                color: hl.lit ? ColorUtils.mix(hl.colour, "white", 0.5) : Appearance.colors.colOnLayer0
+                color: hl.lit ? ColorUtils.mix(hl.colour, "white", 0.5) : Appearance.colors.colOnArt
             }
         }
         HoverHandler { id: hlHover; cursorShape: Qt.PointingHandCursor }

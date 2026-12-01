@@ -55,8 +55,8 @@ Rectangle {
         visible: nav.lit
         anchors.fill: parent
         radius: nav.expanded ? 26 : width / 2
-        color: Qt.rgba(1, 1, 1, 0.04)
-        border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+        color: Appearance.ink(0.04)
+        border { width: 1; color: Appearance.ink(0.1) }
     }
     GlassWell { // With glass: the list in a well (not in Settings', where it's straight on the glass)
         visible: nav.glass && !nav.titled && !nav.lit

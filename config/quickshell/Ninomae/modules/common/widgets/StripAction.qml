@@ -10,7 +10,7 @@ RippleButton {
     property string tip: ""
     property bool lit: false
     property color colour: Appearance.colors.colPrimary
-    property color ink: "white"
+    property color ink: Appearance.colors.colInk
     property bool first: false
     property bool last: false
     implicitHeight: 38
@@ -21,8 +21,8 @@ RippleButton {
     buttonRadiusLeft: first || lit ? height / 2 : 0
     buttonRadiusRight: last || lit ? height / 2 : 0
     colBackground: "transparent"
-    colBackgroundHover: Qt.rgba(1, 1, 1, 0.08)
-    colRipple: Qt.rgba(1, 1, 1, 0.16)
+    colBackgroundHover: Appearance.ink(0.08)
+    colRipple: Appearance.ink(0.16)
     contentItem: Item {
         LitCapsule {
             anchors.fill: parent

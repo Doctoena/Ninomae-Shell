@@ -28,8 +28,8 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: Qt.rgba(1, 1, 1, 0.05)
-        border { width: 1; color: Qt.rgba(1, 1, 1, 0.08) }
+        color: Appearance.ink(0.05)
+        border { width: 1; color: Appearance.ink(0.08) }
     }
     LitCapsule {
         x: 3
@@ -72,7 +72,7 @@ Item {
                     text: root.warnWhenMuted ? "mic_off" : root.muted ? "volume_off" : "volume_mute"
                     iconSize: 18
                     fill: 1
-                    color: root.warned ? Appearance.colors.colOnError : "white"
+                    color: root.warned ? Appearance.colors.colOnError : root.muted ? Appearance.colors.colInk : "white"
                 }
             }
             StyledToolTip {
@@ -90,7 +90,7 @@ Item {
             text: root.name
             font.pixelSize: Appearance.font.pixelSize.smallie
             font.weight: Font.Medium
-            color: root.muted && !root.warned ? Appearance.colors.colSubtext : "white"
+            color: root.muted && !root.warned ? Appearance.colors.colSubtext : Appearance.colors.colInk
         }
         StyledText {
             Layout.fillWidth: extraRow.children.length === 0
@@ -99,7 +99,7 @@ Item {
             elide: Text.ElideRight
             text: root.subtitle
             font.pixelSize: 11
-            color: root.warned ? ColorUtils.mix(root.colour, "white", 0.4) : Appearance.colors.colSubtext
+            color: root.warned ? ColorUtils.mix(root.colour, Appearance.colors.colInk, 0.4) : Appearance.colors.colSubtext
         }
         Row { id: extraRow }
         Item { Layout.fillWidth: true }
@@ -111,6 +111,6 @@ Item {
         font.pixelSize: Appearance.font.pixelSize.smallie
         font.family: Appearance.font.family.numbers
         font.weight: Font.Bold
-        color: root.muted ? Appearance.colors.colSubtext : "white"
+        color: root.muted ? Appearance.colors.colSubtext : Appearance.colors.colInk
     }
 }

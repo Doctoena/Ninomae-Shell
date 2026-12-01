@@ -46,19 +46,19 @@ Rectangle {
                 text: root.actionName
                 font.pixelSize: Appearance.font.pixelSize.smallie
                 font.weight: Font.DemiBold
-                color: "white"
+                color: Appearance.colors.colInk
             }
             StyledText {
                 text: root.release
                 font.pixelSize: Appearance.font.pixelSize.smallest
-                color: ColorUtils.transparentize("white", 0.22)
+                color: ColorUtils.transparentize(Appearance.colors.colInk, 0.22)
             }
         }
         Rectangle {
             visible: root.size !== ""
             anchors.verticalCenter: parent.verticalCenter
             width: 1; height: 22
-            color: Qt.rgba(1, 1, 1, 0.14)
+            color: Appearance.ink(0.14)
         }
         StyledText {
             visible: root.size !== ""
@@ -68,7 +68,7 @@ Rectangle {
             font.features: { "tnum": 1 } // Digits keep their width as it changes
             font.pixelSize: Appearance.font.pixelSize.normal
             font.weight: Font.Bold
-            color: "white"
+            color: Appearance.colors.colInk
         }
     }
 }

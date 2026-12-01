@@ -328,8 +328,8 @@ Scope {
                                 Layout.fillWidth: true
                                 implicitHeight: actionRow.implicitHeight + 20
                                 radius: 30
-                                color: Qt.rgba(1, 1, 1, 0.04)
-                                border { width: 1; color: Qt.rgba(1, 1, 1, 0.09) }
+                                color: Appearance.ink(0.04)
+                                border { width: 1; color: Appearance.ink(0.09) }
                                 RowLayout {
                                     id: actionRow
                                     anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8; topMargin: 10 }

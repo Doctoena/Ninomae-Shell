@@ -8,7 +8,7 @@ import QtQuick
 Rectangle {
     radius: 26
     color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.08)
-    border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+    border { width: 1; color: Appearance.ink(0.1) }
     EdgeLight {
         anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 26; rightMargin: 26 }
         strength: 0.35

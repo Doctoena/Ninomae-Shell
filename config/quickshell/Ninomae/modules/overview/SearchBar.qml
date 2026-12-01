@@ -27,7 +27,7 @@ Rectangle {
     property int resultCount: 0
     implicitHeight: 48
     radius: height / 2
-    color: Qt.rgba(1, 1, 1, 0.04)
+    color: Appearance.ink(0.04)
     border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) }
     Rectangle { // The accent's light, strongest at the left end
         anchors { fill: parent; margins: 1 }

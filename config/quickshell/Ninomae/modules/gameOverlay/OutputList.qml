@@ -31,9 +31,9 @@ ColumnLayout {
             padding: 0
             horizontalPadding: 0 // The style's own is padding + 2
             buttonRadius: height / 2
-            colBackground: Qt.rgba(1, 1, 1, inUse ? 0 : 0.05)
-            colBackgroundHover: Qt.rgba(1, 1, 1, 0.1)
-            colRipple: Qt.rgba(1, 1, 1, 0.16)
+            colBackground: Appearance.ink(inUse ? 0 : 0.05)
+            colBackgroundHover: Appearance.ink(0.1)
+            colRipple: Appearance.ink(0.16)
             onClicked: {
                 Pipewire.preferredDefaultAudioSink = modelData;
                 root.picked();
@@ -51,7 +51,7 @@ ColumnLayout {
                         implicitWidth: 32
                         implicitHeight: 32
                         radius: 16
-                        color: outputRow.inUse ? Appearance.colors.colPrimary : Qt.rgba(1, 1, 1, 0.08)
+                        color: outputRow.inUse ? Appearance.colors.colPrimary : Appearance.ink(0.08)
                         MaterialSymbol {
                             anchors.centerIn: parent
                             text: root.iconFor(outputRow.modelData)
@@ -63,7 +63,7 @@ ColumnLayout {
                     StyledText {
                         Layout.fillWidth: true
                         text: outputRow.modelData.description || outputRow.modelData.name
-                        color: outputRow.inUse ? "white" : Appearance.colors.colOnLayer0
+                        color: outputRow.inUse ? Appearance.colors.colInk : Appearance.colors.colOnLayer0
                         font.pixelSize: Appearance.font.pixelSize.smallie
                         font.weight: Font.Medium
                         elide: Text.ElideRight

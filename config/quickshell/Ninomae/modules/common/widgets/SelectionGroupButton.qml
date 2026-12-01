@@ -21,8 +21,8 @@ GroupButton {
     leftRadius: height / 2
     rightRadius: height / 2
     buttonRadiusPressed: height / 2
-    colBackground: toggled ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : segmented ? ColorUtils.transparentize("white", 1) : Qt.rgba(1, 1, 1, 0.04)
-    colBackgroundHover: toggled ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.74) : Qt.rgba(1, 1, 1, 0.08)
+    colBackground: toggled ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : segmented ? ColorUtils.transparentize(Appearance.colors.colInk, 1) : Appearance.ink(0.04)
+    colBackgroundHover: toggled ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.74) : Appearance.ink(0.08)
     colBackgroundActive: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7)
     colBackgroundToggled: colBackground
     colBackgroundToggledHover: colBackgroundHover
@@ -32,7 +32,7 @@ GroupButton {
         radius: height / 2
         color: "transparent"
         visible: root.toggled || !root.segmented
-        border { width: 1; color: root.toggled ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : Qt.rgba(1, 1, 1, 0.1) }
+        border { width: 1; color: root.toggled ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : Appearance.ink(0.1) }
         EdgeLight {
             visible: root.toggled
             anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: 14; rightMargin: 14 }

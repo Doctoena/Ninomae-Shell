@@ -269,7 +269,7 @@ Scope {
                             text: root.fixed ? Translation.tr("Fixed, shell reloaded") : Translation.tr("Shell reloaded")
                             font.pixelSize: Appearance.font.pixelSize.small
                             font.weight: Font.DemiBold
-                            color: "white"
+                            color: Appearance.colors.colInk
                         }
                         StyledText {
                             visible: text !== ""
@@ -315,13 +315,13 @@ Scope {
                             Behavior on opacity { NumberAnimation { duration: 150 } }
                             preferredRendererType: Shape.CurveRenderer // Smooth edges without multisampling or a layer
                             ShapePath {
-                                strokeColor: Qt.rgba(1, 1, 1, 0.1)
+                                strokeColor: Appearance.ink(0.1)
                                 strokeWidth: 3
                                 fillColor: "transparent"
                                 PathAngleArc { centerX: 33; centerY: 33; radiusX: 31; radiusY: 31; startAngle: 0; sweepAngle: 360 }
                             }
                             ShapePath {
-                                strokeColor: ColorUtils.mix(Appearance.colors.colError, "white", 0.4)
+                                strokeColor: ColorUtils.mix(Appearance.colors.colError, Appearance.colors.colInk, 0.4)
                                 strokeWidth: 3
                                 fillColor: "transparent"
                                 capStyle: ShapePath.RoundCap
@@ -363,7 +363,7 @@ Scope {
                                 font.family: Appearance.font.family.title
                                 font.weight: Font.Bold
                                 font.pixelSize: Appearance.font.pixelSize.large
-                                color: "white"
+                                color: Appearance.colors.colInk
                             }
                             Rectangle { // The file and line, its whole path when pointed at
                                 Layout.topMargin: 2
@@ -371,8 +371,8 @@ Scope {
                                 implicitWidth: Math.min(fileRow.implicitWidth + 22, errorText.width)
                                 implicitHeight: 26
                                 radius: 13
-                                color: ColorUtils.transparentize("black", 0.7)
-                                border { width: 1; color: Qt.rgba(1, 1, 1, 0.12) }
+                                color: Appearance.recess(0.3)
+                                border { width: 1; color: Appearance.ink(0.12) }
                                 RowLayout {
                                     id: fileRow
                                     anchors { fill: parent; leftMargin: 11; rightMargin: 11 }
@@ -381,14 +381,14 @@ Scope {
                                         text: "description"
                                         iconSize: 14
                                         fill: 1
-                                        color: ColorUtils.mix(Appearance.colors.colError, "white", 0.4)
+                                        color: ColorUtils.mix(Appearance.colors.colError, Appearance.colors.colInk, 0.4)
                                     }
                                     StyledText {
                                         Layout.fillWidth: true
                                         text: `${root.errorFile}  ·  ${Translation.tr("line %1").arg(root.errorLine)}`
                                         elide: Text.ElideMiddle
                                         font.pixelSize: 11
-                                        color: "white"
+                                        color: Appearance.colors.colInk
                                     }
                                 }
                                 HoverHandler { id: fileHover }
@@ -431,7 +431,7 @@ Scope {
                                         text: codeLine.modelData.n
                                         font.family: Appearance.font.family.monospace
                                         font.pixelSize: Appearance.font.pixelSize.smaller
-                                        color: codeLine.broken ? ColorUtils.mix(Appearance.colors.colError, "white", 0.4) : Appearance.colors.colSubtext
+                                        color: codeLine.broken ? ColorUtils.mix(Appearance.colors.colError, Appearance.colors.colInk, 0.4) : Appearance.colors.colSubtext
                                     }
                                     StyledText {
                                         x: 54
@@ -442,7 +442,7 @@ Scope {
                                         elide: Text.ElideRight
                                         font.family: Appearance.font.family.monospace
                                         font.pixelSize: Appearance.font.pixelSize.smaller
-                                        color: codeLine.broken ? "white" : ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.4)
+                                        color: codeLine.broken ? Appearance.colors.colInk : ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.4)
                                     }
                                 }
                             }

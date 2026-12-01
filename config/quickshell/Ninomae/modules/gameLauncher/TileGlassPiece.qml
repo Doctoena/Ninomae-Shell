@@ -26,7 +26,7 @@ Rectangle {
     height: 46
     radius: 13
     color: glass
-    border { width: 1; color: ColorUtils.transparentize("white", 0.9) }
+    border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.9) }
 
     EdgeLight { // The fine light along its top, brightest in the middle
         anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: piece.radius; rightMargin: piece.radius }

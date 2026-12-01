@@ -146,8 +146,8 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 radius: height / 2
-                color: ColorUtils.transparentize("white", 0.95)
-                border { width: 1; color: ColorUtils.transparentize("white", 0.9) }
+                color: ColorUtils.transparentize(Appearance.colors.colInk, 0.95)
+                border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.9) }
             }
             Row {
                 id: segments
@@ -180,7 +180,7 @@ Item {
                             visible: !segment.first
                             anchors { fill: parent; margins: 3 }
                             radius: height / 2
-                            color: segment.containsMouse ? ColorUtils.transparentize("white", 0.93) : "transparent"
+                            color: segment.containsMouse ? ColorUtils.transparentize(Appearance.colors.colInk, 0.93) : "transparent"
                             Behavior on color { ColorAnimation { duration: 120 } }
                         }
                         Rectangle { // Hairline between the unlit parts
@@ -188,7 +188,7 @@ Item {
                             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                             width: 1
                             height: 14
-                            color: ColorUtils.transparentize("white", 0.88)
+                            color: ColorUtils.transparentize(Appearance.colors.colInk, 0.88)
                         }
                         Row {
                             anchors.centerIn: parent
@@ -200,7 +200,7 @@ Item {
                                 text: segment.symbol
                                 iconSize: 15
                                 fill: 1
-                                color: segment.first ? ColorUtils.mix(root.tint, "white", 0.8) : Appearance.colors.colOnSurfaceVariant
+                                color: segment.first ? ColorUtils.mix(root.tint, Appearance.colors.colInk, 0.8) : Appearance.colors.colOnSurfaceVariant
                             }
                             StyledText {
                                 anchors.verticalCenter: parent.verticalCenter
@@ -209,7 +209,7 @@ Item {
                                 text: segment.modelData.text
                                 font.pixelSize: Appearance.font.pixelSize.smaller
                                 font.weight: segment.first ? Font.DemiBold : Font.Medium
-                                color: segment.first ? ColorUtils.mix(root.tint, "white", 0.45) : Appearance.colors.colOnLayer3
+                                color: segment.first ? ColorUtils.mix(root.tint, Appearance.colors.colInk, 0.45) : Appearance.colors.colOnLayer3
                             }
                         }
                     }
@@ -288,7 +288,7 @@ Item {
                                 text: root.appLabel
                                 font.pixelSize: Appearance.font.pixelSize.smallest
                                 font.weight: Font.DemiBold
-                                color: ColorUtils.mix(root.tint, "white", 0.55)
+                                color: ColorUtils.mix(root.tint, Appearance.colors.colInk, 0.55)
                             }
                             StyledText {
                                 anchors.verticalCenter: parent.verticalCenter

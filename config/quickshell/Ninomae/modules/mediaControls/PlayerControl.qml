@@ -129,8 +129,8 @@ Item {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             height: parent.height * 0.6
             gradient: Gradient {
-                GradientStop { position: 0; color: ColorUtils.transparentize(Appearance.colors.colLayer0, 1) }
-                GradientStop { position: 1; color: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.4) }
+                GradientStop { position: 0; color: ColorUtils.transparentize(Appearance.colors.colArtShade, 1) }
+                GradientStop { position: 1; color: ColorUtils.transparentize(Appearance.colors.colArtShade, 0.4) }
             }
         }
     }

@@ -73,7 +73,7 @@ ApplicationWindow {
                     text: row.symbol
                     iconSize: 20
                     fill: 1
-                    color: ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.5)
+                    color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.5)
                 }
             }
             Lines { text: row.text; description: row.description }
@@ -110,7 +110,7 @@ ApplicationWindow {
             elide: Text.ElideRight
             font.pixelSize: Appearance.font.pixelSize.smallie
             font.weight: Font.Medium
-            color: "white"
+            color: Appearance.colors.colInk
         }
         StyledText {
             Layout.fillWidth: true
@@ -170,9 +170,9 @@ ApplicationWindow {
                 padding: 0
                 horizontalPadding: 0
                 buttonRadius: height / 2
-                colBackground: Qt.rgba(1, 1, 1, 0.05)
-                colBackgroundHover: Qt.rgba(1, 1, 1, 0.1)
-                colRipple: Qt.rgba(1, 1, 1, 0.16)
+                colBackground: Appearance.ink(0.05)
+                colBackgroundHover: Appearance.ink(0.1)
+                colRipple: Appearance.ink(0.16)
                 onClicked: root.close()
                 contentItem: MaterialSymbol {
                     anchors.centerIn: parent
@@ -203,8 +203,8 @@ ApplicationWindow {
             Layout.fillWidth: true
             implicitHeight: 58
             radius: 22
-            color: Qt.rgba(1, 1, 1, 0.05)
-            border { width: 1; color: Qt.rgba(1, 1, 1, 0.1) }
+            color: Appearance.ink(0.05)
+            border { width: 1; color: Appearance.ink(0.1) }
             RowLayout {
                 anchors { fill: parent; leftMargin: 16; rightMargin: 14 }
                 spacing: 12

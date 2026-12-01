@@ -14,7 +14,7 @@ Rectangle {
     radius: width / 2
     opacity: available ? 1 : 0.4
     color: main ? (mouse.containsMouse ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary)
-        : mouse.containsMouse ? Qt.rgba(1, 1, 1, 0.1) : "transparent"
+        : mouse.containsMouse ? Appearance.ink(0.1) : "transparent"
     MaterialSymbol {
         anchors.centerIn: parent
         text: root.icon

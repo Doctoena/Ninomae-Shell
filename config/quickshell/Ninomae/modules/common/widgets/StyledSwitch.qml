@@ -30,8 +30,8 @@ Switch {
         Rectangle { // The track
             anchors.fill: parent
             radius: height / 2
-            color: root.checked ? root.activeColor : Qt.rgba(1, 1, 1, root.hovered ? 0.08 : 0.04)
-            border { width: root.checked ? 0 : 1; color: Qt.rgba(1, 1, 1, 0.12) }
+            color: root.checked ? root.activeColor : Appearance.ink(root.hovered ? 0.08 : 0.04)
+            border { width: root.checked ? 0 : 1; color: Appearance.ink(0.12) }
             Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
             EdgeLight {
                 visible: root.checked
@@ -45,7 +45,7 @@ Switch {
         width: size
         height: size
         radius: size / 2
-        color: root.checked ? Appearance.colors.colOnPrimary : Qt.rgba(1, 1, 1, 0.35)
+        color: root.checked ? Appearance.colors.colOnPrimary : Appearance.ink(0.35)
         anchors.verticalCenter: parent.verticalCenter
         x: root.checked ? root.width - width - 4 * root.s : 4 * root.s
         Behavior on x {

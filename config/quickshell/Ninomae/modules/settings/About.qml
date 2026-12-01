@@ -102,7 +102,7 @@ ContentPage {
         // Glass: the picture fades into the well's dark, as the launcher's art banners
         readonly property color fade: page.glass ? ColorUtils.transparentize(Appearance.m3colors.m3background, 0.3) : Appearance.m3colors.m3surfaceContainer
         color: fade
-        border { width: page.glass ? 1 : 0; color: ColorUtils.transparentize("white", 0.9) }
+        border { width: page.glass ? 1 : 0; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.9) }
         StyledImage {
             anchors.fill: parent
             source: Config.wallpaperPath

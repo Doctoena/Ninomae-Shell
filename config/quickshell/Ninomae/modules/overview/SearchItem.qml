@@ -320,7 +320,7 @@ RippleButton {
             implicitWidth: kindText.implicitWidth + 16
             implicitHeight: 20
             radius: height / 2
-            color: Qt.rgba(1, 1, 1, 0.04)
+            color: Appearance.ink(0.04)
             border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7) }
             StyledText {
                 id: kindText

@@ -215,7 +215,7 @@ ApplicationWindow {
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0; color: "transparent" }
-            GradientStop { position: 0.5; color: CF.ColorUtils.transparentize("white", 0.6) }
+            GradientStop { position: 0.5; color: CF.ColorUtils.transparentize(Appearance.colors.colInk, 0.6) }
             GradientStop { position: 1; color: "transparent" }
         }
     }
