@@ -214,9 +214,8 @@ Item {
                 colour: root.accent
                 strength: 1.2
                 overDark: true
-                Rectangle { // A light theme's: the cover alone is too bright behind it
+                Rectangle { // Dark under it, so it reads on a bright cover
                     z: -1
-                    visible: !Appearance.m3colors.darkmode
                     anchors.fill: parent
                     radius: height / 2
                     color: Qt.rgba(0, 0, 0, 0.5)
