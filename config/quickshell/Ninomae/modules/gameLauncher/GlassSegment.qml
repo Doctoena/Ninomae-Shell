@@ -69,7 +69,7 @@ RippleButton {
                     font.family: Appearance.font.family.numbers
                     font.variableAxes: ({})
                     font.weight: Font.Bold
-                    color: seg.on ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+                    color: seg.on ? Appearance.colors.colPrimary : Appearance.colors.colSubtextOverArt
                 }
             }
             StyledText {

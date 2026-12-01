@@ -107,6 +107,11 @@ Singleton {
         property color colInk: m3colors.darkmode ? "white" : m3colors.m3onBackground
         property color colArtShade: m3colors.darkmode ? m3colors.m3background : "#14121c"
         property color colOnArt: m3colors.darkmode ? m3colors.m3onBackground : "#f3eefa"
+        // Glass on a picture, for controls (the launcher's banners): on a light theme nearly solid, or it goes grey
+        property color colGlassOverArt: ColorUtils.transparentize(m3colors.m3background, m3colors.darkmode ? 0.4 : 0.18)
+        property color colGlassOverArtHover: ColorUtils.transparentize(m3colors.m3background, m3colors.darkmode ? 0.2 : 0.05)
+        // Quiet text where the wallpaper or a picture shows through: a light theme's subtext is too faint there
+        property color colSubtextOverArt: m3colors.darkmode ? colSubtext : colSubtextGlass
         property color colArtError: m3colors.darkmode ? colError : ColorUtils.mix(colError, "white", 0.4)
         property color colArtAccent: m3colors.darkmode ? colPrimary : ColorUtils.mix(colPrimary, "white", 0.4) // A light theme's is too dark there
         property color colLayer0Border: ColorUtils.mix(root.m3colors.m3outlineVariant, colLayer0, 0.4)

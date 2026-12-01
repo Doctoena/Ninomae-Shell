@@ -20,7 +20,7 @@ jobs:
     steps:
       - name: Programs
         run: dnf install -y -q git-core ShellCheck ruff fish jq lua bubblewrap python3 findutils diffutils procps-ng util-linux
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: A normal user (the installer refuses root)
         run: |
           useradd -m ci && chown -R ci: "$GITHUB_WORKSPACE"
@@ -45,7 +45,7 @@ jobs:
           dnf install -y -q dnf5-plugins git-core findutils jq python3
           dnf copr enable -y lionheartp/Hyprland
           dnf install -y -q quickshell qt6-qtsvg qt6-qtpositioning qt6-qtwayland qt6-qtimageformats qt6-qtmultimedia qt6-qtdeclarative sway
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Compile
         run: |
           useradd -m ci && chown -R ci: "$GITHUB_WORKSPACE"

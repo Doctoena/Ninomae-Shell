@@ -27,7 +27,8 @@ QtObject {
     // Light, for buttons and fills on dark; dark on a light theme, so they read there
     readonly property color accent: vivid ? Qt.hsla(hue, saturation, dark ? 0.8 : 0.25, 1) : overDark ? Appearance.colors.colArtAccent : Appearance.colors.colPrimary
     readonly property color subtext: vivid ? Qt.hsla(hue, Math.min(saturation, dark ? 0.3 : 0.4), dark ? 0.8 : 0.32, 1)
-        : overDark && !Appearance.m3colors.darkmode ? ColorUtils.transparentize(Appearance.colors.colOnArt, 0.25) : Appearance.colors.colSubtext
+        : overDark && !Appearance.m3colors.darkmode ? ColorUtils.transparentize(Appearance.colors.colOnArt, 0.25)
+        : Appearance.colors.colSubtextOverArt
     // A surface leaning towards the cover (`amount` of its colour in `base`), or just `base` without one
     function surface(base, amount) { return vivid ? ColorUtils.mix(base, root.source, 1 - amount) : base; }
 }

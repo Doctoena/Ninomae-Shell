@@ -70,7 +70,7 @@ ApplicationWindow {
         asking = false;
         hoverKeys = [];
         panel.contentY = 0;
-        if (snapshotDir === "") stepView.setText(String(current));
+        if (snapshotDir === "" && !finishedBefore) stepView.setText(String(current));
     }
 
     function go(i) { root.current = Math.max(0, Math.min(root.last, i)); }
@@ -114,13 +114,16 @@ ApplicationWindow {
     FileView {
         path: root.doneFile
         printErrors: false
-        onLoaded: root.finishedBefore = true
+        onLoaded: { // Run again: from the beginning, whichever of the two files is read first
+            root.finishedBefore = true;
+            if (root.snapshotDir === "") root.go(0);
+        }
     }
     FileView { // The step it was left on
         id: stepView
         path: root.stepFile
         printErrors: false
-        onLoaded: if (root.snapshotDir === "" && root.current === 0) root.go(Number(text()) || 0)
+        onLoaded: if (root.snapshotDir === "" && !root.finishedBefore && root.current === 0) root.go(Number(text()) || 0)
     }
     Process { // Screens and whether there's a touchpad; again whenever the window comes back (from Settings → Display)
         id: devices

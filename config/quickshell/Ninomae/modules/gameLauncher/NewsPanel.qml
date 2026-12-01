@@ -245,7 +245,7 @@ LauncherTopPanel {
             spacing: 2
             Row {
                 spacing: 8
-                NewDot { visible: (root.post?.date ?? 0) > root.seenAtOpen }
+                NewDot { visible: (root.post?.date ?? 0) > root.seenAtOpen; color: Appearance.colors.colArtAccent }
                 LitCapsule { // An update: said in a lit chip
                     visible: root.post?.update ?? false
                     anchors.verticalCenter: parent.verticalCenter
@@ -300,13 +300,13 @@ LauncherTopPanel {
                     id: watchRow
                     anchors.centerIn: parent
                     spacing: 6
-                    MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "play_arrow"; iconSize: 20; fill: 1; color: Appearance.colors.colOnArt }
+                    MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "play_arrow"; iconSize: 20; fill: 1; color: Appearance.colors.colOnLayer0 }
                     StyledText {
                         anchors.verticalCenter: parent.verticalCenter
                         text: Translation.tr("Watch video")
                         font.pixelSize: Appearance.font.pixelSize.smallie
                         font.weight: Font.Medium
-                        color: Appearance.colors.colOnArt
+                        color: Appearance.colors.colOnLayer0
                     }
                 }
             }

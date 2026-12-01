@@ -11,7 +11,8 @@ Rectangle {
     // How much of the colour: the accent is more vivid than a cover's colour, so the accent ones are at 0.75, as soft
     // as the player's glow at 1
     property real strength: 0.75
-    readonly property real lit: Appearance.m3colors.darkmode ? strength : strength * 0.6 // A light theme's accent is far stronger
+    property bool overDark: false // On a dark card whatever the theme (the media drawer)
+    readonly property real lit: overDark || Appearance.m3colors.darkmode ? strength : strength * 0.6 // A light theme's accent is far stronger
     radius: height / 2
     color: "transparent"
     border { width: 1; color: ColorUtils.transparentize(capsule.colour, 1 - 0.25 * capsule.lit) }

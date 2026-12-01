@@ -34,8 +34,8 @@ Item {
     // For the contents' edge fades: the panel's own glass when Glass panels is on, so they don't show as a solid band
     readonly property color backgroundColor: Appearance.colors.glassOn ? ColorUtils.transparentize(Appearance.m3colors.m3background, 0.2) : Appearance.m3colors.m3background
     // Glass for the pieces a panel puts on a picture (its banner's buttons and switches)
-    readonly property color glassOverArt: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4)
-    readonly property color glassOverArtHover: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.2)
+    readonly property color glassOverArt: Appearance.colors.colGlassOverArt
+    readonly property color glassOverArtHover: Appearance.colors.colGlassOverArtHover
     default property alias content: pane.data
 
     // ── Drawer animation (as the side menus') ──

@@ -213,6 +213,14 @@ Item {
                 height: 24
                 colour: root.accent
                 strength: 1.2
+                overDark: true
+                Rectangle { // A light theme's: the cover alone is too bright behind it
+                    z: -1
+                    visible: !Appearance.m3colors.darkmode
+                    anchors.fill: parent
+                    radius: height / 2
+                    color: Qt.rgba(0, 0, 0, 0.5)
+                }
                 Row {
                     id: appRow
                     anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }

@@ -370,7 +370,7 @@ The same folder works on a desktop and a laptop.
 
 ```text
 ~/Ninomae-Shell
-├── install.sh, setup/          the installer
+├── install.sh, setup/          the installer, and the checks (setup/check.sh)
 ├── config/                     app configs, linked into ~/.config
 │   ├── hypr/                   Hyprland
 │   ├── matugen/                colour templates
