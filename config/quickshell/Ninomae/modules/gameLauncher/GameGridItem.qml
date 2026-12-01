@@ -17,20 +17,29 @@ Item {
 
     // The ▶ on hover: for an installed game that isn't running (GameLauncherService.quickLaunch)
     readonly property bool _canPlay: stateBadge._state === "installed" && !stateBadge._playing
-    // The favourite's bookmark: shoulders curving into the tile's top edge, a notch at the bottom (favButton's sizes)
+    // The favourite's bookmark (F0d): shoulders curving into the tile's top edge, rounded tails and a notch between them
+    // (favButton's sizes). `deepening`: a gradient in place of the plain colour
     component RibbonShape: Shape {
+        id: ribbon
         property color fill
+        property LinearGradient deepening: null
+        readonly property real edgeL: favButton.shoulder
+        readonly property real edgeR: favButton.shoulder + favButton.ribbonW
         width: favButton.width; height: favButton.height
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeWidth: 0
-            fillColor: fill
+            strokeColor: "transparent"
+            fillColor: ribbon.fill
+            fillGradient: ribbon.deepening
             startX: 0; startY: 0
-            PathArc { x: favButton.shoulder; y: favButton.shoulder; radiusX: favButton.shoulder; radiusY: favButton.shoulder; direction: PathArc.Clockwise }
-            PathLine { x: favButton.shoulder; y: favButton.ribbonH }
-            PathLine { x: favButton.shoulder + favButton.ribbonW / 2; y: favButton.ribbonH - favButton.notch }
-            PathLine { x: favButton.shoulder + favButton.ribbonW; y: favButton.ribbonH }
-            PathLine { x: favButton.shoulder + favButton.ribbonW; y: favButton.shoulder }
+            PathArc { x: ribbon.edgeL; y: favButton.shoulder; radiusX: favButton.shoulder; radiusY: favButton.shoulder; direction: PathArc.Clockwise }
+            PathLine { x: ribbon.edgeL; y: favButton.ribbonH - favButton.tail }
+            PathQuad { x: ribbon.edgeL + favButton.tail; y: favButton.ribbonH - favButton.tail * 0.55; controlX: ribbon.edgeL; controlY: favButton.ribbonH }
+            PathLine { x: ribbon.edgeL + favButton.ribbonW / 2; y: favButton.ribbonH - favButton.notch }
+            PathLine { x: ribbon.edgeR - favButton.tail; y: favButton.ribbonH - favButton.tail * 0.55 }
+            PathQuad { x: ribbon.edgeR; y: favButton.ribbonH - favButton.tail; controlX: ribbon.edgeR; controlY: favButton.ribbonH }
+            PathLine { x: ribbon.edgeR; y: favButton.shoulder }
             PathArc { x: favButton.ribbonW + 2 * favButton.shoulder; y: 0; radiusX: favButton.shoulder; radiusY: favButton.shoulder; direction: PathArc.Clockwise }
             PathLine { x: 0; y: 0 }
         }
@@ -183,14 +192,20 @@ Item {
             showButton: root._canPlay
             onButtonClicked: GameLauncherService.quickLaunch(root.game, () => root.gameLaunched(root.game)) // Asks on its page
         }
-        Rectangle { // State badge: playing now, an update waiting, a download running, or mods downloading
+        // State badge (U0b4): playing now, an update waiting, a download running, or mods downloading. A capsule lit in
+        // its state's colour, the icon on a solid disc of it, as Play's; a download fills it as it goes, with how far
+        // in place of the word. Almost solid, or a cover's logo reads through it
+        Rectangle {
             id: stateBadge
-            anchors { top: parent.top; left: parent.left; topMargin: 6; leftMargin: 6 }
+            anchors { top: parent.top; left: parent.left; topMargin: 5; leftMargin: 5 }
             z: 10
-            width: _stateRow.width + 16
-            height: 26
-            radius: 9
-            border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.9) } // A glass piece, as the hover piece
+            width: _stateRow.width + 12
+            height: 24
+            radius: height / 2
+            readonly property color tint: _look?.color ?? Appearance.colors.colSecondary
+            // Only a tile that's downloading follows the percentages
+            readonly property int percent: !_playing && ["installing", "installPaused", "updating", "updatePaused"].includes(_state)
+                ? GameLauncherService.downloadPercent(game) : -1
             readonly property string _state: { const _ = GameLauncherService.games; return GameLauncherService.installState(game); }
             // Running now (GameClips' watcher: however it was started, once its window is up): over the rest
             readonly property bool _playing: !!game && GameClips.gameId === game.id
@@ -214,35 +229,61 @@ Item {
                 return null;
             }
             visible: _look !== null
-            color: hoverInfoBar.glass
+            color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.05)
             property bool hovered: stateHoverHandler.hovered // Its tooltip shows on this
             HoverHandler { id: stateHoverHandler }
+            Loader { // Its light, only on the tiles that have a badge
+                anchors.fill: parent
+                active: stateBadge.visible
+                sourceComponent: Item {
+                    LitCapsule {
+                        anchors.fill: parent
+                        colour: stateBadge.tint
+                        strength: 1.8
+                    }
+                    Rectangle { // How far the download is: never narrower than its round end
+                        visible: stateBadge.percent >= 0
+                        width: parent.height + (parent.width - parent.height) * Math.max(0, stateBadge.percent) / 100
+                        height: parent.height
+                        radius: height / 2
+                        color: ColorUtils.transparentize(stateBadge.tint, Appearance.m3colors.darkmode ? 0.55 : 0.75)
+                    }
+                    EdgeLight {
+                        anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: stateBadge.radius; rightMargin: stateBadge.radius }
+                        strength: 0.5
+                    }
+                }
+            }
             Row {
                 id: _stateRow
-                anchors.centerIn: parent
-                spacing: 5
-                PlayingDot { // Playing: where the icon goes
+                x: 3
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
+                Rectangle { // The disc
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: stateBadge._playing && stateBadge.visible
-                }
-                Rectangle { // Its icon on a small squircle tinted in its colour
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: !stateBadge._playing
-                    width: 16; height: 16; radius: 5
-                    color: ColorUtils.transparentize(stateBadge._look?.color ?? Appearance.colors.colSecondary, 0.78)
+                    width: 18; height: 18; radius: 9
+                    color: stateBadge.tint
+                    PlayingDot {
+                        anchors.centerIn: parent
+                        visible: stateBadge._playing && stateBadge.visible
+                        size: 6
+                        color: Appearance.m3colors.m3background
+                    }
                     MaterialSymbol {
+                        visible: !stateBadge._playing
                         anchors.centerIn: parent
                         text: stateBadge._look?.icon ?? ""
                         iconSize: 12; fill: 1
-                        color: stateBadge._look?.color ?? Appearance.colors.colSecondary
+                        color: Appearance.m3colors.m3background
                     }
                 }
                 StyledText {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: stateBadge._look?.text ?? ""
+                    text: stateBadge.percent >= 0 ? `${stateBadge.percent} %` : stateBadge._look?.text ?? ""
                     font.pixelSize: Appearance.font.pixelSize.smallest
                     font.weight: Font.DemiBold
-                    color: Appearance.colors.colOnSurface
+                    font.features: { "tnum": 1 } // Digits keep their width as it counts
+                    color: Appearance.colors.colInk
                 }
             }
             StyledToolTip {
@@ -260,9 +301,10 @@ Item {
             readonly property real shoulder: 6
             readonly property real ribbonW: 24
             readonly property real reach: isFav ? 4 * focusRing.opacity : 0 // A favourite's: up into the ring as it comes in
-            readonly property real drop: focusRing.opacity // 0 at rest (a 22 px tab), 1 on hover (36 px)
-            readonly property real ribbonH: 22 + 14 * drop + reach
-            readonly property real notch: 4 + 3 * drop
+            readonly property real drop: focusRing.opacity // 0 at rest (a 22 px tab), 1 on hover (32 px)
+            readonly property real ribbonH: 22 + 10 * drop + reach
+            readonly property real notch: 4 + drop
+            readonly property real tail: 3 + drop // How round its tails are
             readonly property real starTop: 2 + 4 * drop + reach
             width: ribbonW + 2 * shoulder; height: ribbonH
             readonly property bool hovered: favMouseArea.containsMouse
@@ -274,6 +316,17 @@ Item {
             }
             opacity: (isFav || root.showHoverEffect) ? 1.0 : 0.0; visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+            Repeater { // A soft shadow once it has dropped: wider and fainter the further down
+                model: favButton.drop > 0 ? 2 : 0
+                RibbonShape {
+                    required property int index
+                    x: -index
+                    y: 2 + index
+                    transform: Scale { xScale: (favButton.width + 2 * index) / favButton.width }
+                    fill: Qt.rgba(0, 0, 0, index === 0 ? 0.28 : 0.16)
+                    opacity: favButton.drop
+                }
+            }
             RibbonShape { fill: Appearance.colors.colLayer1 } // The grid's colour: a favourite at rest, or one to click on hover
             Connections {
                 target: root
@@ -287,7 +340,14 @@ Item {
                 visible: favButton.isFav && height > 0 && opacity > 0
                 clip: true
                 z: 1
-                RibbonShape { fill: Appearance.colors.colPrimary }
+                RibbonShape {
+                    fill: Appearance.colors.colPrimary
+                    deepening: LinearGradient { // The ring's own accent at the top, darker toward the tails
+                        x1: 0; y1: 0; x2: 0; y2: favButton.ribbonH
+                        GradientStop { position: 0; color: Appearance.colors.colPrimary }
+                        GradientStop { position: 1; color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colOnPrimary, 0.74) }
+                    }
+                }
                 MaterialSymbol { // The star over the accent
                     anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: favButton.starTop }
                     text: "star"; fill: 1; iconSize: starIcon.iconSize
@@ -303,7 +363,7 @@ Item {
                 anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: favButton.starTop }
                 text: "star"
                 fill: favButton.isFav ? 1 : 0
-                iconSize: Math.round(13 + 2 * favButton.drop)
+                iconSize: Math.round(13 + 4 * favButton.drop)
                 color: favButton.isFav || favButton.hovered ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
                 Behavior on color { ColorAnimation { duration: 150 } }
                 Behavior on fill { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }

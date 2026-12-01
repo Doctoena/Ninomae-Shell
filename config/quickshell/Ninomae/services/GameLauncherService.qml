@@ -845,7 +845,15 @@ Singleton {
             else if (["queued", "scheduled"].includes(i.state)) states[i.appid] = "queued";
         }
         if (JSON.stringify(states) !== JSON.stringify(_downloadStates)) _downloadStates = states;
+        const percents = {};
+        for (const i of downloadItems)
+            if (states[i.appid] !== undefined && states[i.appid] !== "queued" && i.progress > 0)
+                percents[i.appid] = Math.min(99, Math.floor(i.progress * 100)); // 100 is done: Steam still has a moment's work
+        if (JSON.stringify(percents) !== JSON.stringify(_downloadPercents)) _downloadPercents = percents;
     }
+    // How far a running or held Steam download is, in whole percents (its tile's badge), -1 when there's no telling
+    property var _downloadPercents: ({})
+    function downloadPercent(game) { return game?.id?.startsWith("steam_") ? root._downloadPercents[game.id.substring(6)] ?? -1 : -1; }
     function installState(gameOrId) {
         const id = typeof gameOrId === "string" ? gameOrId : gameOrId?.id;
         const g = root.gamesById[id];

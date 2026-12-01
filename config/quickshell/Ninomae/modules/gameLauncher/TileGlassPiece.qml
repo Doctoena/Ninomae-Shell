@@ -7,7 +7,7 @@ import QtQuick
 /**
  * The glass piece on a library tile's cover while it's pointed at (GameGridItem, and Add a game's preview of one):
  * the name over its hours and when it was last played (New in the accent: never played), and a button on the accent
- * squircle (▶, or Add). Darker than the panels' glass (glass): a tile has no blur of its own, so a cover's logo would
+ * squircle (▶, or Add). Darker than the panels' glass: a tile has no blur of its own, so a cover's logo would
  * read through it. A fine light along its top
  */
 Rectangle {
@@ -20,12 +20,10 @@ Rectangle {
     property bool showButton: true
     readonly property bool buttonHovered: buttonMouse.containsMouse
     signal buttonClicked()
-    // The glass of the pieces on a cover (this, and the tile's state badge)
-    readonly property color glass: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.2)
 
     height: 46
     radius: 13
-    color: glass
+    color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.2)
     border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.9) }
 
     EdgeLight { // The fine light along its top, brightest in the middle
