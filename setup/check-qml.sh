@@ -17,8 +17,10 @@ platform=offscreen display=() run="$tmp/run"
 if [[ ${1:-} == --session ]]; then
     platform=wayland run=$XDG_RUNTIME_DIR display=("WAYLAND_DISPLAY=$WAYLAND_DISPLAY")
 elif command -v sway >/dev/null; then
+    # A copy: Fedora's has a file capability (real-time scheduling), and a container that lacks it won't run it
+    cp "$(command -v sway)" "$tmp/sway"
     env -i HOME="$tmp/home" PATH=/usr/bin XDG_RUNTIME_DIR="$run" WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \
-        WLR_RENDERER=pixman sway -c /dev/null >"$tmp/sway.log" 2>&1 &
+        WLR_RENDERER=pixman "$tmp/sway" -c /dev/null >"$tmp/sway.log" 2>&1 &
     comp=$!
     for _ in $(seq 50); do sock=$(find "$run" -name 'wayland-[0-9]' -printf '%f' -quit); [[ -n $sock ]] && break; sleep 0.2; done
     if [[ -z $sock ]]; then echo "Sway didn't start:"; tail -n 15 "$tmp/sway.log"; exit 1; fi
