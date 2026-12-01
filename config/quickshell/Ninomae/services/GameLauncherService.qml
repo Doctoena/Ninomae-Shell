@@ -58,6 +58,13 @@ Singleton {
     // is made anew each time it opens: with this it opens already filled in, instead of its shots and
     // buttons popping in partway through its slide, and looks again behind that. For this session only
     property var screenshotsCache: ({})
+    // The file names in each game's Immich album, as Captures last found them (gameId → names): the rail counts the
+    // ones that aren't on this PC too, without asking the server whenever a game is opened
+    readonly property alias immichShots: _immichShotsStore.value
+    function rememberImmichShots(gameId, names) {
+        if (!gameId || JSON.stringify(root.immichShots[gameId] ?? []) === JSON.stringify(names)) return;
+        _immichShotsStore.commit(Object.assign({}, root.immichShots, { [gameId]: names }));
+    }
     property var clipsCache: ({}) // The same for the Clips page: gameId → its clips list
 
     property string _immichAlbum: ""
@@ -249,6 +256,10 @@ Singleton {
     JsonStore {
         id: _newsSeenStore
         filePath: `${root.cacheDir}/news_seen.json`
+    }
+    JsonStore {
+        id: _immichShotsStore
+        filePath: `${root.cacheDir}/immich_shots.json`
     }
     JsonStore {
         id: _metadataStore

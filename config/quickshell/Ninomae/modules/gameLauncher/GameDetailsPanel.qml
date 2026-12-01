@@ -2064,8 +2064,14 @@ Item {
     readonly property int _stripCell: Math.floor(actionRowSlot.width / 5)
     readonly property int _stripLastCell: Math.round(actionRowSlot.width) - 4 * _stripCell
     // For the Captures row: how many screenshots (find_screenshots.py, newest first, its folder on the first line)
-    // and clips (a last "clips" line) the game has, said as the panel's two pages: "3 screenshots  ·  6 clips"
-    property int _peekShots: 0
+    // and clips (a last "clips" line) the game has, said as the panel's two pages: "3 shots  ·  6 clips"
+    property var _localShots: [] // Their file names
+    // Those, and the ones only in the game's Immich album (as Captures last found it). A name in both is one shot
+    readonly property int _peekShots: {
+        const onDisk = new Set(_localShots);
+        const album = GameLauncherService.immichReady ? GameLauncherService.immichShots[game?.id ?? ""] ?? [] : [];
+        return _localShots.length + album.filter(name => !onDisk.has(name)).length;
+    }
     property int _peekClips: 0
     readonly property string _capturesLine: [
         _peekShots === 1 ? Translation.tr("1 shot") : _peekShots > 1 ? Translation.tr("%1 shots").arg(_peekShots) : "", // Short: the row's name keeps its room
@@ -2081,7 +2087,7 @@ Item {
                 const lines = text.split("\n").filter(l => l && !l.startsWith("folder\t"));
                 const clipsLine = lines.find(l => l.startsWith("clips\t"));
                 const shots = lines.filter(l => !l.startsWith("clips\t")).map(l => l.split("\t").slice(3).join("\t"));
-                root._peekShots = shots.length;
+                root._localShots = shots.map(path => path.replace(/^.*\//, ""));
                 root._peekClips = parseInt(clipsLine?.split("\t")[1] ?? "0") || 0;
             }
         }

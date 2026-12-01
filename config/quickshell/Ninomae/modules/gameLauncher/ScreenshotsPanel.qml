@@ -172,7 +172,7 @@ LauncherTopPanel {
             if (game?.name !== name) return; // Moved on to another game meanwhile
             const album = albums.find(a => a.albumName === name);
             immichAlbumId = album?.id ?? "";
-            if (!album) { _remote = []; _merge(); _albumLoading = false; return; }
+            if (!album) { _remote = []; GameLauncherService.rememberImmichShots(game.id, []); _merge(); _albumLoading = false; return; }
             _immichRequest("POST", "/search/metadata", { albumIds: [album.id], type: "IMAGE", order: "desc", size: 1000 }, failed, result => {
                 if (game?.name !== name) return;
                 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i; // They go in URLs and file names
@@ -180,6 +180,7 @@ LauncherTopPanel {
                     key: "immich:" + a.id, time: (Date.parse(a.fileCreatedAt) || 0) / 1000,
                     width: a.width ?? 0, height: a.height ?? 0, name: a.originalFileName
                 }));
+                GameLauncherService.rememberImmichShots(game.id, _remote.map(e => e.name));
                 _merge();
                 _albumLoading = false;
                 mediaFetcher.running = false;

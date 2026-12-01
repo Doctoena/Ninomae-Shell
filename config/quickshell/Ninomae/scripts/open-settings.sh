@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Opens Ninomae Settings, optionally on a page (e.g. `open-settings.sh keybinds`).
+# Opens Ninomae Settings, optionally on a page by name (open-settings.sh keybinds, bar, power…).
 # If it's already open, that window comes forward and switches page instead: a second `qs -p`
 # instance would just exit (qs refuses duplicates), so the launch looked like it did nothing.
 settings="$(realpath "$(dirname "$(realpath "$0")")/../settings.qml")" # Normalised: qs finds instances by path

@@ -48,11 +48,22 @@ ApplicationWindow {
         { name: Translation.tr("About"), group: Translation.tr("System"), icon: "info", component: "modules/settings/About.qml",
             description: Translation.tr("Versions and system info") }
     ]
-    // NINOMAE_SETTINGS_PAGE=keybinds (page name, any case) opens straight on that page
+    // NINOMAE_SETTINGS_PAGE=keybinds (pageIndex) opens straight on that page
     property int currentPage: {
-        const wanted = (Quickshell.env("NINOMAE_SETTINGS_PAGE") ?? "").toLowerCase();
-        const index = pages.findIndex(page => page.name.toLowerCase() === wanted);
-        return Math.max(0, index);
+        return Math.max(0, pageIndex(Quickshell.env("NINOMAE_SETTINGS_PAGE") ?? ""));
+    }
+    // A page by name, any case: its whole name, else what it starts with, else a word in it ("bar" and "dock" are
+    // Bar & dock, "power" is Lock & power). -1: none
+    function pageIndex(name) {
+        const wanted = name.trim().toLowerCase();
+        if (wanted === "") return -1;
+        const names = pages.map(page => page.name.toLowerCase());
+        for (const fits of [n => n === wanted, n => n.startsWith(wanted), n => n.split(/\W+/).includes(wanted)]) {
+            const index = names.findIndex(fits);
+            if (index >= 0) return index;
+        }
+        console.warn("[Settings] There's no page called", name);
+        return -1;
     }
     visible: true
     // For checking the design: NINOMAE_SETTINGS_SNAPSHOT=/dir renders every page, all of it, to /dir/NN-name.png
@@ -94,7 +105,7 @@ ApplicationWindow {
             root.openResult(search.results(text)[0]);
         }
         function open(page: string): void {
-            const index = root.pages.findIndex(p => p.name.toLowerCase() === page.toLowerCase());
+            const index = root.pageIndex(page);
             if (index >= 0) root.currentPage = index;
             root.raise();
             root.requestActivate();
