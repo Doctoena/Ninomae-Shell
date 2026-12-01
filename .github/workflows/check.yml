@@ -1,0 +1,52 @@
+# setup/check.sh on Fedora, as the installer expects it. Read-only: it can't write to the repository
+name: Check
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  scripts:
+    name: Scripts and installer
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      image: fedora:44
+      options: --privileged # bubblewrap makes its sandbox inside the container
+    steps:
+      - name: Programs
+        run: dnf install -y -q git-core ShellCheck ruff fish jq lua bubblewrap python3 findutils diffutils procps-ng util-linux
+      - uses: actions/checkout@v4
+      - name: A normal user (the installer refuses root)
+        run: |
+          useradd -m ci && chown -R ci: "$GITHUB_WORKSPACE"
+          sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: Scripts
+        run: runuser -u ci -- env USER=ci HOME=/home/ci setup/check.sh lint
+      - name: Data files
+        if: ${{ !cancelled() }}
+        run: runuser -u ci -- env USER=ci HOME=/home/ci setup/check.sh data
+      - name: Installer
+        if: ${{ !cancelled() }}
+        run: runuser -u ci -- env USER=ci HOME=/home/ci setup/check.sh installer
+  qml:
+    name: QML
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: fedora:44
+    steps:
+      - name: Quickshell and Qt
+        run: |
+          dnf install -y -q dnf5-plugins git-core findutils jq python3
+          dnf copr enable -y lionheartp/Hyprland
+          dnf install -y -q quickshell qt6-qtsvg qt6-qtpositioning qt6-qtwayland qt6-qtimageformats qt6-qtmultimedia qt6-qtdeclarative sway
+      - uses: actions/checkout@v4
+      - name: Compile
+        run: |
+          useradd -m ci && chown -R ci: "$GITHUB_WORKSPACE"
+          runuser -u ci -- env USER=ci HOME=/home/ci setup/check.sh qml

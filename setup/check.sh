@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Every check GitHub runs on a push (.github/workflows/check.yml): scripts, data files, the installer's tests and
+# the QML. One that needs a program that isn't here fails and says which.
+#   setup/check.sh [lint|data|installer|qml]   (all of them without one)
+set -uo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." || exit 1
+failed=0
+run() { # run "What" command…
+    local what=$1 out; shift
+    local tool=$1; [[ $tool == each ]] && tool=${2%% *}
+    if ! command -v "$tool" >/dev/null; then echo "✗ $what: $tool isn't installed"; failed=1; return; fi
+    if out=$("$@" 2>&1); then echo "✓ $what"; else echo "✗ $what"; tail -n 40 <<<"$out" | sed 's/^/    /'; failed=1; fi
+}
+each() { local cmd=$1 f st=0; shift; for f; do $cmd "$f" >/dev/null || { echo "$f"; st=1; }; done; return $st; }
+lint() {
+    mapfile -t sh < <(git ls-files '*.sh')
+    run "ShellCheck" shellcheck -S warning -x "${sh[@]}"
+    run "Python (ruff)" ruff check --no-cache --select F,E9,B .
+    run "fish" each "fish -n" config/fish/config.fish
+}
+data() {
+    mapfile -t json < <(git ls-files 'config/*.json' 'themes/*.json')
+    run "JSON" each "jq -e ." "${json[@]}"
+    mapfile -t lua < <(git ls-files '*.lua' ':!config/matugen/templates') # Templates aren't Lua yet
+    run "Lua" each "luac -p" "${lua[@]}"
+    run "Whitespace" git diff --check "$(git hash-object -t tree /dev/null)" HEAD -- '*.sh' '*.py' '*.qml' setup install.sh
+}
+installer() { run "Installer tests" setup/test.sh; }
+qml() { run "QML compiles" setup/check-qml.sh; }
+case ${1:-all} in
+    all) lint; data; installer; qml ;;
+    lint|data|installer|qml) "$1" ;;
+    *) echo "Usage: setup/check.sh [lint|data|installer|qml]"; exit 2 ;;
+esac
+exit $failed

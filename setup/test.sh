@@ -22,6 +22,8 @@ git config --global safe.directory '*'
 stub() { printf '#!/bin/bash\necho "%s $*" >>%s\n%s\n' "$1" "$CALLS" "$2" >"$BIN/$1"; chmod +x "$BIN/$1"; }
 for c in hyprctl systemctl fc-cache xdg-mime chsh gsettings matugen setsid; do stub $c 'exit 0'; done
 stub pgrep 'exit 1'
+stub cmake 'exit 1' # Not a real build
+export PIP_RETRIES=0 PIP_TIMEOUT=1 # No network to wait for
 stub sudo '[[ $1 == -v || $1 == -n ]] && exit 0; "$@"'
 # dnf: installs by listing names in /tmp/rpms, all or nothing (as the real one), unless --skip-unavailable. /tmp/nopkg can't be had
 stub dnf 'case $1 in
@@ -40,7 +42,7 @@ check() { # check "what" command…
     else printf '  FAIL  %s\n' "$what"; fails=$((fails + 1)); tail -n 12 /tmp/out 2>/dev/null | sed 's/^/        | /'; fi
 }
 not() { ! "$@"; }
-inst() { bash "$S/install.sh" "$@" >/tmp/out 2>&1 </dev/null; STATUS=$?; }
+inst() { timeout 90 bash "$S/install.sh" "$@" >/tmp/out 2>&1 </dev/null; STATUS=$?; (( STATUS == 124 )) && echo "timed out" >>/tmp/out; }
 out() { sed 's/\x1b\[[0-9;]*m//g' /tmp/out | grep -qE "$1"; }
 fresh() { # An empty home and a clone of an origin made from these files
     cd /tmp || exit 1; rm -rf /tmp/origin /tmp/rpms /tmp/copr /tmp/nopkg "$CALLS"; find "$HOME" -mindepth 1 -delete; cd "$HOME" || exit 1; [[ ! -e /tmp/origin ]] || { echo "leftovers"; exit 1; }
@@ -120,6 +122,8 @@ echo x >>/tmp/origin/README.md; git -C /tmp/origin commit -qam three; echo y >>"
 inst --update -y
 check "a failed pull stops it" test $STATUS -ne 0
 check "before anything is installed" not hit "dnf install"
+check "and says what to do" out "Sort out the pull"
+check "without going on to the next part" not out "Shell extras"
 
 t "Cancelled during the pull"
 fresh; inst -y --only configs
