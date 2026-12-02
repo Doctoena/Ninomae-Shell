@@ -10,27 +10,42 @@ import Quickshell.Io
  */
 Singleton {
     id: root
-    property var clock: SystemClock {
+    readonly property alias clock: clock
+    SystemClock {
         id: clock
         precision: {
             if (Config.options.time.secondPrecision || GlobalStates.screenLocked)
                 return SystemClock.Seconds;
             return SystemClock.Minutes;
         }
+        onDateChanged: root.refresh()
     }
     // Config.options.time.format; with showAmPm off, a 12-hour format ("h:mm AP") drops its AM/PM
     readonly property string timeFormat: Config.options?.time?.format ?? "hh:mm"
     readonly property bool is12Hour: /a/i.test(timeFormat)
-    // The clock has no date for a moment at startup, and the config can be half there during a reload: ""
-    // then, not undefined (which QML warns about)
-    property string time: (Config.options?.time?.showAmPm ?? true) ? _formatted : timeNoAmPm
-    // The time without its AM/PM, for places that show amPm on its own. Locales write it as "PM", "pm",
-    // "p.m." or "P.M." (en_CA), so the dots are optional
-    readonly property string timeNoAmPm: _formatted.replace(/\s*[AaPp]\.?\s?[Mm]\.?(?=\s|$)/g, "").trim()
-    // clock?.: it can be gone for a moment while the shell reloads (the old copy going away)
-    readonly property string _formatted: clock?.date ? (Qt.locale().toString(clock.date, timeFormat) ?? "") : ""
-    property string amPm: is12Hour && clock?.date ? Qt.locale().toString(clock.date, "AP") : ""
-    property string date: clock?.date ? (Qt.locale().toString(clock.date, Config.options?.time?.dateFormat ?? "dddd, dd/MM") ?? "") : ""
+    // Set when the clock ticks or the formats change, not bound to the clock: while the shell reloads, the old copy's
+    // bindings ran again as its clock went away and came out undefined, which QML warned about at every reload
+    property string time: ""
+    // The time without its AM/PM, for places that show amPm on its own
+    property string timeNoAmPm: ""
+    property string amPm: ""
+    property string date: ""
+    property int hours: 0
+    property int minutes: 0
+    readonly property var formats: [timeFormat, Config.options?.time?.showAmPm, Config.options?.time?.dateFormat]
+    onFormatsChanged: refresh()
+    function refresh() {
+        const d = clock.date;
+        if (!d) return; // None for a moment at startup
+        const formatted = Qt.locale().toString(d, timeFormat) ?? "";
+        // Locales write it as "PM", "pm", "p.m." or "P.M." (en_CA), so the dots are optional
+        timeNoAmPm = formatted.replace(/\s*[AaPp]\.?\s?[Mm]\.?(?=\s|$)/g, "").trim();
+        time = (Config.options?.time?.showAmPm ?? true) ? formatted : timeNoAmPm;
+        amPm = is12Hour ? Qt.locale().toString(d, "AP") : "";
+        date = Qt.locale().toString(d, Config.options?.time?.dateFormat ?? "dddd, dd/MM") ?? "";
+        hours = clock.hours;
+        minutes = clock.minutes;
+    }
     property string uptime: "0h 0m"
     function updateUptime() {
         fileUptime.reload();
@@ -50,7 +65,7 @@ Singleton {
             formatted += `${formatted ? " " : ""}${minutes}m`;
         uptime = formatted;
     }
-    Component.onCompleted: updateUptime()
+    Component.onCompleted: { refresh(); updateUptime(); }
     // Uptime only shows minutes, so refresh it on the clock's own tick instead of a separate timer
     Connections {
         target: clock
