@@ -17,10 +17,10 @@ link_one() {
     run ln -s "$source" "$target" || return 1
     LINKED=$((LINKED + 1))
 }
-portal_config_newer() { # Written since the portal started
-    local since; since=$(systemctl --user show -P ActiveEnterTimestamp xdg-desktop-portal 2>/dev/null)
+config_newer() { # config_newer UNIT PATH: PATH was written since the user service UNIT started
+    local since; since=$(systemctl --user show -P ActiveEnterTimestamp "$1" 2>/dev/null)
     since=$(date -d "${since:-x}" +%FT%T%:z 2>/dev/null) || return 1 # ISO: not every find reads systemd's own format
-    [[ -n $(find "$DOTFILES/config/xdg-desktop-portal" -type f -newermt "$since" 2>/dev/null) ]]
+    [[ -n $(find "$2" -type f -newermt "$since" 2>/dev/null) ]]
 }
 comp_configs() {
     step "Configs"
@@ -34,8 +34,14 @@ comp_configs() {
     # Nautilus: folders open in it, and it's the file picker in other apps (config/xdg-desktop-portal)
     run xdg-mime default org.gnome.Nautilus.desktop inode/directory && ok "Folders open in Nautilus"
     # Only when there's a new config for it to read: a restart closes an open file picker
-    if { (( LINKED )) || portal_config_newer; } && systemctl --user -q is-active xdg-desktop-portal 2>/dev/null; then
+    if { (( LINKED )) || config_newer xdg-desktop-portal "$DOTFILES/config/xdg-desktop-portal"; } \
+        && systemctl --user -q is-active xdg-desktop-portal 2>/dev/null; then
         run systemctl --user restart xdg-desktop-portal
+    fi
+    # Hyprland's portal reads hypr/xdph.conf (the clip recorder's window picker) only when it starts
+    if { (( LINKED )) || config_newer xdg-desktop-portal-hyprland "$DOTFILES/config/hypr/xdph.conf"; } \
+        && systemctl --user -q is-active xdg-desktop-portal-hyprland 2>/dev/null; then
+        run systemctl --user restart xdg-desktop-portal-hyprland
     fi
 
     # Each machine's own copies (git ignores them): the first time, from the shipped defaults

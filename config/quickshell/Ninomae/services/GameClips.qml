@@ -11,8 +11,9 @@ import Quickshell.Hyprland
  * Gameplay clips: while a game runs, gpu-screen-recorder keeps the last N seconds in RAM (encoded on
  * the GPU, a few % of it), and the clip key (` by default, set in Settings → In game; bound below) saves them to
  * ~/Videos/Clips/<game>/. Nothing runs outside games. scripts/clips/game_watch.py says which game is
- * running (however it was started: Steam, Lutris, or one added in the launcher); scripts/clips/on_save.sh
- * names the file and notifies.
+ * running (however it was started: Steam, Lutris, or one added in the launcher) and its window, which is all that's
+ * recorded (through the screen-sharing portal, its picker scripts/clips/share_picker.py choosing it); scripts/clips/
+ * on_save.sh names the file and notifies.
  */
 Singleton {
     id: root
@@ -38,6 +39,7 @@ Singleton {
     // For the "Clip saved" notification's picture (on_save.sh picks): its Steam app id (Steam's square icon)
     // and its cover art, else the film icon
     property string gameAppId: ""
+    property string gameWindow: "" // Its biggest window's address: the clips record just that window (the portal)
     property string gameArt: ""
     readonly property bool recording: recorder.running
 
@@ -61,6 +63,7 @@ Singleton {
                 const [kind, ...rest] = line.trim().split(" ");
                 const key = rest.join(" ");
                 if (kind === "focus") { root.gameFocused = key === "1"; root.focusKnown = true; return; }
+                if (kind === "window") { root.gameWindow = key; return; }
                 // Art first: a new game restarts the recorder on the name change, and it should start with both
                 if (kind === "steam") {
                     const g = GameLauncherService.gamesById[`steam_${key}`];
@@ -87,7 +90,7 @@ Singleton {
                 }
             }
         }
-        onRunningChanged: if (!running) { root.game = ""; root.gameId = ""; root.gameFocused = false; root.focusKnown = false; }
+        onRunningChanged: if (!running) { root.game = ""; root.gameId = ""; root.gameWindow = ""; root.gameFocused = false; root.focusKnown = false; }
     }
 
     // ── The replay buffer ──
@@ -102,6 +105,10 @@ Singleton {
     }
     // Another game straight after one: its own play time (a rename below keeps the id, and the time)
     onGameIdChanged: if (root.gameId !== "") root.gameStarted = Date.now()
+    // Another window to record (the game's own after its launcher's): the recorder starts again on it. Its window
+    // going away ends the portal's stream, and the recorder with it
+    onGameWindowChanged: if (root.game !== "") { _restarting = true; Qt.callLater(() => root._restarting = false); }
+    property string _recordedWindow: "" // The window the recorder started on ("" for the monitor)
     // A Steam game seen before the launcher had read its games (the shell starting mid-game) got a
     // stand-in name: the real one once they're in, so its clips go in the right folder
     Connections {
@@ -124,9 +131,13 @@ Singleton {
         id: recorder
         running: root.enabled && root.game !== "" && !root._restarting
         command: [
-            // The folder first; exec, so the save signal reaches the recorder itself
-            "sh", "-c", 'mkdir -p -- "$1" && shift && exec gpu-screen-recorder "$@"', "clip-recorder", root.clipsDir,
-            "-w", Hyprland.focusedMonitor?.name || "screen", // The monitor in focus when the game started
+            // The folder first; exec, so the save signal reaches the recorder itself. With the game's window, a note
+            // for the portal's picker (scripts/clips/share_picker.py) to pick it: only that window is recorded, not
+            // what's over it, and it's followed when it moves. Without one, the monitor in focus
+            "sh", "-c", '[ -n "$CLIP_WINDOW" ] && printf "%s %s" "$CLIP_WINDOW" "$(date +%s)" > "$XDG_RUNTIME_DIR/ninomae-clip-window"; '
+                + 'mkdir -p -- "$1" && shift && exec gpu-screen-recorder "$@"', "clip-recorder", root.clipsDir,
+            ...(root.gameWindow !== "" ? ["-w", "portal", "-restore-portal-session", "no"]
+                : ["-w", Hyprland.focusedMonitor?.name || "screen"]),
             "-f", "60",
             // HEVC: sharper than h264 at the same size, and records ultrawides at full width (h264
             // stops at 4096 px). Discord's in-chat player may not play it
@@ -137,12 +148,26 @@ Singleton {
             "-o", root.clipsDir,
             "-sc", Quickshell.shellPath("scripts/clips/on_save.sh"),
         ]
-        environment: ({ CLIP_GAME: root.game, CLIPS_DIR: root.clipsDir, CLIP_SECONDS: String(root.seconds),
+        environment: ({ CLIP_WINDOW: root.gameWindow, CLIP_GAME: root.game, CLIPS_DIR: root.clipsDir, CLIP_SECONDS: String(root.seconds),
                         CLIP_APPID: root.gameAppId, CLIP_ART: root.gameArt, CLIP_HINT: root.hintFile })
         stderr: StdioCollector { id: recorderErrors }
+        onStarted: root._recordedWindow = root.gameWindow
         onExited: (exitCode, exitStatus) => {
             // Stopped on purpose, the game having quit, leaves no game; still one means it failed
             if (exitCode === 0 || !root.enabled || root.game === "") return;
+            failCheck.exitCode = exitCode;
+            failCheck.restart();
+        }
+    }
+    Timer { // A window recorded going away ends its stream too (the game's own replacing its launcher's, or the game
+        // closing): the watcher says so within a second or two. Only a recorder that stopped with its window still
+        // the game's, and the game still on, failed
+        id: failCheck
+        property int exitCode: 0
+        interval: 2500
+        onTriggered: {
+            if (recorder.running || !root.enabled || root.game === "") return;
+            if (root._recordedWindow !== "" && root._recordedWindow !== root.gameWindow) return;
             console.warn("[GameClips] gpu-screen-recorder exited", exitCode, ":", recorderErrors.text.trim().split("\n").slice(-3).join(" | "));
             Quickshell.execDetached(["notify-send", "-a", "Clips", "-i", "dialog-warning",
                 "Clip recorder stopped", `It couldn't keep recording ${root.game}, so clips won't save until the next game.`]);

@@ -10,6 +10,8 @@ Prints a line whenever it changes:
   focus 1 / focus 0   whether the focused window is the game's own (for the crosshair): it belongs to the
                       game's processes (its launcher's process tree, or its Flatpak's sandbox), whatever
                       its size. Only printed while Hyprland's event socket can be read
+  window <address>    the game's window (its biggest, as the clips record just that window), before the game's
+                      line; "window" alone when there's none
 It looks when a window opens, every second while a game is starting or running, and every few seconds
 otherwise (a look reads every process's command line), and catches games however they were started: from the
 launcher, Steam or Lutris. Focus follows Hyprland's events at once.
@@ -172,6 +174,7 @@ class Hyprland:
         self.buf = b""
         self.opened = False  # A window opened since the last look (window_owned clears it)
         self.look = False  # A window opened: look for a game now (the look clears it)
+        self.windows_changed = True  # One opened or closed since the game's window was found: find it again
         try:
             self.events = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             self.events.connect(f"{base}/.socket2.sock")
@@ -198,8 +201,13 @@ class Hyprland:
 
     def windows(self):
         """[(pid, class)] of every window, or None if Hyprland can't be asked"""
+        ws = self.clients()
+        return [window(w) for w in ws] if ws is not None else None
+
+    def clients(self):
+        """Every window as Hyprland says, or None if it can't be asked"""
         ws = self.request(b"clients")
-        return [window(w) for w in ws if isinstance(w, dict)] if isinstance(ws, list) else None
+        return [w for w in ws if isinstance(w, dict)] if isinstance(ws, list) else None
 
     def focus_changed(self):
         """Reads what's waiting; whether the focus moved"""
@@ -213,6 +221,7 @@ class Hyprland:
         self.buf += chunk
         *lines, self.buf = self.buf.split(b"\n")
         opened = any(l.startswith(b"openwindow>>") for l in lines)
+        self.windows_changed |= any(l.startswith((b"openwindow>>", b"closewindow>>")) for l in lines)
         self.opened |= opened
         self.look |= opened
         return any(l.startswith((b"activewindowv2>>", b"closewindow>>", b"openwindow>>")) for l in lines)
@@ -228,6 +237,16 @@ def games_window(pid, cls, owns, appid):
     return (appid != "" and cls == f"steam_app_{appid}") or (pid > 0 and owns(pid))
 
 
+def game_window(hypr, owns, appid):
+    """The address of the game's biggest window ("" for none): its launcher's or a splash's is smaller"""
+    best, area = "", 0
+    for w in hypr.clients() or []:
+        size = w.get("size") or [0, 0]
+        if games_window(*window(w), owns, appid) and size[0] * size[1] > area:
+            best, area = w.get("address") or "", size[0] * size[1]
+    return best
+
+
 def window_owned(hypr, owns, appid):
     """Whether the game has a window open (True when Hyprland can't say)"""
     hypr.opened = False
@@ -238,7 +257,7 @@ def window_owned(hypr, owns, appid):
 def main():
     custom = Custom(sys.argv[1] if len(sys.argv) > 1 else "")
     hypr = Hyprland()
-    last, owns, appid, last_focus = None, None, "", None
+    last, owns, appid, last_focus, last_window = None, None, "", None, None
     confirmed = None  # The game seen with a window: it counts until its processes end, windows or not
     waiting = None    # One seen without a window yet: looked at again when a window opens
     next_scan = 0.0
@@ -258,6 +277,17 @@ def main():
                 else:  # Only its updater, installer or shader job so far
                     waiting = current
                     current, owns, appid = "none", None, ""
+            # Its window first, so the recorder starts on it (and again on another: a launcher before the game).
+            # Only looked for when windows came or went (or the game changed), not at every look
+            win = last_window
+            if current == "none":
+                win = ""
+            elif current != last or hypr.windows_changed or hypr.events is None:
+                hypr.windows_changed = False
+                win = game_window(hypr, owns, appid)
+            if win != last_window:
+                print(f"window {win}".rstrip(), flush=True)
+                last_window = win
             if current != last:
                 print(current, flush=True)
                 last, changed = current, True
