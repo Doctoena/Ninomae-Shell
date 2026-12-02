@@ -423,6 +423,15 @@ Item {
             readonly property real trackWidth: height
             readonly property real trackRadius: height / 2
             readonly property real fraction: root.video.duration > 0 ? root.video.position / root.video.duration : 0
+            // Trimming, the fill and the times are the kept part's: the fill from its start, the time left to its end
+            // (from the bar's start, both sat under the part cut away, and the time left went to the clip's end)
+            readonly property bool inRange: root.trimming && root.clipLength > 0
+            readonly property real fromX: inRange ? root.trimStart / root.clipLength * width : 0
+            readonly property real toX: inRange ? root.trimEnd / root.clipLength * width : width
+            readonly property real keptWidth: toX - fromX
+            readonly property real untilMs: root.trimming ? root.trimEnd : root.clipLength
+            // Room for both times in it, else neither (a short part: the trim chips beside it say where and how long)
+            readonly property bool timesFit: keptWidth >= timeGone.implicitWidth + timeLeft.implicitWidth + 40
             Rectangle {
                 anchors.fill: parent
                 radius: height / 2
@@ -430,7 +439,8 @@ Item {
                 border { width: 1; color: Appearance.ink(0.1) }
             }
             Rectangle {
-                width: Math.max(timeGone.implicitWidth + 24, seek.width * seek.fraction)
+                x: seek.fromX
+                width: Math.min(seek.keptWidth, Math.max(seek.timesFit ? timeGone.implicitWidth + 24 : height, seek.width * seek.fraction - seek.fromX))
                 height: seek.height
                 radius: height / 2
                 gradient: Gradient {
@@ -446,7 +456,8 @@ Item {
             }
             StyledText {
                 id: timeGone
-                x: 12
+                visible: seek.timesFit
+                x: seek.fromX + 12
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.durationLabel(root.video.position / 1000)
                 font.pixelSize: Appearance.font.pixelSize.smaller
@@ -455,8 +466,10 @@ Item {
                 color: "white"
             }
             StyledText {
-                anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                text: "-" + root.durationLabel(Math.max(0, root.clipLength - root.video.position) / 1000)
+                id: timeLeft
+                visible: seek.timesFit
+                anchors { right: parent.right; rightMargin: 12 + seek.width - seek.toX; verticalCenter: parent.verticalCenter }
+                text: "-" + root.durationLabel(Math.max(0, seek.untilMs - root.video.position) / 1000)
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 font.features: { "tnum": 1 }
                 color: Appearance.colors.colSubtext
