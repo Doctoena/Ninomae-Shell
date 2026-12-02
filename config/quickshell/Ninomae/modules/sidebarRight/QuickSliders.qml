@@ -45,6 +45,7 @@ Item {
     // A row: the shared capsule slider (LitSlider), its symbol Mute when it's a sound device
     component SliderLine: LitSlider {
         id: line
+        figureSize: Appearance.font.pixelSize.small // A size down: the bars read first
         property var node: null // A PipeWire device: volume and mute come from it
         readonly property bool muted: node?.audio?.muted ?? false
         // What a drag sets: the device's volume, unless a row says otherwise (brightness)

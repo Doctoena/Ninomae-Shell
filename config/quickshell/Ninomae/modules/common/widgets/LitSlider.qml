@@ -28,17 +28,22 @@ Item {
     property bool wheelEnabled: true
     property real stepSize: 0 // Snaps to it (0: smooth)
     property int decimals: 0 // Of the figure
+    property bool showFigure: true // false: the figure is shown beside it instead (Settings' value chip)
+    property int figureSize: 20 // A size down in the sidebar, and in the media drawer to match its seek bar's times
     readonly property alias pressed: dragArea.pressed
     signal moved(real value)
     signal muteClicked()
     readonly property real inner: width - 6
+    // The fill is never less than a round end, which stands for the lowest value: it grows from there, so every value
+    // shows (from the end's edge, low values all looked the same)
+    readonly property real knob: height - 6
     readonly property real fraction: Math.max(0, Math.min(1, (level - from) / (to - from)))
     Layout.fillWidth: true
     implicitHeight: 42
 
     function snap(v) { return root.stepSize > 0 ? Math.round(v / root.stepSize) * root.stepSize : v; }
     function set(x) {
-        const f = Math.max(0, Math.min(1, (x - 3) / inner));
+        const f = Math.max(0, Math.min(1, (x - 3 - knob / 2) / (inner - knob))); // The fill's end follows the pointer
         root.moved(snap(root.from + f * (root.to - root.from)));
     }
 
@@ -53,7 +58,7 @@ Item {
         x: 3
         y: 3
         height: parent.height - 6
-        width: Math.max(height, root.inner * root.fraction)
+        width: root.knob + (root.inner - root.knob) * root.fraction
         radius: height / 2
         opacity: root.dimmed ? 0.45 : 1
         Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
@@ -108,10 +113,27 @@ Item {
             text: root.tip
         }
     }
+    Rectangle { // Pointing at the figure: a soft pill behind it, in what's under it (the ink on the fill); typing, a rim
+        id: figurePill
+        readonly property bool onFillHere: fill.x + fill.width > figure.x + figure.width / 2
+        readonly property color tint: onFillHere ? root.ink : (root.overDark || Appearance.m3colors.darkmode ? "white" : "black")
+        visible: root.showFigure
+        anchors { fill: figure; leftMargin: -4; rightMargin: -4; topMargin: 2; bottomMargin: 2 }
+        radius: height / 2
+        color: ColorUtils.transparentize(tint, figure.typing ? 0.82 : 0.88)
+        border { width: figure.typing ? 1 : 0; color: ColorUtils.transparentize(tint, 0.5) }
+        opacity: figure.hovered || figure.typing ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 120 } }
+    }
     NumberField {
         id: figure
+        visible: root.showFigure
         anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
         plain: true
+        boxless: true // The pill above shows pointing and typing
+        // Typing, the copy in the ink below is gone: on the fill, the typed figure is in the ink itself
+        textColor: typing && figurePill.onFillHere ? root.ink : root.overDark ? "white" : Appearance.colors.colOnLayer1
+        textSize: root.figureSize
         unit: root.unit
         value: Math.round(root.level * root.factor)
         from: root.from * root.factor
@@ -127,7 +149,7 @@ Item {
         height: parent.height
         clip: true
         Loader { // Made only while the fill reaches the figure (most of the time it doesn't)
-            active: !root.dimmed && !figure.typing && fill.x + fill.width > figure.x
+            active: root.showFigure && !root.dimmed && !figure.typing && fill.x + fill.width > figure.x
             x: figure.x
             y: figure.y
             sourceComponent: NumberField {
@@ -135,6 +157,8 @@ Item {
                 height: figure.height
                 enabled: false
                 plain: true
+                boxless: true // Its own hover box showed over the pill, dark (its hover still followed the pointer)
+                textSize: root.figureSize
                 unit: figure.unit
                 value: figure.value
                 from: figure.from

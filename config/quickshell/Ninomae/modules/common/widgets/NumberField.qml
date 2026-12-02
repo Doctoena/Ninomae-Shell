@@ -22,6 +22,11 @@ Rectangle {
     // pointed at or typed in
     property bool plain: false
     property string unit: ""
+    property int textSize: plain ? 20 : Appearance.font.pixelSize.small
+    property bool boxless: false // No box at all: what it sits in shows pointing and typing (Settings' value chip)
+    property color textColor: Appearance.colors.colOnLayer1
+    readonly property bool hovered: boxHover.hovered
+    function edit() { input.forceActiveFocus(); } // Start typing (it selects it all)
     property bool onFill: false // On a slider's fill (LitSlider's copy of its figure): the text in fillInk, to read
     property color fillInk: Appearance.colors.colOnPrimary // The text's colour on that fill
     readonly property bool typing: input.activeFocus
@@ -31,11 +36,12 @@ Rectangle {
         : Math.max(52, input.contentWidth + 22)
     implicitHeight: 30
     radius: Appearance.rounding.chip
-    color: input.activeFocus ? Appearance.m3colors.m3surfaceContainerHighest
+    color: boxless ? "transparent"
+        : input.activeFocus ? Appearance.m3colors.m3surfaceContainerHighest
         : plain ? (boxHover.hovered ? (glass ? Appearance.colors.colLayer4Hover : Appearance.m3colors.m3surfaceContainerHigh) : "transparent")
         : glass ? (boxHover.hovered ? Appearance.colors.colWellRowActive : Appearance.colors.colWellRowHover)
         : boxHover.hovered ? Appearance.m3colors.m3surfaceContainerHigh : ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHigh, 0.4)
-    border.width: input.activeFocus ? 2 : 0
+    border.width: input.activeFocus && !boxless ? 2 : 0
     border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45)
     Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
     HoverHandler { id: boxHover; cursorShape: Qt.IBeamCursor }
@@ -76,9 +82,9 @@ Rectangle {
         font.family: Appearance.font.family.numbers
         font.variableAxes: ({})
         font.hintingPreference: Font.PreferDefaultHinting
-        font.pixelSize: root.plain ? 20 : Appearance.font.pixelSize.small
+        font.pixelSize: root.textSize
         font.weight: Font.Medium
-        color: root.onFill ? root.fillInk : Appearance.colors.colOnLayer1
+        color: root.onFill ? root.fillInk : root.textColor
         selectByMouse: true
         inputMethodHints: Qt.ImhFormattedNumbersOnly
         validator: RegularExpressionValidator { regularExpression: /^-?\d*[.,]?\d*$/ }

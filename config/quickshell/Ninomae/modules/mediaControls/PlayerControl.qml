@@ -418,6 +418,7 @@ Item {
             LitSlider { // The app's volume: the speaker mutes it
                 visible: root.hasVolume
                 implicitHeight: 44
+                figureSize: Appearance.font.pixelSize.smaller // As the seek bar's times above it
                 overDark: true
                 colour: Qt.rgba(1, 1, 1, 0.85)
                 ink: Qt.rgba(0.08, 0.07, 0.1, 1) // Near black on the white fill (the accent's dark ink went purple)
