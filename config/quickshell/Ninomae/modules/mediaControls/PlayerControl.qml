@@ -426,7 +426,7 @@ Item {
                 dimmed: root.muted
                 tip: root.muted ? Translation.tr("Unmute") : Translation.tr("Mute")
                 level: root.volume
-                onMoved: value => root.streams.forEach(n => { if (n.audio) n.audio.volume = value; })
+                onMoved: value => Audio.setAppVolume(root.streams, value)
                 onMuteClicked: {
                     const mute = !root.muted;
                     root.streams.forEach(n => { if (n.audio) n.audio.muted = mute; });

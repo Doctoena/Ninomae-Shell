@@ -117,7 +117,7 @@ ColumnLayout {
         descriptionColor: track !== "" ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
         level: node?.audio?.volume ?? 0
         dimmed: node?.audio?.muted ?? false
-        onMoved: value => { if (appRow.node?.audio) appRow.node.audio.volume = value; }
+        onMoved: value => Audio.setAppVolume([appRow.node], value)
         symbol: dimmed ? "volume_off" : "volume_up"
         canMute: true
         tip: dimmed ? Translation.tr("Unmute") : Translation.tr("Mute")

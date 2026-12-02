@@ -4,8 +4,9 @@ import qs.modules.common
 import QtQuick
 import Quickshell
 import Quickshell.Services.Pipewire
+import Quickshell.Services.Mpris
 /**
- * A nice wrapper for default Pipewire audio sink and source.
+ * A nice wrapper for default Pipewire audio sink and source, and apps' volumes.
  */
 Singleton {
     id: root
@@ -47,6 +48,19 @@ Singleton {
             }
             lastVolume = sink.audio.volume;
         }
+    }
+    // An app's volume, on all its streams. Spotify puts its own volume back on its stream at every song, so it's told
+    // too, over MPRIS, on the same scale as the stream's: without that the next song undid the change. Only apps whose
+    // MPRIS volume is their stream's: a browser's is likely the page's player, and setting both would turn it down twice
+    readonly property list<string> streamVolumePlayers: ["spotify"]
+    function setAppVolume(nodes, value) {
+        nodes.forEach(n => { if (n?.audio) n.audio.volume = value; });
+        const players = Mpris.players.values.filter(p => p.volumeSupported && p.canControl
+            && root.streamVolumePlayers.includes(p.desktopEntry.toLowerCase()));
+        if (players.length === 0)
+            return;
+        const name = AppSearch.streamAppName(nodes[0]);
+        players.forEach(p => { if (AppSearch.playerName(p) === name) p.volume = value; });
     }
     // One scroll notch on a volume area: finer steps under 10%. Does nothing while there's
     // no output (e.g. Bluetooth earbuds switching to headset mode for a call)

@@ -18,7 +18,7 @@ OverlayVolume {
     muted: nodes.every(n => n.audio?.muted ?? false)
     name: game ? (gameName || Translation.tr("The game")) : AppSearch.streamAppName(node)
     value: node.audio?.volume ?? 0
-    onMoved: value => nodes.forEach(n => { if (n.audio) n.audio.volume = value; })
+    onMoved: value => Audio.setAppVolume(root.nodes, value)
     onToggleMute: {
         const mute = !muted;
         nodes.forEach(n => { if (n.audio) n.audio.muted = mute; });
