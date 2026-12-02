@@ -76,19 +76,33 @@ Item {
     readonly property real _barRight: screenWidth > 0 ? screenWidth - _barGap - windowScreenX : 1e6
     Shape {
         id: edgeLight
-        readonly property real reach: 16 // How far the gooey curve flares out from the drawer along the bar
-        readonly property real leftX: root.drawerX + 0.5
-        readonly property real rightX: root.drawerX + root.drawerWidth - 0.5
-        readonly property real bottomY: root.drawerY + root.drawerHeight - 0.5
-        readonly property bool curveLeft: root.drawerX - reach >= root._barLeft + root.barRadius
-        readonly property bool curveRight: root.drawerX + root.drawerWidth + reach <= root._barRight - root.barRadius
-        readonly property real topLeft: curveLeft ? reach : 0 // Where the side starts, under its curve
-        readonly property real topRight: curveRight ? reach : 0
-        // The bottom corners, no rounder than the room left under the curves
-        readonly property real corner: Math.max(0, Math.min(root.drawerRadius, root.drawerWidth / 2,
-            bottomY - Math.max(topLeft, topRight)))
-        visible: root.edgeLight && root.active && root.attached
-            && blobLoader.status === Loader.Ready && bottomY > Math.max(topLeft, topRight) + 2
+        // Half a pixel inside the blob's edge, with its curves worked out as blob.frag's: each join is an arc of
+        // radius `smoothing` touching the bar and the drawer, and the bottom corners square off near the bar
+        // (BlobRect::squareCorners). While the drawer is short there's no straight side: the join meets the corner
+        readonly property real k: root.smoothing
+        readonly property real bottomEdge: root.drawerY + root.drawerHeight // Below the bar's edge (y 0)
+        readonly property real corner: {
+            const t = Math.max(0, Math.min(1, bottomEdge / k));
+            return Math.max(Math.min(root.drawerRadius, root.drawerWidth / 2) * t * t * (3 - 2 * t), 2);
+        }
+        readonly property var leftSide: side(root.drawerX, -1, root.drawerX - k >= root._barLeft + root.barRadius)
+        readonly property var rightSide: side(root.drawerX + root.drawerWidth, 1,
+            root.drawerX + root.drawerWidth + k <= root._barRight - root.barRadius)
+        // edge: the side's x. out: -1 left, 1 right. curve: a join flares there (there's bar beside it). The join's
+        // arc is centred k below the bar and r + k from the corner's centre, and meets the corner (or the side, when
+        // there's room for one) on the line between them
+        function side(edge, out, curve) {
+            const inner = edge - out * 0.5;
+            const cx = edge - out * corner, cy = bottomEdge - corner; // The corner's centre
+            if (!curve)
+                return { startX: inner, joinX: inner, joinY: -0.5, sideX: inner, sideY: cy, cornerX: cx };
+            const dy = Math.max(0, k - cy);
+            const fx = cx + out * Math.sqrt((corner + k) * (corner + k) - dy * dy);
+            const f = (k + 0.5) / (corner + k);
+            const joinX = fx + (cx - fx) * f, joinY = k - dy * f;
+            return { startX: fx, joinX, joinY, sideX: joinX, sideY: Math.max(cy, joinY), cornerX: cx };
+        }
+        visible: root.edgeLight && root.active && root.attached && blobLoader.status === Loader.Ready && bottomEdge > 1
         anchors.fill: parent
         transform: Matrix4x4 { matrix: root.deformMatrix } // It wobbles with the blob
         preferredRendererType: Shape.CurveRenderer
@@ -97,29 +111,29 @@ Item {
             strokeWidth: 1
             fillColor: "transparent"
             capStyle: ShapePath.FlatCap
-            startX: edgeLight.curveLeft ? edgeLight.leftX - 0.5 - edgeLight.reach : edgeLight.leftX
-            startY: 0
+            startX: edgeLight.leftSide.startX
+            startY: -0.5
             PathArc { // Out of the bar, round the join curve into the drawer's side
-                x: edgeLight.leftX; y: edgeLight.topLeft
-                radiusX: edgeLight.reach; radiusY: edgeLight.reach
+                x: edgeLight.leftSide.joinX; y: edgeLight.leftSide.joinY
+                radiusX: edgeLight.k + 0.5; radiusY: edgeLight.k + 0.5
                 direction: PathArc.Clockwise
             }
-            PathLine { x: edgeLight.leftX; y: edgeLight.bottomY - edgeLight.corner }
+            PathLine { x: edgeLight.leftSide.sideX; y: edgeLight.leftSide.sideY }
             PathArc {
-                x: edgeLight.leftX + edgeLight.corner; y: edgeLight.bottomY
-                radiusX: edgeLight.corner; radiusY: edgeLight.corner
+                x: edgeLight.leftSide.cornerX; y: edgeLight.bottomEdge - 0.5
+                radiusX: edgeLight.corner - 0.5; radiusY: edgeLight.corner - 0.5
                 direction: PathArc.Counterclockwise
             }
-            PathLine { x: edgeLight.rightX - edgeLight.corner; y: edgeLight.bottomY }
+            PathLine { x: edgeLight.rightSide.cornerX; y: edgeLight.bottomEdge - 0.5 }
             PathArc {
-                x: edgeLight.rightX; y: edgeLight.bottomY - edgeLight.corner
-                radiusX: edgeLight.corner; radiusY: edgeLight.corner
+                x: edgeLight.rightSide.sideX; y: edgeLight.rightSide.sideY
+                radiusX: edgeLight.corner - 0.5; radiusY: edgeLight.corner - 0.5
                 direction: PathArc.Counterclockwise
             }
-            PathLine { x: edgeLight.rightX; y: edgeLight.topRight }
+            PathLine { x: edgeLight.rightSide.joinX; y: edgeLight.rightSide.joinY }
             PathArc { // And back into the bar
-                x: edgeLight.curveRight ? edgeLight.rightX + 0.5 + edgeLight.reach : edgeLight.rightX; y: 0
-                radiusX: edgeLight.reach; radiusY: edgeLight.reach
+                x: edgeLight.rightSide.startX; y: -0.5
+                radiusX: edgeLight.k + 0.5; radiusY: edgeLight.k + 0.5
                 direction: PathArc.Clockwise
             }
         }
