@@ -184,6 +184,8 @@ Singleton {
                 property int circleRadius: 10
                 property int circleThickness: 1
                 property int circleOpacity: 100
+                property list<var> presets: [] // Saved crosshairs: { name, look: the settings above but `games` }
+                property string preset: "" // The saved one last used or saved: a change to it shows as Changed
             }
             property JsonObject dock: JsonObject {
                 property bool enable: false

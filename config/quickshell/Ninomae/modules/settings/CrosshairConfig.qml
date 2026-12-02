@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import qs.services
@@ -12,8 +13,9 @@ import qs.modules.common.functions
  * colour), the colour as swatches (the accent, six usual crosshair colours, Custom for the full picker) and
  * Show on screen. On the right, scrolling: the full picker while Custom is open, then the parts (outline,
  * inner lines, outer lines, centre dot, circle) as joined rows, each with its switch and what it's set to; the
- * open one shows its settings, two to a row. Which games it shows in is set per game, with the crosshair button
- * under Play on a game's page in the launcher.
+ * open one shows its settings, two to a row. Under them, saved crosshairs: a click on one uses it, the one in use
+ * is lit, and after a change to it, it says so with Save to it, Save as new and Undo. Which games it shows in is set
+ * per game, with the crosshair button under Play on a game's page in the launcher.
  */
 Item {
     id: page
@@ -61,6 +63,64 @@ Item {
         const o = {};
         for (const k of Object.keys(page.opts)) o[k] = page.opts[k];
         return Object.assign(o, set);
+    }
+
+    // ── Saved crosshairs: each a name and its look (every setting but `games` and these). `preset` is the one last
+    // used or saved: a change to what's set shows on it as Changed, with Save to it ──
+    readonly property var lookKeys: ["color", "outline", "outlineThickness", "outlineOpacity", "dot", "dotSize", "dotOpacity",
+        "lines", "topLine", "length", "verticalLength", "thickness", "gap", "lineOpacity", "outerLines", "outerLength",
+        "outerThickness", "outerGap", "outerOpacity", "circle", "circleRadius", "circleThickness", "circleOpacity"]
+    readonly property var saved: opts.presets ?? []
+    readonly property int lastIndex: saved.findIndex(p => p.name === opts.preset)
+    readonly property bool lastChanged: lastIndex >= 0 && !sameLook(saved[lastIndex].look)
+    // The one lit as in use: the last one while it's unchanged, else the first that looks the same
+    readonly property int inUseIndex: lastIndex >= 0 && !lastChanged ? lastIndex : saved.findIndex(p => sameLook(p.look))
+    function currentLook() {
+        const look = {};
+        for (const k of lookKeys) look[k] = opts[k];
+        return look;
+    }
+    function sameLook(look) { return lookKeys.every(k => look[k] === undefined || look[k] === page.opts[k]); }
+    function useSaved(i) {
+        const p = saved[i];
+        for (const k of lookKeys) if (p.look[k] !== undefined) Config.options.crosshair[k] = p.look[k];
+        opts.preset = p.name;
+    }
+    function freeName(name, except) { // Unique: "Everyday 2" when there's an Everyday
+        const taken = n => saved.some((p, j) => j !== except && p.name === n);
+        let free = name, n = 2;
+        while (taken(free)) free = `${name} ${n++}`;
+        return free;
+    }
+    function saveNew(name) {
+        const free = freeName(name.trim() || Translation.tr("Crosshair %1").arg(saved.length + 1), -1);
+        opts.presets = [...saved, { name: free, look: currentLook() }];
+        opts.preset = free;
+    }
+    function saveTo(i) {
+        const look = currentLook(), name = saved[i].name;
+        opts.presets = saved.map((p, j) => j === i ? { name, look } : p);
+        opts.preset = name;
+    }
+    function renameSaved(i, name) {
+        const old = saved[i].name, free = freeName(name.trim() || old, i);
+        opts.presets = saved.map((p, j) => j === i ? { name: free, look: p.look } : p);
+        if (opts.preset === old) opts.preset = free;
+    }
+    function removeSaved(i) {
+        const name = saved[i].name;
+        opts.presets = saved.filter((_, j) => j !== i);
+        if (opts.preset === name) opts.preset = "";
+    }
+    // What a saved one is, under its name: its parts and colour ("Cross + dot · mint")
+    readonly property var swatchNames: ({ "#59f5bb": Translation.tr("mint"), "#3fe0ff": Translation.tr("cyan"), "#ff4b5c": Translation.tr("red"),
+                                          "#ffe14b": Translation.tr("yellow"), "#ffffff": Translation.tr("white"), "#ff5cf0": Translation.tr("pink") })
+    function lookLine(look) {
+        const parts = [look.lines ? (look.topLine ? Translation.tr("Cross") : "T") : "", look.outerLines ? Translation.tr("outer lines") : "",
+                       look.dot ? Translation.tr("dot") : "", look.circle ? Translation.tr("circle") : ""].filter(p => p);
+        const shape = parts.length ? parts.join(" + ") : Translation.tr("Nothing");
+        const colour = look.color === "accent" ? Translation.tr("accent") : page.swatchNames[String(look.color).toLowerCase()] ?? String(look.color).toUpperCase();
+        return `${shape.charAt(0).toUpperCase()}${shape.slice(1)}  ·  ${colour}`;
     }
 
     // The part whose settings are open
@@ -350,6 +410,20 @@ Item {
                     OpacityNum { key: "circleOpacity" }
                 }
             }
+            ContentSection {
+                title: Translation.tr("Saved crosshairs")
+                icon: "bookmarks"
+                Repeater {
+                    model: page.saved
+                    SavedRow {
+                        required property var modelData
+                        required property int index
+                        preset: modelData
+                        row: index
+                    }
+                }
+                SaveNewRow { id: saveNewRow }
+            }
         }
     }
 
@@ -520,5 +594,230 @@ Item {
             }
         }
         StyledToolTip { text: swatch.tip; extraVisibleCondition: swatch.tip !== "" }
+    }
+
+    // ── Saved crosshairs' rows ──
+    // A look in a small dark squircle, at 2×
+    component LookSquircle: Rectangle {
+        property var look
+        implicitWidth: 40; implicitHeight: 40
+        radius: Appearance.rounding.small
+        color: "#0e0d12"
+        clip: true
+        CrosshairShape { anchors.centerIn: parent; width: implicitWidth; height: implicitHeight; opts: parent.look; scale: 2; smooth: false }
+    }
+    // A round icon button, named on hover
+    component IconAction: RippleButton {
+        id: iconAction
+        property string symbol
+        property string tip
+        implicitWidth: 32; implicitHeight: 32
+        buttonRadius: 16
+        colBackground: "transparent"
+        colBackgroundHover: page.glass ? page.softer : Appearance.colors.colLayer3Hover
+        contentItem: MaterialSymbol { anchors.centerIn: parent; text: iconAction.symbol; iconSize: 18; color: Appearance.colors.colOnLayer3 }
+        StyledToolTip { text: iconAction.tip }
+    }
+    // A capsule button: lit for the one to press
+    component CapsuleAction: RippleButton {
+        id: capsule
+        property string symbol
+        property string label
+        property bool lit: false
+        property color tint: Appearance.colors.colPrimary
+        implicitHeight: 32
+        implicitWidth: capsuleRow.implicitWidth + 26
+        buttonRadius: 16
+        colBackground: lit ? "transparent" : page.glass ? page.soft : Appearance.colors.colLayer4
+        colBackgroundHover: lit ? ColorUtils.transparentize(tint, 0.85) : page.glass ? page.softer : Appearance.colors.colLayer4Hover
+        LitCapsule { anchors.fill: parent; visible: capsule.lit; colour: capsule.tint }
+        contentItem: Row {
+            id: capsuleRow
+            anchors.centerIn: parent
+            spacing: 6
+            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: capsule.symbol; iconSize: 16; fill: capsule.lit ? 1 : 0; color: capsule.lit ? capsule.tint : Appearance.colors.colOnLayer3 }
+            StyledText { anchors.verticalCenter: parent.verticalCenter; text: capsule.label; font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: capsule.lit ? Font.DemiBold : Font.Normal; color: capsule.lit ? capsule.tint : Appearance.colors.colOnLayer3 }
+        }
+    }
+    component NameField: TextField {
+        Layout.fillWidth: true
+        implicitHeight: 34
+        leftPadding: 14; rightPadding: 14
+        background: Rectangle {
+            radius: 17
+            color: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.93)
+            border { width: 1; color: Appearance.colors.colPrimary }
+        }
+        color: Appearance.colors.colOnLayer1
+        placeholderTextColor: Appearance.colors.colSubtext
+        font.family: Appearance.font.family.main
+        font.pixelSize: Appearance.font.pixelSize.small
+        selectionColor: Appearance.colors.colSecondaryContainer
+        function begin(name) { text = name; forceActiveFocus(); selectAll(); } // Opened: the name, ready to type over
+    }
+    // A saved crosshair: a click uses it. Rename and delete show bright on the one pointed at or in use. The one in use
+    // is lit; after a change to the last one used it says Changed, with Save to it, Save as new and Undo under it
+    component SavedRow: Item {
+        id: savedRow
+        property var preset
+        property int row
+        property string mode: "" // "rename", "delete": asking
+        onModeChanged: if (mode === "rename") renameField.begin(preset.name)
+        readonly property bool inUse: page.inUseIndex === row
+        readonly property bool changed: page.lastChanged && page.lastIndex === row
+        readonly property bool bright: inUse || changed || rowButton.hovered || mode !== ""
+        Layout.fillWidth: true
+        implicitHeight: 56 + (changed && mode === "" ? 42 : 0)
+        Rectangle { // A hairline from the row above
+            visible: savedRow.row > 0
+            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 6; rightMargin: 6 }
+            height: 1
+            color: Appearance.colors.colWellHairline
+        }
+        RippleButton {
+            id: rowButton
+            anchors { fill: parent; margins: 3 }
+            buttonRadius: Appearance.rounding.small
+            colBackground: "transparent"
+            colBackgroundHover: savedRow.inUse || savedRow.changed ? "transparent" : page.glass ? page.soft : Appearance.colors.colLayer3Hover
+            colRipple: page.glass ? page.softer : Appearance.colors.colLayer3Active
+            enabled: savedRow.mode === ""
+            onClicked: page.useSaved(savedRow.row)
+            LitCapsule {
+                anchors.fill: parent
+                visible: savedRow.inUse || savedRow.changed
+                radius: Appearance.rounding.small
+                strength: savedRow.changed ? 0.55 : 0.75
+            }
+        }
+        RowLayout {
+            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 11; rightMargin: 11 }
+            height: 56
+            spacing: 12
+            LookSquircle { look: savedRow.preset.look }
+            ColumnLayout { // Its name and what it is
+                visible: savedRow.mode !== "rename"
+                Layout.fillWidth: true
+                spacing: 1
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    StyledText {
+                        Layout.maximumWidth: 280 // A long name ends in … rather than pushing the chip off
+                        elide: Text.ElideRight
+                        text: savedRow.mode === "delete" ? Translation.tr("Delete %1?").arg(savedRow.preset.name) : savedRow.preset.name
+                        font.weight: Font.DemiBold
+                        color: savedRow.mode === "delete" ? Appearance.colors.colError
+                            : savedRow.inUse || savedRow.changed ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
+                    }
+                    Chip { visible: savedRow.changed && savedRow.mode === ""; text: Translation.tr("Changed") }
+                    Item { Layout.fillWidth: true }
+                }
+                StyledText {
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    text: page.lookLine(savedRow.preset.look)
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    color: page.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
+                }
+            }
+            NameField { // Renaming
+                id: renameField
+                visible: savedRow.mode === "rename"
+                onAccepted: { page.renameSaved(savedRow.row, text); savedRow.mode = ""; }
+                Keys.onEscapePressed: savedRow.mode = ""
+            }
+            Chip { visible: savedRow.inUse && savedRow.mode === ""; text: Translation.tr("In use") }
+            // What to do: rename and delete, or the question's answers
+            IconAction {
+                visible: savedRow.mode === ""
+                opacity: savedRow.bright ? 1 : 0.35
+                symbol: "edit"; tip: Translation.tr("Rename")
+                onClicked: savedRow.mode = "rename"
+            }
+            IconAction {
+                visible: savedRow.mode === ""
+                opacity: savedRow.bright ? 1 : 0.35
+                symbol: "delete"; tip: Translation.tr("Delete")
+                onClicked: savedRow.mode = "delete"
+            }
+            CapsuleAction {
+                visible: savedRow.mode === "rename"
+                symbol: "check"; label: Translation.tr("Rename"); lit: true
+                onClicked: { page.renameSaved(savedRow.row, renameField.text); savedRow.mode = ""; }
+            }
+            CapsuleAction {
+                visible: savedRow.mode === "delete"
+                symbol: "delete"; label: Translation.tr("Delete"); lit: true; tint: Appearance.colors.colError
+                onClicked: { savedRow.mode = ""; page.removeSaved(savedRow.row); }
+            }
+            CapsuleAction {
+                visible: savedRow.mode !== ""
+                symbol: "close"; label: savedRow.mode === "delete" ? Translation.tr("Keep") : Translation.tr("Cancel")
+                onClicked: savedRow.mode = ""
+            }
+        }
+        Row { // Changed: keep it, as this one or a new one, or go back
+            visible: savedRow.changed && savedRow.mode === ""
+            anchors { left: parent.left; bottom: parent.bottom; leftMargin: 11 + 40 + 12; bottomMargin: 12 }
+            spacing: 4
+            CapsuleAction { symbol: "save"; label: Translation.tr("Save to %1").arg(savedRow.preset.name); lit: true; onClicked: page.saveTo(savedRow.row) }
+            CapsuleAction { symbol: "bookmark_add"; label: Translation.tr("Save as new"); onClicked: saveNewRow.naming = true }
+            CapsuleAction { symbol: "undo"; label: Translation.tr("Undo"); onClicked: page.useSaved(savedRow.row) }
+        }
+    }
+    component Chip: Rectangle {
+        property alias text: chipText.text
+        implicitWidth: chipText.implicitWidth + 18; implicitHeight: 22
+        radius: 11
+        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+        StyledText { id: chipText; anchors.centerIn: parent; font.pixelSize: Appearance.font.pixelSize.smallie; font.weight: Font.DemiBold; color: Appearance.colors.colPrimary }
+    }
+    // The last row: save what's set as a new one, under a name
+    component SaveNewRow: Item {
+        id: newRowItem
+        Layout.fillWidth: true
+        implicitHeight: 52
+        property bool naming: false
+        onNamingChanged: if (naming) nameField.begin(Translation.tr("Crosshair %1").arg(page.saved.length + 1))
+        function save() { page.saveNew(nameField.text); naming = false; }
+        Rectangle {
+            visible: page.saved.length > 0
+            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 6; rightMargin: 6 }
+            height: 1
+            color: Appearance.colors.colWellHairline
+        }
+        RippleButton {
+            anchors { fill: parent; margins: 3 }
+            visible: !newRowItem.naming
+            buttonRadius: Appearance.rounding.small
+            colBackground: "transparent"
+            colBackgroundHover: page.glass ? page.soft : Appearance.colors.colLayer3Hover
+            colRipple: page.glass ? page.softer : Appearance.colors.colLayer3Active
+            onClicked: newRowItem.naming = true
+            contentItem: RowLayout {
+                anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
+                spacing: 12
+                MaterialSymbol { text: "bookmark_add"; iconSize: 20; color: page.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext }
+                StyledText {
+                    Layout.fillWidth: true
+                    text: page.saved.length > 0 ? Translation.tr("Save what's set as a new one") : Translation.tr("Save what's set, to come back to")
+                    color: page.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
+                }
+            }
+        }
+        RowLayout {
+            visible: newRowItem.naming
+            anchors { fill: parent; leftMargin: 11; rightMargin: 11 }
+            spacing: 8
+            MaterialSymbol { text: "bookmark_add"; iconSize: 20; color: Appearance.colors.colPrimary }
+            NameField {
+                id: nameField
+                onAccepted: newRowItem.save()
+                Keys.onEscapePressed: newRowItem.naming = false
+            }
+            CapsuleAction { symbol: "bookmark_add"; label: Translation.tr("Save"); lit: true; onClicked: newRowItem.save() }
+            CapsuleAction { symbol: "close"; label: Translation.tr("Cancel"); onClicked: newRowItem.naming = false }
+        }
     }
 }
