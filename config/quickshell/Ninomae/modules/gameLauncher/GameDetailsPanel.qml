@@ -1122,7 +1122,7 @@ Item {
             buttonRadius: Appearance.rounding.joined; padding: 0
             colBackground: "transparent"
             colBackgroundHover: "transparent"
-            colRipple: Appearance.colors.colLayer3Active
+            rippleEnabled: false // The cell shows the press, in its own round shape
             property var gameTags: {
                 const _ = GameLauncherService.tagsRevision;
                 return game ? GameLauncherService.getGameTags(game.id) : [];
@@ -1132,6 +1132,7 @@ Item {
                 iconName: "sell"
                 on: tagIconBtn.hasTags || tagMenuPopup.open
                 hot: tagIconBtn.hovered || tagIconBtn.activeFocus
+                pressed: tagIconBtn.down
                 count: tagIconBtn.gameTags.length
             }
             onClicked: { tagMenuPopup.open = !tagMenuPopup.open; if (tagMenuPopup.open) tagInputField.forceActiveFocus(); else focus = false; }
@@ -1151,11 +1152,12 @@ Item {
             buttonRadius: Appearance.rounding.joined
             colBackground: "transparent"
             colBackgroundHover: "transparent"
-            colRipple: Appearance.colors.colLayer3Active
+            rippleEnabled: false // The cell shows the press, in its own round shape
             contentItem: StripCell {
                 iconName: "more_horiz"
                 on: moreMenu.open
                 hot: moreBtn.hovered
+                pressed: moreBtn.down
             }
             onClicked: moreMenu.open = !moreMenu.open
             StyledToolTip { text: Translation.tr("More"); visible: !moreMenu.open && moreBtn.hovered }
@@ -2290,12 +2292,13 @@ Item {
         buttonRadius: Appearance.rounding.joined; padding: 0
         colBackground: "transparent" // On the strip's capsule: on, lit round the icon (StripCell)
         colBackgroundHover: "transparent"
-        colRipple: Appearance.colors.colLayer3Active
+        rippleEnabled: false // The cell shows the press, in its own round shape (a square ripple stuck out of it)
         contentItem: StripCell {
             id: tiCell
             iconName: ti.iconName
             on: ti.on
             hot: ti.hovered || ti.activeFocus
+            pressed: ti.down
         }
         onClicked: { if (!game) return; ti.flipped(); tiCell.bounce(); focus = false; }
         StyledToolTip { text: ti.tip }
@@ -2307,21 +2310,27 @@ Item {
         property string iconName
         property bool on: false
         property bool hot: false
+        property bool pressed: false // Held down
         property int count: 0
         function bounce() { cellBounce.start(); }
         implicitHeight: 40
-        LitCapsule {
+        Item { // Its round shape: lit when on, a soft shade pointed at or held down, giving a little while held
             anchors { fill: parent; margins: 4 }
-            colour: Appearance.colors.colPrimary
-            strength: cell.hot ? 2 : 1.6
-            opacity: cell.on ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 150 } }
-        }
-        Rectangle { // Pointed at
-            anchors { fill: parent; margins: 4 }
-            radius: height / 2
-            color: Appearance.ink(cell.hot && !cell.on ? 0.07 : 0)
-            Behavior on color { ColorAnimation { duration: 150 } }
+            scale: cell.pressed ? 0.94 : 1
+            Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+            LitCapsule {
+                anchors.fill: parent
+                colour: Appearance.colors.colPrimary
+                strength: cell.pressed ? 2.6 : cell.hot ? 2 : 1.6
+                opacity: cell.on ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 150 } }
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: height / 2
+                color: Appearance.ink(cell.on ? 0 : cell.pressed ? 0.14 : cell.hot ? 0.07 : 0)
+                Behavior on color { ColorAnimation { duration: 150 } }
+            }
         }
         MaterialSymbol {
             id: cellIcon
