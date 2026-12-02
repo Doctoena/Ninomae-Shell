@@ -43,6 +43,8 @@ Scope {
         readonly property real visibleHeight: Math.max(0, drawerY + drawerHeight)
 
         visible: GlobalStates.sidebarRightOpen || offsetScale < 1 // Stay mapped while sliding back in
+        // Closed: editing the quick toggles ends, once it's slid away (sooner, the sidebar would change height on the way)
+        onVisibleChanged: if (!visible && sidebarContentLoader.item) sidebarContentLoader.item.editMode = false
         exclusionMode: ExclusionMode.Ignore // Cover the bar's zone so the drawer can attach to it
         exclusiveZone: 0
         implicitWidth: panelWidth + sideMargin * 2
