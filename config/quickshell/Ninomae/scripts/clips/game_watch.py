@@ -10,8 +10,9 @@ Prints a line whenever it changes:
   focus 1 / focus 0   whether the focused window is the game's own (for the crosshair): it belongs to the
                       game's processes (its launcher's process tree, or its Flatpak's sandbox), whatever
                       its size. Only printed while Hyprland's event socket can be read
-  window <address>    the game's window (its biggest, as the clips record just that window), before the game's
-                      line; "window" alone when there's none
+  window <address> <x> <y> <width> <height>
+                      the game's window (its biggest) and where it is, for the clips: just that window, or the
+                      screen there. Before the game's line; "window" alone when there's none
 It looks when a window opens, every second while a game is starting or running, and every few seconds
 otherwise (a look reads every process's command line), and catches games however they were started: from the
 launcher, Steam or Lutris. Focus follows Hyprland's events at once.
@@ -221,7 +222,9 @@ class Hyprland:
         self.buf += chunk
         *lines, self.buf = self.buf.split(b"\n")
         opened = any(l.startswith(b"openwindow>>") for l in lines)
-        self.windows_changed |= any(l.startswith((b"openwindow>>", b"closewindow>>")) for l in lines)
+        # What can move or resize the game's window (dragging a floating one by hand says nothing)
+        self.windows_changed |= any(l.startswith((b"openwindow>>", b"closewindow>>", b"movewindow", b"fullscreen>>",
+                                                  b"changefloatingmode>>", b"workspace>>")) for l in lines)
         self.opened |= opened
         self.look |= opened
         return any(l.startswith((b"activewindowv2>>", b"closewindow>>", b"openwindow>>")) for l in lines)
@@ -238,12 +241,13 @@ def games_window(pid, cls, owns, appid):
 
 
 def game_window(hypr, owns, appid):
-    """The address of the game's biggest window ("" for none): its launcher's or a splash's is smaller"""
+    """The game's biggest window as "<address> <x> <y> <width> <height>" ("" for none): its launcher's or a
+    splash's is smaller"""
     best, area = "", 0
     for w in hypr.clients() or []:
-        size = w.get("size") or [0, 0]
-        if games_window(*window(w), owns, appid) and size[0] * size[1] > area:
-            best, area = w.get("address") or "", size[0] * size[1]
+        (x, y), (width, height) = w.get("at") or [0, 0], w.get("size") or [0, 0]
+        if games_window(*window(w), owns, appid) and width * height > area:
+            best, area = f"{w.get('address') or ''} {x} {y} {width} {height}", width * height
     return best
 
 

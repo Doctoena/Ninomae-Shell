@@ -12,8 +12,9 @@ import Quickshell.Hyprland
  * the GPU, a few % of it), and the clip key (` by default, set in Settings → In game; bound below) saves them to
  * ~/Videos/Clips/<game>/. Nothing runs outside games. scripts/clips/game_watch.py says which game is
  * running (however it was started: Steam, Lutris, or one added in the launcher) and its window, which is all that's
- * recorded (through the screen-sharing portal, its picker scripts/clips/share_picker.py choosing it); scripts/clips/
- * on_save.sh names the file and notifies.
+ * recorded (through the screen-sharing portal, its picker scripts/clips/share_picker.py choosing it), or the screen
+ * where it is for a game with the crosshair on, so the crosshair's in its clips; scripts/clips/on_save.sh names the
+ * file and notifies.
  */
 Singleton {
     id: root
@@ -40,6 +41,12 @@ Singleton {
     // and its cover art, else the film icon
     property string gameAppId: ""
     property string gameWindow: "" // Its biggest window's address: the clips record just that window (the portal)
+    property var gameRect: [] // And where it is: [x, y, width, height]
+    // With the crosshair on for the game, the clips record the screen where its window is, so the shell's crosshair
+    // (and whatever else is over the game) is in them. Otherwise just the window
+    readonly property bool recordScreen: gameRect.length === 4 && (Config.options.crosshair?.games ?? []).includes(gameId)
+    readonly property string portalWindow: recordScreen ? "" : gameWindow // The window the portal records, if one
+    readonly property string capture: recordScreen ? `region ${gameRect.join(" ")}` : gameWindow
     property string gameArt: ""
     readonly property bool recording: recorder.running
 
@@ -63,7 +70,11 @@ Singleton {
                 const [kind, ...rest] = line.trim().split(" ");
                 const key = rest.join(" ");
                 if (kind === "focus") { root.gameFocused = key === "1"; root.focusKnown = true; return; }
-                if (kind === "window") { root.gameWindow = key; return; }
+                if (kind === "window") {
+                    root.gameWindow = rest[0] ?? "";
+                    root.gameRect = rest.length === 5 ? rest.slice(1).map(Number) : [];
+                    return;
+                }
                 // Art first: a new game restarts the recorder on the name change, and it should start with both
                 if (kind === "steam") {
                     const g = GameLauncherService.gamesById[`steam_${key}`];
@@ -90,7 +101,7 @@ Singleton {
                 }
             }
         }
-        onRunningChanged: if (!running) { root.game = ""; root.gameId = ""; root.gameWindow = ""; root.gameFocused = false; root.focusKnown = false; }
+        onRunningChanged: if (!running) { root.game = ""; root.gameId = ""; root.gameWindow = ""; root.gameRect = []; root.gameFocused = false; root.focusKnown = false; }
     }
 
     // ── The replay buffer ──
@@ -107,7 +118,7 @@ Singleton {
     onGameIdChanged: if (root.gameId !== "") root.gameStarted = Date.now()
     // Another window to record (the game's own after its launcher's): the recorder starts again on it. Its window
     // going away ends the portal's stream, and the recorder with it
-    onGameWindowChanged: if (root.game !== "") { _restarting = true; Qt.callLater(() => root._restarting = false); }
+    onCaptureChanged: if (root.game !== "") { _restarting = true; Qt.callLater(() => root._restarting = false); }
     property string _recordedWindow: "" // The window the recorder started on ("" for the monitor)
     // A Steam game seen before the launcher had read its games (the shell starting mid-game) got a
     // stand-in name: the real one once they're in, so its clips go in the right folder
@@ -121,11 +132,11 @@ Singleton {
             root.game = g.name;
         }
     }
-    // Bitrate for the screen's size: 16 Mbps for 1080p, more for bigger screens, up to 50 Mbps
-    // (a 5120×1440 ultrawide, ~375 MB a minute)
+    // Bitrate for the size recorded (the game's window, else the screen): 16 Mbps for 1080p, less for a smaller
+    // window, more for bigger screens, up to 50 Mbps (a 5120×1440 ultrawide, ~375 MB a minute)
     readonly property int bitrateKbps: {
-        const w = Hyprland.focusedMonitor?.width ?? 1920, h = Hyprland.focusedMonitor?.height ?? 1080;
-        return Math.round(Math.max(16000, Math.min(50000, 16000 * w * h / (1920 * 1080))));
+        const w = gameRect[2] ?? Hyprland.focusedMonitor?.width ?? 1920, h = gameRect[3] ?? Hyprland.focusedMonitor?.height ?? 1080;
+        return Math.round(Math.max(8000, Math.min(50000, 16000 * w * h / (1920 * 1080)))); // 8 Mbps at least
     }
     Process {
         id: recorder
@@ -136,7 +147,8 @@ Singleton {
             // what's over it, and it's followed when it moves. Without one, the monitor in focus
             "sh", "-c", '[ -n "$CLIP_WINDOW" ] && printf "%s %s" "$CLIP_WINDOW" "$(date +%s)" > "$XDG_RUNTIME_DIR/ninomae-clip-window"; '
                 + 'mkdir -p -- "$1" && shift && exec gpu-screen-recorder "$@"', "clip-recorder", root.clipsDir,
-            ...(root.gameWindow !== "" ? ["-w", "portal", "-restore-portal-session", "no"]
+            ...(root.recordScreen ? ["-w", "region", "-region", `${root.gameRect[2]}x${root.gameRect[3]}+${root.gameRect[0]}+${root.gameRect[1]}`]
+                : root.portalWindow !== "" ? ["-w", "portal", "-restore-portal-session", "no"]
                 : ["-w", Hyprland.focusedMonitor?.name || "screen"]),
             "-f", "60",
             // HEVC: sharper than h264 at the same size, and records ultrawides at full width (h264
@@ -148,10 +160,10 @@ Singleton {
             "-o", root.clipsDir,
             "-sc", Quickshell.shellPath("scripts/clips/on_save.sh"),
         ]
-        environment: ({ CLIP_WINDOW: root.gameWindow, CLIP_GAME: root.game, CLIPS_DIR: root.clipsDir, CLIP_SECONDS: String(root.seconds),
+        environment: ({ CLIP_WINDOW: root.portalWindow, CLIP_GAME: root.game, CLIPS_DIR: root.clipsDir, CLIP_SECONDS: String(root.seconds),
                         CLIP_APPID: root.gameAppId, CLIP_ART: root.gameArt, CLIP_HINT: root.hintFile })
         stderr: StdioCollector { id: recorderErrors }
-        onStarted: root._recordedWindow = root.gameWindow
+        onStarted: root._recordedWindow = root.portalWindow
         onExited: (exitCode, exitStatus) => {
             // Stopped on purpose, the game having quit, leaves no game; still one means it failed
             if (exitCode === 0 || !root.enabled || root.game === "") return;
