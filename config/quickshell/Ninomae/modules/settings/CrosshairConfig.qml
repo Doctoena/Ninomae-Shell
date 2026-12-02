@@ -32,6 +32,8 @@ Item {
         verticalPadding: 10
         Layout.fillWidth: true
         Layout.preferredWidth: 1 // Even columns
+        Layout.minimumWidth: 0 // The grid shares the room out: the name and slider fit what they get
+        controlWidth: Math.min(260, Math.round(width / 2)) // The name keeps at least half, so it wraps at words
     }
     component OpacityNum: Num {
         text: Translation.tr("Opacity")
@@ -445,7 +447,8 @@ Item {
             id: grid
             anchors { left: parent.left; right: parent.right; top: head.bottom; margins: 3; topMargin: 3 }
             visible: partRow.open
-            columns: 2
+            // Two to a row while each name gets about 150 px ("Gap from the centre (px)" on two lines), else one
+            columns: width >= 680 ? 2 : 1
             columnSpacing: 3
             rowSpacing: 3
         }

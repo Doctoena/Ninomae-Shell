@@ -22,6 +22,7 @@ SettingsCard {
     property real stepSize: 1
     property real from: 0
     property real to: 100
+    property real controlWidth: 260 // The slider's: the controls' column. Narrower where rows sit two across
     readonly property int decimals: Math.max(0, (String(stepSize).split(".")[1] ?? "").length)
     verticalPadding: 12
     hoverable: true
@@ -48,7 +49,7 @@ SettingsCard {
         LitSlider { // In the controls' column: drag, click or type the figure on it
             id: slider
             Layout.fillWidth: false
-            Layout.preferredWidth: 260
+            Layout.preferredWidth: root.controlWidth
             Layout.alignment: Qt.AlignVCenter
             implicitHeight: 40
             factor: 1
