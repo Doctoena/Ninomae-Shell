@@ -211,13 +211,18 @@ Item {
         function onSessionDataChanged() { _statsDebounce.restart() }
     }
     readonly property real _twoWeeks: 14 * 24 * 3600 * 1000
+    function _median(list) {
+        if (list.length === 0) return 0;
+        const sorted = list.slice().sort((a, b) => a - b), mid = Math.floor(sorted.length / 2);
+        return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    }
     function _top(list, key, n) { return list.slice().sort((a, b) => b[key] - a[key]).slice(0, n); }
     function _recompute() {
         const games = GameLauncherService.games;
         const sessions = GameLauncherService.sessionData;
         const now = Date.now();
         let totalMin = 0, installed = 0, played = 0, diskTotal = 0, backlog = 0, tierGames = 0, recentTotalMin = 0;
-        const rows = [], tiers = {};
+        const rows = [], tiers = {}, playedMinutes = [];
         for (let i = 0; i < games.length; i++) {
             const g = games[i];
             // Steam's playtime already includes sessions started from here; other launchers only have ours
@@ -238,7 +243,7 @@ Item {
             totalMin += minutes;
             recentTotalMin += recentMin;
             if (isInstalled) { installed++; diskTotal += size; if (minutes === 0) backlog++; }
-            if (minutes > 0) played++;
+            if (minutes > 0) { played++; playedMinutes.push(minutes); }
             // ProtonDB for the whole library: rated tiers only ("pending" and unrated games aren't counted)
             if (root._tierColors[g.protondbTier]) { tiers[g.protondbTier] = (tiers[g.protondbTier] || 0) + 1; tierGames++; }
             rows.push({ game: g, minutes: minutes, recentMin: recentMin, last: last, size: size,
@@ -254,6 +259,9 @@ Item {
         root._stats = {
             totalMin, total: games.length, installed, played, backlog, diskTotal, tierGames, recentTotalMin,
             averageMin: played > 0 ? totalMin / played : 0,
+            // The middle of the games played: the average is pulled far up by one or two played for thousands of
+            // hours (and down by the many tried for minutes), so it said little about a typical game
+            medianMin: root._median(playedMinutes),
             mostPlayed, maxMinutes: mostPlayed.length ? mostPlayed[0].minutes : 1,
             // The banner's game: the most played lately, else the most played of all
             lately: _top(rows.filter(r => r.recentMin > 0), "recentMin", 1)[0] ?? null,
@@ -311,28 +319,36 @@ Item {
                     color: Appearance.colors.colSubtextGlass
                 }
             }
-            Row { // The rest as chips: glass, the last two weeks lit in the accent, ProtonDB in gold
+            Row { // The rest as chips (K2): an icon, the figure bold, what it is small after; the last two weeks lit
+                // in the accent, ProtonDB in gold
                 id: facts
                 anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
                 spacing: 6
                 Repeater {
-                    // Each with what it doesn't say in its tooltip: the installs never played, ProtonDB's tiers
+                    // Each with what it doesn't say in its tooltip: the average, the installs never played, ProtonDB's tiers
                     model: [
-                        { text: Translation.tr("%1 of %2 played").arg(root._thousands(root._stats?.played ?? 0)).arg(root._thousands(root._stats?.total ?? 0)) },
-                        { text: Translation.tr("avg %1").arg(root._formatTime(root._stats?.averageMin ?? 0)) },
-                        { text: Translation.tr("%1 installed · %2").arg(root._stats?.installed ?? 0).arg(root._formatBytes(root._stats?.diskTotal ?? 0)),
+                        { icon: "sports_esports", value: root._thousands(root._stats?.played ?? 0),
+                          word: Translation.tr("of %1 played").arg(root._thousands(root._stats?.total ?? 0)) },
+                        { icon: "timelapse", value: root._formatTime(root._stats?.medianMin ?? 0), word: Translation.tr("median game"),
+                          tip: Translation.tr("Half the games you've played have more, half less. The average is %1")
+                              .arg(root._formatTime(root._stats?.averageMin ?? 0)) },
+                        { icon: "hard_drive", value: String(root._stats?.installed ?? 0),
+                          word: Translation.tr("installed · %1").arg(root._formatBytes(root._stats?.diskTotal ?? 0)),
                           tip: (root._stats?.backlog ?? 0) === 1 ? Translation.tr("1 of them never played")
                               : (root._stats?.backlog ?? 0) > 1 ? Translation.tr("%1 of them never played").arg(root._stats.backlog) : "" },
-                        { text: Translation.tr("%1 in 2 weeks").arg(root._formatTime(root._stats?.recentTotalMin ?? 0)), lit: Appearance.colors.colPrimary },
-                        { text: (root._stats?.tierGames ?? 0) > 0 ? Translation.tr("%1 rated on ProtonDB").arg(root._thousands(root._stats.tierGames)) : "",
-                          tip: (root._stats?.tiers ?? []).map(t => t.count + " " + t.tier).join("  ·  "), lit: Appearance.readable("#f2c14e") }
-                    ].filter(f => f.text !== "")
+                        { icon: "schedule", value: root._formatTime(root._stats?.recentTotalMin ?? 0), word: Translation.tr("in 2 weeks"),
+                          lit: Appearance.colors.colPrimary },
+                        { icon: "verified", value: (root._stats?.tierGames ?? 0) > 0 ? root._thousands(root._stats.tierGames) : "",
+                          word: Translation.tr("on ProtonDB"), lit: Appearance.readable("#f2c14e"),
+                          tip: (root._stats?.tiers ?? []).map(t => t.count + " " + t.tier).join("  ·  ") }
+                    ].filter(f => f.value !== "")
                     Item {
                         id: factChip
                         required property var modelData
                         required property int index
                         readonly property bool isLit: !!modelData.lit
-                        width: factText.implicitWidth + 22
+                        readonly property color ink: isLit ? ColorUtils.mix(modelData.lit, Appearance.colors.colInk, 0.5) : Appearance.colors.colOnLayer0
+                        width: factRow.implicitWidth + 22
                         height: 28
                         LitCapsule { visible: factChip.isLit; anchors.fill: parent; colour: factChip.modelData.lit ?? Appearance.colors.colPrimary; strength: 1.4 }
                         Rectangle {
@@ -342,15 +358,32 @@ Item {
                             color: Appearance.ink(0.05)
                             border { width: 1; color: Appearance.ink(0.1) }
                         }
-                        StyledText {
-                            id: factText
+                        Row {
+                            id: factRow
                             anchors.centerIn: parent
-                            text: factChip.modelData.text
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            font.family: Appearance.font.family.numbers
-                            font.variableAxes: ({})
-                            font.weight: factChip.isLit ? Font.DemiBold : Font.Normal
-                            color: factChip.isLit ? ColorUtils.mix(factChip.modelData.lit, Appearance.colors.colInk, 0.5) : Appearance.colors.colOnLayer0
+                            spacing: 5
+                            MaterialSymbol {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: factChip.modelData.icon
+                                iconSize: 15; fill: 1
+                                color: factChip.isLit ? factChip.modelData.lit : Appearance.colors.colSubtextGlass
+                            }
+                            StyledText {
+                                id: factValue
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: factChip.modelData.value
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                font.family: Appearance.font.family.numbers
+                                font.variableAxes: ({})
+                                font.weight: Font.DemiBold
+                                color: factChip.ink
+                            }
+                            StyledText {
+                                anchors.baseline: factValue.baseline
+                                text: factChip.modelData.word
+                                font.pixelSize: Appearance.font.pixelSize.smallie - 1
+                                color: factChip.isLit ? factChip.ink : Appearance.colors.colSubtextGlass
+                            }
                         }
                         HoverHandler { id: factHover }
                         StyledToolTip { text: factChip.modelData.tip ?? ""; visible: text !== "" && factHover.hovered }
