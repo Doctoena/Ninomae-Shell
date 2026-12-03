@@ -27,17 +27,19 @@ ContentSection {
         visible: Config.options.bar.weather.enable && !Config.options.bar.weather.enableGPS
         text: Translation.tr("City")
         description: Translation.tr("Where the forecast is for")
-        StyledTextArea {
+        ChipField {
+            icon: "location_on"
             Layout.preferredWidth: 260 // The row says what it is: no floating label
             text: WeatherLocation.city
             onTextChanged: if (text !== WeatherLocation.city) WeatherLocation.setCity(text)
         }
     }
-    ConfigSwitch {
-        text: Translation.tr("Fahrenheit")
-        description: Translation.tr("°F and miles per hour instead of °C and km/h")
+    ConfigChoiceRow {
+        text: Translation.tr("Units")
+        description: Translation.tr("°C with km/h, or °F with miles per hour")
         visible: Config.options.bar.weather.enable
         option: "bar.weather.useUSCS"
+        options: [{ displayName: Translation.tr("<b>°C</b>&nbsp; Celsius"), value: false }, { displayName: Translation.tr("<b>°F</b>&nbsp; Fahrenheit"), value: true }]
     }
     ConfigSpinBox {
         text: Translation.tr("Update every")

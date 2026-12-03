@@ -5,32 +5,62 @@ import Quickshell
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.functions
 ContentPage {
     id: page
-    // A search prefix as a settings row: icon and name on the left, its character in a small box on the right
+    // A search prefix as a settings row: its name on the left, its character in a small lit chip on the right (the
+    // key-cap font). One the same as another's turns red and says whose
+    readonly property var prefixNames: ({ app: Translation.tr("Apps"), action: Translation.tr("Actions"), clipboard: Translation.tr("Clipboard"),
+        emojis: Translation.tr("Emoji"), math: Translation.tr("Calculator"), shellCommand: Translation.tr("Run a command"), webSearch: Translation.tr("Web search") })
+    function clashWith(key) {
+        const mine = Config.options.search.prefix[key];
+        if (!mine) return "";
+        const other = Object.keys(page.prefixNames).find(k => k !== key && Config.options.search.prefix[k] === mine);
+        return other ? page.prefixNames[other] : "";
+    }
     component PrefixRow: SettingRow {
         id: row
         required property string key // In search.prefix
-        required property string name
-        text: name
+        required property string about
+        readonly property string clash: page.clashWith(key)
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1 // Two to a row, the same width
+        text: page.prefixNames[key]
+        description: clash !== "" ? Translation.tr("Clashes with %1").arg(clash) : about
+        descriptionColor: clash !== "" ? Appearance.colors.colError : undefined
         TextField {
             id: prefixField
+            readonly property color tint: row.clash !== "" ? Appearance.colors.colError : Appearance.colors.colPrimary
             implicitWidth: 44
-            implicitHeight: 32
+            implicitHeight: 36
+            padding: 0 // The field's own padding sat the character off the chip's middle
+            leftPadding: 0
+            rightPadding: 0
+            topPadding: 0
+            bottomPadding: 0
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             maximumLength: 3
             text: Config.options.search.prefix[row.key]
             onTextEdited: Config.options.search.prefix[row.key] = text
-            color: Appearance.colors.colOnLayer2
+            color: row.clash !== "" ? Appearance.colors.colError : Appearance.colors.colOnLayer1
             font.family: Appearance.font.family.monospace
-            font.pixelSize: Appearance.font.pixelSize.small
+            font.pixelSize: Appearance.font.pixelSize.normal
+            font.weight: Font.Bold
             selectionColor: Appearance.colors.colSecondaryContainer
-            background: Rectangle {
-                radius: Appearance.rounding.small
-                color: page.glass ? Appearance.colors.colGlassField : Appearance.m3colors.m3surfaceContainerHigh
-                border.width: prefixField.activeFocus ? 2 : page.glass ? 1 : 0
-                border.color: Appearance.colors.colPrimary
+            background: Item {
+                LitCapsule {
+                    anchors.fill: parent
+                    colour: prefixField.tint
+                    strength: prefixField.activeFocus ? 1.3 : 0.75
+                }
+                Rectangle { // A rim: typing, or a clash
+                    anchors.fill: parent
+                    radius: height / 2
+                    color: "transparent"
+                    visible: prefixField.activeFocus || row.clash !== ""
+                    border { width: 1; color: ColorUtils.transparentize(prefixField.tint, 0.3) }
+                }
             }
         }
     }
@@ -61,13 +91,19 @@ ContentPage {
         ContentSubsection {
             title: Translation.tr("Prefixes")
             tooltip: Translation.tr("Start a search with one of these to search only that kind of thing")
-            PrefixRow { key: "app"; name: Translation.tr("Apps"); description: Translation.tr("Only apps") }
-            PrefixRow { key: "action"; name: Translation.tr("Actions"); description: Translation.tr("Commands such as /dark or /light") }
-            PrefixRow { key: "clipboard"; name: Translation.tr("Clipboard"); description: Translation.tr("What you copied lately") }
-            PrefixRow { key: "emojis"; name: Translation.tr("Emoji"); description: Translation.tr("Find an emoji by name") }
-            PrefixRow { key: "math"; name: Translation.tr("Calculator"); description: Translation.tr("Work something out") }
-            PrefixRow { key: "shellCommand"; name: Translation.tr("Run a command"); description: Translation.tr("Run what you type in a shell") }
-            PrefixRow { key: "webSearch"; name: Translation.tr("Web search"); description: Translation.tr("Search the web for what you type") }
+            GridLayout { // Two to a row: seven rows of one character each were long
+                Layout.fillWidth: true
+                columns: width >= 700 ? 2 : 1
+                columnSpacing: 6
+                rowSpacing: 6
+                PrefixRow { key: "app"; about: Translation.tr("Only apps") }
+                PrefixRow { key: "action"; about: Translation.tr("Commands such as /dark or /light") }
+                PrefixRow { key: "clipboard"; about: Translation.tr("What you copied lately") }
+                PrefixRow { key: "emojis"; about: Translation.tr("Find an emoji by name") }
+                PrefixRow { key: "math"; about: Translation.tr("Work something out") }
+                PrefixRow { key: "shellCommand"; about: Translation.tr("Run what you type in a shell") }
+                PrefixRow { key: "webSearch"; about: Translation.tr("Search the web for what you type") }
+            }
         }
     }
     ContentSection {
@@ -83,14 +119,15 @@ ContentPage {
             visible: Config.options.regionSelector.save
             text: Translation.tr("Folder")
             description: Translation.tr("Where screenshots are saved")
-            StyledTextArea {
+            ChipField {
+                icon: "folder"
                 Layout.preferredWidth: 320
                 text: Config.options.regionSelector.saveDir
                 onTextChanged: Config.options.regionSelector.saveDir = text
             }
-            RippleButtonWithIcon {
-                materialIcon: "folder_open"
-                mainText: Translation.tr("Open")
+            PillButton {
+                symbol: "folder_open"
+                label: Translation.tr("Open")
                 onClicked: Qt.openUrlExternally(`file://${Config.expandHome(Config.options.regionSelector.saveDir)}`)
             }
         }
@@ -112,14 +149,17 @@ ContentPage {
         SettingRow {
             text: Translation.tr("Shell config file")
             tooltip: Translation.tr("Every option, including ones not shown here")
-            RippleButtonWithIcon {
-                materialIcon: "content_copy"
-                mainText: Translation.tr("Copy path")
-                onClicked: Quickshell.clipboardText = Directories.shellConfigPath
+            PillButton { // Copied: says so for a moment
+                id: copyButton
+                property bool copied: false
+                symbol: copied ? "check" : "content_copy"
+                label: copied ? Translation.tr("Copied") : Translation.tr("Copy path")
+                onClicked: { Quickshell.clipboardText = Directories.shellConfigPath; copied = true; copiedTimer.restart(); }
+                Timer { id: copiedTimer; interval: 1500; onTriggered: copyButton.copied = false }
             }
-            RippleButtonWithIcon {
-                materialIcon: "edit"
-                mainText: Translation.tr("Open")
+            PillButton {
+                symbol: "edit"
+                label: Translation.tr("Open")
                 onClicked: Qt.openUrlExternally(Directories.shellConfigPath)
             }
         }

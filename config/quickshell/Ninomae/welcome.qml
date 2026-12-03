@@ -455,7 +455,7 @@ ApplicationWindow {
                                 ConfigSelectionArray {
                                     Layout.fillWidth: false
                                     option: "bar.weather.useUSCS"
-                                    options: [{ displayName: "°C", value: false }, { displayName: "°F", value: true }]
+                                    options: [{ displayName: Translation.tr("<b>°C</b>&nbsp; Celsius"), value: false }, { displayName: Translation.tr("<b>°F</b>&nbsp; Fahrenheit"), value: true }]
                                 }
                             }
                         }

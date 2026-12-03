@@ -82,8 +82,10 @@ ContentPage {
         SettingRow { // Hold a key in the box to feel the two above
             text: Translation.tr("Try it")
             description: Translation.tr("Hold down a key in the box")
-            StyledTextArea {
-                Layout.preferredWidth: 280
+            ChipField {
+                Layout.preferredWidth: 260 // The controls' column
+                icon: "keyboard"
+                pencil: false
                 placeholderText: Translation.tr("Type here")
             }
         }

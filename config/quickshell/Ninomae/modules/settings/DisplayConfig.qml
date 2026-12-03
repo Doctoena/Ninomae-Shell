@@ -8,6 +8,7 @@ import Quickshell.Hyprland
 import Quickshell.Widgets
 import qs.services
 import qs.modules.common
+import qs.modules.common.functions
 import qs.modules.common.widgets
 
 // Settings → Display. Your screens drawn to scale: drag them to match your desk (they snap edge to
@@ -402,17 +403,6 @@ ContentPage {
             title: page.label(m)
             spacing: 10
 
-            SettingsCard {
-                Flow { // What it is and what it runs at
-                    Layout.fillWidth: true
-                    spacing: 6
-                    InfoChip { icon: "cable"; text: section.m.name }
-                    InfoChip { visible: section.isOn; icon: "aspect_ratio"; text: `${section.m.width} × ${section.m.height}` }
-                    InfoChip { visible: section.isOn; icon: "speed"; text: section.rateLabel(section.currentRate) }
-                    InfoChip { visible: section.isOn; icon: "zoom_in"; text: `${Math.round(section.m.scale * 100)}%` }
-                    InfoChip { visible: !section.isOn; icon: "desktop_access_disabled"; text: Translation.tr("Off") }
-                }
-            }
             StyledText {
                 visible: !section.m.name.startsWith("eDP") && section.description !== section.m.model
                 Layout.fillWidth: true
@@ -437,6 +427,7 @@ ContentPage {
             ConfigComboBox {
                 visible: section.isOn && section.mirrorSources.length > 0
                 text: Translation.tr("Mirror")
+                icon: "screen_share"
                 tooltip: Translation.tr("Show the same picture as another screen")
                 currentValue: section.entry.mirror ?? (section.mirroring ? (page.byName(section.m.mirrorOf)?.description ?? "") : "")
                 options: [{ displayName: Translation.tr("Off"), value: "" }]
@@ -446,6 +437,7 @@ ContentPage {
             ConfigComboBox {
                 visible: section.isOn && !section.mirroring // Its own picture: not while off or mirroring
                 text: Translation.tr("Resolution")
+                icon: "aspect_ratio"
                 description: Translation.tr("How many pixels the screen shows")
                 currentValue: section.currentRes
                 fallbackText: section.currentRes.replace("x", " × ")
@@ -457,6 +449,7 @@ ContentPage {
             ConfigComboBox {
                 visible: section.isOn && !section.mirroring && (section.rates.length > 1)
                 text: Translation.tr("Refresh rate")
+                icon: "speed"
                 description: Translation.tr("How many times a second the picture updates")
                 currentValue: section.currentRate
                 fallbackText: section.rateLabel(section.currentRate)
@@ -466,6 +459,7 @@ ContentPage {
             ConfigComboBox {
                 visible: section.isOn && !section.mirroring // Its own picture: not while off or mirroring
                 text: Translation.tr("Scale")
+                icon: "zoom_in"
                 tooltip: Translation.tr("Hyprland only accepts scales that divide the resolution evenly, so it picks the nearest one that does")
                 currentValue: section.m.scale
                 fallbackText: `${Math.round(section.m.scale * 100)}%`
@@ -475,6 +469,7 @@ ContentPage {
             ConfigComboBox {
                 visible: section.isOn && !section.mirroring // Its own picture: not while off or mirroring
                 text: Translation.tr("Rotation")
+                icon: "screen_rotation"
                 description: Translation.tr("Turn the picture for a screen on its side")
                 currentValue: section.m.transform
                 options: [
@@ -488,6 +483,7 @@ ContentPage {
             ConfigComboBox {
                 visible: section.isOn && !section.mirroring // Its own picture: not while off or mirroring
                 text: Translation.tr("Variable refresh rate")
+                icon: "animation"
                 tooltip: Translation.tr("Matches the refresh rate to what's drawn, for smoother games and video. Fullscreen only avoids flicker some screens show on the desktop")
                 currentValue: section.entry.vrr ?? (section.m.vrr ? 1 : 0)
                 options: [
@@ -511,101 +507,64 @@ ContentPage {
             }
         }
     }
-    // A schedule time ("19:00"): `key` in light.night. Typed as hours:minutes, saved when you're done
-    component TimeRow: SettingRow {
-        id: timeRow
+    // A schedule time ("19:00"): `key` in light.night. A lit chip like the text boxes, typed as hours:minutes, saved
+    // when you're done
+    component TimeChip: ChipField {
+        id: timeField
         required property string key
-        TextField {
-            id: timeField
-            implicitWidth: 84
-            implicitHeight: 35
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            text: Config.options.light.night[timeRow.key]
-            color: Appearance.colors.colOnLayer2
-            font.family: Appearance.font.family.numbers
-            font.pixelSize: Appearance.font.pixelSize.small
-            selectionColor: Appearance.colors.colSecondaryContainer
-            validator: RegularExpressionValidator { regularExpression: /^([01]?\d|2[0-3]):[0-5]\d$/ }
-            background: Rectangle {
-                radius: Appearance.rounding.small
-                color: page.glass ? Appearance.colors.colGlassField : Appearance.m3colors.m3surfaceContainerHigh
-                border.width: timeField.activeFocus ? 2 : page.glass ? 1 : 0
-                border.color: Appearance.colors.colPrimary
-            }
-            // "7:30" → "07:30"; anything that isn't a time goes back to the saved one
-            onEditingFinished: {
-                if (!acceptableInput) { text = Config.options.light.night[timeRow.key]; return; }
-                const [h, m] = text.split(":");
-                const value = `${h.padStart(2, "0")}:${m}`;
-                text = value;
-                Config.options.light.night[timeRow.key] = value;
-            }
+        pencil: false
+        implicitWidth: 104
+        Layout.preferredWidth: 104
+        horizontalAlignment: Text.AlignHCenter
+        font.family: Appearance.font.family.numbers
+        font.weight: Font.Bold
+        text: Config.options.light.night[key]
+        validator: RegularExpressionValidator { regularExpression: /^([01]?\d|2[0-3]):[0-5]\d$/ }
+        // "7:30" → "07:30"; anything that isn't a time goes back to the saved one
+        onEditingFinished: {
+            if (!acceptableInput) { text = Config.options.light.night[key]; return; }
+            const [h, m] = text.split(":");
+            const value = `${h.padStart(2, "0")}:${m}`;
+            text = value;
+            Config.options.light.night[key] = value;
         }
     }
-    ContentSection {
-        title: Translation.tr("Night light")
-        icon: "nightlight"
-        spacing: 10
-        ConfigSwitch {
-            text: Translation.tr("Turn on automatically")
-            option: "light.night.automatic"
-            tooltip: Translation.tr("Between the times below. You can still switch it from the sidebar")
-        }
-        TimeRow {
-            visible: Config.options.light.night.automatic
-            key: "from"
-            text: Translation.tr("From")
-            description: Translation.tr("When night light comes on")
-        }
-        TimeRow {
-            visible: Config.options.light.night.automatic
-            key: "to"
-            text: Translation.tr("To")
-            description: Translation.tr("When it goes off again")
-        }
-        // Colour temperature: a slider over the colours it goes through, as the sidebar's (cooler on the left).
-        // It saves when you let go
-        SettingsCard {
-            spacing: 6
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 14
-                RowText {
-                    text: Translation.tr("Colour temperature (K)")
-                    description: Translation.tr("How warm night light makes the screen")
-                }
-                NumberField { // Type it (in K), or slide it below
-                    Layout.alignment: Qt.AlignTop
-                    plain: true
-                    unit: "K"
-                    value: Math.round(temperatureSlider.value / 100) * 100
-                    from: 1200
-                    to: 6500
-                    stepSize: 100
-                    onAccepted: newValue => Config.options.light.night.colorTemperature = newValue
+    // Colour temperature's slider: the track is the colours night light goes through (daylight on the left, candle on
+    // the right) and the knob sits on it in the colour you'd get. Drag or click; it saves when you let go
+    component WarmthSlider: Item {
+        id: warmth
+        property real level: 4000 // K
+        readonly property real from: 6500 // Left: cooler
+        readonly property real to: 1200
+        readonly property real fraction: Math.max(0, Math.min(1, (level - from) / (to - from)))
+        readonly property var stops: [[0, "#fff6ef"], [0.28, "#ffe2c6"], [0.57, "#ffbb7f"], [0.85, "#ff8b27"], [1, "#ff6a00"]]
+        readonly property real knobSize: height - 4
+        readonly property real travel: width - 6 - knobSize + 2
+        signal moved(real value)
+        signal released()
+        Layout.fillWidth: true
+        implicitHeight: 30
+        function colourAt(f) { // Between the two stops around it
+            for (let i = 1; i < stops.length; i++) {
+                if (f <= stops[i][0]) {
+                    const [p0, c0] = stops[i - 1], [p1, c1] = stops[i];
+                    return Qt.tint(c0, ColorUtils.transparentize(c1, 1 - (f - p0) / (p1 - p0)));
                 }
             }
-            SlimSlider {
-                id: temperatureSlider
-                Layout.fillWidth: true
-                Layout.leftMargin: -4 // The knob's own room: the track lines up with the text
-                Layout.rightMargin: -4
-                ringColor: page.glass ? Appearance.colors.colLayer0 : Appearance.m3colors.m3surfaceContainer
-                filledBar: true
-                from: 6500
-                to: 1200
-                stepSize: 100
-                snapMode: Slider.SnapAlways
-                wheelEnabled: false // The wheel scrolls the page
-                level: Config.options.light.night.colorTemperature
-                onPressedChanged: if (!pressed) Config.options.light.night.colorTemperature = Math.round(value / 100) * 100
-                onMoved: if (!pressed) Config.options.light.night.colorTemperature = Math.round(value / 100) * 100
-            }
-            Rectangle { // Roughly how the screen tints at each point (daylight on the left, candle on the right)
-                Layout.fillWidth: true
-                implicitHeight: 6
-                radius: 3
+            return stops[stops.length - 1][1];
+        }
+        function set(x) {
+            const f = Math.max(0, Math.min(1, (x - 2 - knobSize / 2) / travel));
+            moved(Math.round((from + f * (to - from)) / 100) * 100);
+        }
+        Rectangle { // The track: a rim round the colours
+            anchors.fill: parent
+            radius: height / 2
+            color: "transparent"
+            border { width: 1; color: Appearance.ink(0.1) }
+            Rectangle {
+                anchors { fill: parent; margins: 3 }
+                radius: height / 2
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0; color: "#fff6ef" }   // 6500 K
@@ -615,18 +574,73 @@ ContentPage {
                     GradientStop { position: 1; color: "#ff6a00" }    // 1200 K
                 }
             }
+        }
+        Rectangle { // The knob, in the colour you'd get, ringed in the page's colour
+            readonly property real size: warmth.knobSize + (dragArea.pressed ? 2 : 0)
+            width: size
+            height: size
+            radius: size / 2
+            anchors.verticalCenter: parent.verticalCenter
+            x: 1 + warmth.travel * warmth.fraction - (size - warmth.knobSize) / 2
+            color: warmth.colourAt(warmth.fraction)
+            border { width: 3; color: page.glass ? Appearance.colors.colLayer0 : Appearance.m3colors.m3surfaceContainer }
+        }
+        MouseArea {
+            id: dragArea
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            preventStealing: true
+            onPressed: mouse => warmth.set(mouse.x)
+            onPositionChanged: mouse => { if (pressed) warmth.set(mouse.x); }
+            onReleased: warmth.released()
+        }
+    }
+
+    ContentSection {
+        title: Translation.tr("Night light")
+        icon: "nightlight"
+        spacing: 10
+        ConfigSwitch {
+            text: Translation.tr("Turn on automatically")
+            option: "light.night.automatic"
+            tooltip: Translation.tr("Between the times below. You can still switch it from the sidebar")
+        }
+        SettingRow { // From and to, side by side
+            visible: Config.options.light.night.automatic
+            text: Translation.tr("When")
+            description: Translation.tr("When it comes on, then when it goes off again")
             RowLayout {
-                Layout.fillWidth: true
-                StyledText {
-                    Layout.fillWidth: true
-                    text: Translation.tr("Cooler")
-                    font.pixelSize: Appearance.font.pixelSize.smallest
-                    color: Appearance.colors.colSubtext
+                spacing: 8
+                TimeChip { key: "from"; icon: "bedtime" }
+                MaterialSymbol { text: "arrow_forward"; iconSize: 16; color: Appearance.colors.colSubtext }
+                TimeChip { key: "to"; icon: "wb_sunny" }
+            }
+        }
+        SettingRow { // Colour temperature: the colours it goes through, the value beside them
+            id: warmthRow
+            text: Translation.tr("Colour temperature")
+            description: Translation.tr("How warm night light makes the screen, cooler to warmer")
+            property real dragged: -1 // While dragging: where it is (saved when let go)
+            readonly property real shown: dragged >= 0 ? dragged : Config.options.light.night.colorTemperature
+            RowLayout {
+                Layout.preferredWidth: 260 // The controls' column
+                spacing: 8
+                WarmthSlider {
+                    level: warmthRow.shown
+                    onMoved: value => warmthRow.dragged = value
+                    onReleased: {
+                        if (warmthRow.dragged >= 0) Config.options.light.night.colorTemperature = warmthRow.dragged;
+                        warmthRow.dragged = -1;
+                    }
                 }
-                StyledText {
-                    text: Translation.tr("Warmer")
-                    font.pixelSize: Appearance.font.pixelSize.smallest
-                    color: Appearance.colors.colSubtext
+                ValueChip {
+                    implicitHeight: 36
+                    unit: "K"
+                    value: Math.round(warmthRow.shown / 100) * 100 // In steps of 100, as the slider moves
+                    from: 1200
+                    to: 6500
+                    stepSize: 100
+                    onAccepted: newValue => Config.options.light.night.colorTemperature = newValue
                 }
             }
         }

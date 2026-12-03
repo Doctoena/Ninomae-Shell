@@ -8,7 +8,8 @@ import qs.services
  * An entry is a setting's name given through Translation.tr(): a row's `text:` (ConfigSwitch, SettingRow,
  * ConfigSpinBox…), a group's `title:`, or a named field's `placeholderText:`. Buttons, chips and status text
  * aren't settings, so they're left out. Descriptions, tooltips and choice names are added to the entry before
- * them as extra words to match. Keybinds come from Hyprland.
+ * them as extra words to match. A part of a page in a file of its own (WeatherSection, ProtonGeSection) is read where
+ * the page places it. Keybinds come from Hyprland.
  *   results(query) → [{ page, label, where, keybind }] best first; `label` is what the page shows
  */
 Item {
@@ -17,18 +18,35 @@ Item {
     required property var pages // settings.qml's page list: { name, component }
     property var entries: [] // { page, label, section, words }
 
-    Process {
+    Process { // Every file in the pages' folder, each after a \x1e and its name
         running: true
-        command: ["bash", "-c", 'for f; do printf "\\x1e%s\\n" "$f"; cat -- "$f"; done', "settings-index",
-            ...root.pages.map(p => Quickshell.shellPath(p.component))]
+        command: ["bash", "-c", 'for f in "$1"/*.qml; do printf "\\x1e%s\\n" "${f##*/}"; cat -- "$f"; done', "settings-index",
+            Quickshell.shellPath("modules/settings")]
         stdout: StdioCollector {
             onStreamFinished: {
-                const files = text.split("\x1e").slice(1);
+                const files = {}; // "BarConfig.qml": its text
+                for (const chunk of text.split("\x1e").slice(1)) {
+                    const cut = chunk.indexOf("\n");
+                    files[chunk.slice(0, cut)] = chunk.slice(cut + 1);
+                }
                 let all = [];
-                files.forEach((file, i) => all = all.concat(root.parsePage(i, file)));
+                root.pages.forEach((p, i) => {
+                    const name = p.component.split("/").pop();
+                    all = all.concat(root.parsePage(i, root.withParts(files[name] ?? "", files, [name])));
+                });
                 root.entries = all;
             }
         }
+    }
+    // A page's text with each part it places from a file of its own (`WeatherSection {}`) put in there, so its settings
+    // are found on that page. `seen`: the files already in, so one can't take itself in
+    function withParts(source, files, seen) {
+        return source.split("\n").map(line => {
+            const m = line.match(/^\s*([A-Z]\w*)\s*\{/);
+            const file = m ? `${m[1]}.qml` : "";
+            if (!files[file] || seen.includes(file)) return line;
+            return root.withParts(files[file], files, [...seen, file]) + "\n" + line.slice(line.indexOf("{") + 1);
+        }).join("\n");
     }
 
     function parsePage(page, source) {

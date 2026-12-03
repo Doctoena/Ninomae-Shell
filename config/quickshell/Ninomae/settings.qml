@@ -35,7 +35,7 @@ ApplicationWindow {
             description: Battery.available ? Translation.tr("The lock screen and the battery") : Translation.tr("The lock screen") },
         { name: Translation.tr("Games"), group: Translation.tr("Gaming"), icon: "sports_esports", component: "modules/settings/GameLauncherConfig.qml",
             description: Translation.tr("The launcher, your Steam library, artwork and GE-Proton") },
-        { name: Translation.tr("In game"), group: Translation.tr("Gaming"), icon: "stadia_controller", component: "modules/settings/InGameConfig.qml",
+        { name: Translation.tr("In game"), group: Translation.tr("Gaming"), icon: "gamepad", component: "modules/settings/InGameConfig.qml",
             description: Translation.tr("The overlay, clips and backing them up to Immich") },
         { name: Translation.tr("Crosshair"), group: Translation.tr("Gaming"), icon: "my_location", component: "modules/settings/CrosshairConfig.qml",
             description: Translation.tr("Its look, part by part, with a live preview") },

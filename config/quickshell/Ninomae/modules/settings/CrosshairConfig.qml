@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -41,6 +42,19 @@ Item {
         text: Translation.tr("Opacity")
         suffix: "%"
         from: 10; to: 100; stepSize: 10
+    }
+
+    // ── The games it's on for: names and covers from the launcher's list of games (its cache, not a scan) ──
+    property var gameInfo: ({}) // id: { name, boxArt }
+    FileView {
+        path: `${FileUtils.trimFileProtocol(Directories.cache)}/game-launcher/games_cache.json`
+        onLoaded: {
+            try {
+                const info = {};
+                for (const g of JSON.parse(text())) info[g.id] = { name: g.name, boxArt: g.boxArt ?? "" };
+                page.gameInfo = info;
+            } catch (e) {}
+        }
     }
 
     // ── The colour: the accent, the usual crosshair colours, or any (Custom) ──
@@ -188,18 +202,20 @@ Item {
                     scale: page.zoom
                     smooth: false // Whole pixels, scaled up: sharp, as in games
                 }
-                ChipRow { // Its backdrop
+                ConfigSelectionArray { // Its backdrop
                     anchors { left: parent.left; bottom: parent.bottom; margins: 10 }
-                    value: page.backdrop
-                    options: [{ value: "dark", label: Translation.tr("Dark") }, { value: "light", label: Translation.tr("Light") },
-                              { value: "wallpaper", label: Translation.tr("Wallpaper") }]
-                    onPicked: v => page.backdrop = v
+                    Layout.fillWidth: false
+                    currentValue: page.backdrop
+                    options: [{ displayName: Translation.tr("Dark"), value: "dark" }, { displayName: Translation.tr("Light"), value: "light" },
+                              { displayName: Translation.tr("Wallpaper"), value: "wallpaper" }]
+                    onSelected: v => page.backdrop = v
                 }
-                ChipRow { // How big
+                ConfigSelectionArray { // How big
                     anchors { right: parent.right; bottom: parent.bottom; margins: 10 }
-                    value: String(page.zoom)
-                    options: [{ value: "1", label: "1×" }, { value: "3", label: "3×" }, { value: "6", label: "6×" }]
-                    onPicked: v => page.zoom = parseInt(v)
+                    Layout.fillWidth: false
+                    currentValue: page.zoom
+                    options: [{ displayName: "1×", value: 1 }, { displayName: "3×", value: 3 }, { displayName: "6×", value: 6 }]
+                    onSelected: v => page.zoom = v
                 }
             }
 
@@ -225,6 +241,13 @@ Item {
                         colBackgroundHover: active ? Appearance.colors.colLayer3AccentHover : page.glass ? page.softer : Appearance.colors.colLayer3Hover
                         colRipple: page.glass ? page.softer : Appearance.colors.colLayer3Active
                         onClicked: page.applyStyle(modelData.set)
+                        Rectangle { // The one in use: an accent rim, as a chosen choice's
+                            anchors { fill: parent; margins: 2 }
+                            visible: styleTile.active
+                            radius: Appearance.rounding.small - 2
+                            color: "transparent"
+                            border { width: 1.5; color: Appearance.colors.colPrimary }
+                        }
                         contentItem: Item {
                             Item { // Its look at 2×, in the space over the name
                                 anchors { left: parent.left; right: parent.right; top: parent.top; bottom: styleName.top }
@@ -242,6 +265,7 @@ Item {
                                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 8 }
                                 text: styleTile.modelData.name
                                 font.pixelSize: Appearance.font.pixelSize.smaller
+                                font.weight: styleTile.active ? Font.DemiBold : Font.Normal
                                 color: styleTile.active ? Appearance.colors.colPrimary : page.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
                             }
                         }
@@ -273,72 +297,100 @@ Item {
                             onClicked: { page.opts.color = modelData; page.pickerOpen = false; }
                         }
                     }
-                    RippleButton { // Any colour: the picker, over the parts
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 34
-                        implicitHeight: 32
-                        buttonRadius: Appearance.rounding.verysmall + 2
-                        colBackground: page.pickerOpen || page.customColour ? Appearance.colors.colLayer3Accent : page.glass ? page.soft : Appearance.colors.colLayer4
-                        colBackgroundHover: page.glass ? page.softer : Appearance.colors.colLayer4Hover
-                        onClicked: page.pickerOpen = !page.pickerOpen
-                        contentItem: Row {
+                    Item { Layout.fillWidth: true }
+                    Item { // Any colour: the picker, over the parts. A lit chip, brighter while it's open or in use
+                        readonly property bool on: page.pickerOpen || page.customColour
+                        implicitWidth: customRow.implicitWidth + 22
+                        implicitHeight: 30
+                        LitCapsule {
+                            anchors.fill: parent
+                            strength: parent.on ? 1.3 : customHover.hovered ? 1.05 : 0.75
+                            Behavior on strength { NumberAnimation { duration: 120 } }
+                        }
+                        Row {
+                            id: customRow
                             anchors.centerIn: parent
-                            spacing: 5
-                            Rectangle { // The custom colour, when it's one
+                            spacing: 6
+                            Rectangle { // The custom colour, or every colour while there's none
                                 anchors.verticalCenter: parent.verticalCenter
-                                visible: page.customColour
-                                width: 14; height: 14; radius: 4
+                                width: 14; height: 14; radius: 7
                                 color: page.shownColour
+                                gradient: page.customColour ? null : rainbow
+                                Gradient {
+                                    id: rainbow
+                                    orientation: Gradient.Horizontal
+                                    GradientStop { position: 0; color: "#ff4b5c" }
+                                    GradientStop { position: 0.5; color: "#ffe14b" }
+                                    GradientStop { position: 1; color: "#3fe0ff" }
+                                }
                             }
-                            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; visible: !page.customColour; text: "palette"; iconSize: 16; color: Appearance.colors.colOnLayer3 }
                             StyledText {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: Translation.tr("Custom")
                                 font.pixelSize: Appearance.font.pixelSize.smaller
-                                color: page.pickerOpen || page.customColour ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
+                                font.weight: Font.DemiBold
+                                color: parent.parent.on ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
                             }
                         }
+                        HoverHandler { id: customHover; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: page.pickerOpen = !page.pickerOpen }
                     }
                 }
             }
 
-            RowLayout { // Show it on screen; when it shows in games
+            RowLayout { // Show it on screen (solid, as a chosen choice); the key that shows it in games
                 Layout.fillWidth: true
-                spacing: 3
-                RippleButton {
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    implicitHeight: 42
-                    buttonRadiusTopLeft: Appearance.rounding.small; buttonRadiusBottomLeft: Appearance.rounding.small
-                    buttonRadiusTopRight: Appearance.rounding.joined; buttonRadiusBottomRight: Appearance.rounding.joined
-                    colBackground: page.glass ? page.soft : Appearance.colors.colLayer3
-                    colBackgroundHover: page.glass ? page.softer : Appearance.colors.colLayer3Hover
-                    colRipple: page.glass ? page.softer : Appearance.colors.colLayer3Active
-                    downAction: () => Quickshell.execDetached(["qs", "-c", "Ninomae", "ipc", "call", "crosshair", "test"])
-                    contentItem: Row {
+                Layout.topMargin: 2
+                spacing: 8
+                Item {
+                    implicitWidth: showRow.implicitWidth + 30
+                    implicitHeight: 36
+                    Rectangle { // The switch's glow
+                        anchors { fill: parent; margins: -3 }
+                        radius: height / 2
+                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: height / 2
+                        color: showArea.containsPress ? Appearance.colors.colPrimaryActive : showArea.containsMouse ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary
+                        EdgeLight {
+                            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: parent.radius; rightMargin: parent.radius }
+                            strength: 0.6
+                        }
+                    }
+                    Row {
+                        id: showRow
                         anchors.centerIn: parent
-                        spacing: 8
-                        MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "visibility"; iconSize: 18; color: Appearance.colors.colOnLayer3 }
-                        StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Show on screen"); color: Appearance.colors.colOnLayer3 }
+                        spacing: 7
+                        MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "visibility"; fill: 1; iconSize: 17; color: Appearance.colors.colOnPrimary }
+                        StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Show on screen"); font.pixelSize: Appearance.font.pixelSize.small; font.weight: Font.DemiBold; color: Appearance.colors.colOnPrimary }
+                    }
+                    MouseArea {
+                        id: showArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onPressed: Quickshell.execDetached(["qs", "-c", "Ninomae", "ipc", "call", "crosshair", "test"])
                     }
                 }
-                Rectangle { // When it shows in games, said on hover
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    implicitHeight: 42
-                    color: page.glass ? page.soft : Appearance.colors.colLayer3
-                    topLeftRadius: Appearance.rounding.joined; bottomLeftRadius: Appearance.rounding.joined
-                    topRightRadius: Appearance.rounding.small; bottomRightRadius: Appearance.rounding.small
+                Item { Layout.fillWidth: true }
+                Row { // When it shows in games, said on hover
+                    spacing: 6
                     HoverHandler { id: gamesHover }
-                    Row {
-                        anchors.centerIn: parent
-                        spacing: 8
-                        MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "keyboard"; iconSize: 18; color: Appearance.colors.colSubtext }
-                        StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Super+G in games"); font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colSubtext }
+                    Rectangle { // A key cap
+                        anchors.verticalCenter: parent.verticalCenter
+                        implicitWidth: keyText.implicitWidth + 12
+                        implicitHeight: 22
+                        radius: 6
+                        color: Appearance.ink(0.08)
+                        border { width: 1; color: Appearance.ink(0.12) }
+                        StyledText { id: keyText; anchors.centerIn: parent; text: "Super+G"; font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold; color: Appearance.colors.colOnLayer1 }
                     }
+                    StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("in games"); font.pixelSize: Appearance.font.pixelSize.smaller; color: page.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext }
                     StyledToolTip {
                         extraVisibleCondition: gamesHover.hovered
-                        text: Translation.tr("Shows in the games you turn it on for, with the crosshair button under Play on a game's page. Super+G shows or hides it.")
+                        text: Translation.tr("Shows or hides it in a game it's on for")
                     }
                 }
             }
@@ -423,6 +475,31 @@ Item {
                     }
                 }
                 SaveNewRow { id: saveNewRow }
+            }
+            ContentSection { // The games it's on for (the crosshair button under Play turns it on), each with ✕ to turn it off
+                title: Translation.tr("Shows in")
+                icon: "sports_esports"
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Repeater {
+                        model: page.opts.games ?? []
+                        GameChip {
+                            required property string modelData
+                            gameId: modelData
+                        }
+                    }
+                    StyledText {
+                        width: Math.min(implicitWidth, parent.width)
+                        height: 44
+                        verticalAlignment: Text.AlignVCenter
+                        wrapMode: Text.Wrap
+                        text: (page.opts.games ?? []).length > 0 ? Translation.tr("Add a game with the crosshair button under Play on its page")
+                            : Translation.tr("Not on for any game yet. Turn it on with the crosshair button under Play on a game's page")
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        color: page.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
+                    }
+                }
             }
         }
     }
@@ -529,61 +606,83 @@ Item {
     }
 
     // Choices as joined chips over the preview: the picked one tinted
-    component ChipRow: Row {
-        id: chipRow
-        property var options: []
-        property string value
-        signal picked(string v)
-        spacing: 3
-        Repeater {
-            model: chipRow.options
-            RippleButton {
-                id: chip
-                required property var modelData
-                required property int index
-                readonly property bool active: chipRow.value === modelData.value
-                implicitHeight: 28
-                implicitWidth: chipLabel.implicitWidth + 22
-                padding: 0
-                buttonRadiusTopLeft: index === 0 ? Appearance.rounding.verysmall : Appearance.rounding.joined
-                buttonRadiusBottomLeft: buttonRadiusTopLeft
-                buttonRadiusTopRight: index === chipRow.options.length - 1 ? Appearance.rounding.verysmall : Appearance.rounding.joined
-                buttonRadiusBottomRight: buttonRadiusTopRight
-                colBackground: active ? Appearance.colors.colLayer3Accent : ColorUtils.transparentize(Appearance.colors.colLayer3, 0.1)
-                colBackgroundHover: active ? Appearance.colors.colLayer3AccentHover : Appearance.colors.colLayer3Hover
-                onClicked: chipRow.picked(chip.modelData.value)
-                contentItem: StyledText {
-                    id: chipLabel
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    text: chip.modelData.label
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: chip.active ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
+    // A game the crosshair's on for: its cover, name and ✕ (turns it off). Names and covers from the launcher's list
+    component GameChip: Item {
+        id: gameChip
+        required property string gameId
+        readonly property var game: page.gameInfo[gameId] ?? null
+        implicitWidth: gameRow.implicitWidth + 18
+        implicitHeight: 44
+        LitCapsule { anchors.fill: parent; strength: 0.75; radius: 12 }
+        Row {
+            id: gameRow
+            x: 6
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 8
+            Rectangle { // Its cover
+                anchors.verticalCenter: parent.verticalCenter
+                width: 22; height: 33
+                radius: 4
+                clip: true
+                color: Appearance.ink(0.1)
+                Image {
+                    anchors.fill: parent
+                    source: gameChip.game?.boxArt ? "file://" + gameChip.game.boxArt : ""
+                    fillMode: Image.PreserveAspectCrop
+                    sourceSize.width: 66
+                    asynchronous: true
                 }
+            }
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: gameChip.game?.name ?? gameChip.gameId
+                font.pixelSize: Appearance.font.pixelSize.small
+                font.weight: Font.DemiBold
+                color: Appearance.colors.colOnLayer1
+            }
+            Item { // Turn it off for this game
+                anchors.verticalCenter: parent.verticalCenter
+                width: 26; height: 26
+                Rectangle { anchors.fill: parent; radius: width / 2; color: Appearance.ink(removeArea.containsMouse ? 0.12 : 0) }
+                MaterialSymbol { anchors.centerIn: parent; text: "close"; iconSize: 15; color: removeArea.containsMouse ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext }
+                MouseArea {
+                    id: removeArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: page.opts.games = (page.opts.games ?? []).filter(id => id !== gameChip.gameId)
+                }
+                StyledToolTip { text: Translation.tr("Turn it off for this game"); extraVisibleCondition: removeArea.containsMouse }
             }
         }
     }
 
-    // A colour to pick: ringed while it's the one in use
+    // A colour to pick, round: ringed (with a gap) while it's the one in use
     component Swatch: RippleButton {
         id: swatch
         property color fill
         property bool picked: false
         property string glyph: ""
         property string tip: ""
-        implicitWidth: 34; implicitHeight: 34
+        implicitWidth: 32; implicitHeight: 32
         padding: 0
-        buttonRadius: Appearance.rounding.verysmall + 2
+        buttonRadius: height / 2
         colBackground: fill
         colBackgroundHover: fill
         colRipple: ColorUtils.transparentize("black", 0.7)
         contentItem: Item {
-            Rectangle { // The ring, in the page's text colour
+            Rectangle { // The ring, in the page's text colour, a gap of the card's inside it
                 anchors.fill: parent
-                radius: swatch.buttonRadius
+                visible: swatch.picked
+                radius: height / 2
                 color: "transparent"
-                border.width: swatch.picked ? 3 : 0
-                border.color: Appearance.colors.colOnLayer0
+                border { width: 2; color: Appearance.colors.colOnLayer0 }
+                Rectangle {
+                    anchors { fill: parent; margins: 2 }
+                    radius: height / 2
+                    color: "transparent"
+                    border { width: 2; color: page.glass ? Appearance.colors.colLayer0 : Appearance.colors.colLayer3 }
+                }
             }
             MaterialSymbol {
                 anchors.centerIn: parent
@@ -727,7 +826,7 @@ Item {
                 onAccepted: { page.renameSaved(savedRow.row, text); savedRow.mode = ""; }
                 Keys.onEscapePressed: savedRow.mode = ""
             }
-            Chip { visible: savedRow.inUse && savedRow.mode === ""; text: Translation.tr("In use") }
+            Chip { visible: savedRow.inUse && savedRow.mode === ""; symbol: "check_circle"; text: Translation.tr("In use") }
             // What to do: rename and delete, or the question's answers
             IconAction {
                 visible: savedRow.mode === ""
@@ -766,12 +865,18 @@ Item {
             CapsuleAction { symbol: "undo"; label: Translation.tr("Undo"); onClicked: page.useSaved(savedRow.row) }
         }
     }
-    component Chip: Rectangle {
+    component Chip: Item { // A lit chip, as the rest of Settings' (a check before In use)
         property alias text: chipText.text
-        implicitWidth: chipText.implicitWidth + 18; implicitHeight: 22
-        radius: 11
-        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
-        StyledText { id: chipText; anchors.centerIn: parent; font.pixelSize: Appearance.font.pixelSize.smallie; font.weight: Font.DemiBold; color: Appearance.colors.colPrimary }
+        property string symbol: ""
+        implicitWidth: chipRowItems.implicitWidth + 20; implicitHeight: 26
+        LitCapsule { anchors.fill: parent; strength: 0.9 }
+        Row {
+            id: chipRowItems
+            anchors.centerIn: parent
+            spacing: 4
+            MaterialSymbol { visible: parent.parent.symbol !== ""; anchors.verticalCenter: parent.verticalCenter; text: parent.parent.symbol; fill: 1; iconSize: 14; color: Appearance.colors.colPrimary }
+            StyledText { id: chipText; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: Appearance.font.pixelSize.smallie; font.weight: Font.DemiBold; color: Appearance.colors.colOnLayer1 }
+        }
     }
     // The last row: save what's set as a new one, under a name
     component SaveNewRow: Item {
@@ -787,23 +892,35 @@ Item {
             height: 1
             color: Appearance.colors.colWellHairline
         }
-        RippleButton {
-            anchors { fill: parent; margins: 3 }
+        Item { // A lit button
             visible: !newRowItem.naming
-            buttonRadius: Appearance.rounding.small
-            colBackground: "transparent"
-            colBackgroundHover: page.glass ? page.soft : Appearance.colors.colLayer3Hover
-            colRipple: page.glass ? page.softer : Appearance.colors.colLayer3Active
-            onClicked: newRowItem.naming = true
-            contentItem: RowLayout {
-                anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
-                spacing: 12
-                MaterialSymbol { text: "bookmark_add"; iconSize: 20; color: page.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext }
+            anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
+            implicitWidth: saveRow.implicitWidth + 28
+            implicitHeight: 36
+            LitCapsule {
+                anchors.fill: parent
+                strength: saveArea.containsMouse ? 1.3 : 0.75
+                Behavior on strength { NumberAnimation { duration: 120 } }
+            }
+            Row {
+                id: saveRow
+                anchors.centerIn: parent
+                spacing: 7
+                MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "bookmark_add"; iconSize: 17; color: Appearance.colors.colPrimary }
                 StyledText {
-                    Layout.fillWidth: true
-                    text: page.saved.length > 0 ? Translation.tr("Save what's set as a new one") : Translation.tr("Save what's set, to come back to")
-                    color: page.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: page.saved.length > 0 ? Translation.tr("Save as a new crosshair") : Translation.tr("Save this crosshair, to come back to")
+                    font.pixelSize: Appearance.font.pixelSize.small
+                    font.weight: Font.DemiBold
+                    color: Appearance.colors.colOnLayer1
                 }
+            }
+            MouseArea {
+                id: saveArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: newRowItem.naming = true
             }
         }
         RowLayout {

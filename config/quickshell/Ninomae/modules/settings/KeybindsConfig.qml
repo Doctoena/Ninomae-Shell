@@ -19,8 +19,8 @@ ContentPage {
         "Super": "󰖳",
         "mouse_up": "Scroll ↓",
         "mouse_down": "Scroll ↑",
-        "mouse:272": "LMB",
-        "mouse:273": "RMB",
+        "mouse:272": "Left",
+        "mouse:273": "Right",
         "mouse:275": "MouseBack",
         "Slash": "/",
         "Hash": "#",
@@ -30,7 +30,7 @@ ContentPage {
         "Minus": "-",
         "Equal": "=",
         "grave": "`",
-        "mouse:274": "MMB",
+        "mouse:274": "Middle",
         "Left": "←",
         "Right": "→",
         "Up": "↑",
@@ -40,7 +40,55 @@ ContentPage {
         "Semicolon": ";",
         "Apostrophe": "'",
         "Space": "Space",
+        // Media keys, by what's printed on them (they show as their icon: keyIcons)
+        "XF86AudioRaiseVolume": "Volume up",
+        "XF86AudioLowerVolume": "Volume down",
+        "XF86AudioMute": "Mute",
+        "XF86AudioMicMute": "Mic mute",
+        "XF86AudioPlay": "Play",
+        "XF86AudioPause": "Pause",
+        "XF86AudioStop": "Stop",
+        "XF86AudioNext": "Next",
+        "XF86AudioPrev": "Previous",
+        "XF86MonBrightnessUp": "Brightness up",
+        "XF86MonBrightnessDown": "Brightness down",
     })
+    // Keys drawn as an icon: [icon, shown with its name too]. Media keys alone (the icon is what's on the key), mouse
+    // buttons with the button's name
+    readonly property var keyIcons: ({
+        "XF86AudioRaiseVolume": ["volume_up", false],
+        "XF86AudioLowerVolume": ["volume_down", false],
+        "XF86AudioMute": ["volume_off", false],
+        "XF86AudioMicMute": ["mic_off", false],
+        "XF86AudioPlay": ["play_pause", false],
+        "XF86AudioPause": ["pause", false],
+        "XF86AudioStop": ["stop", false],
+        "XF86AudioNext": ["skip_next", false],
+        "XF86AudioPrev": ["skip_previous", false],
+        "XF86MonBrightnessUp": ["brightness_high", false],
+        "XF86MonBrightnessDown": ["brightness_low", false],
+        "mouse:272": ["mouse", true],
+        "mouse:273": ["mouse", true],
+        "mouse:274": ["mouse", true],
+    })
+    // Shorter names for some binds, here only: the descriptions in keybinds.lua stay as they are, as your changed keys
+    // (keybinds.json) and the welcome window find binds by them
+    readonly property var shortNames: ({
+        "Toggle right sidebar": Translation.tr("Sidebar"),
+        "Toggle bar": Translation.tr("Bar"),
+        "Toggle overview/launcher": Translation.tr("Overview"),
+        "Toggle game launcher": Translation.tr("Game launcher"),
+        "Show/hide crosshair": Translation.tr("Crosshair"),
+        "Toggle scratchpad": Translation.tr("Scratchpad"),
+        "Close active window": Translation.tr("Close window"),
+        "Forcefully kill active window": Translation.tr("Force quit window"),
+        "Increase volume": Translation.tr("Volume up"),
+        "Decrease volume": Translation.tr("Volume down"),
+        "Play/pause media": Translation.tr("Play or pause"),
+        "Mute/unmute output audio": Translation.tr("Mute sound"),
+        "Mute/unmute input audio": Translation.tr("Mute the mic"),
+    })
+    function shown(comment) { return page.shortNames[comment] ?? comment; }
     readonly property list<string> categoryOrder: ["Shell", "Apps", "Window", "Workspace", "Screen", "Media", "Session"]
     readonly property var categoryIcons: ({
         "Shell": "widgets",
@@ -58,7 +106,7 @@ ContentPage {
         for (const column of HyprlandKeybinds.keybinds.children) {
             for (const section of column.children) {
                 const binds = section.keybinds.filter(bind => q.length === 0
-                    || bind.comment.toLowerCase().includes(q)
+                    || bind.comment.toLowerCase().includes(q) || page.shown(bind.comment).toLowerCase().includes(q)
                     || section.name.toLowerCase().includes(q)
                     || [...bind.mods, bind.key].join(" ").toLowerCase().includes(q));
                 const merged = [];
@@ -231,7 +279,8 @@ ContentPage {
             model: page.previewKeys
             delegate: KeyChip {
                 required property string modelData
-                key: page.keySubstitutions[modelData] ?? modelData
+                key: page.keyIcons[modelData] && !page.keyIcons[modelData][1] ? "" : page.keySubstitutions[modelData] ?? modelData
+                symbol: page.keyIcons[modelData]?.[0] ?? ""
             }
         }
     }
@@ -253,55 +302,62 @@ ContentPage {
         StyledToolTip { text: iconAction.tip }
     }
 
-    // Search pill, and Add shortcut
+    // Search (a text box like the rest of Settings'), and Add shortcut (solid, as a chosen choice)
     RowLayout {
         Layout.fillWidth: true
-        spacing: 8
-        Rectangle {
+        spacing: 10
+        ChipField {
+            id: searchField
             Layout.fillWidth: true
-            implicitHeight: 44
-            radius: Appearance.rounding.container
-            color: page.glass ? Appearance.colors.colGlassField : Appearance.m3colors.m3surfaceContainer
-            border.width: searchField.activeFocus ? 2 : page.glass ? 1 : 0
-            border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45)
-            MaterialSymbol {
-                id: searchIcon
-                anchors {
-                    left: parent.left
-                    leftMargin: 16
-                    verticalCenter: parent.verticalCenter
-                }
-                text: "search"
-                iconSize: 20
-                color: Appearance.colors.colPrimary
-            }
-            TextField {
-                id: searchField
-                anchors {
-                    left: searchIcon.right
-                    leftMargin: 8
-                    right: parent.right
-                    rightMargin: 16
-                    verticalCenter: parent.verticalCenter
-                }
-                background: null
-                padding: 0
-                color: Appearance.colors.colOnLayer1
-                placeholderText: Translation.tr("Search keybinds")
-                placeholderTextColor: Appearance.colors.colSubtext
-                font.family: Appearance.font.family.main
-                font.pixelSize: Appearance.font.pixelSize.small
-                selectionColor: Appearance.colors.colSecondaryContainer
-                onTextChanged: page.query = text
-                Component.onCompleted: forceActiveFocus()
-            }
+            icon: "search"
+            pencil: false
+            placeholderText: Translation.tr("Search keybinds")
+            onTextChanged: page.query = text
+            Keys.onEscapePressed: text = ""
+            Component.onCompleted: forceActiveFocus()
         }
-
-        RippleButtonWithIcon {
-            implicitHeight: 44
-            materialIcon: page.adding ? "close" : "add"
-            mainText: page.adding ? Translation.tr("Cancel") : Translation.tr("Add shortcut")
-            onClicked: { page.closeRow(); page.adding = !page.adding; }
+        Item {
+            implicitWidth: addRow.implicitWidth + 30
+            implicitHeight: 36
+            Rectangle { // The switch's glow
+                anchors { fill: parent; margins: -3 }
+                radius: height / 2
+                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+                visible: !page.adding
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: height / 2
+                // Adding: a lit chip (it's Cancel then), else solid
+                color: page.adding ? "transparent" : addArea.containsPress ? Appearance.colors.colPrimaryActive
+                    : addArea.containsMouse ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary
+                EdgeLight {
+                    visible: !page.adding
+                    anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: parent.radius; rightMargin: parent.radius }
+                    strength: 0.6
+                }
+            }
+            LitCapsule { anchors.fill: parent; visible: page.adding; strength: addArea.containsMouse ? 1.1 : 0.75 }
+            Row {
+                id: addRow
+                anchors.centerIn: parent
+                spacing: 6
+                MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: page.adding ? "close" : "add"; iconSize: 17; color: page.adding ? Appearance.colors.colOnLayer1 : Appearance.colors.colOnPrimary }
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: page.adding ? Translation.tr("Cancel") : Translation.tr("Add shortcut")
+                    font.pixelSize: Appearance.font.pixelSize.small
+                    font.weight: Font.DemiBold
+                    color: page.adding ? Appearance.colors.colOnLayer1 : Appearance.colors.colOnPrimary
+                }
+            }
+            MouseArea {
+                id: addArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: { page.closeRow(); page.adding = !page.adding; }
+            }
         }
     }
 
@@ -315,7 +371,8 @@ ContentPage {
             Layout.fillWidth: true
             SettingRow {
                 text: Translation.tr("Name")
-                StyledTextArea {
+                ChipField {
+                    icon: "label"
                     Layout.preferredWidth: 300
                     text: page.newName
                     onTextChanged: if (text !== page.newName) page.newName = text.replace(/\n/g, "")
@@ -324,7 +381,8 @@ ContentPage {
             SettingRow {
                 text: Translation.tr("Command")
                 tooltip: Translation.tr("What runs, like zen-browser or kitty -e btop")
-                StyledTextArea {
+                ChipField {
+                    icon: "terminal"
                     Layout.preferredWidth: 300
                     text: page.newCommand
                     onTextChanged: if (text !== page.newCommand) page.newCommand = text.replace(/\n/g, "")
@@ -465,7 +523,7 @@ ContentPage {
                                 spacing: 12
                                 StyledText {
                                     Layout.fillWidth: true
-                                    text: bindRow.modelData.comment
+                                    text: page.shown(bindRow.modelData.comment)
                                     font.pixelSize: Appearance.font.pixelSize.small
                                     color: Appearance.colors.colOnLayer1
                                     elide: Text.ElideRight
@@ -495,7 +553,12 @@ ContentPage {
                                             model: combo.modelData
                                             delegate: KeyChip {
                                                 required property string modelData
-                                                key: page.keySubstitutions[modelData] ?? modelData
+                                                key: page.keyIcons[modelData] && !page.keyIcons[modelData][1] ? "" : page.keySubstitutions[modelData] ?? modelData
+                                                symbol: page.keyIcons[modelData]?.[0] ?? ""
+                                                StyledToolTip { // An icon alone: its name on hover
+                                                    text: page.keySubstitutions[parent.modelData] ?? ""
+                                                    extraVisibleCondition: parent.key === "" && text !== ""
+                                                }
                                             }
                                         }
                                     }
@@ -533,9 +596,31 @@ ContentPage {
                                         }
                                     }
                                 }
-                                IconAction { // Edit, or Close while open. Kept in place on every row, so they line up
-                                    opacity: page.fixed(bindRow.modelData.description) ? 0 : 1
-                                    enabled: !page.fixed(bindRow.modelData.description)
+                                Item { // The clip key is set on the In game page: a chip there, where the pencil would be
+                                    visible: page.fixed(bindRow.modelData.description)
+                                    implicitWidth: inGameRow.implicitWidth + 18
+                                    implicitHeight: 26
+                                    LitCapsule { anchors.fill: parent; strength: inGameArea.containsMouse ? 1.1 : 0.6 }
+                                    Row {
+                                        id: inGameRow
+                                        anchors.centerIn: parent
+                                        spacing: 4
+                                        StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("In game"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold; color: Appearance.colors.colOnLayer1 }
+                                        MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "arrow_forward"; iconSize: 13; color: Appearance.colors.colPrimary }
+                                    }
+                                    MouseArea {
+                                        id: inGameArea
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: Quickshell.execDetached(["qs", "-p", Quickshell.shellPath("settings.qml"), "ipc", "call", "settings", "open", "In game"])
+                                    }
+                                    StyledToolTip { text: Translation.tr("The clip key is set on the In game page"); extraVisibleCondition: inGameArea.containsMouse }
+                                }
+                                IconAction { // Edit, or Close while open. Dim till the row's pointed at (a page of them was busy)
+                                    visible: !page.fixed(bindRow.modelData.description)
+                                    opacity: rowHover.hovered || bindRow.editing ? 1 : 0.3
+                                    Behavior on opacity { NumberAnimation { duration: 120 } }
                                     symbol: bindRow.editing ? "close" : "edit"
                                     tip: bindRow.editing ? Translation.tr("Close") : Translation.tr("Edit")
                                     onClicked: bindRow.editing ? page.closeRow() : page.editRow(bindRow.modelData)

@@ -149,515 +149,557 @@ ContentPage {
         page.editing = -2;
     }
 
-    component SearchPill: Rectangle {
-        id: pill
-        property alias text: field.text
-        property string placeholder
-        Layout.fillWidth: true
-        implicitHeight: 44
-        radius: Appearance.rounding.container
-        color: page.glass ? Appearance.colors.colGlassField : Appearance.m3colors.m3surfaceContainer
-        border.width: field.activeFocus ? 2 : page.glass ? 1 : 0
-        border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45)
-        MaterialSymbol {
-            id: pillIcon
-            anchors { left: parent.left; leftMargin: 16; verticalCenter: parent.verticalCenter }
-            text: "search"
-            iconSize: 20
-            color: Appearance.colors.colPrimary
-        }
-        TextField {
-            id: field
-            anchors { left: pillIcon.right; leftMargin: 8; right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
-            background: null
-            padding: 0
-            color: Appearance.colors.colOnLayer1
-            placeholderText: pill.placeholder
-            placeholderTextColor: Appearance.colors.colSubtext
-            font.family: Appearance.font.family.main
-            font.pixelSize: Appearance.font.pixelSize.small
-            selectionColor: Appearance.colors.colSecondaryContainer
-        }
-    }
-
+    // A rule: its apps' icons in a row (+ how many more), what it does, then small actions (dim till it's pointed at)
+    // and its switch. A click on it, or Edit, opens it for editing in place: the card grows the editor, rimmed in the
+    // accent, and the list stays where it is
     component RuleRow: Rectangle {
         id: ruleRow
         required property var modelData
         readonly property var rule: modelData.rule
         readonly property int ruleIndex: modelData.index
         readonly property var apps: page.classList(rule.match?.class) ?? []
+        readonly property bool open: page.editing >= 0 && page.editing === ruleIndex
+        readonly property bool lit: rowHover.hovered || open
         Layout.fillWidth: true
-        implicitHeight: ruleContent.implicitHeight + 24
+        implicitHeight: ruleColumn.implicitHeight + 24
         radius: Appearance.rounding.normal // A card of its own, like the rows on the other pages
         readonly property bool settingsRow: true // Joins the rows next to it into one group (GroupCorners)
         GroupCorners { id: ruleCorners; item: ruleRow }
-        topLeftRadius: ruleCorners.top
-        topRightRadius: ruleCorners.top
-        bottomLeftRadius: ruleCorners.bottom
-        bottomRightRadius: ruleCorners.bottom
-        // Glass: straight on its section's well, the soft card when pointed at
-        color: page.glass ? (rowHover.hovered ? Appearance.colors.colWellRowHover : "transparent")
-            : rowHover.hovered ? Appearance.m3colors.m3surfaceContainerHigh : Appearance.m3colors.m3surfaceContainer
+        topLeftRadius: open ? Appearance.rounding.normal : ruleCorners.top
+        topRightRadius: topLeftRadius
+        bottomLeftRadius: open ? Appearance.rounding.normal : ruleCorners.bottom
+        bottomRightRadius: bottomLeftRadius
+        // Glass: straight on its section's well, the soft card when pointed at or open
+        color: page.glass ? (lit ? Appearance.colors.colWellRowHover : "transparent")
+            : lit ? Appearance.m3colors.m3surfaceContainerHigh : Appearance.m3colors.m3surfaceContainer
+        border { width: open ? 1 : 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6) }
         HoverHandler { id: rowHover }
-        RowLayout {
-            id: ruleContent
-            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 14; rightMargin: 14 }
+        ColumnLayout {
+            id: ruleColumn
+            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 12; leftMargin: 14; rightMargin: 14 }
             spacing: 12
-            opacity: ruleRow.rule.enabled === false ? 0.55 : 1
-            Item { // Up to three app icons, else what it matches by
-                implicitWidth: 40
-                implicitHeight: 32
-                Repeater {
-                    model: ruleRow.apps.slice(0, 3)
-                    delegate: IconImage {
-                        required property string modelData
-                        required property int index
-                        x: index * 8
-                        y: index * 2
-                        implicitSize: ruleRow.apps.length > 1 ? 24 : 28
-                        source: page.appIcon(modelData)
+            Item { // The header: a click on it opens (or closes) the editor
+                Layout.fillWidth: true
+                implicitHeight: ruleContent.implicitHeight
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: ruleRow.open ? page.editing = -2 : page.edit(ruleRow.ruleIndex)
+                }
+                RowLayout {
+                    id: ruleContent
+                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                    spacing: 12
+                    opacity: ruleRow.rule.enabled === false ? 0.55 : 1
+                    Row { // Its apps' icons, round, overlapping a little, then how many more (else what it matches by)
+                        spacing: -8
+                        Repeater {
+                            model: ruleRow.apps.slice(0, 4)
+                            delegate: Rectangle {
+                                required property string modelData
+                                width: 32; height: 32; radius: 16
+                                color: Appearance.m3colors.m3surfaceContainerHighest
+                                border { width: 2; color: page.glass ? Appearance.colors.colLayer0 : Appearance.m3colors.m3surfaceContainer }
+                                IconImage { anchors.centerIn: parent; implicitSize: 20; source: page.appIcon(parent.modelData) }
+                            }
+                        }
+                        Rectangle {
+                            visible: ruleRow.apps.length > 4
+                            width: 32; height: 32; radius: 16
+                            color: Appearance.m3colors.m3surfaceContainerHighest
+                            border { width: 2; color: page.glass ? Appearance.colors.colLayer0 : Appearance.m3colors.m3surfaceContainer }
+                            StyledText { anchors.centerIn: parent; text: `+${ruleRow.apps.length - 4}`; font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.Bold; color: Appearance.colors.colOnLayer1 }
+                        }
+                        Rectangle {
+                            visible: ruleRow.apps.length === 0
+                            width: 32; height: 32; radius: 16
+                            color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+                            MaterialSymbol { anchors.centerIn: parent; text: ruleRow.rule.match?.title ? "title" : "select_window"; iconSize: 18; color: Appearance.colors.colPrimary }
+                        }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 1
+                        StyledText {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            text: page.target(ruleRow.rule)
+                            color: Appearance.colors.colOnLayer1
+                        }
+                        StyledText {
+                            Layout.fillWidth: true
+                            wrapMode: Text.Wrap
+                            text: page.summary(ruleRow.rule) + ((ruleRow.rule.note ?? "") !== "" ? ` · ${ruleRow.rule.note}` : "")
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            color: Appearance.colors.colSubtext
+                        }
+                    }
+                    RuleAction { // A shipped rule you edited: back to how it ships
+                        visible: WindowRules.isEdited(ruleRow.ruleIndex)
+                        symbol: "undo"
+                        lit: ruleRow.lit
+                        tip: Translation.tr("Back to the rule as it ships")
+                        onClicked: { if (page.editing === ruleRow.ruleIndex) page.editing = -2; WindowRules.restore(ruleRow.ruleIndex); }
+                    }
+                    RuleAction {
+                        symbol: ruleRow.open ? "close" : "edit"
+                        lit: ruleRow.lit
+                        tip: ruleRow.open ? Translation.tr("Close without saving") : Translation.tr("Edit")
+                        onClicked: ruleRow.open ? page.editing = -2 : page.edit(ruleRow.ruleIndex)
+                    }
+                    RuleAction {
+                        symbol: "delete"
+                        lit: ruleRow.lit
+                        tip: Translation.tr("Remove")
+                        onClicked: WindowRules.remove(ruleRow.ruleIndex) // An editor open on it closes (onRulesChanged)
+                    }
+                    StyledSwitch {
+                        sizeScale: 0.6
+                        checked: ruleRow.rule.enabled !== false
+                        onClicked: WindowRules.setEnabled(ruleRow.ruleIndex, checked)
+                        StyledToolTip { text: Translation.tr("Turn the rule on or off without removing it") }
                     }
                 }
-                MaterialSymbol {
-                    visible: ruleRow.apps.length === 0
-                    anchors.centerIn: parent
-                    text: ruleRow.rule.match?.title ? "title" : "select_window"
-                    iconSize: 22
-                    color: Appearance.colors.colPrimary
-                }
             }
-            ColumnLayout {
+            Loader { // The editor, in place
                 Layout.fillWidth: true
-                spacing: 1
-                StyledText {
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    text: page.target(ruleRow.rule)
-                    color: Appearance.colors.colOnLayer1
-                }
-                StyledText {
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    text: page.summary(ruleRow.rule)
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: Appearance.colors.colPrimary
-                }
-                StyledText {
-                    Layout.fillWidth: true
-                    visible: (ruleRow.rule.note ?? "") !== ""
-                    wrapMode: Text.Wrap
-                    text: ruleRow.rule.note ?? ""
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: Appearance.colors.colSubtext
-                }
-            }
-            StyledSwitch {
-                scale: 0.8
-                checked: ruleRow.rule.enabled !== false
-                onClicked: WindowRules.setEnabled(ruleRow.ruleIndex, checked)
-                StyledToolTip { text: Translation.tr("Turn the rule on or off without removing it") }
-            }
-            RippleButtonWithIcon { // A shipped rule you edited: back to how it ships
-                visible: WindowRules.isEdited(ruleRow.ruleIndex)
-                materialIcon: "undo"
-                mainText: Translation.tr("Reset")
-                onClicked: { if (page.editing === ruleRow.ruleIndex) page.editing = -2; WindowRules.restore(ruleRow.ruleIndex); }
-                StyledToolTip { text: Translation.tr("Back to the rule as it ships") }
-            }
-            RippleButtonWithIcon {
-                materialIcon: "edit"
-                mainText: Translation.tr("Edit")
-                onClicked: page.edit(ruleRow.ruleIndex)
-            }
-            RippleButtonWithIcon {
-                materialIcon: "delete"
-                mainText: Translation.tr("Remove")
-                onClicked: WindowRules.remove(ruleRow.ruleIndex) // An editor open on it closes (onRulesChanged)
+                Layout.bottomMargin: 2
+                active: ruleRow.open
+                visible: active
+                sourceComponent: RuleEditor {}
             }
         }
+    }
+    // A rule's small action: dim till its rule's pointed at
+    component RuleAction: Item {
+        id: ruleAction
+        property string symbol
+        property string tip
+        property bool lit: false
+        signal clicked()
+        implicitWidth: 30
+        implicitHeight: 30
+        Rectangle { anchors.fill: parent; radius: width / 2; color: Appearance.ink(actionArea.containsMouse ? 0.1 : 0) }
+        MaterialSymbol {
+            anchors.centerIn: parent
+            text: ruleAction.symbol
+            iconSize: 18
+            color: actionArea.containsMouse ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
+            opacity: ruleAction.lit ? 1 : 0.3
+            Behavior on opacity { NumberAnimation { duration: 120 } }
+        }
+        MouseArea { id: actionArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ruleAction.clicked() }
+        StyledToolTip { text: ruleAction.tip; extraVisibleCondition: actionArea.containsMouse }
     }
 
     // ── Search and add ──
     RowLayout {
         Layout.fillWidth: true
         spacing: 8
-        SearchPill {
-            placeholder: Translation.tr("Search rules")
+        ChipField {
+            Layout.fillWidth: true
+            icon: "search"
+            pencil: false
+            placeholderText: Translation.tr("Search rules")
             onTextChanged: page.query = text
+            Keys.onEscapePressed: text = ""
         }
-        RippleButtonWithIcon {
-            implicitHeight: 44
+        PillButton {
+            solid: true
             enabled: page.editing === -2
-            opacity: enabled ? 1 : 0.5
-            materialIcon: "add"
-            mainText: Translation.tr("Add a rule")
+            symbol: "add"
+            label: Translation.tr("Add a rule")
             onClicked: page.edit(-1)
         }
     }
 
-    // ── The editor (above the list while it's open) ──
-    Loader {
-        Layout.fillWidth: true
-        active: page.editing !== -2
-        visible: active
-        sourceComponent: ContentSection {
-            id: editor
-            title: page.editing >= 0 ? Translation.tr("Edit: %1").arg(page.target(WindowRules.rules[page.editing])) : Translation.tr("New rule")
-            icon: "edit_square"
-            spacing: 10
-            readonly property var apps: page.classList(page.form.match?.class)
-            property string appQuery: ""
-            // More options: open from the start when the rule already uses one of them, or matches by a pattern
-            property bool more: false
-            Component.onCompleted: {
-                const e = page.form.effects ?? {};
-                const extra = ["move", "pin", "maximize", "fullscreen", "no_blur", "no_shadow", "rounding", "no_anim",
-                               "keep_aspect_ratio", "no_initial_focus", "immediate", "idle_inhibit"];
-                editor.more = extra.some(k => e[k] !== undefined) || editor.apps === null || !!page.form.match?.title;
-            }
-            // Open windows and installed apps matching the search, by window class
-            readonly property var results: {
-                const q = editor.appQuery.trim().toLowerCase();
-                if (q.length === 0) return [];
-                const open = (HyprlandData.windowList ?? []).map(w => w.class).filter(c => c && c !== "org.quickshell");
-                const installed = DesktopEntries.applications.values.filter(e => !e.noDisplay).map(e => e.startupClass || e.id).filter(c => c);
-                return [...new Set(open.concat(installed))].filter(c => (page.appName(c) + " " + c).toLowerCase().includes(q)).slice(0, 8);
-            }
+    // ── The editor: inside the rule's own card while it's open (a new rule's, at the top) ──
+    component RuleEditor: ColumnLayout {
+        id: editor
+        spacing: 10
+        readonly property var apps: page.classList(page.form.match?.class)
+        property string appQuery: ""
+        // More options: open from the start when the rule already uses one of them, or matches by a pattern
+        property bool more: false
+        Component.onCompleted: {
+            const e = page.form.effects ?? {};
+            const extra = ["move", "pin", "maximize", "fullscreen", "no_blur", "no_shadow", "rounding", "no_anim",
+                           "keep_aspect_ratio", "no_initial_focus", "immediate", "idle_inhibit"];
+            editor.more = extra.some(k => e[k] !== undefined) || editor.apps === null || !!page.form.match?.title;
+        }
+        // Open windows and installed apps matching the search, by window class
+        readonly property var results: {
+            const q = editor.appQuery.trim().toLowerCase();
+            if (q.length === 0) return [];
+            const open = (HyprlandData.windowList ?? []).map(w => w.class).filter(c => c && c !== "org.quickshell");
+            const installed = DesktopEntries.applications.values.filter(e => !e.noDisplay).map(e => e.startupClass || e.id).filter(c => c);
+            return [...new Set(open.concat(installed))].filter(c => (page.appName(c) + " " + c).toLowerCase().includes(q)).slice(0, 8);
+        }
 
-            ContentSubsection {
+        ContentSubsection {
+            Layout.fillWidth: true
+            title: Translation.tr("Applies to")
+            Flow { // The apps it applies to: click one to take it off
                 Layout.fillWidth: true
-                title: Translation.tr("Applies to")
-                Flow { // The apps it applies to: click one to take it off
-                    Layout.fillWidth: true
-                    spacing: 6
-                    visible: (editor.apps ?? []).length > 0
-                    Repeater {
-                        model: editor.apps ?? []
-                        delegate: RippleButton {
-                            id: chosenChip
-                            required property string modelData
-                            implicitHeight: 36
-                            implicitWidth: chosenRow.implicitWidth + 24
-                            buttonRadius: Appearance.rounding.small
-                            colBackground: Appearance.colors.colSecondaryContainer
-                            colBackgroundHover: Appearance.colors.colSecondaryContainerHover
-                            onClicked: page.setMatch("class", page.classPattern(editor.apps.filter(a => a !== chosenChip.modelData)))
-                            contentItem: RowLayout {
-                                id: chosenRow
-                                spacing: 8
-                                IconImage { implicitSize: 20; source: page.appIcon(chosenChip.modelData) }
-                                StyledText { text: page.appName(chosenChip.modelData); color: Appearance.colors.colOnSecondaryContainer }
-                                MaterialSymbol { text: "close"; iconSize: 16; color: Appearance.colors.colOnSecondaryContainer }
-                            }
-                            StyledToolTip { text: Translation.tr("Take off %1 (window class %2)").arg(page.appName(chosenChip.modelData)).arg(chosenChip.modelData) }
-                        }
-                    }
-                }
-                StyledText { // A class pattern that isn't a plain list: edited under Advanced
-                    visible: editor.apps === null
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 4
-                    wrapMode: Text.Wrap
-                    text: Translation.tr("This rule matches apps by a pattern (%1). Change it under More options → Advanced.").arg(page.form.match?.class ?? "")
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    color: Appearance.colors.colSubtext
-                }
-                SearchPill { // Find an app to add
-                    visible: editor.apps !== null
-                    placeholder: Translation.tr("Search apps to add")
-                    onTextChanged: editor.appQuery = text
-                }
+                spacing: 6
+                visible: (editor.apps ?? []).length > 0
                 Repeater {
-                    model: editor.results
-                    delegate: RippleButton {
-                        id: resultRow
+                    model: editor.apps ?? []
+                    delegate: Item { // A lit chip: its icon, name and ✕ (a click anywhere on it takes it off)
+                        id: chosenChip
                         required property string modelData
-                        readonly property bool added: (editor.apps ?? []).includes(modelData)
-                        Layout.fillWidth: true
-                        implicitHeight: 44
-                        buttonRadius: Appearance.rounding.small
-                        colBackground: "transparent"
-                        colBackgroundHover: page.glass ? Appearance.colors.colWellRowHover : Appearance.m3colors.m3surfaceContainerHigh
-                        onClicked: if (!added) page.setMatch("class", page.classPattern((editor.apps ?? []).concat([modelData])))
-                        contentItem: RowLayout {
-                            spacing: 12
-                            IconImage { implicitSize: 28; source: page.appIcon(resultRow.modelData) }
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 0
-                                StyledText { text: page.appName(resultRow.modelData); color: Appearance.colors.colOnLayer1 }
-                                StyledText { text: resultRow.modelData; font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colSubtext }
-                            }
-                            MaterialSymbol { text: resultRow.added ? "check" : "add"; iconSize: 20; color: Appearance.colors.colPrimary }
+                        implicitHeight: 34
+                        implicitWidth: chosenRow.implicitWidth + 18
+                        LitCapsule { anchors.fill: parent; strength: chipArea.containsMouse ? 1.1 : 0.75 }
+                        Row {
+                            id: chosenRow
+                            x: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 7
+                            IconImage { anchors.verticalCenter: parent.verticalCenter; implicitSize: 18; source: page.appIcon(chosenChip.modelData) }
+                            StyledText { anchors.verticalCenter: parent.verticalCenter; text: page.appName(chosenChip.modelData); font.pixelSize: Appearance.font.pixelSize.small; font.weight: Font.DemiBold; color: Appearance.colors.colOnLayer1 }
+                            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "close"; iconSize: 14; color: chipArea.containsMouse ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext }
                         }
+                        MouseArea {
+                            id: chipArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: page.setMatch("class", page.classPattern(editor.apps.filter(a => a !== chosenChip.modelData)))
+                        }
+                        StyledToolTip { extraVisibleCondition: chipArea.containsMouse; text: Translation.tr("Take off %1 (window class %2)").arg(page.appName(chosenChip.modelData)).arg(chosenChip.modelData) }
                     }
                 }
-                StyledText {
-                    visible: editor.appQuery.trim() !== "" && editor.results.length === 0
-                    Layout.leftMargin: 4
-                    text: Translation.tr("No apps match. You can type a window class under More options → Advanced.")
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    color: Appearance.colors.colSubtext
-                }
-                StyledText { // Conditions there's no control for: kept, and said
+            }
+            StyledText { // A class pattern that isn't a plain list: edited under Advanced
+                visible: editor.apps === null
+                Layout.fillWidth: true
+                Layout.leftMargin: 4
+                wrapMode: Text.Wrap
+                text: Translation.tr("This rule matches apps by a pattern (%1). Change it under More options → Advanced.").arg(page.form.match?.class ?? "")
+                font.pixelSize: Appearance.font.pixelSize.small
+                color: Appearance.colors.colSubtext
+            }
+            ChipField { // Find an app to add
+                visible: editor.apps !== null
+                Layout.fillWidth: true
+                icon: "search"
+                pencil: false
+                placeholderText: Translation.tr("Search apps to add")
+                onTextChanged: editor.appQuery = text
+                Keys.onEscapePressed: text = ""
+            }
+            Repeater {
+                model: editor.results
+                delegate: RippleButton {
+                    id: resultRow
+                    required property string modelData
+                    readonly property bool added: (editor.apps ?? []).includes(modelData)
                     Layout.fillWidth: true
-                    Layout.leftMargin: 4
-                    visible: text !== ""
-                    wrapMode: Text.Wrap
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    color: Appearance.colors.colSubtext
-                    text: {
-                        const m = page.form.match ?? {};
-                        const extra = [];
-                        if (m.xwayland === true) extra.push(Translation.tr("XWayland windows"));
-                        if (m.float === true) extra.push(Translation.tr("floating windows"));
-                        if (m.float === false) extra.push(Translation.tr("tiled windows"));
-                        return extra.length ? Translation.tr("Only %1.").arg(extra.join(Translation.tr(" and "))) : "";
-                    }
-                }
-            }
-
-            ContentSubsection {
-                Layout.fillWidth: true
-                title: Translation.tr("Placement")
-                ConfigSwitch {
-                    text: Translation.tr("Floating")
-                    description: Translation.tr("Opens over the tiled windows instead of between them")
-                    checked: !!page.form.effects?.float
-                    onCheckedChanged: page.setEffect("float", checked)
-                }
-                ConfigSwitch {
-                    text: Translation.tr("Centred")
-                    description: Translation.tr("In the middle of the screen")
-                    checked: !!page.form.effects?.center
-                    onCheckedChanged: page.setEffect("center", checked)
-                }
-                SettingRow {
-                    text: Translation.tr("Size")
-                    tooltip: Translation.tr("Width and height, in % of the screen or pixels, like 60% 65%. For floating windows")
-                    StyledTextArea {
-                        Layout.preferredWidth: 160
-                        text: page.form.effects?.size ?? ""
-                        onTextChanged: if (text !== (page.form.effects?.size ?? "")) page.setEffect("size", text.replace(/\n/g, "").trim())
-                    }
-                }
-                SettingRow {
-                    visible: editor.more
-                    text: Translation.tr("Position")
-                    tooltip: Translation.tr("Left and top, in % of the screen or pixels, like 73% 72%. For floating windows")
-                    StyledTextArea {
-                        Layout.preferredWidth: 160
-                        text: page.form.effects?.move ?? ""
-                        onTextChanged: if (text !== (page.form.effects?.move ?? "")) page.setEffect("move", text.replace(/\n/g, "").trim())
-                    }
-                }
-                ConfigSwitch {
-                    visible: editor.more
-                    text: Translation.tr("On every workspace")
-                    description: Translation.tr("Follows you to whichever workspace you switch to")
-                    checked: !!page.form.effects?.pin
-                    onCheckedChanged: page.setEffect("pin", checked)
-                }
-                ConfigSwitch {
-                    visible: editor.more
-                    text: Translation.tr("Maximised")
-                    description: Translation.tr("Fills the screen but keeps the bar")
-                    checked: !!page.form.effects?.maximize
-                    onCheckedChanged: page.setEffect("maximize", checked)
-                }
-                ConfigSwitch {
-                    visible: editor.more
-                    text: Translation.tr("Fullscreen")
-                    description: Translation.tr("Covers the whole screen, bar too")
-                    checked: !!page.form.effects?.fullscreen
-                    onCheckedChanged: page.setEffect("fullscreen", checked)
-                }
-                ContentSubsectionLabel { text: Translation.tr("Workspace") }
-                ConfigSelectionArray {
-                    readonly property string current: String(page.form.effects?.workspace ?? "")
-                    currentValue: Number(current.split(" ")[0]) || 0
-                    onSelected: newValue => page.setEffect("workspace", newValue > 0 ? `${newValue}${current === "" || current.includes("silent") ? " silent" : ""}` : "")
-                    options: [{ displayName: Translation.tr("Where it opens"), icon: "open_in_new", value: 0 }]
-                        .concat([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => ({ displayName: String(n), value: n })))
-                }
-                ConfigSwitch {
-                    visible: String(page.form.effects?.workspace ?? "") !== ""
-                    text: Translation.tr("Stay where I am when it opens")
-                    description: Translation.tr("Opening it doesn't switch you to its workspace")
-                    checked: String(page.form.effects?.workspace ?? "").includes("silent")
-                    onCheckedChanged: {
-                        const n = String(page.form.effects?.workspace ?? "").split(" ")[0];
-                        if (n) page.setEffect("workspace", checked ? `${n} silent` : n);
-                    }
-                }
-            }
-
-            ContentSubsection {
-                Layout.fillWidth: true
-                title: Translation.tr("Look")
-                Repeater { // Opacity, focused and not
-                    model: [{ label: Translation.tr("Opacity when focused"), part: 0 }, { label: Translation.tr("Opacity when not focused"), part: 1 }]
-                    delegate: RowLayout {
-                        id: opacityRow
-                        required property var modelData
-                        Layout.fillWidth: true
+                    implicitHeight: 44
+                    buttonRadius: Appearance.rounding.small
+                    colBackground: "transparent"
+                    colBackgroundHover: page.glass ? Appearance.colors.colWellRowHover : Appearance.m3colors.m3surfaceContainerHigh
+                    onClicked: if (!added) page.setMatch("class", page.classPattern((editor.apps ?? []).concat([modelData])))
+                    contentItem: RowLayout {
                         spacing: 12
-                        MaterialSymbol { Layout.leftMargin: 8; text: "opacity"; iconSize: 20; color: Appearance.colors.colOnSurfaceVariant }
-                        StyledText { Layout.preferredWidth: 220; text: opacityRow.modelData.label; color: Appearance.colors.colOnLayer1 }
-                        StyledSlider {
-                            id: opacitySlider
+                        IconImage { implicitSize: 28; source: page.appIcon(resultRow.modelData) }
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            configuration: StyledSlider.Configuration.S
+                            spacing: 0
+                            StyledText { text: page.appName(resultRow.modelData); color: Appearance.colors.colOnLayer1 }
+                            StyledText { text: resultRow.modelData; font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colSubtext }
+                        }
+                        MaterialSymbol { text: resultRow.added ? "check" : "add"; iconSize: 20; color: Appearance.colors.colPrimary }
+                    }
+                }
+            }
+            StyledText {
+                visible: editor.appQuery.trim() !== "" && editor.results.length === 0
+                Layout.leftMargin: 4
+                text: Translation.tr("No apps match. You can type a window class under More options → Advanced.")
+                font.pixelSize: Appearance.font.pixelSize.small
+                color: Appearance.colors.colSubtext
+            }
+            StyledText { // Conditions there's no control for: kept, and said
+                Layout.fillWidth: true
+                Layout.leftMargin: 4
+                visible: text !== ""
+                wrapMode: Text.Wrap
+                font.pixelSize: Appearance.font.pixelSize.small
+                color: Appearance.colors.colSubtext
+                text: {
+                    const m = page.form.match ?? {};
+                    const extra = [];
+                    if (m.xwayland === true) extra.push(Translation.tr("XWayland windows"));
+                    if (m.float === true) extra.push(Translation.tr("floating windows"));
+                    if (m.float === false) extra.push(Translation.tr("tiled windows"));
+                    return extra.length ? Translation.tr("Only %1.").arg(extra.join(Translation.tr(" and "))) : "";
+                }
+            }
+        }
+
+        ContentSubsection {
+            Layout.fillWidth: true
+            title: Translation.tr("Placement")
+            ConfigSwitch {
+                text: Translation.tr("Floating")
+                description: Translation.tr("Opens over the tiled windows instead of between them")
+                checked: !!page.form.effects?.float
+                onCheckedChanged: page.setEffect("float", checked)
+            }
+            ConfigSwitch {
+                text: Translation.tr("Centred")
+                description: Translation.tr("In the middle of the screen")
+                checked: !!page.form.effects?.center
+                onCheckedChanged: page.setEffect("center", checked)
+            }
+            SettingRow {
+                text: Translation.tr("Size")
+                tooltip: Translation.tr("Width and height, in % of the screen or pixels, like 60% 65%. For floating windows")
+                ChipField {
+                    icon: "aspect_ratio"
+                    Layout.preferredWidth: 160
+                    placeholderText: "60% 65%" // An example, in the box while it's empty
+                    text: page.form.effects?.size ?? ""
+                    onTextChanged: if (text !== (page.form.effects?.size ?? "")) page.setEffect("size", text.replace(/\n/g, "").trim())
+                }
+            }
+            SettingRow {
+                visible: editor.more
+                text: Translation.tr("Position")
+                tooltip: Translation.tr("Left and top, in % of the screen or pixels, like 73% 72%. For floating windows")
+                ChipField {
+                    icon: "open_with"
+                    Layout.preferredWidth: 160
+                    placeholderText: "73% 72%"
+                    text: page.form.effects?.move ?? ""
+                    onTextChanged: if (text !== (page.form.effects?.move ?? "")) page.setEffect("move", text.replace(/\n/g, "").trim())
+                }
+            }
+            ConfigSwitch {
+                visible: editor.more
+                text: Translation.tr("On every workspace")
+                description: Translation.tr("Follows you to whichever workspace you switch to")
+                checked: !!page.form.effects?.pin
+                onCheckedChanged: page.setEffect("pin", checked)
+            }
+            ConfigSwitch {
+                visible: editor.more
+                text: Translation.tr("Maximised")
+                description: Translation.tr("Fills the screen but keeps the bar")
+                checked: !!page.form.effects?.maximize
+                onCheckedChanged: page.setEffect("maximize", checked)
+            }
+            ConfigSwitch {
+                visible: editor.more
+                text: Translation.tr("Fullscreen")
+                description: Translation.tr("Covers the whole screen, bar too")
+                checked: !!page.form.effects?.fullscreen
+                onCheckedChanged: page.setEffect("fullscreen", checked)
+            }
+            ConfigComboBox { // A dropdown row, as the rest of Placement (an 11-part bar across the card was wide)
+                readonly property string current: String(page.form.effects?.workspace ?? "")
+                text: Translation.tr("Workspace")
+                description: Translation.tr("Where it opens, or always on one")
+                icon: "space_dashboard"
+                currentValue: Number(current.split(" ")[0]) || 0
+                onSelected: newValue => page.setEffect("workspace", newValue > 0 ? `${newValue}${current === "" || current.includes("silent") ? " silent" : ""}` : "")
+                options: [{ displayName: Translation.tr("Where it opens"), value: 0 }]
+                    .concat([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => ({ displayName: Translation.tr("Workspace %1").arg(n), value: n })))
+            }
+            ConfigSwitch {
+                visible: String(page.form.effects?.workspace ?? "") !== ""
+                text: Translation.tr("Stay where I am when it opens")
+                description: Translation.tr("Opening it doesn't switch you to its workspace")
+                checked: String(page.form.effects?.workspace ?? "").includes("silent")
+                onCheckedChanged: {
+                    const n = String(page.form.effects?.workspace ?? "").split(" ")[0];
+                    if (n) page.setEffect("workspace", checked ? `${n} silent` : n);
+                }
+            }
+        }
+
+        ContentSubsection {
+            Layout.fillWidth: true
+            title: Translation.tr("Look")
+            Repeater { // Opacity, focused and not
+                model: [{ label: Translation.tr("Opacity when focused"), part: 0 }, { label: Translation.tr("Opacity when not focused"), part: 1 }]
+                delegate: SettingRow { // The settings' slider, its percent in a chip beside it
+                    id: opacityRow
+                    required property var modelData
+                    text: modelData.label
+                    description: modelData.part === 0 ? Translation.tr("How see-through it is while you use it") : Translation.tr("While another window has the focus")
+                    readonly property real level: page.opacityParts(page.form.effects?.opacity)[modelData.part]
+                    function set(value) {
+                        const parts = page.opacityParts(page.form.effects?.opacity);
+                        parts[opacityRow.modelData.part] = Math.round(Math.max(0.3, Math.min(1, value)) * 100) / 100;
+                        page.setEffect("opacity", parts[0] >= 1 && parts[1] >= 1 ? "" : `${parts[0]} override ${parts[1]} override`);
+                    }
+                    RowLayout {
+                        Layout.preferredWidth: 260 // The controls' column
+                        spacing: 8
+                        RowSlider {
                             from: 0.3
                             to: 1
                             stepSize: 0.01
-                            value: page.opacityParts(page.form.effects?.opacity)[opacityRow.modelData.part]
-                            tooltipContent: `${Math.round(value * 100)}%`
-                            onMoved: {
-                                const parts = page.opacityParts(page.form.effects?.opacity);
-                                parts[opacityRow.modelData.part] = Math.round(value * 100) / 100;
-                                page.setEffect("opacity", parts[0] >= 1 && parts[1] >= 1 ? "" : `${parts[0]} override ${parts[1]} override`);
-                            }
+                            level: opacityRow.level
+                            onMoved: value => opacityRow.set(value)
                         }
-                        StyledText {
-                            Layout.preferredWidth: 44
-                            horizontalAlignment: Text.AlignRight
-                            text: `${Math.round(opacitySlider.value * 100)}%`
-                            font.family: Appearance.font.family.numbers
-                            color: Appearance.colors.colSubtext
+                        ValueChip {
+                            implicitHeight: 36
+                            unit: "%"
+                            value: Math.round(opacityRow.level * 100)
+                            from: 30
+                            to: 100
+                            onAccepted: newValue => opacityRow.set(newValue / 100)
                         }
                     }
                 }
-                ConfigSwitch {
-                    visible: editor.more
-                    text: Translation.tr("No blur behind it")
-                    description: Translation.tr("Its see-through parts show the windows behind sharp")
-                    checked: !!page.form.effects?.no_blur
-                    onCheckedChanged: page.setEffect("no_blur", checked)
-                }
-                ConfigSwitch {
-                    visible: editor.more
-                    text: Translation.tr("No shadow")
-                    description: Translation.tr("Without the drop shadow")
-                    checked: !!page.form.effects?.no_shadow
-                    onCheckedChanged: page.setEffect("no_shadow", checked)
-                }
-                ConfigSwitch {
-                    visible: editor.more
-                    text: Translation.tr("Square corners")
-                    description: Translation.tr("Without the rounded corners")
-                    checked: page.form.effects?.rounding === 0
-                    onCheckedChanged: page.setEffect("rounding", checked ? 0 : undefined)
-                }
-                ConfigSwitch {
-                    visible: editor.more
-                    text: Translation.tr("No animations")
-                    description: Translation.tr("It appears and closes at once")
-                    checked: !!page.form.effects?.no_anim
-                    onCheckedChanged: page.setEffect("no_anim", checked)
-                }
-                ConfigSwitch {
-                    visible: editor.more
-                    text: Translation.tr("Keep its shape when resized")
-                    description: Translation.tr("Resizing keeps its width to height ratio")
-                    checked: !!page.form.effects?.keep_aspect_ratio
-                    onCheckedChanged: page.setEffect("keep_aspect_ratio", checked)
-                }
             }
-
-            ContentSubsection {
+            ConfigSwitch {
                 visible: editor.more
-                Layout.fillWidth: true
-                title: Translation.tr("Behaviour")
-                ConfigSwitch {
-                    text: Translation.tr("Don't take focus when it opens")
-                    description: Translation.tr("Keep typing where you were")
-                    checked: !!page.form.effects?.no_initial_focus
-                    onCheckedChanged: page.setEffect("no_initial_focus", checked)
-                }
-                ConfigSwitch {
-                    text: Translation.tr("Allow tearing (lower input lag in games)")
-                    description: Translation.tr("Frames show the moment they're ready, at the cost of the odd tear")
-                    checked: !!page.form.effects?.immediate
-                    onCheckedChanged: page.setEffect("immediate", checked)
-                }
-                ContentSubsectionLabel { text: Translation.tr("Keep the screen awake") }
-                ConfigSelectionArray {
-                    currentValue: page.form.effects?.idle_inhibit ?? "none"
-                    onSelected: newValue => page.setEffect("idle_inhibit", newValue === "none" ? "" : newValue)
-                    options: [
-                        { displayName: Translation.tr("No"), icon: "bedtime", value: "none" },
-                        { displayName: Translation.tr("While focused"), icon: "center_focus_strong", value: "focus" },
-                        { displayName: Translation.tr("While fullscreen"), icon: "fullscreen", value: "fullscreen" },
-                        { displayName: Translation.tr("While open"), icon: "visibility", value: "always" }
-                    ]
-                }
+                text: Translation.tr("No blur behind it")
+                description: Translation.tr("Its see-through parts show the windows behind sharp")
+                checked: !!page.form.effects?.no_blur
+                onCheckedChanged: page.setEffect("no_blur", checked)
             }
-
-            ContentSubsection {
+            ConfigSwitch {
                 visible: editor.more
-                Layout.fillWidth: true
-                title: Translation.tr("Advanced")
-                SettingRow {
-                    text: Translation.tr("Window class pattern")
-                    tooltip: Translation.tr("A regular expression. The app search fills it in")
-                    StyledTextArea {
-                        Layout.preferredWidth: 340
-                        text: page.form.match?.class ?? ""
-                        onTextChanged: if (text !== (page.form.match?.class ?? "")) page.setMatch("class", text.replace(/\n/g, ""))
-                    }
-                }
-                SettingRow {
-                    text: Translation.tr("Window title pattern")
-                    tooltip: Translation.tr("A regular expression, like ^(Picture-in-Picture)(.*)$ for titles that start that way")
-                    StyledTextArea {
-                        Layout.preferredWidth: 340
-                        text: page.form.match?.title ?? ""
-                        onTextChanged: if (text !== (page.form.match?.title ?? "")) page.setMatch("title", text.replace(/\n/g, ""))
-                    }
-                }
-                SettingRow {
-                    text: Translation.tr("Note")
-                    tooltip: Translation.tr("Why the rule is there, for later")
-                    StyledTextArea {
-                        Layout.preferredWidth: 340
-                        text: page.form.note ?? ""
-                        onTextChanged: page.form.note = text.replace(/\n/g, " ")
-                    }
-                }
+                text: Translation.tr("No shadow")
+                description: Translation.tr("Without the drop shadow")
+                checked: !!page.form.effects?.no_shadow
+                onCheckedChanged: page.setEffect("no_shadow", checked)
             }
+            ConfigSwitch {
+                visible: editor.more
+                text: Translation.tr("Square corners")
+                description: Translation.tr("Without the rounded corners")
+                checked: page.form.effects?.rounding === 0
+                onCheckedChanged: page.setEffect("rounding", checked ? 0 : undefined)
+            }
+            ConfigSwitch {
+                visible: editor.more
+                text: Translation.tr("No animations")
+                description: Translation.tr("It appears and closes at once")
+                checked: !!page.form.effects?.no_anim
+                onCheckedChanged: page.setEffect("no_anim", checked)
+            }
+            ConfigSwitch {
+                visible: editor.more
+                text: Translation.tr("Keep its shape when resized")
+                description: Translation.tr("Resizing keeps its width to height ratio")
+                checked: !!page.form.effects?.keep_aspect_ratio
+                onCheckedChanged: page.setEffect("keep_aspect_ratio", checked)
+            }
+        }
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-                StyledText {
-                    Layout.fillWidth: true
-                    visible: !page.formValid
-                    wrapMode: Text.Wrap
-                    text: Object.keys(page.form.match ?? {}).length === 0 ? Translation.tr("Add an app, or a pattern under More options.")
-                                                                          : Translation.tr("Turn on at least one thing for it to do.")
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    color: Appearance.colors.colSubtext
-                }
-                RippleButtonWithIcon {
-                    materialIcon: editor.more ? "expand_less" : "expand_more"
-                    mainText: editor.more ? Translation.tr("Fewer options") : Translation.tr("More options")
-                    onClicked: editor.more = !editor.more
-                }
-                Item { Layout.fillWidth: page.formValid }
-                RippleButtonWithIcon {
-                    materialIcon: "close"
-                    mainText: Translation.tr("Cancel")
-                    onClicked: page.editing = -2
-                }
-                RippleButtonWithIcon {
-                    enabled: page.formValid
-                    opacity: enabled ? 1 : 0.5
-                    materialIcon: "check"
-                    mainText: Translation.tr("Save")
-                    onClicked: page.saveForm()
+        ContentSubsection {
+            visible: editor.more
+            Layout.fillWidth: true
+            title: Translation.tr("Behaviour")
+            ConfigSwitch {
+                text: Translation.tr("Don't take focus when it opens")
+                description: Translation.tr("Keep typing where you were")
+                checked: !!page.form.effects?.no_initial_focus
+                onCheckedChanged: page.setEffect("no_initial_focus", checked)
+            }
+            ConfigSwitch {
+                text: Translation.tr("Allow tearing (lower input lag in games)")
+                description: Translation.tr("Frames show the moment they're ready, at the cost of the odd tear")
+                checked: !!page.form.effects?.immediate
+                onCheckedChanged: page.setEffect("immediate", checked)
+            }
+            ContentSubsectionLabel { text: Translation.tr("Keep the screen awake") }
+            ConfigSelectionArray {
+                currentValue: page.form.effects?.idle_inhibit ?? "none"
+                onSelected: newValue => page.setEffect("idle_inhibit", newValue === "none" ? "" : newValue)
+                options: [
+                    { displayName: Translation.tr("No"), icon: "bedtime", value: "none" },
+                    { displayName: Translation.tr("While focused"), icon: "center_focus_strong", value: "focus" },
+                    { displayName: Translation.tr("While fullscreen"), icon: "fullscreen", value: "fullscreen" },
+                    { displayName: Translation.tr("While open"), icon: "visibility", value: "always" }
+                ]
+            }
+        }
+
+        ContentSubsection {
+            visible: editor.more
+            Layout.fillWidth: true
+            title: Translation.tr("Advanced")
+            SettingRow {
+                text: Translation.tr("Window class pattern")
+                tooltip: Translation.tr("A regular expression. The app search fills it in")
+                ChipField {
+                    icon: "apps"
+                    Layout.preferredWidth: 340
+                    text: page.form.match?.class ?? ""
+                    onTextChanged: if (text !== (page.form.match?.class ?? "")) page.setMatch("class", text.replace(/\n/g, ""))
                 }
             }
+            SettingRow {
+                text: Translation.tr("Window title pattern")
+                tooltip: Translation.tr("A regular expression, like ^(Picture-in-Picture)(.*)$ for titles that start that way")
+                ChipField {
+                    icon: "title"
+                    Layout.preferredWidth: 340
+                    text: page.form.match?.title ?? ""
+                    onTextChanged: if (text !== (page.form.match?.title ?? "")) page.setMatch("title", text.replace(/\n/g, ""))
+                }
+            }
+            SettingRow {
+                text: Translation.tr("Note")
+                tooltip: Translation.tr("Why the rule is there, for later")
+                ChipField {
+                    icon: "sticky_note_2"
+                    Layout.preferredWidth: 340
+                    text: page.form.note ?? ""
+                    onTextChanged: page.form.note = text.replace(/\n/g, " ")
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            StyledText {
+                Layout.fillWidth: true
+                visible: !page.formValid
+                wrapMode: Text.Wrap
+                text: Object.keys(page.form.match ?? {}).length === 0 ? Translation.tr("Add an app, or a pattern under More options.")
+                                                                      : Translation.tr("Turn on at least one thing for it to do.")
+                font.pixelSize: Appearance.font.pixelSize.small
+                color: Appearance.colors.colSubtext
+            }
+            PillButton {
+                symbol: editor.more ? "expand_less" : "expand_more"
+                label: editor.more ? Translation.tr("Fewer options") : Translation.tr("More options")
+                onClicked: editor.more = !editor.more
+            }
+            Item { Layout.fillWidth: page.formValid }
+            PillButton {
+                symbol: "close"
+                label: Translation.tr("Cancel")
+                onClicked: page.editing = -2
+            }
+            PillButton {
+                solid: true
+                enabled: page.formValid
+                symbol: "check"
+                label: Translation.tr("Save")
+                onClicked: page.saveForm()
+            }
+        }
+    }
+
+    Loader { // A new rule: at the top, as it has no card yet
+        Layout.fillWidth: true
+        active: page.editing === -1
+        visible: active
+        sourceComponent: ContentSection {
+            title: Translation.tr("New rule")
+            icon: "edit_square"
+            RuleEditor {}
         }
     }
 
