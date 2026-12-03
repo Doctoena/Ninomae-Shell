@@ -12,6 +12,7 @@ Item {
     property string symbol
     property string label
     property bool solid: false
+    readonly property bool hovered: pillArea.containsMouse // For a StyledToolTip inside
     signal clicked()
     implicitWidth: pillRow.implicitWidth + 28
     implicitHeight: 36

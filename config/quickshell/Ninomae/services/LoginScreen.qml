@@ -15,7 +15,7 @@ Singleton {
     id: root
     property string state: "checking"
     // Where the repo keeps it (as matugen's config and About do): the shell's own path can be the ~/.config symlink
-    readonly property string themeDir: `${Quickshell.env("HOME")}/Ninomae-Shell/themes/sddm`
+    readonly property string themeDir: `${Directories.dotfiles}/themes/sddm`
     readonly property string installedDir: "/usr/share/sddm/themes/Ninomae"
 
     function check() { checkProc.running = true; }

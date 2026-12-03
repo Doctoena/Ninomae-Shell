@@ -15,6 +15,7 @@ Singleton {
     property string scriptPath: Quickshell.shellPath("scripts")
     property string favicons: FileUtils.trimFileProtocol(`${Directories.cache}/media/favicons`)
     property string coverArt: FileUtils.trimFileProtocol(`${Directories.cache}/media/coverart`)
+    property string dotfiles: `${Quickshell.env("HOME")}/Ninomae-Shell` // The repo: the installer, themes, updates
     property string shellConfig: FileUtils.trimFileProtocol(`${Directories.config}/ninomae-shell`)
     property string shellConfigName: "config.json"
     property string shellConfigPath: `${Directories.shellConfig}/${Directories.shellConfigName}`

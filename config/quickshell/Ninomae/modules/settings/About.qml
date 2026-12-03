@@ -23,7 +23,9 @@ ContentPage {
             echo "gpu=$(lspci 2>/dev/null | grep -Ei 'vga|3d' | sed -E 's/.*\\[(.*)\\].*/\\1/' | paste -sd'|')"
             echo "memory=$(awk '/MemTotal/ { printf "%.0f GB", $2 / 1024 / 1024 }' /proc/meminfo)"
             echo "kernel=$(uname -r)"
-        `]
+            echo "os=$(. /etc/os-release 2>/dev/null; echo "$PRETTY_NAME")"
+            echo "ninomae=$(git -C "$1" log -1 --format='%h|%cs' 2>/dev/null)"
+        `, "about-info", Directories.dotfiles]
         stdout: StdioCollector {
             onStreamFinished: {
                 const out = {};
@@ -74,30 +76,90 @@ ContentPage {
             }
         }
     }
-    // A small text link
-    component Link: RippleButton {
-        id: link
-        required property string label
-        required property string url
-        visible: url !== ""
-        implicitHeight: 30
-        horizontalPadding: 10
-        buttonRadius: Appearance.rounding.segment
-        colBackground: "transparent"
-        colBackgroundHover: page.glass ? Appearance.colors.colWellRowHover : Appearance.m3colors.m3surfaceContainerHigh
-        onClicked: Qt.openUrlExternally(url)
-        contentItem: StyledText {
-            text: link.label
-            font.pixelSize: Appearance.font.pixelSize.smaller
-            color: Appearance.colors.colPrimary
+    // The shell's version: the last change in the dotfiles folder ("28ca6d0", its date)
+    readonly property var version: {
+        const [hash, date] = (page.info.ninomae ?? "").split("|");
+        return hash ? { hash, date } : null;
+    }
+    // Updates: fetch the repo and count the changes you don't have. Quiet once when the page opens, again on Check
+    property string updateState: "checking" // checking, latest, behind, failed
+    property int behind: 0
+    function checkUpdates() {
+        if (updateProc.running) return;
+        page.updateState = "checking";
+        updateProc.running = true;
+    }
+    Process {
+        id: updateProc
+        running: page.version !== null
+        command: ["bash", "-c", 'cd "$1" && timeout 20 git fetch -q && git rev-list --count HEAD..@{u}', "check-updates", Directories.dotfiles]
+        stdout: StdioCollector { id: updateOut }
+        onExited: exitCode => {
+            page.behind = parseInt(updateOut.text) || 0;
+            page.updateState = exitCode !== 0 ? "failed" : page.behind > 0 ? "behind" : "latest";
         }
+    }
+    function update() { // A terminal runs `ninomae update` (it may ask for your password for new packages)
+        const terminal = (Config.options.apps?.terminal ?? "kitty -1").split(" ");
+        Quickshell.execDetached([...terminal, "-e", "bash", "-c",
+            '"$1/install.sh" --update; echo; read -rp "Press Enter to close"', "ninomae-update", Directories.dotfiles]);
+    }
+
+    // Everything on this page as text, for a bug report or a question
+    property bool copied: false
+    function copyInfo() {
+        const i = page.info;
+        Quickshell.clipboardText = [
+            page.version ? `Ninomae ${page.version.hash} (${page.version.date})` : "Ninomae",
+            `OS: ${i.os || SystemInfo.distroName}`,
+            `Kernel: ${i.kernel ?? ""}`,
+            `Device: ${i.model ?? ""}`,
+            `CPU: ${i.cpu ?? ""}`,
+            `GPU: ${(i.gpu ?? "").split("|").filter(x => x).join(" + ")}`,
+            `Memory: ${i.memory ?? ""}`,
+            `Hyprland ${i.hyprland ?? "?"}, Quickshell ${i.quickshell ?? "?"}, matugen ${i.matugen ?? "?"}`
+        ].join("\n");
+        page.copied = true;
+        copiedTimer.restart();
+    }
+    Timer { id: copiedTimer; interval: 1500; onTriggered: page.copied = false }
+
+    // A small lit chip: a version, or a link when it has a url
+    component Chip: Item {
+        id: chip
+        property string icon
+        property string text
+        property var url: null // A link's: hidden while it's empty (a distro without that page)
+        visible: text !== "" && url !== ""
+        implicitWidth: chipRow.implicitWidth + 22
+        implicitHeight: 30
+        LitCapsule {
+            anchors.fill: parent
+            strength: chipHover.hovered ? 1.1 : (chip.url ? 0.75 : 0.5)
+            Behavior on strength { NumberAnimation { duration: 120 } }
+        }
+        Row {
+            id: chipRow
+            anchors.centerIn: parent
+            spacing: 5
+            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: chip.icon; iconSize: 15; color: Appearance.colors.colPrimary }
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: chip.text
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                font.weight: Font.DemiBold
+                color: Appearance.colors.colOnLayer1
+            }
+        }
+        HoverHandler { id: chipHover; enabled: !!chip.url; cursorShape: Qt.PointingHandCursor }
+        TapHandler { enabled: !!chip.url; onTapped: Qt.openUrlExternally(chip.url) }
     }
 
     // ── Ninomae: the wallpaper as a banner, the name, versions and the shell's buttons ──
     ClippingRectangle {
         id: banner
         Layout.fillWidth: true
-        implicitHeight: 190
+        implicitHeight: Math.max(190, bannerRow.implicitHeight + 48)
         radius: Appearance.rounding.large
         // Glass: the picture fades into the well's dark, as the launcher's art banners
         readonly property color fade: page.glass ? ColorUtils.transparentize(Appearance.m3colors.m3background, 0.3) : Appearance.m3colors.m3surfaceContainer
@@ -120,6 +182,7 @@ ContentPage {
             }
         }
         RowLayout {
+            id: bannerRow
             anchors { fill: parent; margins: 24 }
             spacing: 20
             Rectangle {
@@ -153,48 +216,71 @@ ContentPage {
                     font.pixelSize: Appearance.font.pixelSize.small
                     color: Appearance.colors.colSubtext
                 }
-                Flow {
+                Flow { // The versions
                     Layout.fillWidth: true
                     Layout.topMargin: 4
                     spacing: 6
-                    Repeater {
-                        model: [
-                            { icon: "desktop_windows", text: page.info.hyprland ? `Hyprland ${page.info.hyprland}` : "" },
-                            { icon: "deployed_code", text: page.info.quickshell ? `Quickshell ${page.info.quickshell}` : "" },
-                            { icon: "palette", text: page.info.matugen ? `matugen ${page.info.matugen}` : "" }
-                        ].filter(chip => chip.text !== "")
-                        delegate: InfoChip {
-                            required property var modelData
-                            icon: modelData.icon
-                            text: modelData.text
-                        }
+                    Chip { icon: "commit"; text: page.version ? `Ninomae ${page.version.hash}` : "" }
+                    Chip { icon: "desktop_windows"; text: page.info.hyprland ? `Hyprland ${page.info.hyprland}` : "" }
+                    Chip { icon: "deployed_code"; text: page.info.quickshell ? `Quickshell ${page.info.quickshell}` : "" }
+                    Chip { icon: "palette"; text: page.info.matugen ? `matugen ${page.info.matugen}` : "" }
+                }
+                Flow { // The shell's buttons
+                    Layout.fillWidth: true
+                    Layout.topMargin: 10
+                    spacing: 8
+                    PillButton {
+                        symbol: "restart_alt"
+                        label: Translation.tr("Restart the shell")
+                        onClicked: Quickshell.execDetached([`${Quickshell.env("HOME")}/.config/hypr/hyprland/scripts/restart_shell.sh`])
+                        StyledToolTip { text: Translation.tr("If something looks stuck. Same as Super+Ctrl+R") }
+                    }
+                    PillButton {
+                        symbol: "waving_hand"
+                        label: Translation.tr("Run setup again")
+                        onClicked: Quickshell.execDetached([Quickshell.shellPath("scripts/open-welcome.sh")])
+                    }
+                    PillButton {
+                        symbol: "folder_open"
+                        label: Translation.tr("Open the dotfiles folder")
+                        onClicked: Qt.openUrlExternally(`file://${Directories.dotfiles}`)
                     }
                 }
             }
-            ColumnLayout {
-                Layout.alignment: Qt.AlignBottom
-                spacing: 8
-                RippleButtonWithIcon {
-                    Layout.alignment: Qt.AlignRight
-                    materialIcon: "restart_alt"
-                    mainText: Translation.tr("Restart the shell")
-                    onClicked: Quickshell.execDetached([`${Quickshell.env("HOME")}/.config/hypr/hyprland/scripts/restart_shell.sh`])
-                    StyledToolTip {
-                        text: Translation.tr("If something looks stuck. Same as Super+Ctrl+R")
-                    }
-                }
-                RippleButtonWithIcon {
-                    Layout.alignment: Qt.AlignRight
-                    materialIcon: "waving_hand"
-                    mainText: Translation.tr("Run setup again")
-                    onClicked: Quickshell.execDetached([Quickshell.shellPath("scripts/open-welcome.sh")])
-                }
-                RippleButtonWithIcon {
-                    Layout.alignment: Qt.AlignRight
-                    materialIcon: "folder_open"
-                    mainText: Translation.tr("Open the dotfiles folder")
-                    onClicked: Qt.openUrlExternally(`file://${Quickshell.env("HOME")}/Ninomae-Shell`)
-                }
+        }
+    }
+
+    // ── Updates ──
+    ContentSection {
+        visible: page.version !== null // Not a git checkout: nothing to compare with
+        title: Translation.tr("Updates")
+        icon: "system_update"
+        SettingRow {
+            text: page.updateState === "behind"
+                ? (page.behind === 1 ? Translation.tr("1 update") : Translation.tr("%1 updates").arg(page.behind))
+                : page.updateState === "latest" ? Translation.tr("Up to date")
+                : page.updateState === "failed" ? Translation.tr("Couldn't check")
+                : Translation.tr("Checking")
+            description: {
+                const yours = page.version ? Translation.tr("Yours is from %1 (%2)").arg(new Date(`${page.version.date}T12:00`).toLocaleDateString(Qt.locale(), "d MMMM yyyy")).arg(page.version.hash) : "";
+                if (page.updateState === "failed") return Translation.tr("GitHub couldn't be reached. %1").arg(yours);
+                if (page.updateState === "behind") return Translation.tr("%1. Updating keeps your settings").arg(yours);
+                return yours;
+            }
+            descriptionColor: page.updateState === "failed" ? Appearance.colors.colError : undefined
+            PillButton {
+                visible: page.updateState !== "behind"
+                enabled: page.updateState !== "checking"
+                symbol: "refresh"
+                label: Translation.tr("Check")
+                onClicked: page.checkUpdates()
+            }
+            PillButton {
+                visible: page.updateState === "behind"
+                solid: true
+                symbol: "download"
+                label: Translation.tr("Update")
+                onClicked: page.update()
             }
         }
     }
@@ -224,14 +310,21 @@ ContentPage {
                     }
                     Flow {
                         Layout.fillWidth: true
-                        Layout.leftMargin: -10 // The links' own padding: lines them up with the name
-                        spacing: 0
-                        Link { label: Translation.tr("Website"); url: SystemInfo.homeUrl.replace(/^\[.*\]\((.*)\)$/, "$1") }
-                        Link { label: Translation.tr("Documentation"); url: SystemInfo.documentationUrl }
-                        Link { label: Translation.tr("Help"); url: SystemInfo.supportUrl }
-                        Link { label: Translation.tr("Report a bug"); url: SystemInfo.bugReportUrl }
-                        Link { label: Translation.tr("Privacy"); url: SystemInfo.privacyPolicyUrl }
+                        Layout.topMargin: 6
+                        spacing: 6
+                        Chip { icon: "language"; text: Translation.tr("Website"); url: SystemInfo.homeUrl.replace(/^\[.*\]\((.*)\)$/, "$1") }
+                        Chip { icon: "menu_book"; text: Translation.tr("Documentation"); url: SystemInfo.documentationUrl }
+                        Chip { icon: "help"; text: Translation.tr("Help"); url: SystemInfo.supportUrl }
+                        Chip { icon: "bug_report"; text: Translation.tr("Report a bug"); url: SystemInfo.bugReportUrl }
+                        Chip { icon: "shield"; text: Translation.tr("Privacy"); url: SystemInfo.privacyPolicyUrl }
                     }
+                }
+                PillButton {
+                    Layout.alignment: Qt.AlignTop
+                    symbol: page.copied ? "check" : "content_copy"
+                    label: page.copied ? Translation.tr("Copied") : Translation.tr("Copy system info")
+                    onClicked: page.copyInfo()
+                    StyledToolTip { text: Translation.tr("The versions and this computer as text, for a bug report or a question") }
                 }
             }
             GridLayout { // The hardware, in two columns
@@ -268,9 +361,9 @@ ContentPage {
                     font.pixelSize: Appearance.font.pixelSize.small
                     color: Appearance.colors.colOnLayer1
                 }
-                Link { label: "illogical-impulse"; url: "https://github.com/end-4/dots-hyprland" }
-                Link { label: "Caelestia"; url: "https://github.com/caelestia-dots/shell" }
-                Link { label: "Quickshell"; url: "https://quickshell.org" }
+                Chip { icon: "code"; text: "illogical-impulse"; url: "https://github.com/end-4/dots-hyprland" }
+                Chip { icon: "code"; text: "Caelestia"; url: "https://github.com/caelestia-dots/shell" }
+                Chip { icon: "code"; text: "Quickshell"; url: "https://quickshell.org" }
             }
         }
     }
