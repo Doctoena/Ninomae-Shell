@@ -59,7 +59,7 @@ ColumnLayout {
                         : page.night.automatic ? Translation.tr("Off. Comes on at %1").arg(page.night.from) : Translation.tr("Off")
                 }
                 StyledSwitch {
-                    sizeScale: 0.7
+                    sizeScale: 0.6
                     checked: nightCard.active
                     onClicked: Hyprsunset.toggle(checked)
                 }
@@ -105,7 +105,7 @@ ColumnLayout {
                     color: nightCard.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
                 }
                 StyledSwitch {
-                    sizeScale: 0.7
+                    sizeScale: 0.6
                     checked: page.night.automatic
                     onClicked: Config.set("light.night.automatic", checked)
                 }

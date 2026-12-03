@@ -6,7 +6,7 @@ import QtQuick.Layouts
 /**
  * A settings row: a card of its own, the name and the line about it on the left, whatever you put inside on
  * the right. `description` (or else `tooltip`) is the line under the name, `leading` goes before it (an icon).
- *   SettingRow { text: "Folder"; description: "Where clips are saved"; StyledTextArea { … } }
+ *   SettingRow { text: "Folder"; description: "Where clips are saved"; ChipField { … } }
  */
 SettingsCard {
     id: root
@@ -14,6 +14,7 @@ SettingsCard {
     property string tooltip: ""
     property string description: ""
     property color labelColor: Appearance.colors.colOnLayer1
+    property var descriptionColor: undefined // A colour for the line under the name (a warning), else the usual
     default property alias controls: controlRow.data
     property alias leading: leadingRow.data
     hoverable: true
@@ -34,6 +35,7 @@ SettingsCard {
             text: root.text
             description: root.description !== "" ? root.description : root.tooltip
             color: root.lit ? Appearance.colors.colPrimary : root.labelColor
+            descriptionColor: root.descriptionColor ?? (glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext)
         }
         RowLayout {
             id: controlRow

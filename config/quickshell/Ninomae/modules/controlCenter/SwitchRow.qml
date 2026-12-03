@@ -10,7 +10,7 @@ RowButton {
     onClicked: root.switched(!root.on)
     StyledSwitch {
         down: root.down
-        sizeScale: 0.7
+        sizeScale: 0.6
         checked: root.on
         onClicked: root.switched(checked)
     }

@@ -4,18 +4,20 @@ import QtQuick.Layouts
 
 /**
  * A settings row with a dropdown: a card of its own, the name and the line about it on the left, the menu on the
- * right. `description` (or else `tooltip`) is the line under the name. See StyledComboBox.
+ * right, a lit chip like the row's text boxes. `description` (or else `tooltip`) is the line under the name. See StyledComboBox.
  */
 SettingRow {
     id: root
     property alias options: comboBox.options
     property alias currentValue: comboBox.value
     property alias fallbackText: comboBox.fallbackText
+    property alias icon: comboBox.icon // What it sets, on the chip
     signal selected(var newValue)
     StyledComboBox {
         id: comboBox
         Layout.fillWidth: false
-        minimumWidth: 260 // The controls' column
+        minimumWidth: 160 // Fits its text: the whole controls' column (260) was mostly empty
+        lit: true
         onSelected: newValue => root.selected(newValue)
     }
 }

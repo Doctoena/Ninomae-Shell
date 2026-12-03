@@ -1,10 +1,12 @@
 import qs.modules.common
+import qs.modules.common.functions
 import QtQuick
 
 /**
  * A slider's value beside it, in a lit chip (Settings' slider rows, the control centre's): the number with its `unit`
- * after, typed in on a click anywhere on it. Pointed at, the chip brightens and the number turns the accent; typing,
- * it's brightest with a fine rim. accepted(newValue) when a typed value is kept.
+ * after, typed in on a click anywhere on it, the number bold as a text box's (ChipField). Pointed at, the chip
+ * brightens and the number turns the accent; typing, it brightens a little more (more washed the number out), with a
+ * fine rim and the switch's glow. accepted(newValue) when a typed value is kept.
  */
 Item {
     id: root
@@ -25,17 +27,24 @@ Item {
     opacity: dimmed && !active ? 0.6 : 1
     HoverHandler { id: hover; cursorShape: Qt.IBeamCursor }
     TapHandler { onTapped: field.edit() }
+    Rectangle { // The switch's glow, typing
+        anchors { fill: parent; margins: -3 }
+        radius: height / 2
+        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
+        opacity: field.typing ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 120 } }
+    }
     LitCapsule {
         anchors.fill: parent
-        strength: field.typing ? 2.4 : hover.hovered ? 1.8 : 0.75
+        strength: field.typing ? 1.3 : hover.hovered ? 1.05 : 0.75
         Behavior on strength { NumberAnimation { duration: 120 } }
     }
     Rectangle { // The rim while typing
         anchors.fill: parent
         radius: height / 2
         color: "transparent"
-        border { width: 1; color: Appearance.colors.colPrimary }
-        opacity: field.typing ? 0.7 : 0
+        border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.3) }
+        opacity: field.typing ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 120 } }
     }
     NumberField {
@@ -44,7 +53,8 @@ Item {
         plain: true
         boxless: true
         textSize: root.textSize
-        textColor: root.active ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
+        textColor: hover.hovered && !field.typing ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
+        textWeight: Font.Bold
         unit: root.unit
         value: root.value
         from: root.from

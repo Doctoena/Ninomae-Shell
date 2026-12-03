@@ -12,12 +12,17 @@ import qs.modules.common.widgets
  * surface where the current option is the accent one (its name in accent, a check in an accent squircle),
  * as active items are everywhere else. options: [{ displayName, value }]. value picks the one shown (numbers match within
  * 0.001, so a scale of 1.0 finds 1); fallbackText shows when none matches, e.g. a scale Hyprland rounded.
+ * `lit` (a Settings row's): a lit chip like the text boxes (ChipField), an `icon` for what it sets, its name bold and an
+ * arrow that turns over while open; open, it brightens a little, with a fine rim and the switch's glow.
  */
 ComboBox {
     id: root
     property var options: []
     property var value // Not currentValue: ComboBox has its own (read-only)
     property string fallbackText: ""
+    property bool lit: false
+    property string icon: "" // With `lit`
+    readonly property bool open: popup.visible
     signal selected(var newValue)
 
     function matches(a, b) {
@@ -31,28 +36,65 @@ ComboBox {
     displayText: currentIndex >= 0 ? currentText : fallbackText
     // One width for every menu in a section (so they line up), wider when the text needs it
     property real minimumWidth: 160
-    implicitWidth: Math.max(minimumWidth, contentItem.implicitWidth + 8)
-    implicitHeight: 38
+    implicitWidth: Math.max(minimumWidth, contentItem.implicitWidth + (lit ? 24 : 8)) // `lit`: room for its bold text
+    implicitHeight: lit ? 36 : 38
     readonly property int rowHeight: 34 // A row of the list (2 px apart)
 
     indicator: MaterialSymbol {
         x: root.width - width - 12
         y: (root.availableHeight - height) / 2
-        text: "unfold_more"
-        color: Appearance.colors.colPrimary
+        text: root.lit ? "expand_more" : "unfold_more"
+        color: root.lit ? (root.hovered || root.open ? Appearance.colors.colPrimary : Appearance.colors.colSubtext) : Appearance.colors.colPrimary
         iconSize: 18
+        rotation: root.lit && root.open ? 180 : 0
         Behavior on rotation { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
     }
     contentItem: StyledText {
-        leftPadding: 16
+        leftPadding: root.lit && root.icon !== "" ? 36 : 16
         rightPadding: 36
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
         text: root.displayText
-        color: Appearance.colors.colOnLayer2
-        font.pixelSize: Appearance.font.pixelSize.small
+        color: root.lit ? Appearance.colors.colOnLayer1 : Appearance.colors.colOnLayer2
+        font.pixelSize: root.lit ? 14 : Appearance.font.pixelSize.small
+        font.weight: root.lit ? Font.DemiBold : Font.Normal
     }
-    background: Rectangle { // A glass capsule, a shade lighter when pointed at or open
+    MaterialSymbol { // `lit`: what it sets
+        visible: root.lit && root.icon !== ""
+        anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
+        text: root.icon
+        iconSize: 17
+        fill: root.open ? 1 : 0
+        color: root.open ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+    }
+    background: root.lit ? litBackground : glassBackground
+    Item { // `lit`: the chip, as a text box's
+        id: litBackground
+        visible: root.lit
+        Rectangle { // The switch's glow, open
+            anchors { fill: parent; margins: -3 }
+            radius: height / 2
+            color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
+            opacity: root.open ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 120 } }
+        }
+        LitCapsule {
+            anchors.fill: parent
+            strength: root.open ? 1.3 : root.hovered ? 1.05 : 0.75
+            Behavior on strength { NumberAnimation { duration: 120 } }
+        }
+        Rectangle { // The rim, open
+            anchors.fill: parent
+            radius: height / 2
+            color: "transparent"
+            border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.3) }
+            opacity: root.open ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 120 } }
+        }
+    }
+    Rectangle { // A glass capsule, a shade lighter when pointed at or open
+        id: glassBackground
+        visible: !root.lit
         radius: height / 2
         color: Appearance.ink(root.down || root.popup.visible || root.hovered ? 0.08 : 0.04)
         border { width: 1; color: root.popup.visible ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : Appearance.ink(0.1) }
@@ -62,7 +104,8 @@ ComboBox {
     }
     popup: Popup {
         y: root.height + 4
-        width: root.width
+        width: Math.max(root.width, 200) // A narrow menu's list still fits its longer options
+        x: root.width - width // Lined up with its right end
         // Opens upward when the list wouldn't fit below (a menu near the bottom of the screen)
         onAboutToShow: {
             const win = root.Window.window;

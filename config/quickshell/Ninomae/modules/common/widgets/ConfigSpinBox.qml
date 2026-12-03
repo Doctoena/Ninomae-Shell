@@ -52,15 +52,12 @@ SettingsCard {
             Layout.preferredWidth: root.controlWidth
             Layout.alignment: Qt.AlignVCenter
             spacing: 8
-            LitSlider {
+            RowSlider { // No wheel: it scrolls the page
                 id: slider
                 Layout.fillWidth: true
-                implicitHeight: 32 // Slimmer than the sidebar's: a row's control, not the panel's
-                showFigure: false // The chip beside it has it
                 from: root.from
                 to: root.to
                 stepSize: root.stepSize
-                wheelEnabled: false // The wheel scrolls the page: a slider under the pointer mustn't take it
                 level: root.value
                 onMoved: value => {
                     root.value = value;
@@ -69,6 +66,7 @@ SettingsCard {
                 onPressedChanged: if (!pressed) root.commit() // The end of a drag
             }
             ValueChip {
+                implicitHeight: 36 // As the text boxes
                 unit: root.suffix
                 value: root.value
                 from: root.from

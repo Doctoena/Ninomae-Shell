@@ -1,0 +1,75 @@
+import qs.modules.common
+import qs.modules.common.functions
+import QtQuick
+import QtQuick.Controls.Basic
+/**
+ * A settings row's text box (T3a): at rest a lit chip like a slider's value chip, an `icon` for what goes in and a
+ * pencil for typing in. Typing, the chip brightens a little, with a fine accent rim and the switch's glow round it.
+ * One line: Enter or Escape finishes (what's typed is applied as it changes, as before).
+ *   SettingRow { text: "City"; ChipField { icon: "location_on"; text: …; onTextChanged: … } }
+ */
+TextField {
+    id: root
+    property string icon: ""
+    property bool pencil: true // The pencil at the end (a time chip is too small for it)
+    readonly property bool typing: activeFocus
+    implicitHeight: 36
+    leftPadding: icon !== "" ? 36 : 14
+    rightPadding: typing || !pencil ? 14 : 34
+    topPadding: 0
+    bottomPadding: 0
+    verticalAlignment: TextInput.AlignVCenter
+    renderType: Text.QtRendering // Not NativeRendering: small text looked uneven
+    color: Appearance.colors.colOnLayer1
+    selectedTextColor: Appearance.colors.colOnSecondaryContainer
+    selectionColor: Appearance.colors.colSecondaryContainer
+    placeholderTextColor: Appearance.colors.colSubtext
+    clip: true
+    font {
+        family: Appearance.font.family.main
+        pixelSize: 14
+        weight: Font.DemiBold
+        hintingPreference: Font.PreferFullHinting
+        variableAxes: Appearance.font.variableAxes.main
+    }
+    onAccepted: focus = false
+    Keys.onEscapePressed: focus = false
+    HoverHandler { id: hover; cursorShape: Qt.IBeamCursor }
+    background: Item {
+        Rectangle { // The switch's glow, typing
+            anchors { fill: parent; margins: -3 }
+            radius: height / 2
+            color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
+            opacity: root.typing ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 120 } }
+        }
+        LitCapsule {
+            anchors.fill: parent
+            strength: root.typing ? 1.3 : hover.hovered ? 1.05 : 0.75
+            Behavior on strength { NumberAnimation { duration: 120 } }
+        }
+        Rectangle { // The rim, typing
+            anchors.fill: parent
+            radius: height / 2
+            color: "transparent"
+            border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.3) }
+            opacity: root.typing ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 120 } }
+        }
+    }
+    MaterialSymbol { // What goes in
+        visible: root.icon !== ""
+        anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
+        text: root.icon
+        iconSize: 17
+        fill: root.typing ? 1 : 0
+        color: root.typing ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+    }
+    MaterialSymbol { // It's typed in
+        visible: root.pencil && !root.typing
+        anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+        text: "edit"
+        iconSize: 15
+        color: hover.hovered ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+    }
+}

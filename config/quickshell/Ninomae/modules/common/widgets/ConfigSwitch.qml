@@ -58,7 +58,7 @@ RippleButton {
         }
         StyledSwitch {
             down: root.down
-            sizeScale: 0.7
+            sizeScale: 0.6
             Layout.fillWidth: false
             checked: root.checked
             onClicked: root.clicked()

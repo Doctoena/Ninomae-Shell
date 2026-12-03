@@ -25,6 +25,7 @@ Rectangle {
     property int textSize: plain ? 20 : Appearance.font.pixelSize.small
     property bool boxless: false // No box at all: what it sits in shows pointing and typing (Settings' value chip)
     property color textColor: Appearance.colors.colOnLayer1
+    property int textWeight: Font.Medium
     readonly property bool hovered: boxHover.hovered
     function edit() { input.forceActiveFocus(); } // Start typing (it selects it all)
     property bool onFill: false // On a slider's fill (LitSlider's copy of its figure): the text in fillInk, to read
@@ -83,7 +84,7 @@ Rectangle {
         font.variableAxes: ({})
         font.hintingPreference: Font.PreferDefaultHinting
         font.pixelSize: root.textSize
-        font.weight: Font.Medium
+        font.weight: root.textWeight
         color: root.onFill ? root.fillInk : root.textColor
         selectByMouse: true
         inputMethodHints: Qt.ImhFormattedNumbersOnly
