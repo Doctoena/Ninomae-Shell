@@ -9,12 +9,18 @@ TARGET="/usr/share/sddm/themes/Ninomae"
 SHELL_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/ninomae-shell/config.json"
 LAST="${XDG_CACHE_HOME:-$HOME/.cache}/ninomae-sddm-wallpaper" # Source of the last synced wallpaper
 
-# Colours, and the clock as the shell shows it: 12-hour when its format has AM/PM in it (the greeter can't
-# read the shell's config). Written over the existing file to keep its permissions
+# Colours, and what the lock screen shows (the greeter can't read the shell's config): the clock 12-hour when its
+# format has AM/PM in it, the wallpaper's blur (as the lock screen works it out: radius / 64, at most 1) and the
+# password as shapes or dots. Settings runs this when those change. Written over the existing file to keep its
+# permissions
 if [[ -w "$TARGET/theme.conf" ]]; then
-    clock12=false
-    command -v jq >/dev/null && jq -e '(.time.format // "") | test("[aA][pP]")' "$SHELL_CONFIG" >/dev/null 2>&1 && clock12=true
-    { cat "$HERE/Ninomae/theme.conf"; printf 'clock12=%s\n' "$clock12"; } > "$TARGET/theme.conf"
+    clock12=false blur=0 shapes=true
+    if command -v jq >/dev/null; then
+        jq -e '(.time.format // "") | test("[aA][pP]")' "$SHELL_CONFIG" >/dev/null 2>&1 && clock12=true
+        blur=$(jq -r 'if (.lock.blur.enable // false) then ([(.lock.blur.radius // 100) / 64, 1] | min) else 0 end' "$SHELL_CONFIG" 2>/dev/null || echo 0)
+        jq -e '.lock.materialShapeChars == false' "$SHELL_CONFIG" >/dev/null 2>&1 && shapes=false
+    fi
+    { grep -v '^blur=' "$HERE/Ninomae/theme.conf"; printf 'clock12=%s\nblur=%s\npasswordShapes=%s\n' "$clock12" "${blur:-0}" "$shapes"; } > "$TARGET/theme.conf"
 fi
 
 # Wallpaper (only when it changed: re-encoding a big image on every light/dark toggle is wasted work).

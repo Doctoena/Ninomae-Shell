@@ -11,9 +11,46 @@ ContentPage {
     id: page
     readonly property var lock: Config.options.lock
     readonly property var battery: Config.options.battery
+    // A battery threshold, as a chip under the strip
+    component Threshold: Rectangle {
+        property string icon
+        property color iconColour: Appearance.colors.colSubtext
+        property string text
+        implicitWidth: thresholdRow.implicitWidth + 16
+        implicitHeight: 26
+        radius: height / 2
+        color: Appearance.ink(0.05)
+        border { width: 1; color: Appearance.ink(0.08) }
+        Row {
+            id: thresholdRow
+            anchors.centerIn: parent
+            spacing: 4
+            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: parent.parent.icon; iconSize: 14; color: parent.parent.iconColour }
+            StyledText { anchors.verticalCenter: parent.verticalCenter; text: parent.parent.text; font.pixelSize: Appearance.font.pixelSize.smallest; color: Appearance.colors.colOnLayer1 }
+        }
+    }
+    // One of hypridle's timeouts as a dropdown
+    component IdleRow: ConfigComboBox {
+        required property string kind
+        required property var choices // Seconds
+        readonly property int seconds: IdleTimes[kind]
+        visible: seconds > 0
+        currentValue: seconds
+        fallbackText: page.duration(seconds)
+        options: choices.map(s => ({ displayName: page.duration(s), value: s }))
+        onSelected: v => IdleTimes.set(kind, v)
+    }
+    function duration(seconds) { // "5 minutes", "1 hour"
+        if (seconds >= 3600 && seconds % 3600 === 0) {
+            const h = seconds / 3600;
+            return h === 1 ? Translation.tr("1 hour") : Translation.tr("%1 hours").arg(h);
+        }
+        const m = Math.round(seconds / 60);
+        return m === 1 ? Translation.tr("1 minute") : Translation.tr("%1 minutes").arg(m);
+    }
 
     ContentSection {
-        title: Translation.tr("Lock screen")
+        title: Translation.tr("Lock and login screen")
         icon: "lock"
         spacing: 10
         // The look beside a little lock screen as yours looks, so a change shows right there; security under
@@ -110,14 +147,51 @@ ContentPage {
                         }
                     }
                 }
-                StyledText {
+                Item { // The login screen, the lock screen's twin: in step, or a button to set it up (once, your password)
                     id: caption
                     Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    text: Translation.tr("Locks by itself after 5 minutes. Super+L locks now")
-                    elide: Text.ElideRight // One line: its height sets the card's width
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: Appearance.colors.colSubtext
+                    implicitHeight: 30 // Its height sets the card's width
+                    readonly property string state: LoginScreen.state
+                    readonly property bool action: state === "missing" || state === "old"
+                    visible: state !== "none" && state !== "checking"
+                    Item {
+                        anchors.centerIn: parent
+                        width: loginRow.implicitWidth + 24
+                        height: parent.height
+                        LitCapsule {
+                            anchors.fill: parent
+                            strength: caption.action && loginHover.hovered ? 1.3 : 0.75
+                            Behavior on strength { NumberAnimation { duration: 120 } }
+                        }
+                        Row {
+                            id: loginRow
+                            anchors.centerIn: parent
+                            spacing: 6
+                            MaterialSymbol {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: caption.action ? (caption.state === "old" ? "sync" : "login") : "check_circle"
+                                fill: caption.action ? 0 : 1
+                                iconSize: 15
+                                color: Appearance.colors.colPrimary
+                            }
+                            StyledText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: caption.state === "ok" ? Translation.tr("Login screen in step")
+                                    : caption.state === "old" ? Translation.tr("Update the login screen")
+                                    : Translation.tr("Set up the login screen")
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                font.weight: Font.DemiBold
+                                color: Appearance.colors.colOnLayer1
+                            }
+                        }
+                        HoverHandler { id: loginHover; enabled: caption.action; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { enabled: caption.action; onTapped: LoginScreen.setUp() }
+                        StyledToolTip {
+                            extraVisibleCondition: loginHover.hovered
+                            text: caption.state === "ok" ? Translation.tr("It looks the same and follows these settings")
+                                : Translation.tr("Opens a terminal to install it, which asks for your password once")
+                        }
+                    }
                 }
             }
             ContentSubsection { // The look: no name, the preview beside says it. Lined up with its top
@@ -126,12 +200,12 @@ ContentPage {
                 Layout.topMargin: 0
                 ConfigSwitch {
                     text: Translation.tr("Shapes instead of dots in the password")
-                    description: Translation.tr("Each character shows as a small shape as you type")
+                    description: Translation.tr("Each character a small shape as you type. On the login screen too")
                     option: "lock.materialShapeChars"
                 }
                 ConfigSwitch {
                     text: Translation.tr("Blur the wallpaper")
-                    description: Translation.tr("The lock screen's wallpaper, softened behind the clock")
+                    description: Translation.tr("Softened behind the clock. On the login screen too")
                     option: "lock.blur.enable"
                 }
                 ConfigSpinBox {
@@ -144,6 +218,31 @@ ContentPage {
                     to: 200
                     stepSize: 10
                 }
+            }
+        }
+        ContentSubsection { // hypridle's timeouts (services/IdleTimes.qml)
+            visible: IdleTimes.loaded
+            title: Translation.tr("When it locks")
+            IdleRow {
+                kind: "lock"
+                icon: "lock_clock"
+                text: Translation.tr("Lock after")
+                description: Translation.tr("Idle this long, it locks. Super+L locks now")
+                choices: [60, 120, 180, 300, 600, 900, 1800, 3600]
+            }
+            IdleRow {
+                kind: "screenOff"
+                icon: "desktop_access_disabled"
+                text: Translation.tr("Screen off after")
+                description: Translation.tr("Then the screen turns off")
+                choices: [120, 300, 600, 900, 1800, 3600]
+            }
+            IdleRow {
+                kind: "sleep"
+                icon: "bedtime"
+                text: Translation.tr("Sleep after")
+                description: Translation.tr("Then it sleeps")
+                choices: [300, 600, 900, 1800, 3600, 7200]
             }
         }
         ContentSubsection {
@@ -171,69 +270,105 @@ ContentPage {
         icon: "battery_full"
         visible: Battery.available // Only on machines with one
         spacing: 10
-        // The thresholds on one strip, 0 to 100 %: shut down and critical in red, low in amber, the rest the
-        // accent, and where the battery is now
+        // The battery as the sliders' track, filled to its level (with it on the fill), the critical and low zones in
+        // red and amber under it, and every threshold as a chip
         SettingsCard {
+            spacing: 10
             Item {
                 id: batteryStrip
                 Layout.fillWidth: true
-                implicitHeight: 58
-                readonly property real track: width
-                readonly property real barY: 22
-                function at(percent) { return Math.max(0, Math.min(1, percent / 100)) * track; }
-                // A label under (or over) a point on the strip, kept inside it
-                component Mark: StyledText {
-                    required property real percent
-                    property bool above: false
-                    x: Math.min(batteryStrip.track - width, Math.max(0, batteryStrip.at(percent) - width / 2))
-                    y: above ? 2 : batteryStrip.barY + 16
-                    font.pixelSize: Appearance.font.pixelSize.smallest
-                    color: Appearance.colors.colSubtext
+                implicitHeight: 38
+                readonly property real level: Math.max(0, Math.min(1, Battery.percentage))
+                readonly property real inset: 3
+                readonly property real fillHeight: 24
+                readonly property real travel: width - 2 * inset - fillHeight
+                function at(percent) { return inset + Math.max(0, Math.min(1, percent / 100)) * (width - 2 * inset); }
+                Rectangle { // The track
+                    width: parent.width
+                    height: 30
+                    radius: height / 2
+                    color: Appearance.m3colors.darkmode ? Qt.rgba(0, 0, 0, 0.22) : Appearance.ink(0.05)
+                    border { width: 1; color: Appearance.ink(0.1) }
                 }
-                Rectangle { // Up to critical
-                    x: 0; y: batteryStrip.barY
-                    width: Math.max(0, batteryStrip.at(page.battery.critical) - 1)
-                    height: 10
-                    topLeftRadius: Appearance.rounding.joined; bottomLeftRadius: Appearance.rounding.joined
+                Item { // Filled to the level, with the switch's glow and the sliders' knob
+                    id: batteryFill
+                    x: batteryStrip.inset
+                    y: batteryStrip.inset
+                    height: batteryStrip.fillHeight
+                    width: batteryStrip.fillHeight + batteryStrip.travel * batteryStrip.level
+                    Rectangle {
+                        anchors { fill: parent; margins: -3 }
+                        radius: height / 2
+                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: height / 2
+                        color: Appearance.colors.colPrimary
+                        EdgeLight {
+                            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: parent.radius; rightMargin: parent.radius }
+                            strength: 0.6
+                        }
+                    }
+                    Rectangle {
+                        width: 18; height: 18; radius: 9
+                        anchors { right: parent.right; rightMargin: 3; verticalCenter: parent.verticalCenter }
+                        color: Appearance.colors.colOnPrimary
+                    }
+                }
+                Row { // The level: on the fill when there's room (clear of the knob), else just after it
+                    readonly property bool onFill: batteryFill.width > implicitWidth + 44
+                    y: batteryFill.y
+                    height: batteryFill.height
+                    x: onFill ? batteryFill.x + batteryFill.width - implicitWidth - 32 : batteryFill.x + batteryFill.width + 10
+                    spacing: 2
+                    MaterialSymbol {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: Battery.isCharging ? "battery_charging_full" : "battery_full"
+                        iconSize: 16
+                        fill: 1
+                        width: 11 // The glyph's own width: the font pads it, which left a gap before the figure
+                        horizontalAlignment: Text.AlignHCenter
+                        color: parent.onFill ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
+                    }
+                    StyledText {
+                        height: parent.height
+                        verticalAlignment: Text.AlignVCenter
+                        text: Math.round(batteryStrip.level * 100)
+                        font.family: Appearance.font.family.numbers
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.weight: Font.Bold
+                        color: parent.onFill ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
+                    }
+                    StyledText { // The unit a size down, as the value chips write it
+                        height: parent.height
+                        verticalAlignment: Text.AlignVCenter
+                        text: "%"
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        color: parent.onFill ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
+                        opacity: 0.8
+                    }
+                }
+                Rectangle { // Up to critical, under the track
+                    x: batteryStrip.at(0); y: 34
+                    width: Math.max(0, batteryStrip.at(page.battery.critical) - x - 1)
+                    height: 4; radius: 2
                     color: Appearance.colors.colError
                 }
                 Rectangle { // Critical to low
-                    x: batteryStrip.at(page.battery.critical) + 1; y: batteryStrip.barY
-                    width: Math.max(0, batteryStrip.at(page.battery.low) - x - 1)
-                    height: 10
+                    x: batteryStrip.at(page.battery.critical) + 1; y: 34
+                    width: Math.max(0, batteryStrip.at(page.battery.low) - x)
+                    height: 4; radius: 2
                     color: Appearance.colors.colTertiary
                 }
-                Rectangle { // Low to full
-                    x: batteryStrip.at(page.battery.low) + 1; y: batteryStrip.barY
-                    width: Math.max(0, batteryStrip.track - x)
-                    height: 10
-                    topRightRadius: Appearance.rounding.joined; bottomRightRadius: Appearance.rounding.joined
-                    color: Appearance.colors.colPrimary
-                    opacity: 0.55
-                }
-                Rectangle { // Where it shuts down
-                    visible: page.battery.automaticSuspend
-                    x: batteryStrip.at(page.battery.suspend) - 1; y: batteryStrip.barY - 4
-                    width: 2; height: 18
-                    color: Appearance.colors.colOnLayer1
-                }
-                Rectangle { // Now
-                    x: batteryStrip.at(Battery.percentage * 100) - width / 2; y: batteryStrip.barY - 6
-                    width: 6; height: 22
-                    radius: 3
-                    color: Appearance.colors.colOnLayer0
-                    border.width: 2
-                    border.color: Appearance.colors.colLayer1
-                }
-                Mark { percent: page.battery.critical; text: Translation.tr("Critical %1 %").arg(page.battery.critical) }
-                Mark { percent: page.battery.low; text: Translation.tr("Low %1 %").arg(page.battery.low) }
-                Mark { visible: page.battery.automaticSuspend; above: true; percent: page.battery.suspend; text: Translation.tr("Shuts down %1 %").arg(page.battery.suspend) }
-                Mark {
-                    above: true
-                    percent: Battery.percentage * 100
-                    text: Translation.tr("Now %1 %").arg(Math.round(Battery.percentage * 100))
-                    color: Appearance.colors.colOnLayer1
-                }
+            }
+            Flow { // The thresholds
+                Layout.fillWidth: true
+                spacing: 6
+                Threshold { visible: page.battery.automaticSuspend; icon: "power_settings_new"; iconColour: Appearance.colors.colError; text: Translation.tr("Shuts down at %1 %").arg(page.battery.suspend) }
+                Threshold { icon: "battery_alert"; iconColour: Appearance.colors.colError; text: Translation.tr("Critical %1 %").arg(page.battery.critical) }
+                Threshold { icon: "battery_2_bar"; iconColour: Appearance.colors.colTertiary; text: Translation.tr("Low %1 %").arg(page.battery.low) }
+                Threshold { icon: "battery_full"; text: page.battery.full > 100 ? Translation.tr("Full: no notification") : Translation.tr("Full %1 %").arg(page.battery.full) }
             }
         }
         ContentSubsection {

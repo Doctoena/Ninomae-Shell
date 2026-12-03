@@ -4,6 +4,7 @@ set -euo pipefail
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 theme_source="$script_dir/Ninomae"
 fonts_source="$(cd -- "$script_dir/../../assets/fonts" && pwd)"
+shapes_source="$(cd -- "$script_dir/../../config/quickshell/Ninomae/modules/common/widgets/shapes" && pwd)"
 theme_target="/usr/share/sddm/themes/Ninomae"
 cursor_source="$(cd -- "$script_dir/../../assets/icons/BreezeX-RosePine-Linux" && pwd)"
 cursor_target="/usr/share/icons/BreezeX-RosePine-Linux"
@@ -57,6 +58,9 @@ case "${1:-install}" in
         fi
         install -d -o root -g root -m 0755 "$theme_target"
         cp -a "$theme_source"/. "$theme_target"/
+        # The lock screen's password shapes: the shell's shapes library, as it is (plain QtQuick and JavaScript)
+        rm -rf "$theme_target/shapes"
+        cp -r "$shapes_source" "$theme_target/shapes"
         # Fonts come from assets/fonts (the sddm user can't read ~/.local/share/fonts),
         # so they aren't stored twice in the repo
         install -d "$theme_target/fonts"

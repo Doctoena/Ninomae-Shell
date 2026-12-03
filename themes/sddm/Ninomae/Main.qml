@@ -6,6 +6,9 @@
 // regenerates from the current wallpaper.
 import QtQuick
 import QtQuick.Effects
+// The lock screen's password shapes (the shell's shapes library, copied in by install-theme.sh)
+import "shapes"
+import "shapes/material-shapes.js" as MaterialShapes
 
 Item {
     id: root
@@ -65,11 +68,13 @@ Item {
     // -1 = no battery (or not readable): the chip stays hidden
     property int batteryPercent: -1
     property bool batteryCharging: false
-    // Blur and dim from theme.conf: off unless set there (the wallpaper shows as it is, as on the lock screen)
+    // Blur and dim from theme.conf: the lock screen's blur (sync-theme.sh writes it from Settings), dim off
     readonly property real blurAmount: Number(config.blur || 0)
     readonly property real dimAmount: Number(config.dim || 0)
     // The clock as the shell shows it: 12-hour without AM/PM when theme.conf says so (sync-theme.sh), else 24-hour
     readonly property bool clock12: String(config.clock12) === "true"
+    // The password as shapes, as the lock screen's "Shapes instead of dots" (sync-theme.sh), else dots
+    readonly property bool passwordShapes: String(config.passwordShapes) !== "false"
 
     function login() {
         const user = manualUser ? manualUserInput.text.trim() : userName
@@ -414,10 +419,21 @@ Item {
                 height: 24
                 verticalAlignment: TextInput.AlignVCenter
                 echoMode: TextInput.Password
-                color: "transparent"           // the shapes below are drawn by hand
+                color: root.passwordShapes ? "transparent" : root.colOnSurface // Shapes: drawn by hand below
+                passwordCharacter: "\u25cf"
                 selectionColor: "transparent"
                 selectedTextColor: "transparent"
-                cursorDelegate: Item {}
+                cursorDelegate: Rectangle { // Dots: its own caret (the shapes draw theirs)
+                    width: 2
+                    radius: 1
+                    color: root.colPrimary
+                    visible: !root.passwordShapes && passwordInput.activeFocus && !root.busy
+                    SequentialAnimation on opacity {
+                        loops: Animation.Infinite
+                        NumberAnimation { to: 1; duration: 500 }
+                        NumberAnimation { to: 0; duration: 500 }
+                    }
+                }
                 font.pixelSize: 16
                 enabled: !root.busy
                 focus: true
@@ -435,34 +451,45 @@ Item {
                 font.pixelSize: 16
             }
 
-            // Material-shape password characters, like quickshell's PasswordChars.qml
+            // Material-shape password characters, as the lock screen's (modules/lock/PasswordChars.qml)
             Item {
+                visible: root.passwordShapes
                 anchors { left: passwordInput.left; right: passwordInput.right; top: passwordInput.top; bottom: passwordInput.bottom }
                 clip: true
                 Row {
                     anchors.verticalCenter: parent.verticalCenter
                     x: Math.min(0, parent.width - width - 4)
-                    spacing: 6
+                    spacing: 2 // 20 px apart, as the lock screen's
                     Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
                     Repeater {
                         model: passwordInput.text.length
-                        delegate: Icon {
-                            id: dot
+                        delegate: Item {
                             required property int index
-                            readonly property var shapes: ["circle", "pentagon", "star", "hexagon", "square", "diamond", "favorite"]
-                            text: shapes[index % shapes.length]
-                            filled: true
-                            font.pixelSize: 17
-                            color: root.colPrimary
-                            scale: 0.4
-                            opacity: 0
-                            Component.onCompleted: appear.start()
-                            ParallelAnimation {
-                                id: appear
-                                NumberAnimation { target: dot; property: "opacity"; to: 1; duration: 60 }
-                                NumberAnimation { target: dot; property: "scale"; to: 1; duration: 260; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveFastSpatial }
-                                ColorAnimation { target: dot; property: "color"; to: root.colOnSurface; duration: 1000 }
+                            width: 18
+                            height: 18
+                            ShapeCanvas {
+                                id: dot
+                                anchors.centerIn: parent
+                                // The lock screen's shapes, in its order
+                                readonly property var shapes: [MaterialShapes.getClover4Leaf, MaterialShapes.getArrow, MaterialShapes.getPill,
+                                    MaterialShapes.getSoftBurst, MaterialShapes.getDiamond, MaterialShapes.getClamShell, MaterialShapes.getPentagon]
+                                roundedPolygon: shapes[parent.index % shapes.length]()
+                                polygonIsNormalized: true
+                                width: size
+                                height: size
+                                property real size: 0
+                                color: root.colPrimary
+                                scale: 0.5
+                                opacity: 0
+                                Component.onCompleted: appear.start()
+                                ParallelAnimation {
+                                    id: appear
+                                    NumberAnimation { target: dot; property: "opacity"; to: 1; duration: 60 }
+                                    NumberAnimation { target: dot; property: "scale"; to: 1; duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveFastSpatial }
+                                    NumberAnimation { target: dot; property: "size"; to: 18; duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveFastSpatial }
+                                    ColorAnimation { target: dot; property: "color"; to: root.colOnSurface; duration: 1000 }
+                                }
                             }
                         }
                     }

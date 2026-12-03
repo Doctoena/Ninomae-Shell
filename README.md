@@ -216,7 +216,7 @@ open it once, sign in and close it, and a notification offers to theme it. Turne
 | **Screenshot** | `Super+Shift+A` | A region, window or the whole screen. Save and copy it, draw on it, search the web for it or copy its text |
 | **Settings** | `Super+I` | Every option, applied live, plus your own shortcuts and window rules |
 | **Keybinds** | `Super+/` | Every shortcut, searchable. Change them, turn them off or add your own |
-| **Lock** | `Super+L` | Also locks by itself after 5 minutes |
+| **Lock** | `Super+L` | Also locks by itself after 5 minutes (Settings → Lock & power changes when) |
 | **Power menu** | `Ctrl+Alt+Delete` | Reboot and shut down count down for 5 seconds, and apps are asked to close so they can save |
 
 <details>
