@@ -111,8 +111,8 @@ and one script that sets it all up. Change the wallpaper and everything follows.
 <sub><b>Crosshair</b> · start from a style, tune each part</sub>
 </td>
 <td width="50%" align="center">
-<img src="assets/readme/control-centre.jpg" alt="The control centre on its Sound page, with Wi-Fi, Bluetooth and Display down the side"><br>
-<sub><b>Control centre</b> · sound, Wi-Fi, Bluetooth and display</sub>
+<img src="assets/readme/control-centre.jpg" alt="The control centre on its Sound page, with Wi-Fi, Bluetooth, Display and Power down the side"><br>
+<sub><b>Control centre</b> · sound (each app on its own output), Wi-Fi, Bluetooth, display and power</sub>
 </td>
 </tr>
 <tr>

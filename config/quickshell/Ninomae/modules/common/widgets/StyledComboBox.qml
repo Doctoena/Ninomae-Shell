@@ -22,6 +22,8 @@ ComboBox {
     property string fallbackText: ""
     property bool lit: false
     property string icon: "" // With `lit`
+    property bool glow: true // With `lit`: false is a quiet glass capsule till it's opened (an app on the default output)
+    property bool accentText: false // With `lit`: its icon and name in the accent (an app sent to another output)
     readonly property bool open: popup.visible
     signal selected(var newValue)
 
@@ -55,7 +57,7 @@ ComboBox {
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
         text: root.displayText
-        color: root.lit ? Appearance.colors.colOnLayer1 : Appearance.colors.colOnLayer2
+        color: root.lit && root.accentText ? Appearance.colors.colPrimary : root.lit ? Appearance.colors.colOnLayer1 : Appearance.colors.colOnLayer2
         font.pixelSize: root.lit ? 14 : Appearance.font.pixelSize.small
         font.weight: root.lit ? Font.DemiBold : Font.Normal
     }
@@ -64,8 +66,8 @@ ComboBox {
         anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
         text: root.icon
         iconSize: 17
-        fill: root.open ? 1 : 0
-        color: root.open ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+        fill: root.open || root.accentText ? 1 : 0
+        color: root.open || root.accentText ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
     }
     background: root.lit ? litBackground : glassBackground
     Item { // `lit`: the chip, as a text box's
@@ -78,7 +80,15 @@ ComboBox {
             opacity: root.open ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 120 } }
         }
+        Rectangle { // Quiet (glow: false): glass, a shade lighter when pointed at
+            visible: !root.glow && !root.open
+            anchors.fill: parent
+            radius: height / 2
+            color: Appearance.ink(root.hovered ? 0.08 : 0.04)
+            border { width: 1; color: Appearance.ink(0.1) }
+        }
         LitCapsule {
+            visible: root.glow || root.open
             anchors.fill: parent
             strength: root.open ? 1.3 : root.hovered ? 1.05 : 0.75
             Behavior on strength { NumberAnimation { duration: 120 } }

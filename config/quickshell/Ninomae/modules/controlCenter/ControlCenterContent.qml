@@ -23,6 +23,7 @@ Item {
         { id: "wifi", name: Translation.tr("Wi-Fi"), icon: "wifi", page: "WifiPage.qml" },
         { id: "bluetooth", name: Translation.tr("Bluetooth"), icon: "bluetooth", page: "BluetoothPage.qml" },
         { id: "display", name: Translation.tr("Display"), icon: "brightness_6", page: "DisplayPage.qml" },
+        { id: "power", name: Translation.tr("Power"), icon: "bolt", page: "PowerPage.qml" },
     ]
     readonly property int currentIndex: Math.max(0, sections.findIndex(s => s.id === GlobalStates.controlCenterSection))
     readonly property var current: sections[currentIndex]

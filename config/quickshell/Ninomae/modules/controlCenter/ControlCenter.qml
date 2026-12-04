@@ -6,7 +6,7 @@ import Quickshell
 import Quickshell.Io
 
 /**
- * Quick settings in a window of its own: Sound, Wi-Fi, Bluetooth and Display, a page each, picked from the list
+ * Quick settings in a window of its own: Sound, Wi-Fi, Bluetooth, Display and Power, a page each, picked from the list
  * on the left. The arrows on the sidebar's tiles open it at their page. It floats (a built-in window rule matches
  * its title), so it can be dragged and resized like any app. Esc, the ✕ or closing the window shuts it.
  */
@@ -47,7 +47,7 @@ Scope {
 
     IpcHandler {
         target: "controlCenter"
-        function open(section: string): void { GlobalStates.openControlCenter(section); } // sound, wifi, bluetooth, display
+        function open(section: string): void { GlobalStates.openControlCenter(section); } // sound, wifi, bluetooth, display, power
         function toggle(): void { GlobalStates.controlCenterOpen = !GlobalStates.controlCenterOpen; }
         function close(): void { GlobalStates.controlCenterOpen = false; }
     }

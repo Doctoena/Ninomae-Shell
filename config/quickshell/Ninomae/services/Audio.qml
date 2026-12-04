@@ -62,6 +62,14 @@ Singleton {
         const name = AppSearch.streamAppName(nodes[0]);
         players.forEach(p => { if (AppSearch.playerName(p) === name) p.volume = value; });
     }
+    // Where an app plays: a stream's target in PipeWire's metadata (WirePlumber moves it). The default output clears
+    // it, so the app follows the default again when that changes
+    function sendToOutput(stream, sink) {
+        if (!stream || !sink) return;
+        Quickshell.execDetached(sink.id === Pipewire.defaultAudioSink?.id
+            ? ["pw-metadata", "-d", String(stream.id), "target.object"]
+            : ["pw-metadata", String(stream.id), "target.object", sink.name]);
+    }
     // One scroll notch on a volume area: finer steps under 10%. Does nothing while there's
     // no output (e.g. Bluetooth earbuds switching to headset mode for a call)
     function stepVolume(up) {

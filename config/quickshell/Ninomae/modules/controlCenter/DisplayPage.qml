@@ -17,7 +17,7 @@ ColumnLayout {
         title: Translation.tr("Brightness")
         Repeater {
             model: Brightness.monitors
-            delegate: SliderRow {
+            delegate: LevelRow {
                 id: screenRow
                 required property var modelData
                 // The laptop's own screen by that name (its model is a part number), an external one by its model
@@ -25,10 +25,9 @@ ColumnLayout {
                     : Translation.tr("Built-in screen")
                 description: modelData.isDdc ? Translation.tr("%1 · external screen").arg(modelData.screen?.name ?? "")
                     : [modelData.screen?.model, modelData.screen?.name].filter(s => s).join(" · ")
-                leading: RowSquircle { symbol: screenRow.modelData.isDdc ? "desktop_windows" : "laptop" }
+                symbol: modelData.isDdc ? "desktop_windows" : "laptop"
                 enabled: modelData.ready
                 level: modelData.brightness
-                symbol: "light_mode"
                 onMoved: value => screenRow.modelData.setBrightness(value)
             }
         }
@@ -70,22 +69,20 @@ ColumnLayout {
                 Layout.leftMargin: 48
                 spacing: 12
                 StyledText {
+                    Layout.preferredWidth: 160 // Its slider starts where the brightness rows' do
                     text: Translation.tr("Warmth")
                     font.pixelSize: Appearance.font.pixelSize.small
                     color: nightCard.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
                 }
-                SlimSlider {
+                RowSlider { // Right is warmer: the level runs from 6500 K down to 1200 K
                     Layout.fillWidth: true
-                    filledBar: true
-                    ringColor: nightCard.color
-                    from: 6500
-                    to: 1200
-                    wheelEnabled: false
-                    level: page.night.colorTemperature
-                    onMoved: Config.options.light.night.colorTemperature = Math.round(value)
+                    level: (6500 - page.night.colorTemperature) / 5300
+                    onMoved: value => Config.options.light.night.colorTemperature = Math.round(6500 - value * 5300)
                 }
-                NumberField {
-                    plain: true
+                ValueChip {
+                    minWidth: 76
+                    implicitHeight: 32
+                    textSize: 14
                     unit: "K"
                     value: page.night.colorTemperature
                     from: 1200

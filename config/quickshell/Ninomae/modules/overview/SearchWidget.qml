@@ -41,6 +41,8 @@ Item { // Wrapper
             ["Wi-Fi", "Wifi", "Internet", "Network"], () => GlobalStates.openControlCenter("wifi")),
         shellEntry(Translation.tr("Bluetooth"), Translation.tr("Bluetooth"), Translation.tr("Control centre · Bluetooth"), "bluetooth",
             ["Bluetooth"], () => GlobalStates.openControlCenter("bluetooth")),
+        shellEntry(Translation.tr("Power mode"), Translation.tr("Power"), Translation.tr("Control centre · Power"), "bolt",
+            ["Power mode", "Power profile", "Battery", "Keep awake"], () => GlobalStates.openControlCenter("power")),
         shellEntry(Translation.tr("Ninomae Settings"), Translation.tr("Settings"), "", "settings",
             ["Ninomae Settings"], () => Quickshell.execDetached([Quickshell.shellPath("scripts/open-settings.sh")])),
     ]

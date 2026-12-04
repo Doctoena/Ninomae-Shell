@@ -35,7 +35,15 @@ ColumnLayout {
 
     // Search while the page is open (and from the moment it's turned on here)
     function search() { if (adapter?.enabled) adapter.discovering = true; }
-    Component.onCompleted: search()
+    Component.onCompleted: { search(); BluetoothAudio.refresh(); }
+    // Which are connected (as text: the list itself changes with every signal reading while it searches)
+    readonly property string connectedKey: connectedDevices.map(d => d.address).join(" ")
+    onConnectedKeyChanged: refreshAudio.restart()
+    Timer { // A headset's audio device shows up in PipeWire a moment after it connects
+        id: refreshAudio
+        interval: 1500
+        onTriggered: BluetoothAudio.refresh()
+    }
     Component.onDestruction: if (adapter?.enabled) adapter.discovering = false
     Connections {
         target: page.adapter
@@ -73,9 +81,30 @@ ColumnLayout {
         visible: page.on && devices.length > 0
         Repeater {
             model: ScriptModel { values: section.devices }
-            delegate: BluetoothDeviceItem {
+            delegate: ColumnLayout {
+                id: deviceItem
                 required property BluetoothDevice modelData
-                device: modelData
+                readonly property var audio: modelData.connected ? BluetoothAudio.modes[modelData.address] ?? null : null
+                Layout.fillWidth: true
+                spacing: 6
+                BluetoothDeviceItem { device: deviceItem.modelData }
+                SettingRow { // A headset's mode: the best sound, or the mic on (both must be there to choose)
+                    visible: deviceItem.audio?.hq != null && deviceItem.audio?.mic != null
+                    Layout.leftMargin: 24
+                    text: Translation.tr("Audio")
+                    description: deviceItem.audio?.mode === "mic" ? Translation.tr("The mic is on, lower quality for calls")
+                        : Translation.tr("Best sound, the mic is off")
+                    leading: RowSquircle { symbol: deviceItem.audio?.mode === "mic" ? "headset_mic" : "music_note" }
+                    ConfigSelectionArray {
+                        Layout.fillWidth: false
+                        options: [
+                            { displayName: Translation.tr("High quality"), icon: "music_note", value: "hq" },
+                            { displayName: Translation.tr("With mic"), icon: "headset_mic", value: "mic" },
+                        ]
+                        currentValue: deviceItem.audio?.mode ?? ""
+                        onSelected: mode => BluetoothAudio.set(deviceItem.modelData.address, mode)
+                    }
+                }
             }
         }
     }
