@@ -78,7 +78,10 @@ Item {
     // ~5 ms), so the list is already there when a tile is clicked ──
     readonly property int topAppRows: 4
     property var topApps: ({ cpu: [], mem: [] })
-    readonly property var shownApps: shownKey === "ram" ? topApps.mem : shownKey === "cpu" ? topApps.cpu : []
+    // Only apps really using some: with fewer big ones open, the last rows were whatever was left (a 1 MB helper,
+    // a keyring at 0 %)
+    readonly property var shownApps: shownKey === "ram" ? topApps.mem.filter(a => a.mem >= 50 * 1048576)
+        : shownKey === "cpu" ? topApps.cpu.filter(a => a.cpu >= 0.005) : []
     Process {
         running: root._watching
         command: ["python3", "-I", Quickshell.shellPath("scripts/top_apps.py"), String(root.sampleInterval / 1000), String(root.topAppRows)]
@@ -230,7 +233,7 @@ Item {
     function temperature(c) { return c > 0 ? Math.round(c) + " °C" : ""; }
 
     // ── The selected one's panel, in the same well under the rings: the graph in a box tinted its colour, the figure
-    //    big on it with the model under; average, peak, load and the temperature as small pieces; the apps using the most ──
+    //    big on it with the model under; average, peak, load and the temperature in one strip; the apps using the most ──
     Item {
         id: detail
         anchors { left: tileRow.left; right: tileRow.right; top: tileRow.bottom }
@@ -255,12 +258,17 @@ Item {
             Rectangle { // The graph in a box tinted its colour, the figure on it
                 Layout.fillWidth: true
                 implicitHeight: 118
-                radius: 12
+                radius: 22 // The cards' corners, a fine rim of its colour and the edge light along the top
                 color: ColorUtils.transparentize(detail.accent, 0.94)
+                border { width: 1; color: ColorUtils.transparentize(detail.accent, 0.8) }
+                EdgeLight {
+                    anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 30; rightMargin: 30 }
+                    strength: 0.3
+                }
                 LineGraph {
                     // Inset: clear of the figure and the box's round corners (no clipping layer: a box-sized one hung
                     // the Intel GPU in the drawers)
-                    anchors { fill: parent; topMargin: 34; leftMargin: 10; rightMargin: 10; bottomMargin: 10 }
+                    anchors { fill: parent; topMargin: 34; leftMargin: 16; rightMargin: 16; bottomMargin: 14 }
                     guides: false
                     // Whatever history there is spans the width, so it isn't a stub at the edge right after opening
                     points: {
@@ -273,7 +281,7 @@ Item {
                         : Translation.tr("Collecting…")
                 }
                 Column {
-                    anchors { left: parent.left; top: parent.top; leftMargin: 12; topMargin: 8 }
+                    anchors { left: parent.left; top: parent.top; leftMargin: 16; topMargin: 8 }
                     spacing: 0
                     StyledText {
                         visible: !root.shown.asleep
@@ -292,33 +300,45 @@ Item {
                 }
             }
 
-            // Average, peak, load (a fixed count: only their text changes per poll) and the temperature, as pieces
-            RowLayout {
+            // Average, peak, load and the temperature as one glass strip split by hairlines (S3), each figure over its
+            // name (a fixed count: only their text changes per poll)
+            Item {
                 Layout.fillWidth: true
-                spacing: 6
-                Repeater {
-                    model: 3
-                    StatPiece {
-                        required property int index
-                        readonly property var stat: root.shown.stats[index] ?? { label: "", value: "" }
-                        value: stat.value
-                        label: stat.label
-                    }
+                implicitHeight: 42
+                Rectangle {
+                    anchors.fill: parent
+                    radius: height / 2
+                    color: Appearance.ink(0.04)
+                    border { width: 1; color: Appearance.ink(0.1) }
                 }
-                StatPiece {
-                    readonly property bool hot: root.shown.temp >= root.shown.hot
-                    visible: root.shown.temp > 0
-                    value: Math.round(root.shown.temp) + " °C"
-                    label: Translation.tr("Temp")
-                    valueColor: hot ? Appearance.colors.colError : Appearance.colors.colOnLayer3
+                RowLayout {
+                    anchors.fill: parent
+                    spacing: 0
+                    Repeater {
+                        model: 3
+                        StatCell {
+                            required property int index
+                            readonly property var stat: root.shown.stats[index] ?? { label: "", value: "" }
+                            first: index === 0
+                            value: stat.value
+                            label: stat.label
+                        }
+                    }
+                    StatCell {
+                        readonly property bool hot: root.shown.temp >= root.shown.hot
+                        visible: root.shown.temp > 0
+                        value: Math.round(root.shown.temp) + " °C"
+                        label: Translation.tr("Temp")
+                        valueColor: hot ? Appearance.colors.colError : Appearance.colors.colOnLayer3
+                    }
                 }
             }
 
-            // The apps using the most of it (CPU and RAM), heaviest first: rows straight on the well
+            // The apps using the most of it (CPU and RAM), heaviest first: each a glass capsule
             ColumnLayout {
                 Layout.fillWidth: true
                 visible: root.shownApps.length > 0
-                spacing: 2
+                spacing: 6
                 StyledText {
                     Layout.leftMargin: 8
                     Layout.bottomMargin: 2
@@ -340,14 +360,15 @@ Item {
                         readonly property bool forceable: { root.topApps; return root.canForce(modelData.pid); }
                         visible: index < root.shownApps.length
                         Layout.fillWidth: true
-                        implicitHeight: 40
-                        radius: 12
-                        color: ColorUtils.transparentize(Appearance.colors.colOnLayer3, rowHover.hovered ? 0.93 : 1)
+                        implicitHeight: 44
+                        radius: height / 2
+                        color: Appearance.ink(rowHover.hovered ? 0.07 : 0.04)
+                        border { width: 1; color: Appearance.ink(0.1) }
                         HoverHandler { id: rowHover }
-                        Rectangle { // Its icon on a squircle
+                        Rectangle { // Its icon on a round piece
                             id: appIcon
                             anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
-                            width: 28; height: 28; radius: 9
+                            width: 32; height: 32; radius: 16
                             color: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.92)
                             IconImage {
                                 anchors.centerIn: parent
@@ -375,9 +396,9 @@ Item {
                         DialogButton {
                             id: endButton
                             anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
-                            implicitHeight: 26
-                            padding: 10
-                            buttonRadius: 9
+                            implicitHeight: 30
+                            padding: 12
+                            buttonRadius: 15
                             buttonText: appRow.forceable ? Translation.tr("Force quit") : Translation.tr("End")
                             colBackground: appRow.forceable ? Appearance.colors.colErrorContainer
                                 : rowHover.hovered ? ColorUtils.transparentize(Appearance.colors.colError, 0.82)
@@ -394,8 +415,46 @@ Item {
         }
     }
 
-    // A component in the well: a small ring (how full, red at a warning) with its icon inside, the figure and name
-    // beside it, a detail under them. A button: a soft card when pointed at, the accent card while its panel is open
+    // A fact in the panel's strip: the figure over its name, a hairline before it unless it's the first
+    component StatCell: Item {
+        id: cell
+        property string value
+        property string label
+        property bool first: false
+        property color valueColor: Appearance.colors.colOnLayer3
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1 // Equal widths whatever the text length
+        Layout.fillHeight: true
+        Rectangle {
+            visible: !cell.first
+            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+            width: 1
+            height: parent.height - 18
+            color: Appearance.ink(0.1)
+        }
+        Column {
+            anchors.centerIn: parent
+            spacing: -1
+            StyledText {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: cell.value
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                font.weight: Font.DemiBold
+                font.family: Appearance.font.family.numbers
+                font.variableAxes: ({}) // Not Roboto Flex's tuning
+                color: cell.valueColor
+            }
+            StyledText {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: cell.label
+                font.pixelSize: Appearance.font.pixelSize.smallest - 1
+                color: Appearance.colors.colSubtextGlass
+            }
+        }
+    }
+
+    // A component in the well (R3): its icon on a round disc (red at a warning), the name and the figure beside it
+    // over its level. A button: a soft card when pointed at, the accent card while its panel is open
     component RingTile: Item {
         id: tile
         required property string key
@@ -434,44 +493,76 @@ Item {
             extraVisibleCondition: tile.detail !== "" && tileMouse.containsMouse
             text: tile.detail
         }
-        Rectangle { // The level, along its foot
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: parent.height / 2; rightMargin: parent.height / 2; bottomMargin: 6 }
-            height: 3
-            radius: 1.5
-            color: Appearance.ink(0.08)
-            Rectangle {
-                width: tile.asleep ? 0 : Math.max(3, parent.width * Math.min(1, tile.usage))
-                height: parent.height
-                radius: 1.5
-                Behavior on width { animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: ColorUtils.transparentize(tile.accent, 0.4) }
-                    GradientStop { position: 1; color: tile.accent }
+        RowLayout { // The disc concentric with the round end, the name and figure over the level beside it
+            anchors { fill: parent; leftMargin: (parent.height - 26) / 2; rightMargin: 14 }
+            spacing: 8
+            Rectangle { // Its icon on a round disc, as the toggles': solid accent while its panel is open
+                implicitWidth: 26
+                implicitHeight: 26
+                radius: 13
+                color: tile.asleep ? Appearance.ink(0.06) : tile.selected ? tile.accent : ColorUtils.transparentize(tile.accent, 0.8)
+                Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
+                MaterialSymbol {
+                    anchors.centerIn: parent
+                    text: tile.asleep ? "bedtime" : tile.icon
+                    iconSize: 15
+                    fill: 1
+                    color: tile.asleep ? Appearance.colors.colSubtextGlass : tile.selected ? Appearance.colors.colOnPrimary : tile.accent
                 }
             }
-        }
-        RowLayout {
-            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; verticalCenterOffset: -3; leftMargin: 12; rightMargin: 12 }
-            spacing: 5
-            MaterialSymbol {
-                text: tile.asleep ? "bedtime" : tile.icon
-                iconSize: 15
-                color: tile.asleep ? Appearance.colors.colSubtextGlass : tile.accent
-            }
-            StyledText {
+            ColumnLayout {
                 Layout.fillWidth: true
-                text: tile.label
-                font.pixelSize: Appearance.font.pixelSize.smallest
-                color: Appearance.colors.colSubtextGlass
-            }
-            StyledText {
-                text: tile.asleep ? "—" : root.percent(tile.usage)
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                font.weight: Font.DemiBold
-                font.family: Appearance.font.family.numbers
-                font.variableAxes: ({}) // Not Roboto Flex's tuning
-                color: tile.warning || tile.selected ? tile.accent : Appearance.colors.colOnLayer3
+                Layout.alignment: Qt.AlignVCenter
+                Layout.bottomMargin: 2 // The level clear of the edge, as far from it as the disc
+                spacing: 4
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 5
+                    StyledText {
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignBaseline // The name and the figure on one line, not centred on each other
+                        text: tile.label
+                        font.pixelSize: Appearance.font.pixelSize.smallest
+                        color: Appearance.colors.colSubtextGlass
+                    }
+                    StyledText {
+                        Layout.alignment: Qt.AlignBaseline
+                        text: tile.asleep ? "—" : root.percent(tile.usage)
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        font.weight: Font.DemiBold
+                        font.family: Appearance.font.family.numbers
+                        font.variableAxes: ({}) // Not Roboto Flex's tuning
+                        color: tile.warning || tile.selected ? tile.accent : Appearance.colors.colOnLayer3
+                    }
+                }
+                Rectangle { // The level, under the name and figure
+                    Layout.fillWidth: true
+                    implicitHeight: 3
+                    radius: 1.5
+                    color: Appearance.ink(0.08)
+                    Rectangle {
+                        // Glides only for a real jump: the figures change every few seconds, and a glide each time kept
+                        // the sidebar redrawing for half of it (a small change snaps, one redraw)
+                        readonly property real level: tile.asleep ? 0 : Math.min(1, tile.usage)
+                        property real shown: level
+                        onLevelChanged: {
+                            glide.enabled = Math.abs(level - shown) > 0.02;
+                            shown = level;
+                        }
+                        width: tile.asleep ? 0 : Math.max(3, parent.width * shown)
+                        height: parent.height
+                        radius: 1.5
+                        Behavior on width {
+                            id: glide
+                            animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
+                        }
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0; color: ColorUtils.transparentize(tile.accent, 0.4) }
+                            GradientStop { position: 1; color: tile.accent }
+                        }
+                    }
+                }
             }
         }
     }

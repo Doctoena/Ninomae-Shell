@@ -63,8 +63,8 @@ and one script that sets it all up. Change the wallpaper and everything follows.
 <sub><b>App search</b> · apps, settings, clipboard, emoji, maths, web</sub>
 </td>
 <td width="50%" align="center">
-<img src="assets/readme/sidebar-panel.jpg" alt="The sidebar: a greeting with the weather, quick toggles, system stats and notifications"><br>
-<sub><b>Sidebar</b> · toggles, sound, system stats, notifications</sub>
+<img src="assets/readme/sidebar-panel.jpg" alt="The sidebar: a greeting with the weather, system stats, quick toggles, volume and mic, and notifications"><br>
+<sub><b>Sidebar</b> · system stats, toggles, volume and mic, notifications</sub>
 </td>
 </tr>
 <tr>

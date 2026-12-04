@@ -7,9 +7,9 @@ import QtQuick.Layouts
 
 // The sidebar's notifications, in its well (SidebarRightContent): a header with "Notifications" and how many in a
 // small lit capsule, Do not disturb and
-// Clear all, then the groups as cards like the pop-ups (C4, see NotificationGroup), or "All caught up" when there are none
+// Clear all (only while there's something to clear), then the groups as cards like the pop-ups (C4, see
+// NotificationGroup), or when there are none a card of the same shape saying so (E1)
 ColumnLayout {
-    id: root
     spacing: 0
     Rectangle {
         Layout.fillWidth: true
@@ -46,7 +46,7 @@ ColumnLayout {
                 onClicked: Notifications.silent = !Notifications.silent
             }
             HeaderButton {
-                enabled: Notifications.list.length > 0
+                visible: Notifications.list.length > 0
                 symbol: "clear_all"
                 tip: Translation.tr("Clear all")
                 onClicked: Notifications.discardAllNotifications()
@@ -68,56 +68,59 @@ ColumnLayout {
             clip: true // No rounding layer: an offscreen layer that size is what hung the Intel GPU in the drawers
             popup: false
         }
-        // Nothing to show: a calm note in the list's place, with a soft halo, straight on the well
-        Item {
+        // Nothing to show: a card like a notification's (E1), the round accent tick with its glow as the tiles' icons
+        Rectangle {
             id: emptyCard
             anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 4 }
-            height: 116
-            clip: true // The halo stays in the well
+            height: 64
+            radius: 22
+            color: Appearance.ink(0.04)
+            border { width: 1; color: Appearance.ink(0.1) }
             visible: opacity > 0
             opacity: Notifications.list.length === 0 ? 1 : 0
             Behavior on opacity {
                 animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
             }
-            Halo { // A soft halo behind the tick
-                colour: Appearance.colors.colPrimary
-                strength: 0.28
-                reach: 38
-                centreX: parent.width / 2
-                centreY: doneTile.y + doneTile.height / 2
-            }
-            Rectangle {
-                id: doneTile
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: 18
-                width: 42
-                height: 42
-                radius: width * 0.28
-                color: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.9)
-                MaterialSymbol {
-                    anchors.fill: parent
-                    horizontalAlignment: Text.AlignHCenter
-                    text: Notifications.silent ? "notifications_paused" : "done_all"
-                    iconSize: 22
-                    fill: 1
+            RowLayout {
+                anchors { fill: parent; leftMargin: 12; rightMargin: 14 }
+                spacing: 12
+                Rectangle {
+                    implicitWidth: 40
+                    implicitHeight: 40
+                    radius: 20
                     color: Appearance.colors.colPrimary
+                    Rectangle { // The glow
+                        z: -1
+                        anchors { fill: parent; margins: -3 }
+                        radius: width / 2
+                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
+                    }
+                    MaterialSymbol {
+                        anchors.centerIn: parent
+                        text: Notifications.silent ? "notifications_paused" : "done_all"
+                        iconSize: 20
+                        fill: 1
+                        color: Appearance.colors.colOnPrimary
+                    }
                 }
-            }
-            StyledText {
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: 68
-                text: Translation.tr("All caught up")
-                font.family: Appearance.font.family.title
-                font.weight: Font.Black
-                font.pixelSize: Appearance.font.pixelSize.normal
-                color: Appearance.colors.colOnLayer3
-            }
-            StyledText {
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: 90
-                text: Notifications.silent ? Translation.tr("Do not disturb is on") : Translation.tr("No new notifications")
-                font.pixelSize: Appearance.font.pixelSize.smallie
-                color: Appearance.colors.colSubtextGlass
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    StyledText {
+                        text: Translation.tr("All caught up")
+                        font.pixelSize: Appearance.font.pixelSize.normal
+                        font.weight: Font.DemiBold
+                        color: Appearance.colors.colOnLayer3
+                    }
+                    StyledText {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        text: Notifications.silent ? Translation.tr("Do not disturb is on. New ones wait here")
+                            : Translation.tr("New ones show up here")
+                        font.pixelSize: Appearance.font.pixelSize.smallie
+                        color: Appearance.colors.colSubtextGlass
+                    }
+                }
             }
         }
     }

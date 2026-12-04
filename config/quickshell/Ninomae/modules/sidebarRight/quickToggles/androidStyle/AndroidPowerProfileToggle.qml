@@ -4,17 +4,17 @@ import QtQuick
 import Quickshell.Services.UPower
 AndroidQuickToggleButton {
     id: root
-    name: Translation.tr("Power Profile")
+    name: Translation.tr("Power mode")
     toggled: PowerProfiles.profile !== PowerProfile.Balanced
     buttonIcon: switch(PowerProfiles.profile) {
-        case PowerProfile.PowerSaver: return "energy_savings_leaf"
-        case PowerProfile.Balanced: return "settings_slow_motion"
-        case PowerProfile.Performance: return "local_fire_department"
+        case PowerProfile.PowerSaver: return "eco"
+        case PowerProfile.Balanced: return "balance"
+        case PowerProfile.Performance: return "bolt"
     }
     statusText: switch(PowerProfiles.profile) {
-        case PowerProfile.PowerSaver: return "Power Saver"
-        case PowerProfile.Balanced: return "Balanced"
-        case PowerProfile.Performance: return "Performance"
+        case PowerProfile.PowerSaver: return Translation.tr("Power saver")
+        case PowerProfile.Balanced: return Translation.tr("Balanced")
+        case PowerProfile.Performance: return Translation.tr("Performance")
     }
     mainAction: () => {
         if (PowerProfiles.hasPerformanceProfile) {
@@ -31,6 +31,6 @@ AndroidQuickToggleButton {
         }
     }
     StyledToolTip {
-        text: Translation.tr("Click to cycle through power profiles")
+        text: Translation.tr("Power mode: %1. Click for the next").arg(root.statusText)
     }
 }

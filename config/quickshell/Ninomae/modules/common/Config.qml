@@ -351,15 +351,13 @@ Singleton {
                             { "size": 2, "type": "network" },
                             { "size": 2, "type": "bluetooth"  },
                             { "size": 1, "type": "idleInhibitor" },
-                            { "size": 1, "type": "mic" },
-                            { "size": 2, "type": "audio" },
                             { "size": 2, "type": "nightLight" }
                         ]
                     }
                 }
                 property bool showMedia: true // The player under the sliders, while something plays
                 property JsonObject quickSliders: JsonObject { // Each shows on its own (Settings → Sidebar)
-                    property bool showMic: false
+                    property bool showMic: true
                     property bool showVolume: true
                     property bool showBrightness: true
                 }

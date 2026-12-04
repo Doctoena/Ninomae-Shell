@@ -106,7 +106,7 @@ Item {
         }
     }
     // You, greeted, straight on the glass with a soft halo behind your picture: the date, the weather and how long the
-    // system's been up under it, then the system buttons (edit the quick toggles, reload, Settings, the session screen)
+    // system's been up under it, then the system buttons as discs (edit the quick toggles, reload, Settings, the session screen)
     component SystemButtonRow: Rectangle {
         id: headerCard
         readonly property int hour: DateTime.clock.date.getHours()
@@ -173,9 +173,9 @@ Item {
                     }
                 }
             }
-            Rectangle { // The buttons, a set in their own capsule
-                implicitWidth: buttonRow.implicitWidth + 8
-                implicitHeight: 36
+            Rectangle { // The buttons, a set in their own capsule (H2): each a tinted disc, power solid accent at the end
+                implicitWidth: buttonRow.implicitWidth + 6 // 3 px round every disc
+                implicitHeight: 32
                 radius: height / 2
                 color: Appearance.ink(0.04)
                 border { width: 1; color: Appearance.ink(0.1) }
@@ -191,7 +191,7 @@ Item {
                         onClicked: root.editMode = !root.editMode
                     }
                     SideButton {
-                        symbol: "restart_alt"
+                        symbol: "refresh" // Not restart_alt: its arrow sits the circle low on a disc
                         tip: Translation.tr("Reload Hyprland and the shell")
                         onClicked: {
                             Quickshell.execDetached(["hyprctl", "reload"]); // The Lua API has no reload dispatcher
@@ -210,18 +210,24 @@ Item {
                         symbol: "power_settings_new"
                         tip: Translation.tr("Session")
                         onClicked: GlobalStates.sessionOpen = true
-                        colSymbol: Appearance.colors.colPrimary // Leaving: the accent
+                        // Leaving: solid accent, as the slider tiles' Mute
+                        colBackground: Appearance.colors.colPrimary
+                        colBackgroundHover: Appearance.colors.colPrimaryHover
+                        colRipple: Appearance.colors.colPrimaryActive
+                        colSymbol: Appearance.colors.colOnPrimary
                     }
                 }
             }
         }
     }
-    // A system button by your name, in the buttons' capsule: a plain icon, a round shade on hover
+    // A system button by your name, in the buttons' capsule: a disc tinted in the accent, as the sidebar's other icons
     component SideButton: IconButton {
-        size: 30
+        size: 26
         round: true
-        colBackground: "transparent"
-        colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.86)
-        colRipple: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.78)
+        filled: true // As the other discs' icons: filled, so they sit centred on the disc
+        iconSize: 14
+        colBackground: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
+        colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.72)
+        colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6)
     }
 }

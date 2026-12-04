@@ -269,9 +269,8 @@
   "sidebar": {
     "keepRightSidebarLoaded": true,
     "quickSliders": {
-      "enable": false,
       "showBrightness": true,
-      "showMic": false,
+      "showMic": true,
       "showVolume": true
     },
     "quickToggles": {
@@ -288,14 +287,6 @@
           {
             "size": 1,
             "type": "powerProfile"
-          },
-          {
-            "size": 2,
-            "type": "audio"
-          },
-          {
-            "size": 2,
-            "type": "mic"
           },
           {
             "size": 1,
