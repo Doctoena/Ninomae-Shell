@@ -27,12 +27,11 @@ Rectangle {
             color: root.textColor
         }
         StyledText {
-            id: keyText
             visible: root.key !== ""
             anchors.verticalCenter: parent.verticalCenter
             font.family: Appearance.font.family.monospace
-        font.pixelSize: Appearance.font.pixelSize.smaller
-        font.weight: Font.Medium
+            font.pixelSize: Appearance.font.pixelSize.smaller
+            font.weight: Font.Medium
             color: root.textColor
             text: root.key
         }

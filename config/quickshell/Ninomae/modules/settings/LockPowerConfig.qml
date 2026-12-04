@@ -60,7 +60,6 @@ ContentPage {
             // The wallpaper (blurred as set), the chips top right, the time bottom left, the password pill bottom
             // right. Exactly as tall as the settings beside it: its width comes from their height
             SettingsCard {
-                id: previewCard
                 Layout.fillWidth: false
                 Layout.fillHeight: true
                 Layout.preferredWidth: Math.round((lookRows.implicitHeight - verticalPadding * 2 - spacing - caption.implicitHeight) * 16 / 9)

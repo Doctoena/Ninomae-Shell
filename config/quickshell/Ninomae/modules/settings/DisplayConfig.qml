@@ -510,7 +510,6 @@ ContentPage {
     // A schedule time ("19:00"): `key` in light.night. A lit chip like the text boxes, typed as hours:minutes, saved
     // when you're done
     component TimeChip: ChipField {
-        id: timeField
         required property string key
         pencil: false
         implicitWidth: 104

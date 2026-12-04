@@ -466,7 +466,6 @@ ContentPage {
             spacing: 0
             SettingsCard {
                 GridLayout {
-                    id: bindGrid
                     Layout.fillWidth: true
                     columns: width >= 820 ? 2 : 1
                     rows: Math.ceil(section.modelData.keybinds.length / columns)

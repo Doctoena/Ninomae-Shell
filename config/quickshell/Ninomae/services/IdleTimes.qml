@@ -43,7 +43,7 @@ Singleton {
         const text = file.text();
         const re = /listener\s*\{([^}]*)\}/g;
         const next = text.replace(re, (whole, body) => kindOf(body.replace(/#.*$/gm, "")) !== kind ? whole
-            : whole.replace(/^(\s*timeout\s*=\s*)\d+.*$/m, `$1${seconds} # ${Math.round(seconds / 60)}mins`));
+            : whole.replace(/^(\s*timeout\s*=\s*)\d+.*$/m, `$1${seconds} # ${seconds % 60 ? seconds + "s" : seconds / 60 + "mins"}`));
         if (next === text) return;
         file.setText(next);
         parse(next);
