@@ -40,6 +40,8 @@ Scope {
         function showCustomize(query: string): void { gameLauncherScope.show(query, "customize"); }
         // The grid's Tags panel: `qs -c Ninomae ipc call gameLauncher showTags`
         function showTags(): void { GlobalStates.gameLauncherOpen = true; gameLauncherScope.showGridPanelRequested("tags"); }
+        // The grid's Filter panel (launcher and sort): `qs -c Ninomae ipc call gameLauncher showFilter`
+        function showFilter(): void { GlobalStates.gameLauncherOpen = true; gameLauncherScope.showGridPanelRequested("filter"); }
         // The grid's Add a game panel: `qs -c Ninomae ipc call gameLauncher showAddGame`
         function showAddGame(): void { GlobalStates.gameLauncherOpen = true; gameLauncherScope.showGridPanelRequested("addGame"); }
         // Steam's downloads: `qs -c Ninomae ipc call gameLauncher showDownloads`
@@ -163,7 +165,7 @@ Scope {
                 }
             }
             onShowingDetailsChanged: {
-                if (showingDetails) gridPanel = ""; // Add a game and Tags are the grid's panels
+                if (showingDetails) gridPanel = ""; // Add a game, Tags and Filter are the grid's panels
                 if (!showingDetails && GlobalStates.gameLauncherOpen) {
                     root._returningFromDetails = true;
                     // Only resort when the order could have changed
@@ -268,7 +270,7 @@ Scope {
             // ── The game page's Screenshots / Achievements / News / Customize / Launch options: a panel growing
             //    up out of the launcher's top edge (LauncherTopPanel), one at a time, named by the page's openPanel ──
             // A game's panel on its details page; on the grid, Add a game (the search bar's button)
-            property string gridPanel: "" // "addGame", "tags" or "downloads": the grid's panel open (from the toolbar's buttons)
+            property string gridPanel: "" // "addGame", "tags", "filter" or "downloads": the grid's panel open (from the toolbar's buttons)
             readonly property string wantedTopPanel: root.showingDetails ? (detailsLoader.item?.openPanel ?? "")
                 : root.gridPanel
             property string _topPanelLoaded: "" // Stays set while the closing slide plays
@@ -285,8 +287,6 @@ Scope {
                 root.showingStats = false;
                 root.selectedGame = null;
                 root._returningFromDetails = false;
-                _launcherContainer.revealed = false;
-                _sortContainer.revealed = false;
                 root._topPanelLoaded = "";
                 root.gridPanel = "";
                 GameLauncherService.resortGames();
@@ -306,7 +306,7 @@ Scope {
                     active: root._topPanelLoaded !== ""
                     sourceComponent: ({ screenshots: screenshotsPanelComp, achievements: achievementsPanelComp, news: newsPanelComp,
                                        customize: customizePanelComp, launchOptions: launchOptionsPanelComp,
-                                       addGame: addGamePanelComp, tags: tagsPanelComp, downloads: downloadsPanelComp })[root._topPanelLoaded] ?? null
+                                       addGame: addGamePanelComp, tags: tagsPanelComp, filter: filterPanelComp, downloads: downloadsPanelComp })[root._topPanelLoaded] ?? null
                     onLoaded: {
                         item.joinGroup = Qt.binding(() => drawerBlob.blobGroup); // One shape with the launcher (no seam)
                         // As much of the space above the launcher as there is, clear of the bar
@@ -324,7 +324,7 @@ Scope {
                     function onCloseRequested() {
                         // The page's keys again (a box in the panel, as Launch options', may have taken them)
                         if (detailsLoader.item) { detailsLoader.item.openPanel = ""; if (root.showingDetails) detailsLoader.item.forceActiveFocus(); }
-                        if (["addGame", "tags", "downloads"].includes(root._topPanelLoaded) && !root.showingDetails) { root.gridPanel = ""; visibleSearchBar.forceActiveFocus(); }
+                        if (["addGame", "tags", "filter", "downloads"].includes(root._topPanelLoaded) && !root.showingDetails) { root.gridPanel = ""; visibleSearchBar.forceActiveFocus(); }
                     }
                     // Unloaded once it has slid away. Later, not from in here: this also fires while the Loader is
                     // swapping it for another panel, and changing what it loads then re-entered the Loader (a crash,
@@ -355,6 +355,7 @@ Scope {
                     }
                 }
                 Component { id: tagsPanelComp; TagsPanel {} }
+                Component { id: filterPanelComp; FilterPanel {} }
                 Component {
                     id: downloadsPanelComp
                     DownloadsPanel { // A row opens its game's page
@@ -424,82 +425,36 @@ Scope {
                                 anchors.fill: parent
                                 anchors.margins: 16
                                 anchors.topMargin: 14 // The toolbar as far from the top as from the grid under it
-                                spacing: 3 // Glass: the toolbar joined to the well, as Play to its well
-                                Item { // The toolbar: the filters in one strip on the left, the search in the middle, what's
-                                    // downloading and the actions on the right. Glass: all on one strip, joined over the well
+                                spacing: 3 // The toolbar's capsules 8 px over the well
+                                Item { // The toolbar (O1c2b): refresh + Add a game on the left, the search centred (the count,
+                                    // Filter and Tags in it), Downloads + Stats on the right. Filter and Tags open panels out of the top
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 54
-                                    Rectangle { // Glass: the strip, its corners small where it meets the well
-                                        anchors.fill: parent
-                                        topLeftRadius: Appearance.rounding.normal; topRightRadius: Appearance.rounding.normal
-                                        bottomLeftRadius: Appearance.rounding.joined; bottomRightRadius: Appearance.rounding.joined
-                                        color: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHigh, 0.3)
-                                    }
-                                    Strip { // Launchers · Sort · Tags, each saying what it's set to
-                                        anchors { left: parent.left; leftMargin: 7; verticalCenter: parent.verticalCenter }
-                                        ToolbarPicker {
-                                            id: _launcherContainer
-                                            title: Translation.tr("Launchers")
-                                            current: GameLauncherService.selectedLauncher
-                                            options: [
-                                                { value: "all", icon: "apps", label: Translation.tr("All launchers") },
-                                                { value: "steam", icon: "cloud", label: Translation.tr("Steam") },
-                                                { value: "lutris", icon: "sports_esports", label: Translation.tr("Lutris") }
-                                            ]
-                                            onPicked: value => GameLauncherService.selectedLauncher = value
+                                    Row { // Refresh · Add a game
+                                        id: toolbarLeft
+                                        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                                        spacing: 8
+                                        ToolbarDisc {
+                                            iconName: "refresh"
+                                            spinning: GameLauncherService.loading && root.visible
+                                            enabled: !GameLauncherService.loading
+                                            onClicked: GameLauncherService.refreshGames()
+                                            StyledToolTip { text: Translation.tr("Refresh game list") }
                                         }
-                                        ToolbarPicker {
-                                            id: _sortContainer
-                                            title: Translation.tr("Sort")
-                                            current: GameLauncherService.sortOrder
-                                            options: [
-                                                { value: "recency", icon: "schedule", label: Translation.tr("Recent") },
-                                                { value: "favorites", icon: "star", label: Translation.tr("Favorites") },
-                                                { value: "playtime", icon: "timer", label: Translation.tr("Most played") },
-                                                { value: "completed", icon: "check_circle", label: Translation.tr("Completed") }
-                                            ]
-                                            onPicked: value => GameLauncherService.sortOrder = value
-                                        }
-                                        // Tags: the Tags panel grows up out of the launcher (toggled while it's open). With one
-                                        // picked, its name in the accent, and an × back to every game
-                                        Row {
-                                            id: tagContainer
-                                            readonly property bool open: root.gridPanel === "tags"
-                                            readonly property bool active: GameLauncherService.selectedTag !== ""
-                                            function toggle() { root.gridPanel = open ? "" : "tags"; }
-                                            visible: GameLauncherService.allTags.length > 0
-                                            spacing: 3
-                                            StripButton {
-                                                iconName: "sell"
-                                                label: tagContainer.active ? GameLauncherService.selectedTag : Translation.tr("Tags")
-                                                on: tagContainer.open || tagContainer.active
-                                                onClicked: tagContainer.toggle()
-                                                StyledToolTip { text: tagContainer.open ? Translation.tr("Close") : Translation.tr("Tags") }
-                                            }
-                                            Item { // Back to every game in one click, without opening the panel. Slides in and out
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                width: tagContainer.active ? 34 : 0
-                                                height: 34
-                                                clip: true
-                                                visible: width > 0
-                                                Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-                                                ToolbarOption {
-                                                    id: tagClear
-                                                    anchors.centerIn: parent
-                                                    opacity: tagContainer.active ? 1 : 0
-                                                    Behavior on opacity { NumberAnimation { duration: 160 } }
-                                                    text: "close"; tooltip: Translation.tr("Show all games")
-                                                    onClicked: { GameLauncherService.selectedTag = ""; if (tagContainer.open) root.gridPanel = ""; }
-                                                }
-                                            }
+                                        ToolbarCapsule {
+                                            iconName: "library_add"
+                                            label: Translation.tr("Add a game")
+                                            lit: root.gridPanel === "addGame"
+                                            onClicked: root.gridPanel = root.gridPanel === "addGame" ? "" : "addGame"
                                         }
                                     }
-                                    // Centred search, saying how many games it shows
+                                    // Centred search: the count and Filter at its end
                                     Rectangle {
                                         id: searchBarContainer
                                         anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
-                                        width: 520
-                                        height: 40
+                                        width: Math.min(Math.round(1040 * root.scaleFactor), parent.width - 2 * Math.max(toolbarLeft.width, toolbarRight.width) - 48)
+                                        Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } } // Downloads growing beside it
+                                        height: 44
                                         z: 1
                                         readonly property bool _focused: searchBarHover.hovered || visibleSearchBar.text.length > 0
                                         HoverHandler { id: searchBarHover }
@@ -512,16 +467,16 @@ Scope {
                                             Behavior on strength { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                                         }
                                         EdgeLight {
-                                            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 40; rightMargin: 40; topMargin: 1 }
+                                            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 60; rightMargin: 60; topMargin: 1 }
                                             strength: 0.35
                                         }
                                         RowLayout {
-                                            anchors { fill: parent; leftMargin: 15; rightMargin: 7 }
+                                            anchors { fill: parent; leftMargin: 16; rightMargin: 7 }
                                             spacing: 8
                                             MaterialSymbol {
                                                 Layout.alignment: Qt.AlignVCenter
                                                 text: "search"
-                                                iconSize: 20
+                                                iconSize: 21
                                                 color: Appearance.colors.colPrimary
                                             }
                                             ToolbarTextField {
@@ -540,7 +495,9 @@ Scope {
                                                 }
                                                 Keys.onPressed: event => {
                                                     if (event.key === Qt.Key_Escape) {
-                                                        GlobalStates.gameLauncherOpen = false;
+                                                        // A grid panel open (Filter keeps it while you pick): that first
+                                                        if (root.gridPanel !== "") root.gridPanel = "";
+                                                        else GlobalStates.gameLauncherOpen = false;
                                                         event.accepted = true;
                                                     } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Right || event.key === Qt.Key_Left) {
                                                         if (gamesListView.count > 0) {
@@ -553,28 +510,6 @@ Scope {
                                                     if (GlobalStates.gameLauncherOpen && !root.showingDetails) {
                                                         forceActiveFocus();
                                                     }
-                                                }
-                                            }
-                                            Rectangle { // How many games show, in a small glass chip: all of them, or "5 of 617"
-                                                Layout.alignment: Qt.AlignVCenter
-                                                visible: !GameLauncherService.loading
-                                                implicitWidth: countText.implicitWidth + 18
-                                                implicitHeight: 26
-                                                radius: height / 2
-                                                color: Appearance.ink(0.05)
-                                                border { width: 1; color: Appearance.ink(0.1) }
-                                                StyledText {
-                                                id: countText
-                                                anchors.centerIn: parent
-                                                text: {
-                                                    const filtered = GameLauncherService.filteredGames.length;
-                                                    const total = GameLauncherService.displayableCount;
-                                                    return filtered === total ? (total === 1 ? Translation.tr("1 game") : Translation.tr("%1 games").arg(total))
-                                                        : Translation.tr("%1 of %2").arg(filtered).arg(total);
-                                                }
-                                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                                font.family: Appearance.font.family.numbers
-                                                color: Appearance.colors.colSubtext
                                                 }
                                             }
                                             Rectangle { // Clear: a round glass button
@@ -601,30 +536,102 @@ Scope {
                                                     }
                                                 }
                                             }
+                                            Rectangle { // How many games show, in a small glass chip: all of them, or "5 of 617"
+                                                Layout.alignment: Qt.AlignVCenter
+                                                visible: !GameLauncherService.loading
+                                                implicitWidth: countText.implicitWidth + 18
+                                                implicitHeight: 28
+                                                radius: height / 2
+                                                color: Appearance.ink(0.05)
+                                                border { width: 1; color: Appearance.ink(0.1) }
+                                                StyledText {
+                                                    id: countText
+                                                    anchors.centerIn: parent
+                                                    text: {
+                                                        const filtered = GameLauncherService.filteredGames.length;
+                                                        const total = GameLauncherService.displayableCount;
+                                                        return filtered === total ? (total === 1 ? Translation.tr("1 game") : Translation.tr("%1 games").arg(total))
+                                                            : Translation.tr("%1 of %2").arg(filtered).arg(total);
+                                                    }
+                                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                                    font.family: Appearance.font.family.numbers
+                                                    color: Appearance.colors.colSubtext
+                                                }
+                                            }
+                                            Rectangle { // Filter and Tags, joined in one glass capsule with a hairline between
+                                                Layout.alignment: Qt.AlignVCenter
+                                                implicitWidth: pairRow.implicitWidth + 6
+                                                implicitHeight: 32
+                                                radius: height / 2
+                                                color: "transparent"
+                                                border { width: 1; color: Appearance.ink(0.14) }
+                                                Row {
+                                                    id: pairRow
+                                                    anchors.centerIn: parent
+                                                    spacing: 2
+                                                    SearchChip { // Filter: opens the Filter panel (launcher and sort); lit, with a 1, while a launcher is picked
+                                                    id: filterChip
+                                                        readonly property bool open: root.gridPanel === "filter"
+                                                        iconName: "tune"
+                                                        label: Translation.tr("Filter")
+                                                        badge: GameLauncherService.selectedLauncher !== "all" ? 1 : 0 // Sort orders aren't filters; tags have their own
+                                                        lit: badge > 0 || open
+                                                        strong: open
+                                                        onClicked: root.gridPanel = open ? "" : "filter"
+                                                        StyledToolTip { text: filterChip.open ? Translation.tr("Close") : Translation.tr("Launcher and sort") }
+                                                    }
+                                                    Rectangle { // The hairline between them
+                                                        anchors.verticalCenter: parent.verticalCenter
+                                                        visible: tagsChip.visible
+                                                        width: 1; height: 16
+                                                        color: Appearance.ink(0.12)
+                                                    }
+                                                    SearchChip { // Tags: a small round button that opens the Tags panel (each tag with its games' art). A tag
+                                                        // picked: it grows into a lit chip with the tag's name and an × back to every game
+                                                        id: tagsChip
+                                                        readonly property bool open: root.gridPanel === "tags"
+                                                        readonly property bool picked: GameLauncherService.selectedTag !== ""
+                                                        visible: GameLauncherService.allTags.length > 0
+                                                        iconName: "sell"
+                                                        label: picked ? GameLauncherService.selectedTag : ""
+                                                        closable: picked
+                                                        lit: picked || open
+                                                        strong: open
+                                                        onClicked: root.gridPanel = open ? "" : "tags"
+                                                        onCloseClicked: { GameLauncherService.selectedTag = ""; if (open) root.gridPanel = ""; }
+                                                        StyledToolTip { text: tagsChip.open ? Translation.tr("Close") : Translation.tr("Tags") }
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
-                                    Row {
-                                        anchors { right: parent.right; rightMargin: 7; verticalCenter: parent.verticalCenter }
+                                    Row { // Downloads · Stats
+                                        id: toolbarRight
+                                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                                         spacing: 8
-                                        // Downloads: there while Steam downloads something (or finished in the last hour): the
-                                        // game downloading and how far, with a bar. Opens the Downloads panel
+                                        // Downloads: a disc that opens the Downloads panel. While Steam downloads something (or
+                                        // finished in the last hour) it grows into a capsule with the game and how far, filling
+                                        // with the lit accent from the left
                                         RippleButton {
                                             id: downloadsContainer
+                                            anchors.verticalCenter: parent.verticalCenter
                                             readonly property bool open: root.gridPanel === "downloads"
                                             readonly property var current: GameLauncherService.activeDownloads.find(i => i.state === "downloading") ?? null
                                             readonly property bool showsProgress: (current?.progress ?? -1) >= 0
-                                            visible: open || GameLauncherService.activeDownloads.length > 0 || GameLauncherService.recentlyFinished
-                                            implicitWidth: dlRow.implicitWidth + 30
-                                            implicitHeight: 42
+                                            readonly property bool busy: GameLauncherService.activeDownloads.length > 0 || GameLauncherService.recentlyFinished
+                                            implicitWidth: busy ? dlRow.implicitWidth + 30 : 38
+                                            implicitHeight: 38
+                                            Behavior on implicitWidth { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                                             padding: 0 // The fill reaches the chip's edges only without the default inset
                                             buttonRadius: height / 2
-                                            colBackground: Appearance.ink(0.04)
-                                            colBackgroundHover: Appearance.ink(0.08)
+                                            colBackground: Appearance.ink(0.06)
+                                            colBackgroundHover: Appearance.ink(0.1)
                                             colRipple: Appearance.colors.colLayer3Active
                                             onClicked: root.gridPanel = open ? "" : "downloads"
                                             StyledToolTip { text: downloadsContainer.open ? Translation.tr("Close") : Translation.tr("Downloads") }
                                             contentItem: Item {
-                                                Rectangle { // The capsule's rim
+                                                clip: true
+                                                Rectangle { // The rim
                                                     anchors.fill: parent
                                                     radius: height / 2
                                                     color: "transparent"
@@ -649,9 +656,17 @@ Scope {
                                                     }
                                                     Behavior on width { animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
                                                 }
+                                                MaterialSymbol { // Idle: just the icon
+                                                    anchors.centerIn: parent
+                                                    visible: !downloadsContainer.busy
+                                                    text: "download"
+                                                    iconSize: 18
+                                                    color: downloadsContainer.open ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
+                                                }
                                                 Row {
                                                     id: dlRow
                                                     anchors.centerIn: parent
+                                                    visible: downloadsContainer.busy
                                                     spacing: 8
                                                     MaterialSymbol {
                                                         anchors.verticalCenter: parent.verticalCenter
@@ -679,30 +694,15 @@ Scope {
                                                 }
                                             }
                                         }
-                                        Strip { // Add a game · refresh · Library statistics
-                                            StripButton { // Any app into the library: AddGamePanel grows up out of the launcher
-                                                iconName: "library_add"
-                                                on: root.gridPanel === "addGame"
-                                                onClicked: root.gridPanel = root.gridPanel === "addGame" ? "" : "addGame"
-                                                StyledToolTip { text: root.gridPanel === "addGame" ? Translation.tr("Close") : Translation.tr("Add a game") }
+                                        ToolbarCapsule {
+                                            iconName: "bar_chart"
+                                            label: Translation.tr("Stats")
+                                            lit: true // The library's own page: the one lit button, as About's
+                                            onClicked: {
+                                                root.showingStats = !root.showingStats;
+                                                if (root.showingStats) { root.showingDetails = false; root.selectedGame = null; }
                                             }
-                                            StripButton {
-                                                iconName: "refresh"
-                                                spinning: GameLauncherService.loading && root.visible
-                                                enabled: !GameLauncherService.loading
-                                                onClicked: GameLauncherService.refreshGames()
-                                                StyledToolTip { text: Translation.tr("Refresh game list") }
-                                            }
-                                            StripButton {
-                                                iconName: "bar_chart"
-                                                label: Translation.tr("Stats")
-                                                on: root.showingStats
-                                                onClicked: {
-                                                    root.showingStats = !root.showingStats;
-                                                    if (root.showingStats) { root.showingDetails = false; root.selectedGame = null; }
-                                                }
-                                                StyledToolTip { text: Translation.tr("Library statistics") }
-                                            }
+                                            StyledToolTip { text: Translation.tr("Library statistics") }
                                         }
                                     }
                                 }
@@ -714,8 +714,6 @@ Scope {
                                     anchors.fill: parent
                                     color: root.wellColor
                                     radius: Appearance.rounding.normal
-                                    topLeftRadius: Appearance.rounding.joined // Joined under the strip
-                                    topRightRadius: topLeftRadius
                                     clip: true
                                     property real _gridOpacity: 1.0
                                     Connections {
@@ -1193,10 +1191,10 @@ Scope {
                                 }
                             }
                         }
-                            // Glass: the toolbar's strip and the well as one object: the edge light (the game page's rail's)
-                            // round both together, over the gap between them, and light along the strip's top
+                            // Glass: the well's rim, with the edge light (the game page's rail's) along its top. Just the
+                            // well: the toolbar's capsules float on the drawer above it
                             Rectangle {
-                                anchors.fill: homeColumn
+                                anchors { fill: homeColumn; topMargin: 54 + homeColumn.spacing }
                                 radius: Appearance.rounding.normal
                                 color: "transparent"
                                 border { width: 1; color: ColorUtils.transparentize("white", 0.84) }
@@ -1326,148 +1324,174 @@ Scope {
     }
 }
     // ─── Inline Components ────────────────────────────────────
-    // The toolbar's strips: their buttons in one glass capsule (T1)
-    component Strip: Item {
-        default property alias content: stripRow.data
-        implicitWidth: stripRow.implicitWidth + 8
-        implicitHeight: 42
-        Rectangle {
-            anchors.fill: parent
-            radius: height / 2
-            color: Appearance.ink(0.04)
-            border { width: 1; color: Appearance.ink(0.1) }
-        }
-        Row {
-            id: stripRow
-            x: 4
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 2
+    // The toolbar's round button (refresh, as the sidebar's discs)
+    component ToolbarDisc: RippleButton {
+        id: td
+        property string iconName
+        property bool spinning: false
+        anchors.verticalCenter: parent.verticalCenter
+        implicitWidth: 38
+        implicitHeight: 38
+        padding: 0
+        buttonRadius: height / 2
+        colBackground: Appearance.ink(0.06)
+        colBackgroundHover: Appearance.ink(0.1)
+        colRipple: Appearance.colors.colLayer3Active
+        contentItem: Item {
+            Rectangle {
+                anchors.fill: parent
+                radius: height / 2
+                color: "transparent"
+                border { width: 1; color: Appearance.ink(0.1) }
+            }
+            MaterialSymbol {
+                id: tdIcon
+                anchors.centerIn: parent
+                text: td.iconName
+                iconSize: 18
+                color: Appearance.colors.colOnLayer3
+                RotationAnimation on rotation {
+                    running: td.spinning
+                    from: 0; to: 360
+                    duration: 600
+                    easing.type: Easing.InOutCubic
+                    loops: Animation.Infinite
+                    onStopped: tdIcon.rotation = 0
+                }
+            }
         }
     }
-    // A button in a strip's capsule: its icon and a name when it has one, and for a picker a ⌄ that turns while its
-    // options are out (`caret`, `caretOpen`). On: lit in the accent; pointed at: a soft capsule. A new name fades out
-    // the old one, the button growing or shrinking to fit, then fades in
-    component StripButton: RippleButton {
-        id: sb
+    // A named toolbar button: a disc with its icon, then its name, in a glass capsule; lit (Stats, or its panel
+    // open), a lit capsule with a solid disc (DiscButton's look)
+    component ToolbarCapsule: RippleButton {
+        id: tc
+        property string iconName
+        property string label
+        property bool lit: false
+        anchors.verticalCenter: parent.verticalCenter
+        implicitWidth: tcLabel.implicitWidth + 60
+        implicitHeight: 38
+        padding: 0
+        buttonRadius: height / 2
+        colBackground: lit ? "transparent" : Appearance.ink(0.04)
+        colBackgroundHover: lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.85) : Appearance.ink(0.08)
+        colRipple: Appearance.colors.colLayer3Active
+        contentItem: Item {
+            Rectangle {
+                anchors.fill: parent
+                visible: !tc.lit
+                radius: height / 2
+                color: "transparent"
+                border { width: 1; color: Appearance.ink(0.1) }
+            }
+            LitCapsule {
+                anchors.fill: parent
+                visible: tc.lit
+                strength: 2
+            }
+            Rectangle {
+                x: 4
+                anchors.verticalCenter: parent.verticalCenter
+                width: 30; height: 30
+                radius: 15
+                color: tc.lit ? Appearance.colors.colPrimary : Appearance.ink(0.08)
+                MaterialSymbol {
+                    anchors.centerIn: parent
+                    text: tc.iconName
+                    iconSize: 17
+                    fill: tc.lit ? 1 : 0
+                    color: tc.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3
+                }
+            }
+            StyledText {
+                id: tcLabel
+                x: 44
+                anchors.verticalCenter: parent.verticalCenter
+                text: tc.label
+                font.pixelSize: Appearance.font.pixelSize.smallie
+                font.weight: Font.Medium
+                color: Appearance.colors.colInk
+            }
+        }
+    }
+    // A chip at the search's end (Filter, Tags): its icon, a name if it has one (none: a small round button), a
+    // count, an ×. Lit: a lit capsule, brighter while pointed at or its panel is open (`strong`)
+    component SearchChip: RippleButton {
+        id: sc
         property string iconName
         property string label: ""
-        property bool on: false
-        property bool spinning: false
-        property bool caret: false
-        property bool caretOpen: false
-        implicitWidth: sbRow.implicitWidth + (label === "" ? 20 : 28)
-        implicitHeight: 34
+        property int badge: 0
+        property bool lit: false
+        property bool strong: false
+        property bool closable: false
+        signal closeClicked()
+        anchors.verticalCenter: parent.verticalCenter
+        implicitWidth: label === "" ? 26 : scRow.implicitWidth + (closable ? 16 : 24)
+        implicitHeight: 26
         padding: 0
         buttonRadius: height / 2
         colBackground: "transparent"
-        colBackgroundHover: on ? "transparent" : Appearance.ink(0.07)
+        colBackgroundHover: lit ? "transparent" : Appearance.ink(0.07)
         colRipple: Appearance.colors.colLayer3Active
         contentItem: Item {
             LitCapsule {
                 anchors.fill: parent
-                visible: sb.on
-                strength: sb.hovered ? 2 : 1.6
+                visible: sc.lit
+                strength: sc.hovered || sc.strong ? 2 : 1.8
             }
             Row {
-                id: sbRow
+                id: scRow
                 anchors.centerIn: parent
                 spacing: 6
                 MaterialSymbol {
-                    id: sbIcon
                     anchors.verticalCenter: parent.verticalCenter
-                    text: sb.iconName
-                    iconSize: 18
-                    fill: sb.on ? 1 : 0
-                    color: sb.on ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
-                    Behavior on color { ColorAnimation { duration: 150 } }
-                    RotationAnimation on rotation {
-                        running: sb.spinning
-                        from: 0; to: 360
-                        duration: 600
-                        easing.type: Easing.InOutCubic
-                        loops: Animation.Infinite
-                        onStopped: sbIcon.rotation = 0
-                    }
+                    text: sc.iconName
+                    iconSize: 16
+                    fill: sc.lit ? 1 : 0
+                    color: sc.lit ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
                 }
                 StyledText {
-                    id: sbLabel
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: sb.label !== ""
-                    width: Math.min(implicitWidth, 160)
-                    clip: true // Wiped in as it grows, rather than shown cut short
-                    elide: implicitWidth > 160 ? Text.ElideRight : Text.ElideNone
-                    text: sb.label
-                    font.pixelSize: Appearance.font.pixelSize.smallie
-                    color: sb.on ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.6) : Appearance.colors.colOnLayer3
-                    Behavior on color { ColorAnimation { duration: 150 } }
-                    Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-                    Behavior on text {
-                        SequentialAnimation {
-                            NumberAnimation { target: sbLabel; property: "opacity"; to: 0; duration: 90; easing.type: Easing.InCubic }
-                            PropertyAction {}
-                            NumberAnimation { target: sbLabel; property: "opacity"; to: 1; duration: 160; easing.type: Easing.OutCubic }
-                        }
+                    visible: sc.label !== ""
+                    width: Math.min(implicitWidth, 140)
+                    elide: Text.ElideRight
+                    text: sc.label
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    color: sc.lit ? Appearance.colors.colInk : Appearance.colors.colOnLayer3
+                }
+                Rectangle { // How many are set
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: sc.badge > 0
+                    width: 18; height: 18; radius: 9
+                    color: Appearance.colors.colPrimary
+                    StyledText {
+                        anchors.centerIn: parent
+                        text: sc.badge
+                        font.pixelSize: Appearance.font.pixelSize.smallest
+                        font.weight: Font.DemiBold
+                        color: Appearance.colors.colOnPrimary
                     }
                 }
-                MaterialSymbol { // A picker: ⌄, turning to point at its options while they're out
+                Rectangle { // ×
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: sb.caret
-                    text: "expand_more"
-                    iconSize: 15
-                    color: Appearance.colors.colSubtext
-                    rotation: sb.caretOpen ? -90 : 0
-                    Behavior on rotation { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                    visible: sc.closable
+                    width: 20; height: 20; radius: 10
+                    color: scClose.containsMouse ? Appearance.ink(0.14) : "transparent"
+                    MaterialSymbol {
+                        anchors.centerIn: parent
+                        text: "close"
+                        iconSize: 14
+                        color: Appearance.colors.colSubtext
+                    }
+                    MouseArea {
+                        id: scClose
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: sc.closeClicked()
+                    }
                 }
             }
-        }
-    }
-    // One that picks a value (launcher, sort): says what it's set to; clicked, the other options slide out beside
-    // it as icons. options: [{ value, icon, label }]
-    component ToolbarPicker: Item {
-        id: picker
-        property string title // Tooltip while closed
-        property var options: []
-        property string current
-        property bool revealed: false
-        signal picked(string value)
-        readonly property var currentOption: options.find(o => o.value === current) ?? options[0]
-        implicitWidth: pickerButton.implicitWidth + (revealed ? pickerOptions.implicitWidth + 3 + 8 : 0)
-        implicitHeight: 34
-        clip: true
-        Behavior on implicitWidth { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-        StripButton {
-            id: pickerButton
-            iconName: picker.currentOption?.icon ?? ""
-            label: picker.currentOption?.label ?? ""
-            caret: true
-            caretOpen: picker.revealed
-            onClicked: picker.revealed = !picker.revealed
-            StyledToolTip { text: picker.title }
-        }
-        Row {
-            id: pickerOptions
-            x: pickerButton.implicitWidth + 3 + 4
-            anchors.verticalCenter: parent.verticalCenter
-            opacity: picker.revealed ? 1 : 0
-            visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-            Repeater {
-                model: picker.options
-                ToolbarOption {
-                    required property var modelData
-                    text: modelData.icon; tooltip: modelData.label
-                    visible: modelData.value !== picker.current
-                    onClicked: { picker.picked(modelData.value); picker.revealed = false; }
-                }
-            }
-        }
-    }
-    component ToolbarOption: IconToolbarButton {
-        implicitHeight: 30; implicitWidth: 30
-        buttonRadius: height / 2
-        property string tooltip: ""
-        StyledToolTip {
-            text: tooltip
         }
     }
 }

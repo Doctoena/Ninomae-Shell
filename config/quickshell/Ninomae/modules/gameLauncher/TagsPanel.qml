@@ -5,12 +5,12 @@ import qs.modules.common.functions
 import QtQuick
 
 /**
- * The grid's tag filter: a panel growing up out of the launcher (LauncherTopPanel) from the tag button by
- * the sort one. Each tag is a banner of one of its games' art (ArtBanner, the one played last that has
+ * The grid's tag filter: a panel growing up out of the launcher (LauncherTopPanel) from the Tags button at
+ * the search's end. Each tag is a banner of one of its games' art (ArtBanner, the one played last that has
  * banner art), its cover, the name and how many games have it; All games comes first. A tag with more games
  * stacks their covers behind its own and splits the banner's right half on a slant into their art. The banners are
  * round cards 8 px apart in a glass well (T1), each with a fine rim, the count a glass chip. Picking one shows only
- * those (GameLauncherService.selectedTag) and closes the panel, All games (or the toolbar's ✕ by the tag) shows
+ * those (GameLauncherService.selectedTag) and closes the panel, All games (or the × on the Tags button) shows
  * everything. The one in use is a lit capsule with a lit ✓ Showing chip. Two rows show, more scroll. The bin (round,
  * on the art) on a lit banner takes the tag off every game, on a second click. ←/→/↑/↓ move, Enter picks, Delete
  * (twice) removes, Esc closes.
@@ -80,7 +80,7 @@ LauncherTopPanel {
         }
     }
 
-    // No header and no close: the toolbar's tag button that opened it closes it (and clears the tag), as Esc does
+    // No header and no close: the Tags button that opened it closes it, as Esc does
 
     GlassWell {
         id: well

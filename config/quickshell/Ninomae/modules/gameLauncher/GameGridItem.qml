@@ -65,8 +65,9 @@ Item {
     // (Replaces a lavender drop-shadow haze that bled onto neighbouring tiles.)
     Item {
         id: hoverWrap
-        // Room inside the slot so the lifted tile and its ring aren't clipped by the list
-        anchors { fill: parent; topMargin: 12; bottomMargin: 4 }
+        // Room inside the slot so the lifted tile and its ring aren't clipped by the list: 8 = the 4 px lift + the
+        // 4 px ring, and as much under it, so the shelf sits in the middle of the well (L1)
+        anchors { fill: parent; topMargin: 8; bottomMargin: 8 }
         transform: Translate {
             y: root.showHoverEffect ? -4 : 0
             Behavior on y { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
