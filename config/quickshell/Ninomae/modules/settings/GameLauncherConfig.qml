@@ -19,8 +19,17 @@ ContentPage {
             option: "gameLauncher.sortOrder"
             options: [
                 { displayName: Translation.tr("Recent"), icon: "history", value: "recency" },
-                { displayName: Translation.tr("Favourites"), icon: "star", value: "favorites" },
                 { displayName: Translation.tr("Playtime"), icon: "schedule", value: "playtime" },
+                { displayName: Translation.tr("A–Z"), icon: "sort_by_alpha", value: "name" }
+            ]
+        }
+        ConfigChoiceRow {
+            text: Translation.tr("Show")
+            description: Translation.tr("Which games the library grid shows")
+            option: "gameLauncher.showOnly"
+            options: [
+                { displayName: Translation.tr("Every game"), icon: "grid_view", value: "all" },
+                { displayName: Translation.tr("Favourites"), icon: "star", value: "favorites" },
                 { displayName: Translation.tr("Completed"), icon: "task_alt", value: "completed" }
             ]
         }

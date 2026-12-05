@@ -40,7 +40,7 @@ Scope {
         function showCustomize(query: string): void { gameLauncherScope.show(query, "customize"); }
         // The grid's Tags panel: `qs -c Ninomae ipc call gameLauncher showTags`
         function showTags(): void { GlobalStates.gameLauncherOpen = true; gameLauncherScope.showGridPanelRequested("tags"); }
-        // The grid's Filter panel (launcher and sort): `qs -c Ninomae ipc call gameLauncher showFilter`
+        // The grid's Filter panel (launcher, show and order): `qs -c Ninomae ipc call gameLauncher showFilter`
         function showFilter(): void { GlobalStates.gameLauncherOpen = true; gameLauncherScope.showGridPanelRequested("filter"); }
         // The grid's Add a game panel: `qs -c Ninomae ipc call gameLauncher showAddGame`
         function showAddGame(): void { GlobalStates.gameLauncherOpen = true; gameLauncherScope.showGridPanelRequested("addGame"); }
@@ -375,7 +375,7 @@ Scope {
                 // The screen, not the window: the window sizes itself from this, which made a binding loop
                 implicitWidth: Math.min((root.screen?.width ?? 1920) - 48, Math.round(1800 * root.scaleFactor))
                 // Where the height ends up (targetHeight eases to it)
-                readonly property real restingHeight: (root.showingDetails || root.showingStats) ? Math.round(420 * root.scaleFactor) : Math.round(378 * root.scaleFactor) + 22 // 378: the 288 px covers (W1a, compact); +16: hover room inside each tile slot (GameGridItem), so tiles keep their full size; +6: the toolbar's capsules (54 px, was 48)
+                readonly property real restingHeight: (root.showingDetails || root.showingStats) ? Math.round(420 * root.scaleFactor) : Math.round(378 * root.scaleFactor) + 22 // 378: the 288 px covers (W1a, compact); +16: hover room inside each tile slot (GameGridItem), so tiles keep their full size; +6: the toolbar (13 + 44 + 13, was 14 + 54 + 3)
                 property real targetHeight: restingHeight
                 implicitHeight: targetHeight
                 Behavior on targetHeight { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
@@ -424,12 +424,13 @@ Scope {
                                 id: homeColumn
                                 anchors.fill: parent
                                 anchors.margins: 16
-                                anchors.topMargin: 14 // The toolbar as far from the top as from the grid under it
-                                spacing: 3 // The toolbar's capsules 8 px over the well
+                                anchors.topMargin: 13 // The toolbar's capsules as far from the top as from the well under them
+                                spacing: 13
                                 Item { // The toolbar (O1c2b): refresh + Add a game on the left, the search centred (the count,
                                     // Filter and Tags in it), Downloads + Stats on the right. Filter and Tags open panels out of the top
+                                    id: homeToolbar
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: 54
+                                    Layout.preferredHeight: 44 // The search's height: the capsules fill it, no slack round them
                                     Row { // Refresh · Add a game
                                         id: toolbarLeft
                                         anchors { left: parent.left; verticalCenter: parent.verticalCenter }
@@ -569,12 +570,12 @@ Scope {
                                                     id: pairRow
                                                     anchors.centerIn: parent
                                                     spacing: 2
-                                                    SearchChip { // Filter: opens the Filter panel (launcher and sort); lit, with a 1, while a launcher is picked
+                                                    SearchChip { // Filter: opens the Filter panel (launcher, show and order); lit, with how many of launcher and Show are set
                                                     id: filterChip
                                                         readonly property bool open: root.gridPanel === "filter"
                                                         iconName: "tune"
                                                         label: Translation.tr("Filter")
-                                                        badge: GameLauncherService.selectedLauncher !== "all" ? 1 : 0 // Sort orders aren't filters; tags have their own
+                                                        badge: (GameLauncherService.selectedLauncher !== "all" ? 1 : 0) + (GameLauncherService.showOnly !== "all" ? 1 : 0) // The order isn't a filter; tags have their own
                                                         lit: badge > 0 || open
                                                         strong: open
                                                         onClicked: root.gridPanel = open ? "" : "filter"
@@ -1013,8 +1014,8 @@ Scope {
                                         Behavior on opacity { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
                                         Behavior on scale { NumberAnimation { duration: 400; easing.type: Easing.OutBack; easing.overshoot: 1.0 } }
                                         // ── Contextual state properties ──
-                                        readonly property bool _isCompleted: GameLauncherService.sortOrder === "completed" && GameLauncherService.searchQuery === ""
-                                        readonly property bool _isFavorites: GameLauncherService.sortOrder === "favorites" && GameLauncherService.searchQuery === ""
+                                        readonly property bool _isCompleted: GameLauncherService.showOnly === "completed" && GameLauncherService.searchQuery === ""
+                                        readonly property bool _isFavorites: GameLauncherService.showOnly === "favorites" && GameLauncherService.searchQuery === ""
                                         readonly property bool _isTagFilter: GameLauncherService.selectedTag !== "" && GameLauncherService.searchQuery === ""
                                         readonly property bool _isSearch: GameLauncherService.searchQuery !== ""
                                         readonly property string _icon: _isCompleted ? "check_circle" : _isFavorites ? "star" : _isTagFilter ? "label_off" : _isSearch ? "search_off" : "videogame_asset_off"
@@ -1194,7 +1195,7 @@ Scope {
                             // Glass: the well's rim, with the edge light (the game page's rail's) along its top. Just the
                             // well: the toolbar's capsules float on the drawer above it
                             Rectangle {
-                                anchors { fill: homeColumn; topMargin: 54 + homeColumn.spacing }
+                                anchors { fill: homeColumn; topMargin: homeToolbar.height + homeColumn.spacing }
                                 radius: Appearance.rounding.normal
                                 color: "transparent"
                                 border { width: 1; color: ColorUtils.transparentize("white", 0.84) }

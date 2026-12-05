@@ -37,7 +37,18 @@ Singleton {
         const _ = root.favoritesRevision;
         return new Set(Object.keys(root.favorites));
     }
+    // The grid's order: "recency", "playtime" or "name"
     property string sortOrder: Config.options?.gameLauncher?.sortOrder ?? "recency"
+    // Which games the grid shows: "all", "favorites" or "completed" (those, installed or not)
+    property string showOnly: Config.options?.gameLauncher?.showOnly ?? "all"
+    // Favourites and Completed were orders once (they narrowed the grid and went A–Z): a config still saying so
+    // becomes Show that, by name
+    function _moveOldSortOrder() {
+        const cfg = Config.options?.gameLauncher;
+        if (!Config.ready || !cfg || (cfg.sortOrder !== "favorites" && cfg.sortOrder !== "completed")) return;
+        cfg.showOnly = cfg.sortOrder;
+        cfg.sortOrder = "name";
+    }
     property bool fallbackToIcons: Config.options?.gameLauncher?.fallbackToIcons ?? true
     property bool hideWithoutBoxArt: Config.options?.gameLauncher?.hideWithoutBoxArt ?? true
     property bool hidePartialBoxArt: Config.options?.gameLauncher?.hidePartialBoxArt ?? true
@@ -122,7 +133,7 @@ Singleton {
     }
     Connections {
         target: Config
-        function onReadyChanged() { root.moveApiKeysToKeyring(); }
+        function onReadyChanged() { root.moveApiKeysToKeyring(); root._moveOldSortOrder(); }
     }
     Connections { // Keys edited in the Settings app (its own process) are picked up next time the launcher opens
         target: GlobalStates
@@ -176,6 +187,7 @@ Singleton {
     // Deep-clone helper for immutable store updates
     function _clone(obj) { return JSON.parse(JSON.stringify(obj)); }
     Component.onCompleted: {
+        _moveOldSortOrder();
         _gamesCacheStore.load();
     }
     // ── Persistent data stores ──────────────────────────────────
@@ -791,10 +803,7 @@ Singleton {
             fav[gameId] = { addedAt: Date.now() };
         }
         _favoritesStore.commit(fav);
-        // Only resort when in favorites sort mode (avoids full grid rebuild)
-        if (root.sortOrder === "favorites") {
-            resortGames();
-        }
+        if (root.showOnly === "favorites") refilter();
     }
     function isFavorite(gameId) {
         return root.favoritesSet.has(gameId);
@@ -819,9 +828,7 @@ Singleton {
             };
         }
         _completedStore.commit(comp);
-        if (root.sortOrder === "completed") {
-            resortGames();
-        }
+        if (root.showOnly === "completed") refilter();
     }
     function isCompleted(gameId) {
         return !!root.completedGames[gameId];
@@ -1113,16 +1120,12 @@ Singleton {
             Quickshell.execDetached(["lutris", "lutris:uninstall/" + slug]);
         }
     }
+    // Every completed game, the live one if it's installed, else the snapshot kept when it was marked (unsorted)
+    function _completedList() {
+        return Object.keys(root.completedGames).map(id => root.gamesById[id] || root.completedGames[id]);
+    }
     function getCompletedGamesList() {
-        const result = [];
-        // For each completed game, prefer live installed data, fall back to stored snapshot
-        const ids = Object.keys(root.completedGames);
-        for (let j = 0; j < ids.length; j++) {
-            const id = ids[j];
-            const installed = root.gamesById[id];
-            result.push(installed || root.completedGames[id]);
-        }
-        return result.sort(function(a, b) { return a.name.localeCompare(b.name); });
+        return sortGames(_completedList());
     }
     function updateAccessData(gameId) {
         const ad = Object.assign({}, root.accessData);
@@ -1141,9 +1144,7 @@ Singleton {
         refilter();
     }
     function sortGames(gamesList) {
-        if (root.sortOrder === "none") {
-            return gamesList;
-        } else if (root.sortOrder === "playtime") {
+        if (root.sortOrder === "playtime") {
             return gamesList.sort((a, b) => {
                 const ptA = a.playtime ?? 0;
                 const ptB = b.playtime ?? 0;
@@ -1155,7 +1156,7 @@ Singleton {
                 const timeB = root.accessData[b.id]?.lastAccessed ?? 0;
                 return timeB - timeA;
             });
-        } else if (root.sortOrder === "favorites" || root.sortOrder === "completed") {
+        } else if (root.sortOrder === "name") {
             return gamesList.sort((a, b) => a.name.localeCompare(b.name));
         }
         return gamesList;
@@ -1175,9 +1176,33 @@ Singleton {
         resortGames();
         if (Config.options?.gameLauncher) Config.options.gameLauncher.sortOrder = root.sortOrder;
     }
+    onShowOnlyChanged: {
+        _prevSearchQuery = "";
+        refilter();
+        if (Config.options?.gameLauncher) Config.options.gameLauncher.showOnly = root.showOnly;
+    }
+    // Whether a game passes the grid's filters (o: launcher, show, tag, hideUninstalled). The grid and the Filter
+    // panel's counts both use it, so a count is what picking that shows
+    function _passes(g, o) {
+        if (o.hideUninstalled && o.show !== "completed" && g.stateFlags === 0) return false; // Completed: kept when uninstalled
+        if (o.launcher !== "all" && (!g.source || g.source.toLowerCase() !== o.launcher)) return false;
+        if (o.show === "favorites" && !isFavorite(g.id)) return false;
+        if (o.tag !== "" && !root.hasTag(g.id, o.tag)) return false;
+        if (root.hideWithoutBoxArt && (!g.boxArt || g.boxArt.length === 0) && g.source !== "Custom") return false;
+        if (root.hidePartialBoxArt && g.partialBoxArt) return false;
+        return true;
+    }
+    // How many games the grid would show with this launcher and Show (the tag kept, the search left out)
+    function countGames(launcher, show) {
+        const o = { launcher: launcher, show: show, tag: root.selectedTag, hideUninstalled: root.selectedTag === "" };
+        const list = show === "completed" ? _completedList() : root.games;
+        const seen = new Set();
+        for (const g of list) if (_passes(g, o)) seen.add(g.id || g.name);
+        return seen.size;
+    }
     function refilter() {
         let allGames;
-        if (root.sortOrder === "completed") {
+        if (root.showOnly === "completed") {
             allGames = getCompletedGamesList();
             if (root.searchQuery !== "")
                 allGames = fuzzySearch(root.searchQuery, allGames);
@@ -1197,25 +1222,18 @@ Singleton {
             }
         }
         root._prevSearchQuery = root.searchQuery;
-        // Single-pass filter: launcher + favorites + tag + boxArt + dedup
-        const filterLauncher = root.selectedLauncher !== "all";
-        const launcherLower = filterLauncher ? root.selectedLauncher : "";
-        const filterFav = root.sortOrder === "favorites";
-        const filterTag = root.selectedTag !== "";
-        const selectedTag = root.selectedTag;
-        const hideUninstalled = root.searchQuery === "" && !filterTag; // Searching or looking at a tag: owned ones too
-        const hideNoArt = root.hideWithoutBoxArt;
-        const hidePartial = root.hidePartialBoxArt;
+        // Single pass: the filters (_passes), then dedup
+        const o = {
+            launcher: root.selectedLauncher,
+            show: root.showOnly,
+            tag: root.selectedTag,
+            hideUninstalled: root.searchQuery === "" && root.selectedTag === "" // Searching or looking at a tag: owned ones too
+        };
         const seen = new Set();
         const result = [];
         for (let fi = 0; fi < allGames.length; fi++) {
             const g = allGames[fi];
-            if (hideUninstalled && g.stateFlags === 0) continue;
-            if (filterLauncher && (!g.source || g.source.toLowerCase() !== launcherLower)) continue;
-            if (filterFav && !isFavorite(g.id)) continue;
-            if (filterTag && !root.hasTag(g.id, selectedTag)) continue;
-            if (hideNoArt && (!g.boxArt || g.boxArt.length === 0) && g.source !== "Custom") continue;
-            if (hidePartial && g.partialBoxArt) continue;
+            if (!_passes(g, o)) continue;
             const key = g.id || g.name;
             if (seen.has(key)) continue;
             seen.add(key);

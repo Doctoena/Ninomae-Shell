@@ -199,7 +199,8 @@ Singleton {
                 property list<string> ignoredAppRegexes: []
             }
             property JsonObject gameLauncher: JsonObject {
-                property string sortOrder: "recency"
+                property string sortOrder: "recency" // recency, playtime or name
+                property string showOnly: "all" // all, favorites or completed
                 property bool fallbackToIcons: true
                 property bool hideWithoutBoxArt: true
                 property bool hidePartialBoxArt: true

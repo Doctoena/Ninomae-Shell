@@ -144,6 +144,7 @@
     "particleParallax": false,
     "newsUpdatesOnly": false,
     "sortOrder": "recency",
+    "showOnly": "all",
     "steamAtLogin": false,
     "steamApiKey": "",
     "steamGridDbApiKey": ""
