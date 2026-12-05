@@ -47,7 +47,22 @@ LauncherTopPanel {
     readonly property var postBlocks: {
         if (!post) return [];
         const i = post.blocks.findIndex(b => b.type === (root.postArt !== "" ? "image" : "video"));
-        return i >= 0 && i <= 2 ? post.blocks.filter((b, k) => k !== i) : post.blocks;
+        return asLists(i >= 0 && i <= 2 ? post.blocks.filter((b, k) => k !== i) : post.blocks);
+    }
+    // Notes written as text, every line starting "- ", "• ", "* " or "– " (Deadlock's): a list, as written ones are,
+    // the marker dropped. Ones in a row become one list, so they're spaced as points, not paragraphs
+    readonly property var _point: /^(\s*(?:<[^>]+>\s*)*)(?:-|•|\*|–)\s+/
+    function asLists(blocks) {
+        const out = [];
+        for (const b of blocks) {
+            const lines = b.type === "text" ? b.html.split(/<br\s*\/?>/).filter(l => l.replace(/<[^>]+>/g, "").trim() !== "") : [];
+            if (lines.length === 0 || !lines.every(l => _point.test(l))) { out.push(b); continue; }
+            const items = lines.map(l => l.replace(_point, "$1"));
+            const last = out[out.length - 1];
+            if (last?.fromText) last.items = last.items.concat(items);
+            else out.push({ type: "list", items: items, fromText: true });
+        }
+        return out;
     }
     function firstImage(p) { return p?.blocks.find(b => b.type === "image")?.url ?? ""; }
     function firstVideo(p) { return p?.blocks.find(b => b.type === "video")?.url ?? ""; }
@@ -313,14 +328,15 @@ LauncherTopPanel {
         }
     }
     GlassEdge { anchors.fill: postBanner; radius: postBanner.radius; visible: postBanner.visible }
-    // Over its top-left corner: the newspaper, then All / Updates when the feed has both, in one lit capsule
+    // Over its top-left corner, when the feed has both kinds: the newspaper, then All / Updates, in one lit capsule
+    // (on its own, the newspaper was only a decoration over the art)
     GlassPiece {
         anchors { top: postBanner.top; topMargin: 10; left: postBanner.left; leftMargin: 10 }
-        visible: postBanner.visible
+        visible: postBanner.visible && root.canFilter
         lit: true
         leadIcon: "newspaper"
-        GlassSegment { lit: true; visible: root.canFilter; label: Translation.tr("All"); on: !root.updatesOnly; onPicked: Config.options.gameLauncher.newsUpdatesOnly = false }
-        GlassSegment { lit: true; visible: root.canFilter; label: Translation.tr("Updates"); on: root.updatesOnly; onPicked: Config.options.gameLauncher.newsUpdatesOnly = true }
+        GlassSegment { lit: true; label: Translation.tr("All"); on: !root.updatesOnly; onPicked: Config.options.gameLauncher.newsUpdatesOnly = false }
+        GlassSegment { lit: true; label: Translation.tr("Updates"); on: root.updatesOnly; onPicked: Config.options.gameLauncher.newsUpdatesOnly = true }
     }
     // Over its top-right corner: the post on Steam and close
     Row {
@@ -435,7 +451,6 @@ LauncherTopPanel {
                     }
                 }
                 StyledText { // The title, one line
-                    id: rowTitle
                     anchors { left: thumb.right; leftMargin: 10; right: rowEnd.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
                     text: postRow.modelData.title
                     font.pixelSize: Appearance.font.pixelSize.smallie
