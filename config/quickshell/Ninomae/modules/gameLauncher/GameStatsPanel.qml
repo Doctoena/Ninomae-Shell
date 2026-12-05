@@ -444,10 +444,11 @@ Item {
                         Layout.preferredWidth: Math.round((block.width - 24) * 0.44) // From the block's: the row's own is the layout's, a loop
                         Layout.fillHeight: true
                         Well { anchors.fill: parent; radius: 24 }
-                        SectionTitle { id: recentTitle; iconName: "history"; title: Translation.tr("Recently played") }
+                        // 4 px down, the 4 under it taken off: centred between the well's top and what's under it
+                        SectionTitle { id: recentTitle; y: 4; iconName: "history"; title: Translation.tr("Recently played") }
                         RecentHero {
                             id: recentHero
-                            anchors { left: parent.left; top: recentTitle.bottom; bottom: parent.bottom; margins: 10; topMargin: 4 }
+                            anchors { left: parent.left; top: recentTitle.bottom; bottom: parent.bottom; margins: 10; topMargin: 0 }
                             width: Math.round(parent.width * 0.42)
                             row: root._recentHero
                         }
@@ -479,12 +480,13 @@ Item {
                         Well { anchors.fill: parent; radius: 24 }
                         SectionTitle {
                             id: mostTitle
+                            y: 4 // As Recently played's: centred over the rows
                             iconName: "emoji_events"
                             title: Translation.tr("Most played")
                         }
                         GridView {
                             id: mostList
-                            anchors { left: parent.left; right: parent.right; top: mostTitle.bottom; bottom: parent.bottom; margins: 10; topMargin: 4 }
+                            anchors { left: parent.left; right: parent.right; top: mostTitle.bottom; bottom: parent.bottom; margins: 10; topMargin: 0 }
                             interactive: false
                             cellWidth: Math.floor(width / 2)
                             cellHeight: Math.floor(height / 4)
