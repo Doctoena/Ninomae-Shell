@@ -375,7 +375,7 @@ Scope {
                 // The screen, not the window: the window sizes itself from this, which made a binding loop
                 implicitWidth: Math.min((root.screen?.width ?? 1920) - 48, Math.round(1800 * root.scaleFactor))
                 // Where the height ends up (targetHeight eases to it)
-                readonly property real restingHeight: (root.showingDetails || root.showingStats) ? Math.round(420 * root.scaleFactor) : Math.round(378 * root.scaleFactor) + 22 // 378: the 288 px covers (W1a, compact); +16: hover room inside each tile slot (GameGridItem), so tiles keep their full size; +6: the toolbar (13 + 44 + 13, was 14 + 54 + 3)
+                readonly property real restingHeight: root.showingStats ? Math.round(470 * root.scaleFactor) : root.showingDetails ? Math.round(420 * root.scaleFactor) : Math.round(378 * root.scaleFactor) + 22 // 378: the 288 px covers (W1a, compact); +16: hover room inside each tile slot (GameGridItem), so tiles keep their full size; +6: the toolbar (13 + 44 + 13, was 14 + 54 + 3)
                 property real targetHeight: restingHeight
                 implicitHeight: targetHeight
                 Behavior on targetHeight { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
@@ -1302,7 +1302,6 @@ Scope {
                             sourceComponent: GameStatsPanel {
                                 anchors.fill: parent
                                 shown: root.showingStats
-                                growBy: Math.max(0, animatedContainer.restingHeight - animatedContainer.targetHeight)
                                 onBackPressed: root.showingStats = false
                                 onGameSelected: function(game) {
                                     root.showingStats = false;
