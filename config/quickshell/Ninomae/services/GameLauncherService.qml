@@ -152,28 +152,18 @@ Singleton {
         }
         return map;
     }
-    // Tags: computed in a single pass for both unique list and counts
-    readonly property var _tagInfo: {
+    // Every tag in use, on a game still in the library (before the first scan: all of them)
+    readonly property var allTags: {
         const _ = root.tagsRevision;
-        const counts = {};
-        const data = root.tagsData;
-        const inLibrary = root.gamesById; // Every game in the library, installed or not
-        const anyGames = root.games.length > 0; // Before the first scan: count them all
-        if (data) {
-            const ids = Object.keys(data);
-            for (let i = 0; i < ids.length; i++) {
-                if (anyGames && !inLibrary[ids[i]]) continue; // A game that's gone from the library
-                const tags = data[ids[i]];
-                if (Array.isArray(tags)) {
-                    for (let j = 0; j < tags.length; j++)
-                        counts[tags[j]] = (counts[tags[j]] || 0) + 1;
-                }
-            }
+        const names = new Set();
+        const data = root.tagsData ?? {};
+        const anyGames = root.games.length > 0;
+        for (const id of Object.keys(data)) {
+            if (anyGames && !root.gamesById[id]) continue; // A game that's gone from the library
+            if (Array.isArray(data[id])) for (const t of data[id]) names.add(t);
         }
-        return { tags: Object.keys(counts).sort(root._tagOrder), counts: counts };
+        return [...names].sort(root._tagOrder);
     }
-    readonly property var allTags: _tagInfo.tags
-    readonly property var tagCounts: _tagInfo.counts
     // Count of games that have box art (the actual displayable pool). Games added by hand always count, as in
     // refilter (their art is their own), so "5 of N" agrees with Tags' and the stats' totals
     readonly property int displayableCount: {
@@ -1192,14 +1182,22 @@ Singleton {
         if (root.hidePartialBoxArt && g.partialBoxArt) return false;
         return true;
     }
-    // How many games the grid would show with this launcher and Show (the tag kept, the search left out)
-    function countGames(launcher, show) {
-        const o = { launcher: launcher, show: show, tag: root.selectedTag, hideUninstalled: root.selectedTag === "" };
+    // The games the grid would show with this launcher, Show and tag (the search left out), in the grid's order
+    function filterGames(launcher, show, tag) {
+        const o = { launcher: launcher, show: show, tag: tag, hideUninstalled: tag === "" };
         const list = show === "completed" ? _completedList() : root.games;
         const seen = new Set();
-        for (const g of list) if (_passes(g, o)) seen.add(g.id || g.name);
-        return seen.size;
+        const out = [];
+        for (const g of list) {
+            const key = g.id || g.name;
+            if (!_passes(g, o) || seen.has(key)) continue;
+            seen.add(key);
+            out.push(g);
+        }
+        return out;
     }
+    // How many with this launcher and Show, the tag kept (the Filter panel)
+    function countGames(launcher, show) { return filterGames(launcher, show, root.selectedTag).length; }
     function refilter() {
         let allGames;
         if (root.showOnly === "completed") {
