@@ -10,25 +10,26 @@ import Quickshell.Widgets
 /**
  * Add a game: any installed app (a Flatpak, an AppImage with a desktop entry, an emulator) into the
  * library, as Steam's "Add a non-Steam game" does. A panel growing up out of the launcher
- * (LauncherTopPanel) from the toolbar's Add button. On the left, the lit app as it'll look in the
- * library: on its banner, its cover as a library tile (pointed at, with its glass piece: Add, or ▶ once it's
- * in), with the logo, name, what it is as chips and Add to library beside it (A3: a lit capsule built like the
- * game page's Play; art from SteamGridDB, fetched when there's a key, kept in the cache); one that's in shows its
- * own art, time played, its page and a bin. On the right, in a well, the search (a lit capsule) and the apps as
- * glass capsules under Games and Apps (games first), the lit one lit with Add. Steam and Lutris, and their game shortcuts, are
- * left out (those games are in already). Adding keeps the panel open to add more (art comes with it,
- * GameLauncherService.addCustomGame). ↑/↓ move, Enter adds (or opens), Delete (twice) takes one out,
- * Esc closes.
+ * (LauncherTopPanel) from the toolbar's Add button (A7). Across the top, the chosen app on its banner art: its
+ * cover ringed in the accent (else its icon), its logo (else its name), what it is as chips, and at the right Add to
+ * library (a lit capsule built like the game page's Play; art from SteamGridDB, fetched when there's a key, kept in
+ * the cache). One that's in shows its own art, time played, its page and a bin. Under it the search, then Games and
+ * Apps as two columns of slim rows, each scrolling on its own: Flatpak as a dim word, In your library as a green
+ * chip, the chosen row lit with Add. Steam and Lutris, and their game shortcuts, are left out (those games are in
+ * already). Adding keeps the panel open to add more (art comes with it, GameLauncherService.addCustomGame).
+ * ↑/↓ move, Tab (or ←/→ while the search is empty) goes to the other side, Enter adds (or opens), Delete (twice)
+ * takes one out, Esc closes.
  */
 LauncherTopPanel {
     id: root
     panelWidth: 1100
-    panelHeight: 400
+    panelHeight: 500
     clipContent: true
     signal openGame(var game)
     onShownChanged: if (shown) {
         search.text = "";
-        list.currentIndex = 0;
+        side = 0;
+        for (const l of [gameList, appList]) { l.currentIndex = 0; l.positionViewAtBeginning(); }
         armedId = "";
         search.forceActiveFocus();
         wantArt();
@@ -55,7 +56,29 @@ LauncherTopPanel {
         const q = search.text.trim().toLowerCase();
         return q === "" ? apps : apps.filter(a => a.name.toLowerCase().includes(q));
     }
-    readonly property var current: matches[list.currentIndex] ?? null
+    readonly property var split: { // The matches as [games, apps], in one pass
+        const games = [], others = [];
+        for (const a of matches) (a.isGame ? games : others).push(a);
+        return [games, others];
+    }
+    // The chosen app: on the Games side (0) or Apps (1); an empty side hands over to the other
+    property int side: 0
+    readonly property int shownSide: split[side].length > 0 ? side : 1 - side
+    readonly property var current: split[shownSide][(shownSide === 0 ? gameList : appList).currentIndex] ?? null
+    function choose(s, index) {
+        root.side = s;
+        (s === 0 ? gameList : appList).currentIndex = index;
+    }
+    function step(by) { // ↑/↓ on the chosen side, kept in view
+        const l = root.shownSide === 0 ? gameList : appList;
+        l.currentIndex = Math.max(0, Math.min(l.count - 1, l.currentIndex + by));
+        l.positionViewAtIndex(l.currentIndex, ListView.Contain);
+    }
+    function switchSide() { // Tab, or ←/→ with an empty search: the other side, its chosen row in view
+        root.side = 1 - root.shownSide;
+        const l = root.shownSide === 0 ? gameList : appList;
+        l.positionViewAtIndex(l.currentIndex, ListView.Contain);
+    }
     readonly property var currentGame: current?.customId ? (GameLauncherService.gamesById[current.customId] ?? null) : null
 
     function add(app) {
@@ -128,22 +151,22 @@ LauncherTopPanel {
         root.previewArt = next;
     }
 
-    // ── Preview: on its banner, the app as a library tile (pointed at, with its glass piece), and beside it the logo,
-    //    name, what it is, and Add to library (one that's in: its page and a bin) ──
+    // ── The banner: the chosen app on its art, its cover ringed, the logo (else the name), what it is, and at the
+    //    right Add to library (one that's in: its page and a bin) ──
     readonly property bool currentIn: !!current?.customId
     readonly property bool hasArt: !!(art?.grid || art?.hero || art?.logo)
     readonly property color inColour: Appearance.readable("#7bd88f") // In your library: green, as Downloads' Ready
     ClippingRectangle {
-        id: preview
-        anchors { left: parent.left; top: parent.top; bottom: parent.bottom; margins: 16 }
-        width: 470
+        id: banner
+        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
+        height: 152
         radius: Appearance.rounding.normal
         color: Appearance.colors.colLayer1
-        Image { // The banner art, shaded so the tile and words sit on it
+        Image { // The banner art, shaded so the cover and words sit on it
             anchors.fill: parent
             source: root.art?.hero ? "file://" + root.art.hero : ""
             fillMode: Image.PreserveAspectCrop
-            sourceSize.width: 960 // Fixed: the preview doesn't resize
+            sourceSize.width: 1536 // Fixed: the banner doesn't resize
             asynchronous: true
             opacity: status === Image.Ready ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 250 } }
@@ -151,23 +174,16 @@ LauncherTopPanel {
         Rectangle {
             anchors.fill: parent
             gradient: Gradient {
-                GradientStop { position: 0; color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.45) }
-                GradientStop { position: 1; color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.1) }
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.15) }
+                GradientStop { position: 0.55; color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.5) }
+                GradientStop { position: 1; color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.15) } // Under Add
             }
         }
-
-        // The tile, as the library will show it while pointed at: the ring, its cover (else the app's icon), the glass
-        // piece with its name and New (or its hours), and Add on the accent squircle (▶ once it's in)
-        Item {
-            id: tile
-            x: 22; y: 26
-            width: 176; height: 264
-            Rectangle {
-                anchors { fill: parent; margins: -4 }
-                radius: Appearance.rounding.small + 4
-                color: "transparent"
-                border { width: 2; color: Appearance.colors.colPrimary }
-            }
+        Item { // The cover (else the app's icon on a tile), ringed in the accent as the library's pointed-at tile
+            id: cover
+            x: 18; anchors.verticalCenter: parent.verticalCenter
+            width: 84; height: 126
             ClippingRectangle {
                 anchors.fill: parent
                 radius: Appearance.rounding.small
@@ -177,57 +193,40 @@ LauncherTopPanel {
                     anchors.fill: parent
                     source: root.art?.grid ? "file://" + root.art.grid : ""
                     fillMode: Image.PreserveAspectCrop
-                    sourceSize.width: 352
+                    sourceSize.width: 168
                     asynchronous: true
                 }
                 IconImage {
-                    anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter; verticalCenterOffset: -24 }
+                    anchors.centerIn: parent
                     visible: coverImage.status !== Image.Ready
-                    implicitSize: 64
+                    implicitSize: 44
                     source: Quickshell.iconPath(root.current?.icon ?? "", "application-x-executable")
                 }
             }
-            Rectangle { // The cover's fine edge light
-                anchors.fill: parent
-                radius: Appearance.rounding.small
+            Rectangle {
+                anchors { fill: parent; margins: -3 }
+                radius: Appearance.rounding.small + 3
                 color: "transparent"
-                border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.84) }
-            }
-            TileGlassPiece { // As the library shows it: Add (▶ once it's in, which starts it)
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 6 }
-                name: root.current?.name ?? ""
-                minutes: root.currentGame?.playtime ?? 0
-                lastPlayed: root.currentGame?.lastPlayed ?? 0
-                showButton: !!root.current
-                buttonIcon: root.currentIn ? "play_arrow" : "library_add"
-                buttonTip: root.currentIn ? Translation.tr("Play") : Translation.tr("Add to library")
-                onButtonClicked: root.currentIn ? GameLauncherService.quickLaunch(root.currentGame, () => root.open(root.current)) : root.add(root.current)
+                border { width: 2; color: Appearance.colors.colPrimary }
             }
         }
-        StyledText {
-            anchors { horizontalCenter: tile.horizontalCenter; top: tile.bottom; topMargin: 14 }
-            text: Translation.tr("As it'll look in your library")
-            font.pixelSize: Appearance.font.pixelSize.smallest
-            color: Appearance.colors.colSubtext
-        }
-
-        // Beside the tile: the logo, its name, what it is, then Add (or its page and a bin), level with the tile's foot
-        Column {
-            anchors { left: tile.right; leftMargin: 22; right: parent.right; rightMargin: 20; top: tile.top; topMargin: 8 }
-            spacing: 6
+        Column { // The logo (else the name), then what it is
+            anchors { left: cover.right; leftMargin: 22; right: actions.left; rightMargin: 20; verticalCenter: parent.verticalCenter }
+            spacing: 10
             Image {
-                width: parent.width; height: 62
+                id: logo
+                width: Math.min(parent.width, 280); height: 54
                 source: root.art?.logo ? "file://" + root.art.logo : ""
                 fillMode: Image.PreserveAspectFit
                 horizontalAlignment: Image.AlignLeft
                 verticalAlignment: Image.AlignBottom
-                sourceSize.height: 124 // Fixed: twice the most it's shown at
+                sourceSize.height: 108 // Fixed: twice the most it's shown at
                 asynchronous: true
                 visible: status === Image.Ready
             }
-            Item { width: 1; height: 4 }
             StyledText {
                 width: parent.width
+                visible: !logo.visible
                 elide: Text.ElideRight
                 text: root.current?.name ?? ""
                 font.pixelSize: Appearance.font.pixelSize.title; font.weight: Font.DemiBold
@@ -279,12 +278,13 @@ LauncherTopPanel {
                 }
             }
         }
-        Row {
-            anchors { left: tile.right; leftMargin: 22; right: parent.right; rightMargin: 20; bottom: tile.bottom }
+        Row { // At the right: Add to library, or for one that's in, its page and the bin
+            id: actions
+            anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
             spacing: 8
-            RippleButton { // Add to library, or for one that's in, its page: as the game page's Play, the icon on a disc
+            RippleButton { // As the game page's Play: the icon on a disc
                 id: mainButton
-                width: parent.width - (bin.visible ? bin.width + parent.spacing : 0)
+                implicitWidth: Math.max(220, mainText.implicitWidth + 80)
                 implicitHeight: 58
                 enabled: !!root.current
                 padding: 0
@@ -315,19 +315,16 @@ LauncherTopPanel {
                         }
                     }
                     Column {
-                        anchors { left: mainDisc.right; leftMargin: 11; right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                        id: mainText
+                        anchors { left: mainDisc.right; leftMargin: 11; verticalCenter: parent.verticalCenter }
                         spacing: 1
                         StyledText {
-                            width: parent.width
-                            elide: Text.ElideRight
                             text: root.currentIn ? Translation.tr("Open its page") : Translation.tr("Add to library")
                             font.pixelSize: Appearance.font.pixelSize.small; font.weight: Font.Bold
                             color: Appearance.colors.colInk
                         }
                         StyledText { // What comes with it: its art (once found), else nothing
-                            width: parent.width
                             visible: text !== ""
-                            elide: Text.ElideRight
                             text: root.currentIn ? Translation.tr("Launch options, art, captures")
                                 : root.hasArt ? Translation.tr("Its art comes with it") : ""
                             font.pixelSize: Appearance.font.pixelSize.smallest
@@ -360,13 +357,13 @@ LauncherTopPanel {
             }
         }
     }
-    GlassEdge { anchors.fill: preview; radius: preview.radius }
+    GlassEdge { anchors.fill: banner; radius: banner.radius }
 
-    // ── The list, in a well: the search (no header and no close: the toolbar's + closes it, as Esc does), then the
-    //    apps as glass capsules under "Games" and "Apps", the lit one lit with Add ──
+    // ── Under it, in a well: the search (no header and no close: the toolbar's Add closes it, as Esc does), then
+    //    Games and Apps side by side ──
     GlassWell {
         id: listWell
-        anchors { left: preview.right; leftMargin: 12; right: parent.right; rightMargin: 16; top: parent.top; topMargin: 16; bottom: parent.bottom; bottomMargin: 16 }
+        anchors { left: parent.left; right: parent.right; top: banner.bottom; bottom: parent.bottom; leftMargin: 16; rightMargin: 16; topMargin: 10; bottomMargin: 16 }
     }
     Item { // The search: a lit capsule (brighter while it has the keys)
         id: searchBox
@@ -388,12 +385,13 @@ LauncherTopPanel {
             font.pixelSize: Appearance.font.pixelSize.small
             colBackground: "transparent"
             placeholderText: Translation.tr("Search apps: a Flatpak, an AppImage, an emulator…")
-            onTextChanged: list.currentIndex = 0
+            onTextChanged: { gameList.currentIndex = 0; appList.currentIndex = 0; }
             Keys.onPressed: event => {
-                if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
-                    list.currentIndex = Math.max(0, Math.min(list.count - 1, list.currentIndex + (event.key === Qt.Key_Down ? 1 : -1)));
-                    list.positionViewAtIndex(list.currentIndex, ListView.Contain);
-                } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                const sideways = event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab
+                    || (search.text === "" && (event.key === Qt.Key_Left || event.key === Qt.Key_Right));
+                if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) root.step(event.key === Qt.Key_Down ? 1 : -1);
+                else if (sideways) root.switchSide();
+                else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                     if (root.currentIn) root.open(root.current);
                     else root.add(root.current);
                 } else if (event.key === Qt.Key_Delete && search.text === "") root.remove(root.current);
@@ -403,129 +401,129 @@ LauncherTopPanel {
             }
         }
     }
-    ListView {
-        id: list
-        anchors { left: listWell.left; right: listWell.right; top: searchBox.bottom; bottom: listWell.bottom; leftMargin: 8; rightMargin: 8; topMargin: 4; bottomMargin: 8 }
+    Row {
+        id: columns
+        anchors { left: listWell.left; right: listWell.right; top: searchBox.bottom; bottom: listWell.bottom; leftMargin: 8; rightMargin: 8; topMargin: 6; bottomMargin: 8 }
+        spacing: 14
+        AppColumn { id: gameList; side: 0; title: Translation.tr("Games"); apps: root.split[0] }
+        Rectangle { // Hairline between them
+            width: 1; height: parent.height - 8
+            anchors.verticalCenter: parent.verticalCenter
+            color: Appearance.ink(0.08)
+        }
+        AppColumn { id: appList; side: 1; title: Translation.tr("Apps"); apps: root.split[1] }
+    }
+
+    // A column of slim one-line rows under its name: the icon, the name, then Flatpak dim, In your library (green), or
+    // on the chosen one a lit Add
+    component AppColumn: ListView {
+        id: column
+        property int side
+        property string title
+        property var apps: []
+        width: (columns.width - columns.spacing * 2 - 1) / 2
+        height: columns.height
         clip: true
-        // Its edges fade into the well while there's more to scroll to. Only while it can scroll: a list that fits
-        // needs no layer
+        // Its edges fade into the well while there's more to scroll to (only then: a list that fits needs no layer)
         layer.enabled: !(atYBeginning && atYEnd)
-        layer.effect: ScrollFadeMask { topActive: !list.atYBeginning; bottomActive: !list.atYEnd }
-        spacing: 4
+        layer.effect: ScrollFadeMask { topActive: !column.atYBeginning; bottomActive: !column.atYEnd }
+        spacing: 2
         boundsBehavior: Flickable.StopAtBounds
         highlightMoveDuration: 0
-        model: root.matches
-        delegate: Column {
+        model: apps
+        header: Item {
+            width: column.width; height: 28
+            StyledText {
+                anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
+                text: column.title
+                font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.DemiBold
+                color: Appearance.colors.colPrimary
+            }
+        }
+        footer: StyledText { // Nothing in it, while the other column has some (nothing at all: the empty state)
+            visible: column.count === 0 && root.matches.length > 0
+            width: column.width
+            leftPadding: 10
+            text: Translation.tr("None match")
+            font.pixelSize: Appearance.font.pixelSize.smaller
+            color: Appearance.colors.colSubtext
+        }
+        delegate: Item {
             id: row
             required property var modelData
             required property int index
-            readonly property bool lit: ListView.isCurrentItem
+            readonly property bool lit: root.shownSide === column.side && ListView.isCurrentItem
             readonly property bool added: !!modelData.customId
-            // A heading where the games end and the apps begin (games come first), and over the first
-            readonly property bool heads: index === 0 || (root.matches[index - 1]?.isGame ?? false) !== modelData.isGame
             width: ListView.view.width
-            Item {
-                visible: row.heads
-                width: parent.width; height: 26
-                StyledText {
-                    anchors { left: parent.left; leftMargin: 10; bottom: parent.bottom; bottomMargin: 6 }
-                    text: row.modelData.isGame ? Translation.tr("Games") : Translation.tr("Apps")
-                    font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.DemiBold
-                    color: Appearance.colors.colPrimary
-                }
+            height: 40
+            LitCapsule { anchors.fill: parent; visible: row.lit; strength: 1.8 } // Chosen
+            HoverHandler {
+                cursorShape: Qt.PointingHandCursor
+                onHoveredChanged: if (hovered && root.settled) root.choose(column.side, row.index)
             }
-            Item {
-                width: parent.width
-                height: 46
-                Rectangle { // A glass capsule
-                    anchors.fill: parent
-                    visible: !row.lit
-                    radius: 18
-                    color: Appearance.ink(0.035)
-                    border { width: 1; color: Appearance.ink(0.08) }
-                }
-                LitCapsule { anchors.fill: parent; visible: row.lit; radius: 18; strength: 1.6 } // Chosen
-                HoverHandler {
-                    cursorShape: Qt.PointingHandCursor
-                    onHoveredChanged: if (hovered && root.settled) list.currentIndex = row.index
-                }
-                TapHandler { onTapped: row.added ? root.open(row.modelData) : root.add(row.modelData) }
-                Rectangle { // The app's icon in a round
-                    id: rowIcon
-                    anchors { left: parent.left; leftMargin: 7; verticalCenter: parent.verticalCenter }
-                    width: 32; height: 32; radius: 16
-                    color: Appearance.ink(0.06)
-                    IconImage {
-                        anchors.centerIn: parent
-                        implicitSize: 22
-                        source: Quickshell.iconPath(row.modelData.icon, "application-x-executable")
-                    }
-                }
-                Column { // Its name, and what it is under it as small chips
-                    anchors { left: rowIcon.right; leftMargin: 11; right: rowTrail.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
-                    spacing: 2
-                    StyledText {
-                        width: parent.width
-                        elide: Text.ElideRight
-                        text: row.modelData.name
-                        font.pixelSize: Appearance.font.pixelSize.small
-                        font.weight: Font.Medium
-                        color: row.lit ? Appearance.colors.colInk : Appearance.colors.colOnLayer3
-                    }
-                    Row {
-                        spacing: 4
-                        Repeater {
-                            model: [row.modelData.isGame ? Translation.tr("Game") : Translation.tr("App"), row.modelData.flatpak ? "Flatpak" : ""].filter(t => t)
-                            Item {
-                                required property string modelData
-                                width: kindText.implicitWidth + 12; height: 16
-                                Rectangle { anchors.fill: parent; radius: height / 2; color: Appearance.ink(0.06); border { width: 1; color: Appearance.ink(0.08) } }
-                                StyledText { id: kindText; anchors.centerIn: parent; text: parent.modelData; font.pixelSize: 10; color: Appearance.colors.colSubtext }
-                            }
-                        }
-                    }
-                }
-                Item { // In the library already (a green chip), or, lit, Add as a lit capsule
-                    id: rowTrail
+            TapHandler { onTapped: row.added ? root.open(row.modelData) : root.add(row.modelData) }
+            IconImage {
+                id: rowIcon
+                anchors { left: parent.left; leftMargin: 9; verticalCenter: parent.verticalCenter }
+                implicitSize: 24
+                source: Quickshell.iconPath(row.modelData.icon, "application-x-executable")
+            }
+            StyledText {
+                anchors { left: rowIcon.right; leftMargin: 11; right: rowTrail.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                elide: Text.ElideRight
+                text: row.modelData.name
+                font.pixelSize: Appearance.font.pixelSize.small
+                font.weight: row.lit ? Font.Medium : Font.Normal
+                color: row.lit ? Appearance.colors.colInk : Appearance.colors.colOnLayer3
+            }
+            Item { // In the library (a green chip); lit, Add as a lit capsule; else Flatpak, dim
+                id: rowTrail
+                anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+                width: row.added ? inChip.width : row.lit ? addChip.width : (row.modelData.flatpak ? flatpakText.implicitWidth + 8 : 0)
+                height: 30
+                StyledText {
+                    id: flatpakText
                     anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                    width: row.added ? inChip.width : row.lit ? addChip.width : 0
-                    height: 30
-                    Item {
-                        id: inChip
-                        visible: row.added
-                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        width: inRow.implicitWidth + 18; height: 22
-                        LitCapsule { anchors.fill: parent; colour: root.inColour; strength: 1.6 }
-                        Row {
-                            id: inRow
-                            anchors.centerIn: parent
-                            spacing: 4
-                            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "check_circle"; iconSize: 13; fill: 1; color: ColorUtils.mix(root.inColour, Appearance.colors.colInk, 0.4) }
-                            StyledText {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: Translation.tr("In your library")
-                                font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold
-                                color: ColorUtils.mix(root.inColour, Appearance.colors.colInk, 0.5)
-                            }
+                    visible: !row.added && !row.lit && row.modelData.flatpak
+                    text: "Flatpak"
+                    font.pixelSize: Appearance.font.pixelSize.smallest
+                    color: Appearance.colors.colSubtext
+                }
+                Item {
+                    id: inChip
+                    visible: row.added
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    width: inRow.implicitWidth + 18; height: 24
+                    LitCapsule { anchors.fill: parent; colour: root.inColour; strength: 1.6 }
+                    Row {
+                        id: inRow
+                        anchors.centerIn: parent
+                        spacing: 4
+                        MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "check_circle"; iconSize: 13; fill: 1; color: ColorUtils.mix(root.inColour, Appearance.colors.colInk, 0.4) }
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Translation.tr("In your library")
+                            font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold
+                            color: ColorUtils.mix(root.inColour, Appearance.colors.colInk, 0.5)
                         }
                     }
-                    Item {
-                        id: addChip
-                        visible: row.lit && !row.added
-                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        width: addRow.implicitWidth + 24; height: 30
-                        LitCapsule { anchors.fill: parent; strength: 2.4 }
-                        Row {
-                            id: addRow
-                            anchors.centerIn: parent
-                            spacing: 5
-                            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "library_add"; iconSize: 16; fill: 1; color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.4) }
-                            StyledText {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: Translation.tr("Add")
-                                font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.DemiBold
-                                color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.5)
-                            }
+                }
+                Item {
+                    id: addChip
+                    visible: row.lit && !row.added
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    width: addRow.implicitWidth + 24; height: 30
+                    LitCapsule { anchors.fill: parent; strength: 2.4 }
+                    Row {
+                        id: addRow
+                        anchors.centerIn: parent
+                        spacing: 5
+                        MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "library_add"; iconSize: 16; fill: 1; color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.4) }
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Translation.tr("Add")
+                            font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.DemiBold
+                            color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.5)
                         }
                     }
                 }
@@ -533,7 +531,7 @@ LauncherTopPanel {
         }
     }
     SheetEmptyState {
-        anchors.centerIn: list
+        anchors.centerIn: columns
         visible: root.matches.length === 0
         icon: "search_off"
         text: Translation.tr("No apps match")
