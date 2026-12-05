@@ -481,14 +481,14 @@ Item {
     readonly property Item _sideMenuShown: [moreMenu, launchMenu, webMenu, libraryMenu, tagMenuPopup].find(d => d.visible && d._shown >= 1) ?? null
     readonly property var _rimNone: Array(16).fill(Qt.point(0, 0)) // A side menu's light points while it's tucked away
     readonly property real _railClear: railShape.r + 20 + 14 // How far the side menus keep from the rail's top and foot
-    readonly property real _wellRadius: 24 // The rail's well, rounder with the rail's curves
-    readonly property real _rowGap: 6 // Between the rail's capsule rows
-    // The rows share out the rail's height (44 to 54 px each), so the well reaches its foot as far in as from its side
+    readonly property real _rowGap: 2 // Between the rail's rows
+    // The rows share out the room between the strip and the rail's foot (at least 34 px each), so the rail is as full at the
+    // bottom as at the top
     readonly property real _railRowH: {
         const n = Math.max(1, sidebarRepeater.count);
-        const foot = sidebarPanel.y + sidebarPanel.height - (railWell.x - sidebarPanel.x); // The well's bottom
-        const room = foot - 8 - (sidebarContent.y + railRows.y) - (n - 1) * root._rowGap; // Less its padding and the gaps
-        return Math.round(Math.max(44, Math.min(54, room / n)));
+        const foot = sidebarPanel.y + sidebarPanel.height - 10 - 8; // The well's foot, less its padding (8, as over Play)
+        const room = foot - (sidebarContent.y + railRows.y) - (n - 1) * root._rowGap;
+        return Math.max(34, Math.floor(room / n)); // Whatever fills it: the list ends as far from the well's foot as Play from its top
     }
     // What a Lutris game runs with (a game added by hand: only that it's a Flatpak), for the facts and their About
     readonly property string _runnerLabel: {
@@ -1030,40 +1030,31 @@ Item {
         if (src) rows.push({ icon: "storefront", label: Translation.tr("From"), value: src });
         return rows;
     }
-    RippleButton { // Back to the library, top-left: "← Library" as a quiet link, the accent line under it when pointed at
+    RippleButton { // Back to the library: a round disc at the left of the strip's row, apart from the toggles
         id: backButton
-        x: sidebarContent.x - 2
-        y: sidebarPanel.y + 10
-        z: 10
-        implicitWidth: backRow.implicitWidth + 12
-        implicitHeight: 28
-        buttonRadius: Appearance.rounding.small
+        x: Math.round(sidebarContent.x + actionRowSlot.x)
+        y: Math.round(sidebarContent.y + actionRowSlot.y)
+        z: 11
+        implicitWidth: actionRowSlot.height; implicitHeight: actionRowSlot.height
+        buttonRadius: height / 2
         padding: 0
-        colBackground: "transparent"
-        colBackgroundHover: "transparent"
+        activeFocusOnTab: true
+        colBackground: Appearance.ink(0.04)
+        colBackgroundHover: Appearance.ink(0.1)
         colRipple: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.8)
         opacity: bannerFrame.opacity
         contentItem: Item {
-            Row {
-                id: backRow
+            Rectangle { anchors.fill: parent; radius: height / 2; color: "transparent"; border { width: 1; color: Appearance.ink(0.1) } }
+            MaterialSymbol {
                 anchors.centerIn: parent
-                spacing: 5
-                MaterialSymbol {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "arrow_back"; iconSize: 17
-                    color: backButton.hovered || backButton.activeFocus ? Appearance.colors.colOnLayer0 : Appearance.colors.colSubtextGlass
-                }
-                StyledText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: Translation.tr("Library")
-                    font.pixelSize: Appearance.font.pixelSize.smallie
-                    color: backButton.hovered || backButton.activeFocus ? Appearance.colors.colOnLayer0 : Appearance.colors.colSubtextGlass
-                }
+                text: "arrow_back"; iconSize: 19
+                color: Appearance.colors.colOnLayer0
             }
         }
-        HoverLine { shown: backButton.hovered || backButton.activeFocus; inset: 6 }
+        StyledToolTip { text: Translation.tr("Back to the library") }
         onClicked: { root.backPressed(); focus = false; }
     }
+    readonly property real _backGap: actionRowSlot.height + 8 // The back disc and the gap after it, left of the strip
     // Play's capsule, behind Play and its arrow: the accent, strongest at its left end, brighter when pointed at, a light on top
     LitCapsule {
         x: sidebarContent.x + playRow.x
@@ -1080,27 +1071,28 @@ Item {
             strength: 0.45
         }
     }
-    // The action strip and the rows in one well (as the panels' lists) under Play, reaching the rail's foot (R1a)
-    GlassWell {
-        id: railWell
-        radius: root._wellRadius
-        x: sidebarContent.x
-        y: sidebarContent.y + actionRowSlot.y - 8
-        width: sidebarContent.width // Play's width: one edge down the rail
-        height: railRows.y + railRows.height + 8 - (actionRowSlot.y - 8)
-        z: 6 // Over the rail's frost, under its contents
+    GlassWell { // Behind the rail's contents: Play, the strip and the rows, down to the rail's foot
+        x: sidebarContent.x - 8
+        y: sidebarContent.y + playRow.y - 8
+        width: sidebarContent.width + 16
+        height: sidebarPanel.y + sidebarPanel.height - 10 - y // 10 from the foot, as from the top
+        radius: 24
+        z: 5.5 // Over the rail's frost, under its contents
         opacity: bannerFrame.opacity
-        Rectangle { // The action strip: one glass capsule
-            x: actionRowSlot.x; y: 8
-            width: actionRowSlot.width; height: actionRowSlot.height
-            radius: height / 2
-            color: Appearance.ink(0.04)
-            border { width: 1; color: Appearance.ink(0.1) }
-        }
+    }
+    Rectangle { // The action strip under Play: one glass capsule, after the back disc
+        x: sidebarContent.x + actionRowSlot.x + root._backGap
+        y: sidebarContent.y + actionRowSlot.y
+        width: actionRowSlot.width - root._backGap; height: actionRowSlot.height
+        radius: height / 2
+        z: 6
+        opacity: bannerFrame.opacity
+        color: Appearance.ink(0.04)
+        border { width: 1; color: Appearance.ink(0.1) }
     }
     Row { // Game actions, laid out under the Play button (slot reserved in sidebarContent)
         id: topLeftButtons
-        x: Math.round(sidebarContent.x + actionRowSlot.x)
+        x: Math.round(sidebarContent.x + actionRowSlot.x + root._backGap)
         y: Math.round(sidebarContent.y + actionRowSlot.y)
         spacing: 0; z: 11
         ToggleIcon {
@@ -1650,7 +1642,7 @@ Item {
     }
     ColumnLayout {
         id: sidebarContent
-        anchors { left: parent.left; leftMargin: 30; top: backButton.bottom; topMargin: 8 } // Under the back link
+        anchors { left: parent.left; leftMargin: 30; top: sidebarPanel.top; topMargin: 18 } // Play 8 inside the well, the well 10 under the rail's top
         width: 270; z: 10
         spacing: 0
         RowLayout { // Play, and with a way it always starts, the menu of ways: one lit capsule, its arrow behind a thin divider
@@ -1836,8 +1828,7 @@ Item {
         Item { // Where the action strip goes, under Play (topLeftButtons is positioned on it): a capsule of icons
             id: actionRowSlot
             Layout.fillWidth: true
-            Layout.leftMargin: 8; Layout.rightMargin: 8
-            Layout.topMargin: 18; Layout.bottomMargin: root._rowGap // The well 10 px under Play, 8 in
+            Layout.topMargin: 14; Layout.bottomMargin: 12 // Play's width
             Layout.preferredHeight: 40
         }
         readonly property bool _isSteam: game?.id?.startsWith("steam_") ?? false
@@ -1875,11 +1866,9 @@ Item {
             actions.push({ icon: "public", label: qsTr("Web"), type: "web" });
             return actions;
         }
-        ColumnLayout { // The menu: rows, each a glass capsule in the well saying what's inside
+        ColumnLayout { // The menu: a plain list in the well, each row saying what's inside at its end
             id: railRows
             Layout.fillWidth: true
-            Layout.leftMargin: 8
-            Layout.rightMargin: 8
             spacing: root._rowGap
             Repeater {
                 id: sidebarRepeater
@@ -1894,7 +1883,7 @@ Item {
                     required property int index
                     Layout.fillWidth: true
                     Layout.preferredHeight: root._railRowH // One line each, what's inside on the right
-                    // A glass capsule; pointed at, a shade brighter; its panel open, lit in the accent
+                    // Plain; pointed at, a soft tint; its panel open, lit in the accent
                     buttonRadius: height / 2
                     padding: 0
                     activeFocusOnTab: true
@@ -1905,7 +1894,7 @@ Item {
                         || modelData.type === "web" && webMenu.open
                     readonly property bool lit: hovered || activeFocus
                     readonly property bool isLink: !root.panelTypes.includes(modelData.type) && modelData.type !== "web"
-                    buttonColor: panelOpen ? "transparent" : Appearance.ink(lit ? 0.08 : 0.04)
+                    buttonColor: panelOpen ? "transparent" : Appearance.ink(lit ? 0.07 : 0) // A plain list: tinted only when pointed at
                     // News: how many posts are new since its panel was last opened
                     readonly property bool newsLoaded: modelData.type === "news" && GameLauncherService.newsFor === (game?.id ?? "")
                     readonly property int unread: newsLoaded ? GameLauncherService.unreadNews : 0
@@ -1920,27 +1909,19 @@ Item {
                     // What's inside, on the right: new posts, how many captures, how far, the rating (in its colour), a
                     // Lutris game's size or runner. The details (the headline, the keys for a capture) are in the panels
                     readonly property string value: unread > 0 ? Translation.tr("%1 new").arg(unread > 9 ? "9+" : unread)
-                        : modelData.type === "screenshots" ? (root._peekShots + root._peekClips === 0 ? Translation.tr("None yet") : root._capturesLine)
+                        : modelData.type === "screenshots" ? (root._peekShots + root._peekClips === 0 ? "–" : root._capturesLine)
                         : achieved ? `${achieved.unlocked} / ${achieved.total}`
-                        : noAchievements ? Translation.tr("None")
+                        : noAchievements ? "–"
                         : tier !== "" ? tier.charAt(0).toUpperCase() + tier.slice(1)
                         : modelData.type === "files" ? (root._installSize === "…" ? "" : root._installSize)
                         : modelData.type === "lutris_app" ? root._runnerLabel
                         : ""
-                    // A value worth noticing sits in a small lit chip (new posts, achievements, the rating in its colour);
-                    // the rest is plain text
-                    readonly property bool chipped: unread > 0 || achieved !== null || tier !== ""
+                    // A value worth noticing (new posts, achievements, the rating) is in a colour and bolder; the rest plain
+                    readonly property bool notable: unread > 0 || achieved !== null || tier !== ""
                     readonly property color valueColor: tier !== "" ? root._tierColor(tier)
-                        : chipped ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass
+                        : notable ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass
                     contentItem: Item {
                         implicitHeight: actionBtn.Layout.preferredHeight
-                        Rectangle { // The capsule's rim, over its fill
-                            anchors.fill: parent
-                            radius: height / 2
-                            color: "transparent"
-                            border { width: 1; color: Appearance.ink(0.09) }
-                            visible: !actionBtn.panelOpen
-                        }
                         LitCapsule { // Its panel open: lit
                             anchors.fill: parent
                             visible: actionBtn.panelOpen
@@ -1963,57 +1944,15 @@ Item {
                             font.pixelSize: Appearance.font.pixelSize.smallie
                             font.weight: Font.Medium
                         }
-                        Item { // What's inside (in a lit chip when it's worth noticing), and a link out says so
+                        Item { // What's inside, as coloured text at the end (A3), and a link out says so
                             id: detail
-                            anchors { right: parent.right; rightMargin: actionBtn.chipped ? 9 : 15; verticalCenter: parent.verticalCenter }
-                            implicitWidth: actionBtn.chipped ? chip.width : plainValue.implicitWidth
+                            anchors { right: parent.right; rightMargin: 15; verticalCenter: parent.verticalCenter }
+                            implicitWidth: plainValue.implicitWidth
                             implicitHeight: 22
                             width: implicitWidth
                             height: implicitHeight
-                            Item {
-                                id: chip
-                                visible: actionBtn.chipped
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: chipRow.implicitWidth + 18
-                                height: 22
-                                LitCapsule {
-                                    anchors.fill: parent
-                                    colour: actionBtn.valueColor
-                                    strength: 1.3
-                                }
-                                Rectangle { // Achievements: how far, filling the chip
-                                    visible: actionBtn.achieved !== null
-                                    x: 2; y: 2
-                                    height: parent.height - 4
-                                    width: Math.max(height, (parent.width - 4) * (actionBtn.achieved ? actionBtn.achieved.unlocked / actionBtn.achieved.total : 0))
-                                    radius: height / 2
-                                    color: ColorUtils.transparentize(actionBtn.valueColor, 0.6)
-                                }
-                                Row {
-                                    id: chipRow
-                                    anchors.centerIn: parent
-                                    spacing: 4
-                                    StyledText {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: actionBtn.value
-                                        font.pixelSize: Appearance.font.pixelSize.smaller
-                                        font.family: Appearance.font.family.numbers
-                                        font.variableAxes: ({}) // Not Roboto Flex's tuning
-                                        font.weight: Font.DemiBold
-                                        color: ColorUtils.mix(actionBtn.valueColor, Appearance.colors.colInk, 0.5)
-                                    }
-                                    MaterialSymbol {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        visible: actionBtn.isLink
-                                        text: "open_in_new"
-                                        iconSize: 13
-                                        color: actionBtn.valueColor
-                                    }
-                                }
-                            }
                             Row {
                                 id: plainValue
-                                visible: !actionBtn.chipped
                                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                                 spacing: 6
                                 StyledText {
@@ -2024,6 +1963,7 @@ Item {
                                     width: Math.min(implicitWidth, actionBtn.width - 140 - (actionBtn.isLink ? 21 : 0))
                                     elide: Text.ElideRight
                                     font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.weight: actionBtn.notable ? Font.DemiBold : Font.Normal
                                     font.family: Appearance.font.family.numbers
                                     font.variableAxes: ({}) // Not Roboto Flex's tuning
                                     color: actionBtn.valueColor
@@ -2063,8 +2003,8 @@ Item {
     // Five, each a whole number of pixels (a fractional width put the icons between pixels, a touch off centre). The
     // last (More) takes the pixels left over, so the strip still ends level with its capsule (split between the ends
     // instead, an odd width put those two icons half a pixel off)
-    readonly property int _stripCell: Math.floor(actionRowSlot.width / 5)
-    readonly property int _stripLastCell: Math.round(actionRowSlot.width) - 4 * _stripCell
+    readonly property int _stripCell: Math.floor((actionRowSlot.width - _backGap) / 5)
+    readonly property int _stripLastCell: Math.round(actionRowSlot.width - _backGap) - 4 * _stripCell
     // For the Captures row: how many screenshots (find_screenshots.py, newest first, its folder on the first line)
     // and clips (a last "clips" line) the game has, said as the panel's two pages: "3 shots  ·  6 clips"
     property var _localShots: [] // Their file names
