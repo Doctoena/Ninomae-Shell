@@ -106,10 +106,10 @@ LauncherTopPanel {
                         PathAngleArc { centerX: ring.size / 2; centerY: ring.size / 2; radiusX: (ring.size - ring.stroke) / 2; radiusY: radiusX; startAngle: -90; sweepAngle: 360 * ring.shownFraction }
                     }
                 }
-                ClippingRectangle {
+                ClippingRectangle { // Round, as the ring: 3 px of air inside its stroke all the way round
                     anchors.centerIn: parent
-                    width: 46; height: 46
-                    radius: Appearance.rounding.small
+                    width: 54; height: 54
+                    radius: width / 2
                     color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4)
                     Image {
                         anchors.fill: parent
@@ -233,9 +233,9 @@ LauncherTopPanel {
                 readonly property bool rare: percent >= 0 && percent < 5 // Under 5% of players: says so
                 readonly property bool counted: locked && (cell.modelData.max ?? 0) > 0
                 readonly property bool flashing: root.flashId !== "" && root.flashId === cell.modelData.id
-                // 6 px between the columns and the rows
-                x: cell.index % 2 === 1 ? 6 : 0
-                width: cell.width - 6; height: cell.height - 6
+                // 6 px between the rows and between the columns (3 off each side of the middle)
+                x: cell.index % 2 === 1 ? 3 : 0
+                width: cell.width - 3; height: cell.height - 6
                 radius: 22
                 color: flashing ? "transparent" : Appearance.ink(rowHover.hovered ? 0.07 : 0.035)
                 border { width: flashing ? 0 : 1; color: Appearance.ink(0.08) }
@@ -273,7 +273,6 @@ LauncherTopPanel {
                     }
                 }
                 Column {
-                    id: rowText
                     anchors { left: icon.right; leftMargin: 12; right: side.left; rightMargin: 14; verticalCenter: parent.verticalCenter }
                     spacing: 2
                     Row {
