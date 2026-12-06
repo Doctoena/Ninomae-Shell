@@ -46,7 +46,8 @@ Singleton {
     // Health from UPower's battery device (the display device is an aggregate without it); technology and
     // voltage, which UPower doesn't expose, from sysfs. No processes
     readonly property UPowerDevice batteryDevice: UPower.devices.values.find(d => d.isLaptopBattery) ?? null
-    readonly property real healthPercent: (batteryDevice?.healthSupported ?? false) ? batteryDevice.healthPercentage : 100
+    readonly property bool healthKnown: batteryDevice?.healthSupported ?? false
+    readonly property real healthPercent: healthKnown ? batteryDevice.healthPercentage : 100
     readonly property string sysfsPath: batteryDevice?.nativePath ? `/sys/class/power_supply/${batteryDevice.nativePath}` : ""
     property string technology: ""
     property real voltage: 0
@@ -74,6 +75,10 @@ Singleton {
     // "unix time<TAB>percent<TAB>state" line per change, written out every few minutes. No processes
     readonly property int historySpan: 12 * 3600 // Seconds the popup's graph covers
     property var history: [] // [{ t: unix seconds, v: 0..1 }], oldest first, from the last sample before the span
+    // Plugged in or not over the span: the state as it began (null if the log starts inside it) and each change since,
+    // [{ t: unix seconds, plugged }], oldest first. The first entry is the log's start when the state is null
+    property var historyStartPlugged: null
+    property var historyChanges: []
     property real _historySince: 0 // Last plug/unplug in the log, and whether the log ends plugged in
     property bool _historyPlugged: false
     property real _liveSince: 0 // Last plug/unplug seen while running (the log can lag by minutes)
@@ -95,20 +100,24 @@ Singleton {
     }
     function parseHistory(text) {
         const from = Date.now() / 1000 - root.historySpan;
-        const points = [];
-        let since = 0, plugged = null;
+        const points = [], changes = [];
+        let since = 0, plugged = null, startPlugged = null;
         for (const line of text.split("\n")) {
             const [t, v, state] = line.split("\t");
             const time = Number(t);
             if (!time || !state || state === "unknown") continue;
             const nowPlugged = state !== "discharging";
             if (plugged !== null && nowPlugged !== plugged) since = time;
+            if (time < from) startPlugged = nowPlugged;
+            else if (nowPlugged !== plugged) changes.push({ t: time, plugged: nowPlugged });
             plugged = nowPlugged;
             const point = { t: time, v: Number(v) / 100 };
             if (time < from) points.splice(0, points.length, point); // Only the latest one before the span
             else points.push(point);
         }
         root.history = points;
+        root.historyStartPlugged = startPlugged;
+        root.historyChanges = changes;
         root._historySince = since;
         root._historyPlugged = plugged ?? false;
     }

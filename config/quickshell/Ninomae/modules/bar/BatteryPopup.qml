@@ -4,21 +4,25 @@ import qs.modules.common.functions
 import qs.services
 import QtQuick
 import QtQuick.Layouts
-// The bar battery's drawer (M2), in one well: the bar's little battery grown big, the charge filling it in a lit
-// gradient with a glow, the state's icon and the percentage on the fill (beside it when the fill is too short) and the
-// time left or to full in the empty part; the last 12 hours as a graph in a box tinted the battery's colour, the state in
-// the bar's lit capsule and the watts along its top; then what's known as one line with dots between (plugged in or out
-// for how long, voltage, the chemistry, or the health once the firmware reports wear)
+// The bar battery's drawer (G2), in one well:
+// - A glass capsule filled to the charge, brightest at its leading edge: the state's icon and the percentage on the
+//   fill, quarter marks on the empty part, and a seat at the far end with the time left or to full and the clock time
+//   it lands on
+// - The state lit beside the last 12 hours: its disc, the watts and for how long. The graph washes the plugged-in
+//   stretches, now as a dot, and under it the same hours as joined blocks, on battery or plugged in
+// - What's known as joined pieces: health with a little bar (when the firmware reports it), voltage, the chemistry
 BarDrawerPopup {
     id: root
     // Unix seconds in whole minutes: with second precision (lock screen) the graph doesn't redraw each second
     readonly property real now: Math.floor(DateTime.clock.date.getTime() / 60000) * 60
+    readonly property real span: Battery.historySpan
     readonly property bool low: Battery.isLowAndUnplugged
     readonly property color accent: low ? Appearance.colors.colError : Appearance.colors.colPrimary
+    readonly property color onAccent: low ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
     readonly property string stateText: {
-        if (Battery.isFullyCharged) return Translation.tr("Fully charged");
+        if (Battery.isFullyCharged) return Translation.tr("Full");
         if (Battery.isCharging) return Translation.tr("Charging");
-        if (Battery.isPluggedIn) return Translation.tr("Plugged in, not charging");
+        if (Battery.isPluggedIn) return Translation.tr("Not charging");
         return Translation.tr("On battery");
     }
     readonly property string stateIcon: {
@@ -33,26 +37,45 @@ BarDrawerPopup {
         if (tech.includes("lithium-polymer")) return "Li-Po";
         return Battery.technology;
     }
-    // The time left or to full, "1h 4m", and what it is ("until full", "left"); none when full or unknown
+    // The time left or to full, "1h 4m", and the clock time it lands on; none when full or unknown
     readonly property real timeSeconds: Battery.isFullyCharged ? 0 : Battery.isCharging ? Battery.timeToFull : Battery.timeToEmpty
     readonly property string timeFigure: timeSeconds > 0 ? Battery.formatTime(timeSeconds) : ""
-    readonly property string timeCaption: Battery.isCharging ? Translation.tr("until full") : Translation.tr("left")
+    readonly property string landsAt: {
+        if (timeSeconds <= 0) return "";
+        const at = Qt.locale().toString(new Date((root.now + timeSeconds) * 1000), DateTime.is12Hour ? "h:mm AP" : "HH:mm");
+        return (Battery.isCharging ? Translation.tr("full at %1") : Translation.tr("empty at %1")).arg(at);
+    }
     readonly property string sinceText: {
         if (!(Battery.pluggedSince > 0)) return "";
         const elapsed = root.now - Battery.pluggedSince;
-        return elapsed < 60 ? Translation.tr("just now") : Battery.formatTime(elapsed);
+        return elapsed < 60 ? Translation.tr("just now") : Translation.tr("for %1").arg(Battery.formatTime(elapsed));
     }
-    // The facts line: what's known of them
+    // The span as blocks, [{ a, b, on }] in unix seconds: from the log's changes, then the live state (the log lags by
+    // minutes). Where the log starts inside the span, the blocks start with it
+    readonly property var spans: {
+        const from = root.now - root.span;
+        const changes = Battery.historyChanges.filter(c => c.t > from && c.t < root.now);
+        let state = Battery.historyStartPlugged;
+        const last = changes.length ? changes[changes.length - 1].plugged : state;
+        if (last !== null && last !== Battery.isPluggedIn)
+            changes.push({ t: Math.max(from, Math.min(root.now, Battery.pluggedSince > 0 ? Battery.pluggedSince : root.now)), plugged: Battery.isPluggedIn });
+        const out = [];
+        let start = from;
+        for (const c of changes) {
+            if (state !== null && c.t > start) out.push({ a: start, b: c.t, on: state });
+            start = Math.max(start, c.t);
+            state = c.plugged;
+        }
+        if (state !== null && root.now > start) out.push({ a: start, b: root.now, on: state });
+        return out.filter(s => s.b - s.a >= 60);
+    }
     readonly property var facts: [
-        { icon: Battery.isPluggedIn ? "power" : "power_off",
-          text: sinceText === "" ? "" : (Battery.isPluggedIn ? Translation.tr("Plugged in %1") : Translation.tr("Unplugged %1")).arg(sinceText) },
-        { icon: "electric_meter", text: Battery.voltage > 0 ? Battery.voltage.toFixed(1) + " V" : "" },
-        Battery.healthPercent < 99.5 ? { icon: "monitor_heart", text: Translation.tr("%1% health").arg(Battery.healthPercent.toFixed(0)) }
-            : { icon: "science", text: techShort }
-    ].filter(f => f.text !== "")
+        { icon: "electric_meter", value: Battery.voltage > 0 ? Battery.voltage.toFixed(1) + " V" : "", name: Translation.tr("voltage") },
+        { icon: "science", value: techShort, name: Translation.tr("cells") }
+    ].filter(f => f.value !== "")
 
     Item { // Fixed-width wrapper: the drawer sizes itself from this (a layout ignores a set implicitWidth)
-        implicitWidth: 300
+        implicitWidth: 340
         implicitHeight: well.implicitHeight + 6 // Bottom breathing room
         Item {
             id: well
@@ -66,212 +89,357 @@ BarDrawerPopup {
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
                 spacing: 10
 
-                // ═══════ The battery: its rim, the charge filling it, the figure and the time ═══════
-                Item {
-                    id: battery
+                // ═══════ The charge: a capsule filled to it, the time in a seat at the far end ═══════
+                BarSegment {
+                    id: capsule
                     Layout.fillWidth: true
-                    implicitHeight: 70
-                    readonly property real innerWidth: rim.width - 10
-                    readonly property real fillWidth: Math.max(rim.height * 0.6 - 10, innerWidth * Math.min(1, Battery.percentage))
-                    // The figure on the fill while it's long enough, else beside it in the battery's colour
-                    readonly property bool figureOnFill: fillWidth >= figure.implicitWidth + 28
-                    // The time in the empty part, when there's room for it beside the fill (and the figure)
-                    readonly property real emptyRoom: innerWidth - fillWidth - (figureOnFill ? 0 : figure.implicitWidth + 18)
-                    readonly property bool timeInside: root.timeFigure !== "" && emptyRoom >= time.implicitWidth + 24
-
-                    Rectangle {
-                        id: rim
-                        width: parent.width - 8
-                        height: parent.height
-                        radius: 20
-                        color: Appearance.ink(0.04)
-                        border { width: 1.5; color: ColorUtils.transparentize(root.accent, 0.55) }
-                        EdgeLight {
-                            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 24; rightMargin: 24 }
-                            strength: 0.3
-                        }
-                        Rectangle { // The fill's glow
-                            x: 2
-                            y: 2
-                            width: fill.width + 6
-                            height: parent.height - 4
-                            radius: parent.radius - 2
-                            color: ColorUtils.transparentize(root.accent, 0.85)
-                        }
+                    height: 58
+                    roundStart: true
+                    roundEnd: true
+                    readonly property real seatWidth: seat.visible ? 96 : 0
+                    // Wide enough for the icon and figure at any charge
+                    readonly property real fillWidth: Math.max(figure.implicitWidth + figure.x + 18, (width - 2) * Math.min(1, Battery.percentage))
+                    Repeater { // Quarter marks on the empty part, clear of the seat
+                        model: [0.25, 0.5, 0.75]
                         Rectangle {
-                            id: fill
-                            x: 5
-                            y: 5
-                            width: battery.fillWidth
-                            height: parent.height - 10
-                            radius: parent.radius - 5
-                            Behavior on width { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
-                            gradient: Gradient {
-                                orientation: Gradient.Horizontal
-                                GradientStop { position: 0; color: ColorUtils.transparentize(root.accent, 0.35) }
-                                GradientStop { position: 1; color: root.accent }
-                            }
-                            EdgeLight { // Its top light, fading out before the round ends
-                                anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: parent.radius; rightMargin: parent.radius }
-                                strength: 0.55
-                            }
+                            required property real modelData
+                            visible: x > capsule.fillWidth + 6 && x < capsule.width - capsule.seatWidth - 6
+                            x: capsule.width * modelData
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 1
+                            height: capsule.height * 0.3
+                            color: Appearance.ink(0.16)
                         }
-                        RowLayout {
-                            id: figure
-                            anchors {
-                                left: parent.left
-                                leftMargin: battery.figureOnFill ? 16 : fill.width + 14
-                                verticalCenter: parent.verticalCenter
-                            }
-                            spacing: 4
-                            readonly property color colour: battery.figureOnFill ? Appearance.colors.colOnPrimary : root.accent
-                            MaterialSymbol {
-                                text: root.stateIcon
-                                fill: 1
-                                iconSize: 24
-                                color: figure.colour
-                            }
-                            StyledText {
-                                text: Battery.percent + "%"
-                                font.pixelSize: 29
-                                font.weight: Font.Bold
-                                font.family: Appearance.font.family.numbers
-                                font.variableAxes: ({}) // Not Roboto Flex's tuning
-                                color: figure.colour
-                            }
+                    }
+                    Rectangle {
+                        anchors { left: parent.left; top: parent.top; bottom: parent.bottom; margins: 1 }
+                        width: capsule.fillWidth
+                        radius: height / 2
+                        Behavior on width { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0; color: ColorUtils.transparentize(root.accent, 0.45) }
+                            GradientStop { position: Math.max(0.5, 1 - 26 / Math.max(1, capsule.fillWidth)); color: ColorUtils.transparentize(root.accent, 0.05) }
+                            GradientStop { position: 1; color: Qt.lighter(root.accent, 1.25) } // The leading edge
                         }
-                        ColumnLayout {
-                            id: time
-                            visible: battery.timeInside
-                            anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-                            spacing: -2
+                    }
+                    Row {
+                        id: figure
+                        x: 18
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 4
+                        MaterialSymbol {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.stateIcon
+                            iconSize: 21
+                            fill: 1
+                            color: root.onAccent
+                        }
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Battery.percent
+                            font.family: Appearance.font.family.expressive
+                            font.pixelSize: 30
+                            font.weight: Font.DemiBold
+                            color: root.onAccent
+                        }
+                        StyledText {
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: 6
+                            text: "%"
+                            font.pixelSize: 13
+                            color: root.onAccent
+                        }
+                    }
+                    Rectangle { // The seat: how long, and when
+                        id: seat
+                        visible: root.timeFigure !== ""
+                        anchors { right: parent.right; top: parent.top; bottom: parent.bottom; margins: 1 }
+                        width: 96
+                        radius: height / 2
+                        color: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.45)
+                        border { width: 1; color: Appearance.ink(0.1) }
+                        Column {
+                            anchors.centerIn: parent
                             StyledText {
-                                Layout.alignment: Qt.AlignRight
+                                anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.timeFigure
-                                font.pixelSize: Appearance.font.pixelSize.normal
+                                font.pixelSize: 17
                                 font.weight: Font.DemiBold
-                                font.family: Appearance.font.family.numbers
-                                font.variableAxes: ({})
                                 color: Appearance.colors.colOnLayer0
                             }
                             StyledText {
-                                Layout.alignment: Qt.AlignRight
-                                text: root.timeCaption
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: root.landsAt
+                                font.pixelSize: Appearance.font.pixelSize.smallest
+                                color: root.accent
+                            }
+                        }
+                    }
+                }
+
+                // ═══════ The state, lit, beside the last 12 hours: the graph over its blocks ═══════
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 3
+                    BarSegment {
+                        Layout.fillHeight: true
+                        implicitWidth: 82
+                        roundStart: true
+                        cap: 18
+                        lit: true
+                        tone: root.accent
+                        topRightRadius: 4
+                        bottomRightRadius: 4
+                        Column {
+                            anchors.centerIn: parent
+                            width: parent.width - 8
+                            spacing: 3
+                            Rectangle {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: 28
+                                height: 28
+                                radius: 14
+                                color: root.accent
+                                MaterialSymbol {
+                                    anchors.centerIn: parent
+                                    text: root.stateIcon
+                                    iconSize: 17
+                                    fill: 1
+                                    color: root.onAccent
+                                }
+                            }
+                            StyledText {
+                                width: parent.width
+                                horizontalAlignment: Text.AlignHCenter
+                                wrapMode: Text.Wrap
+                                text: root.stateText
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                font.weight: Font.DemiBold
+                                color: Appearance.colors.colOnLayer0
+                            }
+                            StyledText {
+                                visible: Battery.energyRate > 0.01
+                                width: parent.width
+                                horizontalAlignment: Text.AlignHCenter
+                                text: (Battery.isCharging ? "+" : "−") + Battery.energyRate.toFixed(1) + " W"
+                                font.pixelSize: Appearance.font.pixelSize.smallest
+                                color: root.accent
+                            }
+                            StyledText {
+                                visible: root.sinceText !== ""
+                                width: parent.width
+                                horizontalAlignment: Text.AlignHCenter
+                                text: root.sinceText
                                 font.pixelSize: Appearance.font.pixelSize.smallest
                                 color: Appearance.colors.colSubtextGlass
                             }
                         }
                     }
-                    Rectangle { // The cap
-                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        width: 5
-                        height: 25
-                        radius: 2.5
-                        color: ColorUtils.transparentize(root.accent, 0.45)
-                    }
-                }
-
-                // ═══════ The last 12 hours, the state and the watts along the top of its box ═══════
-                Rectangle {
-                    Layout.fillWidth: true
-                    implicitHeight: 112
-                    radius: 12
-                    color: ColorUtils.transparentize(root.accent, 0.94)
-                    LitCapsule {
-                        id: stateCapsule
-                        x: 8
-                        y: 8
-                        width: stateLabel.implicitWidth + 22
-                        height: 24
-                        colour: root.accent
-                        StyledText {
-                            id: stateLabel
-                            anchors.centerIn: parent
-                            // The time joins the state when the battery has no room for it
-                            text: battery.timeInside || root.timeFigure === "" ? root.stateText
-                                : `${root.stateText} · ${root.timeFigure} ${root.timeCaption}`
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            font.weight: Font.DemiBold
-                            color: root.accent
+                    ColumnLayout {
+                        id: history
+                        Layout.fillWidth: true
+                        spacing: 3
+                        // Graph, washes and blocks share one time axis; the graph is inset so the dot for now fits
+                        readonly property real inset: 7
+                        function xAt(t) {
+                            return inset + (width - inset * 2) * Math.max(0, Math.min(1, (t - (root.now - root.span)) / root.span));
                         }
-                    }
-                    RowLayout {
-                        visible: Battery.energyRate > 0.01
-                        anchors { right: parent.right; top: parent.top; rightMargin: 12; topMargin: 12 }
-                        spacing: 4
-                        MaterialSymbol {
-                            text: Battery.isCharging ? "bolt" : "trending_down"
-                            iconSize: 15
-                            color: root.accent
-                        }
-                        StyledText {
-                            text: Battery.energyRate.toFixed(1) + " W"
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            font.weight: Font.DemiBold
-                            font.family: Appearance.font.family.numbers
-                            font.variableAxes: ({})
-                            color: Appearance.colors.colOnLayer0
-                        }
-                    }
-                    LineGraph {
-                        // Inset: clear of the state, the time axis and the box's round corners
-                        anchors { fill: parent; topMargin: 42; leftMargin: 10; rightMargin: 10; bottomMargin: 22 }
-                        guides: false
-                        // The log plus a live point for now; the sample from before the span starts at the left edge
-                        points: {
-                            const span = Battery.historySpan, from = root.now - span;
-                            return Battery.history.concat([{ t: root.now, v: Battery.percentage }])
-                                .map(s => Qt.point(Math.max(0, (s.t - from) / span), s.v));
-                        }
-                        color: root.accent
-                        emptyText: Translation.tr("No history yet")
-                    }
-                    RowLayout { // Time axis
-                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 10; rightMargin: 10; bottomMargin: 5 }
-                        StyledText {
+                        BarSegment {
                             Layout.fillWidth: true
-                            text: Translation.tr("%1h ago").arg(Battery.historySpan / 3600)
-                            font.pixelSize: Appearance.font.pixelSize.smallest
-                            color: Appearance.colors.colSubtextGlass
-                        }
-                        StyledText {
-                            text: Translation.tr("Now")
-                            font.pixelSize: Appearance.font.pixelSize.smallest
-                            color: Appearance.colors.colSubtextGlass
-                        }
-                    }
-                }
-
-                // ═══════ Plugged in or out for how long, voltage, chemistry or health: one line, dots between ═══════
-                RowLayout {
-                    visible: root.facts.length > 0
-                    Layout.alignment: Qt.AlignHCenter
-                    spacing: 8
-                    Repeater {
-                        model: root.facts
-                        RowLayout {
-                            required property var modelData
-                            required property int index
-                            spacing: 8
-                            Rectangle { // The dot between facts
-                                visible: index > 0
-                                Layout.alignment: Qt.AlignVCenter
-                                implicitWidth: 3
-                                implicitHeight: 3
-                                radius: 1.5
-                                color: Appearance.colors.colOnLayer0
-                                opacity: 0.4
+                            height: 68
+                            roundEnd: true
+                            cap: 18
+                            bottomRightRadius: 4
+                            clip: true
+                            Repeater { // Plugged in: washed
+                                model: root.spans.filter(s => s.on)
+                                Rectangle {
+                                    required property var modelData
+                                    x: modelData.a <= root.now - root.span ? 1 : history.xAt(modelData.a)
+                                    width: (modelData.b >= root.now ? parent.width - 1 : history.xAt(modelData.b)) - x
+                                    y: 1
+                                    height: parent.height - 2
+                                    color: ColorUtils.transparentize(root.accent, 0.92)
+                                }
                             }
-                            MaterialSymbol {
-                                text: modelData.icon
-                                iconSize: 15
+                            LineGraph {
+                                id: graph
+                                anchors { fill: parent; topMargin: 12; bottomMargin: 4; leftMargin: history.inset; rightMargin: history.inset }
+                                guides: false
+                                // The log plus a live point for now; the sample from before the span starts at the left edge
+                                points: {
+                                    const from = root.now - root.span;
+                                    return Battery.history.concat([{ t: root.now, v: Battery.percentage }])
+                                        .map(s => Qt.point(Math.max(0, (s.t - from) / root.span), s.v));
+                                }
                                 color: root.accent
+                                emptyText: Translation.tr("No history yet")
+                                Rectangle { // Now
+                                    visible: graph.lineShown
+                                    x: graph.width - width / 2
+                                    y: 2 + (graph.height - 4) * (1 - Math.min(1, Battery.percentage)) - height / 2
+                                    width: 12
+                                    height: 12
+                                    radius: 6
+                                    color: Appearance.colors.colInk
+                                    Rectangle {
+                                        anchors.centerIn: parent
+                                        width: 6
+                                        height: 6
+                                        radius: 3
+                                        color: root.accent
+                                    }
+                                }
                             }
                             StyledText {
-                                Layout.leftMargin: -4
-                                text: modelData.text
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                color: Appearance.colors.colOnLayer0
+                                x: 12
+                                y: 5
+                                text: Translation.tr("%1h ago").arg(root.span / 3600)
+                                font.pixelSize: Appearance.font.pixelSize.smallest
+                                color: Appearance.colors.colSubtextGlass
+                            }
+                        }
+                        Item { // The same hours as blocks: on battery, plugged in
+                            Layout.fillWidth: true
+                            implicitHeight: 22
+                            visible: root.spans.length > 0
+                            Repeater {
+                                model: root.spans
+                                BarSegment {
+                                    id: block
+                                    required property var modelData
+                                    required property int index
+                                    readonly property bool first: index === 0
+                                    readonly property bool last: index === root.spans.length - 1
+                                    readonly property real from: first && modelData.a <= root.now - root.span ? 0 : history.xAt(modelData.a)
+                                    readonly property real to: last ? history.width : history.xAt(modelData.b)
+                                    x: from + (first ? 0 : 1.5)
+                                    width: Math.max(0, to - from - (first ? 0 : 1.5) - (last ? 0 : 1.5))
+                                    height: 22
+                                    roundEnd: last
+                                    cap: 11
+                                    lit: modelData.on
+                                    tone: root.accent
+                                    readonly property string words: (modelData.on ? Translation.tr("Plugged in %1") : Translation.tr("On battery %1"))
+                                        .arg(Battery.formatTime(modelData.b - modelData.a))
+                                    Row {
+                                        anchors.centerIn: parent
+                                        spacing: 4
+                                        visible: block.width > 22
+                                        MaterialSymbol {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: block.modelData.on ? "power" : "battery_std"
+                                            iconSize: 13
+                                            fill: 1
+                                            color: block.modelData.on ? root.accent : Appearance.colors.colSubtextGlass
+                                        }
+                                        StyledText { // Just the icon when the block's too narrow for its words
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            visible: block.width > implicitWidth + 30
+                                            text: block.words
+                                            font.pixelSize: Appearance.font.pixelSize.smallest
+                                            color: Appearance.colors.colOnLayer0
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ═══════ Health as a little bar (when it's known), voltage, chemistry: joined ═══════
+                RowLayout {
+                    id: factsRow
+                    visible: Battery.healthKnown || root.facts.length > 0
+                    Layout.fillWidth: true
+                    spacing: 3
+                    readonly property int count: (Battery.healthKnown ? 1 : 0) + root.facts.length
+                    BarSegment {
+                        visible: Battery.healthKnown
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 2
+                        height: 34
+                        roundStart: true
+                        roundEnd: factsRow.count === 1
+                        cap: 18
+                        RowLayout {
+                            anchors { fill: parent; leftMargin: 12; rightMargin: 10 }
+                            spacing: 7
+                            MaterialSymbol {
+                                text: "monitor_heart"
+                                iconSize: 16
+                                fill: 1
+                                color: root.accent
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 4
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    StyledText {
+                                        Layout.fillWidth: true
+                                        text: Translation.tr("Health")
+                                        font.pixelSize: Appearance.font.pixelSize.smaller
+                                        color: Appearance.colors.colOnLayer0
+                                    }
+                                    StyledText {
+                                        text: Battery.healthPercent.toFixed(0) + "%"
+                                        font.pixelSize: Appearance.font.pixelSize.smaller
+                                        font.weight: Font.DemiBold
+                                        color: Appearance.colors.colOnLayer0
+                                    }
+                                }
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    implicitHeight: 3
+                                    radius: 1.5
+                                    color: Appearance.ink(0.1)
+                                    Rectangle {
+                                        width: parent.width * Math.min(1, Battery.healthPercent / 100)
+                                        height: parent.height
+                                        radius: 2
+                                        color: root.accent
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Repeater {
+                        model: root.facts
+                        BarSegment {
+                            required property var modelData
+                            required property int index
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            height: 34
+                            roundStart: index === 0 && !Battery.healthKnown
+                            roundEnd: index === root.facts.length - 1
+                            cap: 18
+                            Row {
+                                anchors.centerIn: parent
+                                spacing: 7
+                                MaterialSymbol {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: modelData.icon
+                                    iconSize: 16
+                                    fill: 1
+                                    color: root.accent
+                                }
+                                Column {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    StyledText {
+                                        text: modelData.value
+                                        font.pixelSize: Appearance.font.pixelSize.smaller
+                                        font.weight: Font.DemiBold
+                                        color: Appearance.colors.colOnLayer0
+                                    }
+                                    StyledText {
+                                        text: modelData.name
+                                        font.pixelSize: Appearance.font.pixelSize.smallest
+                                        color: Appearance.colors.colSubtextGlass
+                                    }
+                                }
                             }
                         }
                     }
