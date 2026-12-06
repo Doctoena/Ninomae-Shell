@@ -29,6 +29,8 @@ Item {
     property real stepSize: 0 // Snaps to it (0: smooth)
     property int decimals: 0 // Of the figure
     property bool showFigure: true // false: the figure is shown beside it instead (Settings' value chip)
+    // The left end's corners: -1 round, else this radius (the media drawer's volume, joined to the controls beside it)
+    property real startRadius: -1
     property int figureSize: 20 // A size down in the sidebar, and in the media drawer to match its seek bar's times
     readonly property alias pressed: dragArea.pressed
     signal moved(real value)
@@ -50,6 +52,8 @@ Item {
     Rectangle { // The capsule
         anchors.fill: parent
         radius: height / 2
+        topLeftRadius: root.startRadius >= 0 ? root.startRadius : radius
+        bottomLeftRadius: topLeftRadius
         color: root.overDark ? Qt.rgba(1, 1, 1, 0.04) : Appearance.ink(0.04)
         border { width: 1; color: ColorUtils.transparentize(root.colour, 0.7) }
     }
@@ -60,6 +64,8 @@ Item {
         height: parent.height - 6
         width: root.knob + (root.inner - root.knob) * root.fraction
         radius: height / 2
+        topLeftRadius: root.startRadius >= 0 ? Math.max(2, root.startRadius - 2) : radius
+        bottomLeftRadius: topLeftRadius
         opacity: root.dimmed ? 0.45 : 1
         Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
         gradient: Gradient {

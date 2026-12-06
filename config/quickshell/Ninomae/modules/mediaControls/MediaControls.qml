@@ -30,6 +30,16 @@ Scope {
     readonly property MprisPlayer activePlayer: MprisController.activePlayer
     readonly property var realPlayers: Mpris.players.values.filter(player => isRealPlayer(player))
     readonly property var meaningfulPlayers: filterDuplicatePlayers(realPlayers)
+    // One player shown at a time (the rest are tabs): the one picked in a tab while it lasts, else the bar's
+    property MprisPlayer chosenPlayer: null
+    readonly property MprisPlayer shownPlayer: meaningfulPlayers.includes(chosenPlayer) ? chosenPlayer
+        : meaningfulPlayers.includes(activePlayer) ? activePlayer : (meaningfulPlayers[0] ?? null)
+    Connections { // Each opening starts on the bar's player
+        target: GlobalStates
+        function onMediaControlsOpenChanged() {
+            if (GlobalStates.mediaControlsOpen) root.chosenPlayer = null;
+        }
+    }
     readonly property real widgetWidth: Appearance.sizes.mediaControlsWidth
     property real popupRounding: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
     property bool hasPlasmaIntegration: false
@@ -96,8 +106,7 @@ Scope {
             readonly property real bottomRadius: root.popupRounding + 6
             readonly property real barBottom: GlobalStates.drawerTopOn(screen) // Below the bar, or near the top without one
             readonly property real panelWidth: playerColumnLayout.implicitWidth
-            // No taller than the screen below the bar: more players than fit scroll (two ran off the bottom)
-            readonly property real fullHeight: Math.min(playerColumnLayout.implicitHeight, (screen?.height ?? 1080) - barBottom - 16)
+            readonly property real fullHeight: playerColumnLayout.implicitHeight // One player (the rest are tabs): always fits
             readonly property bool wanted: GlobalStates.mediaControlsOpen
 
             readonly property bool drawerReady: readiness.ready // Slide only once the window is on screen
@@ -184,26 +193,17 @@ Scope {
                     BarSideFlip { size: mediaControlsRoot.fullHeight }, // Upright in a flipped stage
                     Matrix4x4 { matrix: background.deformMatrix } // Wobble with the blob
                 ]
-            Flickable {
-                anchors.fill: parent
-                contentHeight: playerColumnLayout.implicitHeight
-                interactive: contentHeight > height
-                boundsBehavior: Flickable.StopAtBounds
-                clip: interactive
             ColumnLayout {
                 id: playerColumnLayout
                 width: parent.width
                 spacing: 0
-                Repeater {
-                    model: ScriptModel {
-                        values: root.meaningfulPlayers
-                    }
-                    delegate: PlayerControl {
-                        required property MprisPlayer modelData
-                        player: modelData
-                        Layout.preferredWidth: root.widgetWidth
-                        radius: root.popupRounding
-                    }
+                PlayerControl { // The shown player; the others are tabs on its banner
+                    visible: root.shownPlayer !== null
+                    player: root.shownPlayer
+                    players: root.meaningfulPlayers
+                    onChose: p => root.chosenPlayer = p
+                    Layout.preferredWidth: root.widgetWidth
+                    radius: root.popupRounding
                 }
                 Item { // No player placeholder
                     visible: root.meaningfulPlayers.length === 0
@@ -236,7 +236,6 @@ Scope {
                         }
                     }
                 }
-            }
             }
             }
             }
