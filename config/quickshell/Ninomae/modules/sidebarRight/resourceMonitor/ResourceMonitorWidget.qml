@@ -541,12 +541,13 @@ Item {
                     radius: 1.5
                     color: Appearance.ink(0.08)
                     Rectangle {
-                        // Glides only for a real jump: the figures change every few seconds, and a glide each time kept
-                        // the sidebar redrawing for half of it (a small change snaps, one redraw)
+                        // Glides only for a real jump (an app starting): the figures change every few seconds, and CPU
+                        // jitters past a few percent each time, so the sidebar redrew ~150 frames a poll at 240 Hz
+                        // (a small change snaps, one redraw)
                         readonly property real level: tile.asleep ? 0 : Math.min(1, tile.usage)
                         property real shown: level
                         onLevelChanged: {
-                            glide.enabled = Math.abs(level - shown) > 0.02;
+                            glide.enabled = Math.abs(level - shown) > 0.1;
                             shown = level;
                         }
                         width: tile.asleep ? 0 : Math.max(3, parent.width * shown)

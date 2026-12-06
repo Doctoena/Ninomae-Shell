@@ -965,7 +965,6 @@ Singleton {
         if (changed) _seenBuildsStore.commit(seen);
     }
     Process {
-        id: _downloadsProc
         running: GlobalStates.gameLauncherOpen
         command: ["python3", "-I", Quickshell.shellPath("scripts/game-launcher/steam_downloads.py"), "--watch"]
         stdout: SplitParser {

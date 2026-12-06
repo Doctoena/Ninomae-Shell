@@ -451,7 +451,6 @@ Scope {
         }
 
         Item {
-            id: stageArea
             anchors.fill: parent
             clip: true
 
@@ -546,7 +545,6 @@ Scope {
                     }
 
                     Item { // Logo, else the name, with a soft shadow to stand out from the art
-                        id: logoArea
                         anchors { fill: parent; leftMargin: 60; rightMargin: 60; topMargin: 14; bottomMargin: 14 }
                         opacity: drawer.reveal(0.15)
                         transform: Translate { y: 8 * (1 - drawer.reveal(0.15)) }

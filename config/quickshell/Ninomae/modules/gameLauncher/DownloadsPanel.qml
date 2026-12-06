@@ -611,7 +611,6 @@ LauncherTopPanel {
                             color: stop.first ? stop.tint : Appearance.colors.colSubtextGlass
                         }
                         Row {
-                            id: stopButtons
                             anchors.verticalCenter: parent.verticalCenter
                             visible: stop.pointed
                             spacing: 4

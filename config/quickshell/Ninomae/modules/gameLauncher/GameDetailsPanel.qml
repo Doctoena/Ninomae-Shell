@@ -401,7 +401,6 @@ Item {
             // follows the edge round both curves: a fade down the straight part, and in each curve one from the curve in
             // toward its centre, eased out and gone by three quarters of the way, so they meet seamlessly and end softly.
             // Painted once (again only when the rail changes size)
-            id: railShadow
             readonly property real r: railShape.r
             x: parent.width; y: railShape.y
             width: r; height: railShape.height
@@ -1053,7 +1052,6 @@ Item {
         return rows;
     }
     RippleButton { // Back to the library: a round disc at the left of the strip's row, apart from the toggles
-        id: backButton
         x: Math.round(sidebarContent.x + actionRowSlot.x)
         y: Math.round(sidebarContent.y + actionRowSlot.y)
         z: 11

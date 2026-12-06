@@ -289,7 +289,6 @@ Item {
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                 spacing: 8
                 RippleButton {
-                    id: backButton
                     implicitWidth: backRow.implicitWidth + 30; implicitHeight: 38; padding: 0
                     buttonRadius: height / 2
                     colBackground: Appearance.ink(0.05)

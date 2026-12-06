@@ -58,7 +58,6 @@ Scope {
         function hideSplash(): void { launchSplash.dismiss(); }
     }
     Variants {
-        id: gameLauncherVariants
         model: Quickshell.screens
         PanelWindow {
             id: root
@@ -293,7 +292,6 @@ Scope {
             }
             onVisibleChanged: if (!visible && !GlobalStates.gameLauncherOpen) resetView()
             Item {
-                id: topPanelHost
                 anchors { left: animatedContainer.left; right: animatedContainer.right; bottom: animatedContainer.top }
                 height: topPanelLoader.item?.height ?? 0
                 // Rides with the launcher's slide, so they leave as one when it closes. No fade on the whole
@@ -408,11 +406,9 @@ Scope {
                         }
                     }
                     Item {
-                        id: viewContainer
                         anchors.fill: parent
                         clip: true
                         Item {
-                            id: gridView
                             anchors.fill: parent
                             opacity: (root.showingDetails || root.showingStats) ? 0.0 : 1.0
                             scale: (root.showingDetails || root.showingStats) ? 0.98 : 1.0
@@ -873,7 +869,6 @@ Scope {
                                             }
                                         }
                                         WheelHandler {
-                                            id: wheelHandler
                                             orientation: Qt.Vertical
                                             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                                             onWheel: (event) => {
@@ -1097,7 +1092,6 @@ Scope {
                                     }
                                     // ── Gradient fade edges ──
                                     Rectangle {
-                                        id: rightFade
                                         anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
                                         width: 56; z: 4
                                         property bool shown: gamesListView.scrollable && !gamesListView.atXEnd
@@ -1112,7 +1106,6 @@ Scope {
                                         }
                                     }
                                     Rectangle {
-                                        id: leftFade
                                         anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
                                         width: 56; z: 4
                                         property bool shown: gamesListView.scrollable && !gamesListView.atXBeginning
