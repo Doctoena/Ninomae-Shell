@@ -116,6 +116,7 @@ Scope {
         root.progress = -1;
         root.error = "";
         root.logFile = "";
+        root._sawShaders = false;
         if (!root.shown) root.screenName = Hyprland.focusedMonitor?.name ?? ""; // A retry stays put
         root.shown = true;
         const id = game?.id ?? "";
@@ -154,14 +155,17 @@ Scope {
         root.logFile = s.log ?? "";
         if (root.failedState) { failTime.restart(); _restoreSteam(false); } // Steam may have more to say
         if (root.stage === "choose") _restoreSteam(false); // Its window asks which launch option
-        if (root.stage === "shaders" && watcher.running) _hideSteamWindows(); // A real launch, not a preview
+        if (root.stage === "shaders" && watcher.running) { root._sawShaders = true; _hideSteamWindows(); } // A real launch, not a preview
     }
 
-    // ── Steam's window while shaders process ──
+    // ── Steam's window during a launch ──
     // Steam's main window (class steam, title Steam), as hidden: address → the workspace to put it back on, or
     // "" if it opened during this launch (then it goes back to the tray once the game is up)
     property var _hiddenSteam: ({})
     property var _openedSteam: ({}) // Addresses of the ones that opened during this launch
+    // This launch went through shaders: Steam's window opening after that is still its own, even once the step
+    // is over (a quick one passes in under a second, before the window has opened)
+    property bool _sawShaders: false
     readonly property string _hideWorkspace: "special:steamlaunch" // As Steam's "Launching..." dialog's rule
     function _isSteamMain(w) { return w?.class === "steam" && w?.title === "Steam"; }
     function _hideSteam(address, workspace) {
@@ -174,19 +178,40 @@ Scope {
             if (root._isSteamMain(w) && !w.workspace?.name?.startsWith("special:"))
                 root._hideSteam(w.address, root._openedSteam[w.address] ? "" : w.workspace.name);
     }
-    // The launch is over (or the drawer gone, Skip with it): Steam's window back, or to the tray if it only
-    // opened to ask about shaders and the game is up
     // Steam's main window straight to the hidden workspace as it opens, for the length of a launch: moved
     // there after it opened, it showed for a moment. A Hyprland rule, turned on and off by name (the same
-    // name updates the one rule), and off again whenever the windows come back
+    // name updates the one rule), and off again whenever the windows come back. Its activation is ignored: Steam
+    // asks for focus as it opens, and focusing it would open the hidden workspace on screen
     property bool _steamRuleOn: false
     function _steamRule(on) {
         root._steamRuleOn = on;
-        Quickshell.execDetached(["hyprctl", "eval", `hl.window_rule({ name = "ninomae-steam-during-launch", match = { class = "^steam$", title = "^Steam$" }, workspace = "${root._hideWorkspace} silent", no_initial_focus = true, no_anim = true, enabled = ${on} })`]);
+        Quickshell.execDetached(["hyprctl", "eval", `hl.window_rule({ name = "ninomae-steam-during-launch", match = { class = "^steam$", title = "^Steam$" }, workspace = "${root._hideWorkspace} silent", no_initial_focus = true, no_anim = true, suppress_event = "activate activatefocus", enabled = ${on} })`]);
     }
-    Component.onCompleted: _steamRule(false) // The shell restarted during a launch: Steam's window mustn't stay hidden
+    // The shell restarted during a launch: Steam's window mustn't stay hidden. The rule goes off, and any main
+    // window still on the hidden workspace (where the restart left it, with no record of it) comes back
+    Component.onCompleted: _steamRule(false)
+    Process {
+        running: true
+        command: ["hyprctl", "-j", "--batch", "clients; activeworkspace"] // Quickshell's own may not be in yet
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let windows, back;
+                try {
+                    const [clients, active] = text.split("\n\n\n");
+                    windows = JSON.parse(clients);
+                    back = JSON.parse(active).name;
+                } catch (e) { return; }
+                for (const w of windows)
+                    if (root._isSteamMain(w) && w.workspace?.name === root._hideWorkspace)
+                        Hyprland.dispatch(`hl.dsp.window.move({ workspace = "${back}", follow = false, window = "address:${w.address}" })`);
+            }
+        }
+    }
+    // The launch is over (or the drawer gone, Skip with it): Steam's window back, or to the tray if it only
+    // opened to ask about shaders and the game is up
     function _restoreSteam(launched) {
         if (root._steamRuleOn) _steamRule(false);
+        openedCheck.stop();
         root._openedSteam = ({});
         if (Object.keys(root._hiddenSteam).length === 0) return;
         const back = Hyprland.focusedWorkspace?.name ?? "";
@@ -201,13 +226,43 @@ Scope {
     Connections {
         target: Hyprland
         enabled: root.shown && watcher.running
-        function onRawEvent(event) { // "openwindow": address,workspace,class,title
-            if (event.name !== "openwindow") return;
+        function onRawEvent(event) {
+            // Something showed the hidden workspace (Steam asking focus for a window it was moved to, which the
+            // rule's ignoring doesn't cover): hidden again at once. "activespecial": workspace,monitor
+            if (event.name === "activespecial") {
+                if (event.data.startsWith(root._hideWorkspace + ",") && (root._steamRuleOn || Object.keys(root._hiddenSteam).length > 0))
+                    Hyprland.dispatch(`hl.dsp.workspace.toggle_special("${root._hideWorkspace.substring(8)}")`);
+                return;
+            }
+            if (event.name !== "openwindow") return; // address,workspace,class,title
             const [address, , windowClass, title] = event.data.split(",");
             if (!root._isSteamMain({ class: windowClass, title: title })) return;
             root._openedSteam = Object.assign({}, root._openedSteam, { ["0x" + address]: true });
             // The rule already put it on the hidden workspace: noted, so it comes back (or goes to the tray)
             if (root.stage === "shaders" || root._steamRuleOn) root._hideSteam("0x" + address, "");
+            if (!root._sawShaders) openedCheck.restart();
+        }
+    }
+    // The rule is on for the whole launch, since Steam opens its window for shaders before the watcher can
+    // say so. One that opens and isn't followed by shaders was opened by you (from the tray during a long
+    // update): it comes back where you are, focused, and is yours again (not closed when the game's up)
+    Timer {
+        id: openedCheck
+        interval: 2000 // The watcher sees shaders start well within this (it checks every quarter second)
+        onTriggered: {
+            if (root._sawShaders) return;
+            const back = Hyprland.focusedWorkspace?.name ?? "";
+            const hidden = Object.assign({}, root._hiddenSteam);
+            const opened = Object.assign({}, root._openedSteam);
+            for (const address of Object.keys(root._openedSteam)) {
+                if (hidden[address] === undefined) continue;
+                Hyprland.dispatch(`hl.dsp.window.move({ workspace = "${back}", follow = false, window = "address:${address}" })`);
+                Hyprland.dispatch(`hl.dsp.focus({ window = "address:${address}" })`);
+                delete hidden[address];
+                delete opened[address];
+            }
+            root._hiddenSteam = hidden;
+            root._openedSteam = opened;
         }
     }
     function skipShaders() {
