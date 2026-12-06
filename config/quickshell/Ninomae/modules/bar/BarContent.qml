@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Services.SystemTray
 import qs
 import qs.services
 import qs.modules.common
@@ -53,36 +54,67 @@ Item { // Bar content region
             }
         }
     }
-    BarCapsule { // The workspaces' (K1): their first and last cells concentric with its ends
-        x: barLeftSideMouseArea.x + workspacesWidget.x
-        width: workspacesWidget.width
-    }
-    // The bar's lit capsules (LitCapsule): 30 px, centred on the strip. The player's in its cover's colour; the
-    // workspaces', status' and clock's in the accent
-    component BarCapsule: LitCapsule {
+    // The bar's pieces, 30 px and centred on the strip: glass segments (BarSegment), some lit
+    component BarPiece: BarSegment {
         visible: Config.options.bar.showBackground && width > 0 && opacity > 0
         anchors.verticalCenter: barBackground.verticalCenter
-        height: 30
     }
-    BarCapsule { // The player's, fading and growing in and out with it: its round left end is the cover's ring
-        anchors.horizontalCenter: middleSection.horizontalCenter
-        width: middleSection.implicitWidth
-        colour: mediaWidget.accentColour
-        strength: 1
+    BarPiece { // The workspaces' (W2e): their first and last cells concentric with its round ends
+        x: barLeftSideMouseArea.x + workspacesWidget.x
+        width: workspacesWidget.width
+        roundStart: true
+        roundEnd: true
+    }
+    // The player's (P2a), fading in and out with it: the cover's segment lit in its colour, the ring concentric with its
+    // round end, then the words' on glass
+    BarPiece {
+        id: coverPiece
+        x: middleSection.x
+        width: mediaWidget.coverSegmentWidth
+        roundStart: true
+        lit: true
+        tone: mediaWidget.accentColour
         opacity: mediaWidget.opacity
-        scale: mediaWidget.scale
     }
-    // The right side (R3): the tray, the battery and the status button in one capsule, the clock in its own
+    BarPiece {
+        x: coverPiece.x + coverPiece.width + mediaWidget.segmentGap
+        width: Math.max(0, middleSection.width - coverPiece.width - mediaWidget.segmentGap)
+        roundEnd: true
+        opacity: mediaWidget.opacity
+    }
+    // The right side (O1b3): the tray, the battery, the status button and the clock as segments 3 px apart, the outer
+    // ends round. Each lights while it has something to say: the tray open, charging (red when low), the sidebar
+    // open; the clock always
     readonly property real rightX: barRightSideMouseArea.x + rightSectionRowLayout.x
-    BarCapsule {
-        readonly property Item first: trayPill.visible ? trayPill : batteryWidget.visible ? batteryWidget : rightSidebarButton
-        x: root.rightX + first.x
-        width: rightSidebarButton.x + rightSidebarButton.width + 2 - first.x
+    BarPiece {
+        visible: trayPart.visible
+        x: root.rightX + trayPart.x
+        width: trayPart.width
+        roundStart: true
+        lit: GlobalStates.sysTrayOpen
     }
-    BarCapsule {
+    BarPiece {
+        visible: batteryWidget.visible
+        x: root.rightX + batteryWidget.x
+        width: batteryWidget.width
+        roundStart: !trayPart.visible
+        lit: Battery.isCharging || Battery.isLowAndUnplugged
+        tone: Battery.isLowAndUnplugged ? Appearance.colors.colError : Appearance.colors.colPrimary
+    }
+    BarPiece {
+        x: root.rightX + rightSidebarButton.x
+        width: rightSidebarButton.width
+        roundStart: !trayPart.visible && !batteryWidget.visible
+        lit: rightSidebarButton.toggled
+    }
+    BarPiece {
         x: root.rightX + rightClock.x
         width: rightClock.width
+        roundEnd: true
+        lit: true
     }
+    // The tray's apps that show (as SysTray picks them), counted on its folded segment
+    readonly property int trayCount: SystemTray.items.values.filter(i => !Config.options.bar.tray.filterPassive || i.status !== Status.Passive).length
     FocusedScrollMouseArea { // Left side | scroll to change brightness
         id: barLeftSideMouseArea
         anchors {
@@ -151,37 +183,34 @@ Item { // Bar content region
                 GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
             }
         }
-        // The tray, battery, status (opens the sidebar) in one capsule and the clock in its own (R3), the accent line
-        // under the one pointed at (HoverLine)
+        // The tray, battery, status (opens the sidebar) and clock, each on its segment (O1b3), the accent line under the
+        // one pointed at (HoverLine)
         RowLayout {
             id: rightSectionRowLayout
             anchors.fill: parent
             anchors.rightMargin: Appearance.rounding.screenRounding
-            spacing: 0
+            spacing: 3
             layoutDirection: Qt.RightToLeft
             // === The clock (rightmost) ===
             ClockWidget {
                 id: rightClock
                 Layout.alignment: Qt.AlignVCenter
             }
-            Item { implicitWidth: 6 } // Between the clock's capsule and the status one
             // === Status indicators ===
             RippleButton {
                 id: rightSidebarButton
                 Layout.alignment: Qt.AlignVCenter
                 Layout.fillWidth: false
-                implicitWidth: indicatorsRowLayout.implicitWidth + 6 * 2 // Evened out with the battery's and the tray's
-                // Inside the status capsule (30 px): its block while the sidebar is open sits 2 px in from the
-                // capsule's edge (1 px let half-pixel rounding reach the rim), concentric with its round end
-                implicitHeight: 26
-                buttonRadius: 13
-                // While the sidebar is open (S4): the workspaces' soft glass block, the icons in the accent and a
-                // short accent line under them
+                implicitWidth: indicatorsRowLayout.implicitWidth + 9 * 2 // The icons' own boxes pad them a little more
+                // Its segment (BarSegment, under it) is its background: lit while the sidebar is open, with the icons
+                // in the accent and a short accent line under them
+                implicitHeight: 30
+                buttonRadius: 4
                 colBackground: "transparent"
                 colBackgroundHover: "transparent"
                 colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7)
-                colBackgroundToggled: Appearance.ink(0.08)
-                colBackgroundToggledHover: Appearance.ink(0.12)
+                colBackgroundToggled: "transparent"
+                colBackgroundToggledHover: "transparent"
                 colRippleToggled: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7)
                 toggled: GlobalStates.sidebarRightOpen
                 property color colText: toggled ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
@@ -274,37 +303,68 @@ Item { // Bar content region
                 visible: Battery.available && Config.options.bar.indicators.battery.show
                 Layout.alignment: Qt.AlignVCenter
             }
-            // === Systray: arrow + revealed icons ===
-            Rectangle {
-                id: trayPill
-                visible: root.useShortenedForm === 0
+            // === Systray (T1a): folded, an apps disc and how many; open, the icons slide out of it to the left and the
+            // disc turns solid with a › to fold them ===
+            Item {
+                id: trayPart
+                visible: root.useShortenedForm === 0 && root.trayCount > 0
                 Layout.alignment: Qt.AlignVCenter
                 implicitHeight: 36 // As every part of the bar
-                implicitWidth: trayRow.implicitWidth + 3 // The arrow's own box pads its right
-                color: "transparent"
-                HoverLine { shown: sysTrayToggleMa.containsMouse; capsule: true }
-                Behavior on implicitWidth { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                implicitWidth: trayRow.implicitWidth + 4 * 2 // The disc concentric with the segment's round end
                 clip: true
                 Row {
                     id: trayRow
-                    anchors { left: parent.left; leftMargin: 3; verticalCenter: parent.verticalCenter }
+                    anchors { left: parent.left; leftMargin: 4; verticalCenter: parent.verticalCenter }
                     spacing: 0
                     Revealer {
                         reveal: GlobalStates.sysTrayOpen
                         anchors.verticalCenter: parent.verticalCenter
-                        SysTray {}
+                        Row {
+                            Item { width: 6; height: 1 }
+                            SysTray { anchors.verticalCenter: parent.verticalCenter }
+                            Item { width: 10; height: 1 }
+                        }
                     }
-                    Item { // Expand/collapse arrow
-                        width: 26; height: 26
+                    Item { // The disc and the count: the button
+                        width: trayToggle.width
+                        height: 30
                         anchors.verticalCenter: parent.verticalCenter
-                        MaterialSymbol {
-                            anchors.centerIn: parent
-                            text: GlobalStates.sysTrayOpen ? "chevron_right" : "chevron_left"
-                            iconSize: Appearance.font.pixelSize.larger
-                            color: sysTrayToggleMa.containsMouse || GlobalStates.sysTrayOpen ? Appearance.colors.colOnLayer0 : Appearance.colors.colSubtext
+                        HoverLine { shown: trayToggleMa.containsMouse && !GlobalStates.sysTrayOpen; capsule: true }
+                        Row {
+                            id: trayToggle
+                            anchors.verticalCenter: parent.verticalCenter
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 22
+                                height: 22
+                                radius: 11
+                                color: GlobalStates.sysTrayOpen ? Appearance.colors.colPrimary
+                                    : ColorUtils.transparentize(Appearance.colors.colPrimary, trayToggleMa.containsMouse ? 0.66 : 0.78)
+                                Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
+                                MaterialSymbol {
+                                    anchors.centerIn: parent
+                                    text: GlobalStates.sysTrayOpen ? "chevron_right" : "apps"
+                                    iconSize: 16 // Even, as the disc is: at 15 both glyphs sat half a pixel up and left
+                                    color: GlobalStates.sysTrayOpen ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary
+                                }
+                            }
+                            Revealer {
+                                reveal: !GlobalStates.sysTrayOpen
+                                anchors.verticalCenter: parent.verticalCenter
+                                StyledText {
+                                    leftPadding: 5
+                                    rightPadding: 6
+                                    text: root.trayCount
+                                    color: Appearance.colors.colPrimary
+                                    font.pixelSize: Appearance.font.pixelSize.smallie
+                                    font.weight: Font.DemiBold
+                                    font.family: Appearance.font.family.numbers
+                                    font.variableAxes: ({}) // Not Roboto Flex's tuning (its light wght would win over font.weight)
+                                }
+                            }
                         }
                         MouseArea {
-                            id: sysTrayToggleMa
+                            id: trayToggleMa
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor

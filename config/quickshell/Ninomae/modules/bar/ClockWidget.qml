@@ -3,8 +3,8 @@ import qs.modules.common.widgets
 import qs.services
 import QtQuick
 import QtQuick.Layouts
-// Bar clock (R3): the time bold in the accent and a muted date, in its own lit capsule (BarContent), the accent line
-// under it while pointed at (which also shows the clock/weather drawer). The rightmost of the bar's parts
+// Bar clock: the time bold in the accent and a muted date, on its lit segment at the bar's right end (BarContent),
+// the accent line under it while pointed at (which also shows the clock/weather drawer)
 Item {
     id: root
     implicitWidth: pill.width
@@ -14,7 +14,7 @@ Item {
         id: pill
         anchors.centerIn: parent
         height: 36 // As every part of the bar
-        width: row.implicitWidth + 26
+        width: row.implicitWidth + 14 * 2
         color: "transparent"
         HoverLine { shown: mouseArea.containsMouse; capsule: true }
 

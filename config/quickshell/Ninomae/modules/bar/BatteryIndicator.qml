@@ -4,14 +4,15 @@ import qs.modules.common.functions
 import qs.services
 import QtQuick
 // Bar battery (B2): a tiny upright battery, a fine rim and its cap, filled inside to the level, and the percentage, the
-// accent line under them while pointed at (which also shows the battery drawer). The accent while charging, red when low.
+// accent line under them while pointed at (which also shows the battery drawer). The accent while charging, red when low,
+// as its segment (BarContent) lights then.
 MouseArea {
     id: root
     property color statusColor: Battery.isLowAndUnplugged ? Appearance.colors.colError
         : Battery.isCharging ? Appearance.colors.colPrimary
         : Appearance.colors.colOnLayer0
     Behavior on statusColor { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
-    implicitWidth: row.implicitWidth + 10
+    implicitWidth: row.implicitWidth + 11 * 2
     implicitHeight: 36 // As every part of the bar
     hoverEnabled: true
 

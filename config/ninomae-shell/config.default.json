@@ -49,7 +49,7 @@
         "show": true
       },
       "notifications": {
-        "showUnreadCount": false
+        "showUnreadCount": true
       }
     },
     "resources": {

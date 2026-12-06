@@ -167,6 +167,9 @@ Scope {
         function open(): void {
             GlobalStates.barOpen = true
         }
+        function toggleTray(): void { // The tray's apps out of its segment, or folded back
+            GlobalStates.sysTrayOpen = !GlobalStates.sysTrayOpen
+        }
     }
     GlobalShortcut {
         name: "barToggle"

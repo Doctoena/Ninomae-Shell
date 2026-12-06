@@ -9,10 +9,11 @@ import Quickshell.Widgets
 import Quickshell.Services.Mpris
 
 /**
- * Bar player (Ca), in the middle of the bar while something plays, in the colour of its cover (CoverTint): the cover,
- * round, is the play/pause button, a fine ring round it showing how far through the track you are over a faint full
+ * Bar player (P2a), in the middle of the bar while something plays, on two segments (BarContent): the cover's, lit in
+ * the colour of its cover (CoverTint), and the words', glass. The cover, round, is the play/pause button, a fine ring
+ * round it, concentric with its segment's round end, showing how far through the track you are over a faint full
  * circle (quieter while paused); pointed at or paused, the cover darkens with play/pause on it. Then one line: the
- * title, a dot (as between the bar's parts), the artist in the cover's colour.
+ * title, a dot, the artist in a soft shade of the cover's colour.
  * Left click opens the media panel (previous / next are there), middle click plays/pauses, right click (or mouse
  * forward) skips, mouse back goes to the previous track.
  */
@@ -25,8 +26,12 @@ Item {
     // Kept through the gaps where a browser drops the length (TrackTiming.qml); none at all: no ring
     TrackTiming { id: timing; player: root.activePlayer }
     readonly property real maxMediaWidth: 420
-    // The cover's colour as it glides between tracks: the bar's capsule behind the player is lit with it (BarContent)
+    // The cover's colour as it glides between tracks: the cover's segment behind the player is lit with it (BarContent)
     readonly property color accentColour: accentFade.color
+    // The cover's segment (its round end round the ring, 2 px clear of it on every side), then 3 px to the words'
+    // segment (BarContent draws both)
+    readonly property int coverSegmentWidth: 30
+    readonly property int segmentGap: 3
 
     // ── Album art (fetched by services/CoverArt.qml, shared with the media panel and the sidebar) ──
     readonly property string artUrl: activePlayer?.trackArtUrl ?? ""
@@ -113,23 +118,26 @@ Item {
 
         RowLayout {
             id: contentRow
-            // The ring at the very left: it's the round end of the capsule behind the player (BarContent); 10 px after
-            // the line to the capsule's other end
-            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 0; rightMargin: 10 }
-            spacing: 9
+            // The cover's segment at the very left, then the words 12 px into theirs, and 12 px to its end
+            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 0; rightMargin: 12 }
+            spacing: root.segmentGap + 12
 
-            // ── The cover, round, in its progress ring: the play/pause button ──
+            // ── The cover, round, in its progress ring: the play/pause button, on its own segment ──
             Item {
                 id: coverButton
                 Layout.alignment: Qt.AlignVCenter
-                implicitWidth: 30
+                implicitWidth: root.coverSegmentWidth
                 implicitHeight: 30
                 readonly property bool showControl: playMouse.containsMouse || !root.isPlaying
 
-                UsageRing { // How far through the track, from the top, clockwise, over a faint full circle
-                    anchors.fill: parent
+                UsageRing { // How far through the track, from the top, clockwise, over a faint full circle: 2 px inside
+                    // the segment's round end, concentric with it
+                    x: 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 26
+                    height: 26
                     visible: timing.hasLength
-                    size: 30
+                    size: 26
                     stroke: 1.5
                     fraction: timing.length > 0 ? timing.position / timing.length : 0
                     colour: accentFade.color
@@ -139,9 +147,10 @@ Item {
                     Behavior on opacity { NumberAnimation { duration: 250 } }
                 }
                 Item {
-                    anchors.centerIn: parent
-                    width: 22
-                    height: 22
+                    x: 5 // Centred in the ring (even: an odd size sat half a pixel off)
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 20
+                    height: 20
                     Rectangle { // Badge when there's no art
                         anchors.fill: parent
                         radius: width / 2
@@ -151,7 +160,7 @@ Item {
                             anchors.centerIn: parent
                             text: "music_note"
                             fill: 1
-                            iconSize: 14
+                            iconSize: 12
                             color: Appearance.colors.colPrimary
                             opacity: coverButton.showControl ? 0 : 1
                             Behavior on opacity { NumberAnimation { duration: 150 } }
@@ -198,7 +207,7 @@ Item {
                         anchors.centerIn: parent
                         text: root.isPlaying ? "pause" : "play_arrow"
                         fill: 1
-                        iconSize: 15
+                        iconSize: 14
                         color: "white"
                         opacity: coverButton.showControl ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: 150 } }
@@ -210,7 +219,7 @@ Item {
                 }
                 MouseArea {
                     id: playMouse
-                    anchors.fill: parent
+                    anchors.fill: parent // The whole segment
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.activePlayer?.togglePlaying()

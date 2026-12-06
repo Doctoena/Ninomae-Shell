@@ -141,7 +141,7 @@ Singleton {
                 }
                 property JsonObject indicators: JsonObject {
                     property JsonObject notifications: JsonObject {
-                        property bool showUnreadCount: false
+                        property bool showUnreadCount: true
                     }
                     property JsonObject battery: JsonObject {
                         property bool show: true
