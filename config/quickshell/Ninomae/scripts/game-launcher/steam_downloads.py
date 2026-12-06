@@ -82,6 +82,9 @@ class Log:
         self.latest, self.finished, self.downloaded, self.errors = {}, {}, set(), {}
         self.rate = None  # (time, bytes a second), as Steam last logged it
         self.pos, self.partial = None, b""
+        # Seconds to add to the log's times: Steam's runtime carries its own time zone data, which can be
+        # behind the system's (a zone that changed its offset) and writes the log hours off
+        self.offset = 0
 
     def update(self):
         """Reads what's new; True if anything was"""
@@ -100,9 +103,24 @@ class Log:
             data = self.partial + f.read(size - self.pos)
         self.pos = size
         *lines, self.partial = data.split(b"\n")
+        self._clock(lines)
         for line in lines:
             self._line(line.decode(errors="replace"))
         return True
+
+    def _clock(self, lines):
+        """The log's offset from the system clock: its newest line was written when the file last changed,
+        so the gap between the two, to the nearest quarter hour (time zones' steps), is the offset"""
+        for line in reversed(lines):
+            m = LINE.match(line.decode(errors="replace"))
+            if not m:
+                continue
+            try:
+                gap = os.path.getmtime(LOG) - time.mktime(time.strptime(m[1], "%Y-%m-%d %H:%M:%S"))
+            except (OSError, ValueError):
+                return
+            self.offset = round(gap / 900) * 900
+            return
 
     def _line(self, line):
         m = LINE.match(line)
@@ -119,7 +137,7 @@ class Log:
         if not (s or c or f or r):
             return  # Most lines (write gaps, depots…): no need for the time
         try:
-            at = time.mktime(time.strptime(m[1], "%Y-%m-%d %H:%M:%S"))
+            at = time.mktime(time.strptime(m[1], "%Y-%m-%d %H:%M:%S")) + self.offset
         except ValueError:
             return
         if s:

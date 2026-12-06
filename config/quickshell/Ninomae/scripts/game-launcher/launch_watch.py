@@ -192,14 +192,16 @@ def manifest_progress(path):
     total = num("BytesToDownload") + num("BytesToStage")
     progress = (num("BytesDownloaded") + num("BytesStaged")) / total if total > 0 else -1
     # Steam only rewrites those counts on state changes: the live part is what's been written to
-    # steamapps/downloading/<id>, or workshop/downloads/<id> for its mods (allocated bytes, Steam
-    # writes the files sparsely)
+    # steamapps/downloading/<id>, workshop/downloads/<id> for its mods, or shadercache/<id>/downloads
+    # for a shader pre-cache download (allocated bytes, Steam writes the files sparsely; it removes each
+    # folder when the download's done)
     to_stage = num("BytesToStage") or num("BytesToDownload")
     m = re.search(r"appmanifest_(\d+)\.acf$", path)
     if to_stage > 0 and m:
         steamapps = os.path.dirname(path)
         staged = 0
-        for folder in (os.path.join(steamapps, "downloading", m[1]), os.path.join(steamapps, "workshop", "downloads", m[1])):
+        for folder in (os.path.join(steamapps, "downloading", m[1]), os.path.join(steamapps, "workshop", "downloads", m[1]),
+                       os.path.join(steamapps, "shadercache", m[1], "downloads")):
             for parent, _, files in os.walk(folder):
                 for name in files:
                     try:
