@@ -20,7 +20,21 @@ import Quickshell.Services.Mpris
 Item {
     id: root
     readonly property MprisPlayer activePlayer: MprisController.activePlayer
-    readonly property bool isPlaying: activePlayer?.isPlaying ?? false
+    // The last player closed: the bar fades the player out, so the last track stays on it (title, artist, cover) until
+    // it's gone rather than emptying as it fades. A player coming back while it's hidden starts afresh
+    readonly property bool gone: activePlayer === null
+    onActivePlayerChanged: if (activePlayer && (parent?.opacity ?? 1) === 0) { // The bar fades the slot it sits in
+        trackSwap.stop();
+        changing = false;
+        swapOpacity = 1;
+        settle();
+        shownArt = displayedArtFilePath;
+    }
+    // Held with the rest while the closed player fades out: the cover didn't flip to its ▶ as it went
+    readonly property bool livePlaying: activePlayer?.isPlaying ?? false
+    property bool lastPlaying: false // Set on each change while there's a player; kept once it's gone
+    onLivePlayingChanged: if (!gone) lastPlaying = livePlaying
+    readonly property bool isPlaying: gone ? lastPlaying : livePlaying
     readonly property string cleanedTitle: StringUtils.cleanMusicTitle(activePlayer?.trackTitle, activePlayer?.trackArtist)
     readonly property string artistText: (activePlayer?.trackArtist ?? "") || AppSearch.playerName(activePlayer)
     // Kept through the gaps where a browser drops the length (TrackTiming.qml); none at all: no ring
@@ -39,13 +53,14 @@ Item {
     // The cover shown: the last one stays while the next downloads (its path is empty until then), so a track
     // change doesn't flash the note badge in between
     property string shownArt: ""
-    onDisplayedArtFilePathChanged: if (displayedArtFilePath !== "" || artUrl === "") shownArt = displayedArtFilePath
+    onDisplayedArtFilePathChanged: if (!gone && (displayedArtFilePath !== "" || artUrl === "")) shownArt = displayedArtFilePath
     readonly property bool hasArt: shownArt !== ""
     CoverTint { id: tint; cover: root.shownArt }
     // The cover's colours, gliding to the next cover's (through hidden Rectangles' own colour, as in the drawer)
     Rectangle { id: accentFade; visible: false; color: tint.accent; Behavior on color { ColorAnimation { duration: 450; easing.type: Easing.OutCubic } } }
     Rectangle { id: subtextFade; visible: false; color: tint.subtext; Behavior on color { ColorAnimation { duration: 450; easing.type: Easing.OutCubic } } }
     Component.onCompleted: {
+        lastPlaying = livePlaying; // Already playing as it loads: the handler only sees later changes
         shownArt = displayedArtFilePath;
         settle();
     }
@@ -55,13 +70,16 @@ Item {
     property string settledTitle: ""
     property string settledArtist: ""
     property bool changing: false // The old title and artist are held while they fade out
-    readonly property string titleShown: changing ? settledTitle : cleanedTitle
-    readonly property string artistShown: changing ? settledArtist : artistText
+    property real swapOpacity: 1 // The words, faded out and back in across a track change
+    property real wordsOpacity: 1 // The words, faded first as the bar closes the player (BarContent)
+    readonly property string titleShown: changing || gone ? settledTitle : cleanedTitle
+    readonly property string artistShown: changing || gone ? settledArtist : artistText
     function settle() {
         settledTitle = cleanedTitle;
         settledArtist = artistText;
     }
     onCleanedTitleChanged: {
+        if (gone) return; // Held while it fades out
         if (settledTitle === "") settle(); // The first track: nothing to change from
         else if (!changing && cleanedTitle !== settledTitle) {
             changing = true;
@@ -70,11 +88,11 @@ Item {
     }
     // The artist alone changing (a player filling it in late) just updates. Checked a moment later: a new track's
     // title and artist arrive together, and the title's change has to start the swap first
-    onArtistTextChanged: Qt.callLater(() => { if (!changing && cleanedTitle === settledTitle) settledArtist = artistText; })
+    onArtistTextChanged: Qt.callLater(() => { if (!gone && !changing && cleanedTitle === settledTitle) settledArtist = artistText; })
     SequentialAnimation {
         id: trackSwap
         ParallelAnimation {
-            NumberAnimation { target: textLine; property: "opacity"; to: 0; duration: 140; easing.type: Easing.InCubic }
+            NumberAnimation { target: root; property: "swapOpacity"; to: 0; duration: 140; easing.type: Easing.InCubic }
             NumberAnimation { target: textShift; property: "x"; to: -6; duration: 140; easing.type: Easing.InCubic }
         }
         ScriptAction { // The new text in place (still unseen): the player's width glides to fit it
@@ -86,7 +104,7 @@ Item {
         }
         PauseAnimation { duration: 90 }
         ParallelAnimation {
-            NumberAnimation { target: textLine; property: "opacity"; to: 1; duration: 240; easing.type: Easing.OutCubic }
+            NumberAnimation { target: root; property: "swapOpacity"; to: 1; duration: 240; easing.type: Easing.OutCubic }
             NumberAnimation { target: textShift; property: "x"; to: 0; duration: 240; easing.type: Easing.OutCubic }
         }
     }
@@ -100,7 +118,8 @@ Item {
         height: 36 // As every part of the bar
         // Rounded up: a fraction of a pixel short and the title elides its last letters
         width: Math.min(root.maxMediaWidth, Math.ceil(contentRow.implicitWidth) + contentRow.anchors.leftMargin + contentRow.anchors.rightMargin)
-        Behavior on width { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+        // Glides between tracks; not while the bar brings it in (from its empty width it grew with the title elided)
+        Behavior on width { enabled: (root.parent?.opacity ?? 1) === 1; NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
 
         MouseArea {
             anchors.fill: parent
@@ -229,6 +248,7 @@ Item {
             // ── One line: the title, a dot, the artist (they slide across on a track change, see trackSwap) ──
             RowLayout {
                 id: textLine
+                opacity: root.swapOpacity * root.wordsOpacity
                 Layout.alignment: Qt.AlignVCenter
                 Layout.fillWidth: true
                 spacing: 6

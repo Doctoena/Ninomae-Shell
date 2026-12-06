@@ -65,23 +65,6 @@ Item { // Bar content region
         roundStart: true
         roundEnd: true
     }
-    // The player's (P2a), fading in and out with it: the cover's segment lit in its colour, the ring concentric with its
-    // round end, then the words' on glass
-    BarPiece {
-        id: coverPiece
-        x: middleSection.x
-        width: mediaWidget.coverSegmentWidth
-        roundStart: true
-        lit: true
-        tone: mediaWidget.accentColour
-        opacity: mediaWidget.opacity
-    }
-    BarPiece {
-        x: coverPiece.x + coverPiece.width + mediaWidget.segmentGap
-        width: Math.max(0, middleSection.width - coverPiece.width - mediaWidget.segmentGap)
-        roundEnd: true
-        opacity: mediaWidget.opacity
-    }
     // The right side (O1b3): the tray, the battery, the status button and the clock as segments 3 px apart, the outer
     // ends round. Each lights while it has something to say: the tray open, charging (red when low), the sidebar
     // open; the clock always
@@ -150,19 +133,81 @@ Item { // Bar content region
             }
         }
     }
-    Item { // Middle: what's playing, truly centred on the bar. It fades in growing into place, and out shrinking
+    Item { // Middle: what's playing, truly centred on the bar. It comes and goes in three steps, each way the other's
+        // reverse. In: the cover's disc fades in growing, the words' segment unfolds out of it (both ends opening from
+        // the middle), the words fade in. Out: the words fade, the segment folds back into the disc, the disc fades away
+        // shrinking. The last track stays on it till then (Media.qml)
         id: middleSection
         anchors.centerIn: parent
-        implicitWidth: root.mediaShown ? mediaWidget.implicitWidth : 0
+        property real collapse: 0 // 0 open, 1 folded into the cover's segment
+        readonly property real openWidth: mediaWidget.implicitWidth
+        implicitWidth: !root.mediaShown && opacity === 0 ? 0
+            : mediaWidget.coverSegmentWidth + (openWidth - mediaWidget.coverSegmentWidth) * (1 - collapse)
         implicitHeight: 36
+        opacity: 0
+        scale: 0.5
+        visible: opacity > 0
+        clip: collapse > 0 // The words' part folds under the slot's edge
+        function showPlayer() {
+            hideAnim.stop();
+            if (opacity === 0) { // From nothing; part-way out, it turns back from where it got to
+                collapse = 1;
+                mediaWidget.wordsOpacity = 0;
+                scale = 0.5;
+            }
+            showAnim.restart();
+        }
+        Component.onCompleted: if (root.mediaShown) { opacity = 1; scale = 1; }
+        Connections {
+            target: root
+            function onMediaShownChanged() {
+                if (root.mediaShown) {
+                    middleSection.showPlayer();
+                } else {
+                    showAnim.stop();
+                    hideAnim.restart();
+                }
+            }
+        }
+        SequentialAnimation {
+            id: showAnim
+            ParallelAnimation {
+                NumberAnimation { target: middleSection; property: "opacity"; to: 1; duration: 240; easing.type: Easing.InOutQuad }
+                NumberAnimation { target: middleSection; property: "scale"; to: 1; duration: 240; easing.type: Easing.InOutQuad }
+            }
+            NumberAnimation { target: middleSection; property: "collapse"; to: 0; duration: 300; easing.type: Easing.InOutCubic }
+            NumberAnimation { target: mediaWidget; property: "wordsOpacity"; to: 1; duration: 160; easing.type: Easing.OutCubic }
+        }
+        SequentialAnimation {
+            id: hideAnim
+            NumberAnimation { target: mediaWidget; property: "wordsOpacity"; to: 0; duration: 140; easing.type: Easing.InCubic }
+            NumberAnimation { target: middleSection; property: "collapse"; to: 1; duration: 300; easing.type: Easing.InOutCubic }
+            ParallelAnimation {
+                NumberAnimation { target: middleSection; property: "opacity"; to: 0; duration: 240; easing.type: Easing.InOutQuad }
+                NumberAnimation { target: middleSection; property: "scale"; to: 0.5; duration: 240; easing.type: Easing.InOutQuad }
+            }
+        }
+        // Its segments (P2a): the cover's lit in its colour, the ring concentric with its round end, then the words' on glass
+        BarPiece {
+            id: coverPiece
+            anchors.verticalCenter: parent.verticalCenter
+            width: mediaWidget.coverSegmentWidth
+            roundStart: true
+            roundEnd: wordsPiece.width < 1 // Folded: the cover's segment round on its own
+            lit: true
+            tone: mediaWidget.accentColour
+        }
+        BarPiece {
+            id: wordsPiece
+            anchors.verticalCenter: parent.verticalCenter
+            x: coverPiece.width + mediaWidget.segmentGap
+            width: Math.max(0, parent.width - x)
+            opacity: Math.min(1, width / 12) // Its last sliver fades rather than pinching to a dot
+            roundEnd: true
+        }
         Media {
             id: mediaWidget
-            anchors.centerIn: parent
-            opacity: root.mediaShown ? 1 : 0
-            scale: root.mediaShown ? 1 : 0.9
-            visible: opacity > 0
-            Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
-            Behavior on scale { animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
+            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
         }
     }
     FocusedScrollMouseArea { // Right side | scroll to change volume
