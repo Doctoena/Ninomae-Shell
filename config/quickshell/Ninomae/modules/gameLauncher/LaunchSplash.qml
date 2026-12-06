@@ -166,12 +166,16 @@ Scope {
     // This launch went through shaders: Steam's window opening after that is still its own, even once the step
     // is over (a quick one passes in under a second, before the window has opened)
     property bool _sawShaders: false
-    readonly property string _hideWorkspace: "special:steamlaunch" // As Steam's "Launching..." dialog's rule
+    readonly property string _hideName: "steamlaunch" // As Steam's "Launching..." dialog's rule
+    readonly property string _hideWorkspace: "special:" + _hideName
     function _isSteamMain(w) { return w?.class === "steam" && w?.title === "Steam"; }
+    function _moveWindow(address, workspace) {
+        Hyprland.dispatch(`hl.dsp.window.move({ workspace = "${workspace}", follow = false, window = "address:${address}" })`);
+    }
     function _hideSteam(address, workspace) {
         if (root._hiddenSteam[address] !== undefined) return;
         root._hiddenSteam = Object.assign({}, root._hiddenSteam, { [address]: workspace });
-        Hyprland.dispatch(`hl.dsp.window.move({ workspace = "${root._hideWorkspace}", follow = false, window = "address:${address}" })`);
+        root._moveWindow(address, root._hideWorkspace);
     }
     function _hideSteamWindows() {
         for (const w of HyprlandData.windowList ?? [])
@@ -203,7 +207,7 @@ Scope {
                 } catch (e) { return; }
                 for (const w of windows)
                     if (root._isSteamMain(w) && w.workspace?.name === root._hideWorkspace)
-                        Hyprland.dispatch(`hl.dsp.window.move({ workspace = "${back}", follow = false, window = "address:${w.address}" })`);
+                        root._moveWindow(w.address, back);
             }
         }
     }
@@ -219,7 +223,7 @@ Scope {
             if (workspace === "" && launched)
                 Hyprland.dispatch(`hl.dsp.window.close({ window = "address:${address}" })`); // Steam keeps running
             else
-                Hyprland.dispatch(`hl.dsp.window.move({ workspace = "${workspace || back}", follow = false, window = "address:${address}" })`);
+                root._moveWindow(address, workspace || back);
         }
         root._hiddenSteam = ({});
     }
@@ -231,7 +235,7 @@ Scope {
             // rule's ignoring doesn't cover): hidden again at once. "activespecial": workspace,monitor
             if (event.name === "activespecial") {
                 if (event.data.startsWith(root._hideWorkspace + ",") && (root._steamRuleOn || Object.keys(root._hiddenSteam).length > 0))
-                    Hyprland.dispatch(`hl.dsp.workspace.toggle_special("${root._hideWorkspace.substring(8)}")`);
+                    Hyprland.dispatch(`hl.dsp.workspace.toggle_special("${root._hideName}")`);
                 return;
             }
             if (event.name !== "openwindow") return; // address,workspace,class,title
@@ -256,7 +260,7 @@ Scope {
             const opened = Object.assign({}, root._openedSteam);
             for (const address of Object.keys(root._openedSteam)) {
                 if (hidden[address] === undefined) continue;
-                Hyprland.dispatch(`hl.dsp.window.move({ workspace = "${back}", follow = false, window = "address:${address}" })`);
+                root._moveWindow(address, back);
                 Hyprland.dispatch(`hl.dsp.focus({ window = "address:${address}" })`);
                 delete hidden[address];
                 delete opened[address];
