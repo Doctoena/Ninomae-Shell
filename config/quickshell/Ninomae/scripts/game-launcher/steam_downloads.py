@@ -8,7 +8,9 @@
 Steam rewrites a game's appmanifest only when its state changes, so the live part comes from its
 content log (logs/content_log.txt), which records every state change ("AppID 1422450 state changed :
 Update Required,Update Queued,Update Running,"), why a download stopped, and the rate about once a
-minute; and from the download folder filling up, measured every couple of seconds for the speed.
+minute (its times put right when Steam's own time zone data is off from the system's); and from the
+download folder filling up (downloading/<id>, or shadercache/<id>/downloads for a shader pre-cache),
+measured every couple of seconds for the speed.
 
   {"steamRunning", "canControl" (pause and resume work: Steam runs with the shell's Millennium plugin),
    "gameRunning" (a Steam game is open: Steam holds downloads), "queuePaused" (every download paused),
@@ -23,7 +25,7 @@ minute; and from the download folder filling up, measured every couple of second
             starts when you play it) | stopped (Steam isn't running)
   finished  installs and updates done in the last day, newest first: {"appid", "name", "at"}
 """
-import glob, json, os, re, subprocess, sys, time
+import functools, glob, json, os, re, subprocess, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # Run with -I, which leaves its own folder out
 from launch_watch import manifest_progress  # noqa: E402
@@ -46,6 +48,7 @@ ACTIVE = ("Update Required", "Update Queued", "Update Running", "Update Started"
 SPEED_FILE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"),
                           "quickshell", "game-launcher", "download_speed.json")
 SPEED_KEPT = 600  # Seconds a saved speed is still worth showing
+WALK_MAX = 10  # Most seconds between measures of a download's folder, however slow the walk (under _measure's gap)
 ORDER = ["downloading", "queued", "error", "suspended", "paused", "scheduled", "waiting", "stopped"]
 
 
@@ -71,6 +74,15 @@ def field(text, key):
     return m[1] if m else ""
 
 
+@functools.lru_cache(maxsize=64)  # Steam writes many lines a second, all with the same time
+def log_time(stamp):
+    """A log line's "YYYY-MM-DD HH:MM:SS" as a timestamp, read in the system's time zone; None if it isn't one"""
+    try:
+        return time.mktime(time.strptime(stamp, "%Y-%m-%d %H:%M:%S"))
+    except ValueError:
+        return None
+
+
 def running(pattern, exact=False):
     return subprocess.run(["pgrep", "-x" if exact else "-f", pattern], capture_output=True).returncode == 0
 
@@ -89,9 +101,10 @@ class Log:
     def update(self):
         """Reads what's new; True if anything was"""
         try:
-            size = os.path.getsize(LOG)
+            stat = os.stat(LOG)
         except OSError:
             return False
+        size = stat.st_size
         if self.pos is None or size < self.pos:  # First read, or Steam started a new log
             if self.pos is not None:
                 self.__init__()
@@ -103,24 +116,22 @@ class Log:
             data = self.partial + f.read(size - self.pos)
         self.pos = size
         *lines, self.partial = data.split(b"\n")
-        self._clock(lines)
+        lines = [line.decode(errors="replace") for line in lines]
+        self._clock(lines, stat.st_mtime)
         for line in lines:
-            self._line(line.decode(errors="replace"))
+            self._line(line)
         return True
 
-    def _clock(self, lines):
+    def _clock(self, lines, written):
         """The log's offset from the system clock: its newest line was written when the file last changed,
         so the gap between the two, to the nearest quarter hour (time zones' steps), is the offset"""
         for line in reversed(lines):
-            m = LINE.match(line.decode(errors="replace"))
-            if not m:
-                continue
-            try:
-                gap = os.path.getmtime(LOG) - time.mktime(time.strptime(m[1], "%Y-%m-%d %H:%M:%S"))
-            except (OSError, ValueError):
+            m = LINE.match(line)
+            if m:
+                stamp = log_time(m[1])
+                if stamp is not None:
+                    self.offset = round((written - stamp) / 900) * 900
                 return
-            self.offset = round(gap / 900) * 900
-            return
 
     def _line(self, line):
         m = LINE.match(line)
@@ -136,10 +147,10 @@ class Log:
         r = None if s or c or f else RATE.match(msg)
         if not (s or c or f or r):
             return  # Most lines (write gaps, depots…): no need for the time
-        try:
-            at = time.mktime(time.strptime(m[1], "%Y-%m-%d %H:%M:%S")) + self.offset
-        except ValueError:
+        at = log_time(m[1])
+        if at is None:
             return
+        at += self.offset
         if s:
             appid, rest = s[1], s[2]
             states = {p.strip() for p in rest.split(",")}
@@ -191,16 +202,18 @@ class Downloads:
             pass
 
     def _progress(self, appid, path, state, mtime, live):
-        """How far it is: measured again when it changes state or Steam rewrites its manifest, and every
-        couple of seconds (live) while it downloads, since the download folder is what grows then"""
-        key = (state, mtime, int(time.time() / 2) if live else 0)
-        cached = self.progress.get(appid)
-        if cached and cached[0] == key:
-            return cached[1]
+        """How far it is: measured again when it changes state or Steam rewrites its manifest, and while it
+        downloads (live) every couple of seconds, since the download folder is what grows then. That's a
+        walk over every file in it, slow for a big download on a FUSE drive (NTFS): one that took long waits
+        longer before the next (a fifth of the time at most, up to WALK_MAX apart)"""
+        now = time.time()
+        cached = self.progress.get(appid)  # (state, mtime, when measured, how long it took, progress)
+        if cached and cached[:2] == (state, mtime) and (not live or now - cached[2] < min(WALK_MAX, max(2, cached[3] * 5))):
+            return cached[4]
         value = manifest_progress(path)
-        if cached and cached[0][0] == state:
-            value = max(value, cached[1])  # Never back: Steam moves finished files out while it commits
-        self.progress[appid] = (key, value)
+        if cached and cached[0] == state:
+            value = max(value, cached[4])  # Never back: Steam moves finished files out while it commits
+        self.progress[appid] = (state, mtime, now, time.time() - now, value)
         return value
 
     def _manifest(self, path, appid):
@@ -297,22 +310,23 @@ class Downloads:
             self.rate = -1.0
             return
         appid, progress = current["appid"], current["progress"]
+        at = self.progress[appid][2] if appid in self.progress else now  # When that progress was measured
         last = self.speed.get(appid)
         if last is None:
-            self.speed = {appid: (now, progress)}
+            self.speed = {appid: (at, progress)}
             self.history = []
             logged = self.log.rate
             self.rate = logged[1] if logged and now - logged[0] < 120 else -1.0
             return
-        if now - last[0] > 20:  # Back after a gap (queued between chunks): measure from here, not across it
-            self.speed[appid] = (now, progress)
+        if at - last[0] > 20:  # Back after a gap (queued between chunks): measure from here, not across it
+            self.speed[appid] = (at, progress)
             return
-        if now - last[0] >= 2 and progress > last[1] or now - last[0] >= 6:
-            measured = max(0.0, (progress - last[1]) * current["toDownload"] / (now - last[0]))
+        if at - last[0] >= 2 and progress > last[1] or at - last[0] >= 6:
+            measured = max(0.0, (progress - last[1]) * current["toDownload"] / (at - last[0]))
             self.rate = measured if self.rate < 0 else self.rate * 0.6 + measured * 0.4
-            self.speed[appid] = (now, progress)
+            self.speed[appid] = (at, progress)
             self.history = (self.history + [self.rate])[-30:]
-            self._save_speed(appid, now, progress)
+            self._save_speed(appid, at, progress)
 
 
 def main():
