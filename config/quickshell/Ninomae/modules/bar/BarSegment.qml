@@ -12,9 +12,10 @@ Rectangle {
     property bool roundEnd: false
     property bool lit: false
     property color tone: Appearance.colors.colPrimary
+    property real cap: height / 2 // How round the round ends may get: a tall piece (the clock drawer's) caps them
     readonly property real tint: Appearance.m3colors.darkmode ? 0.28 : 0.17
-    readonly property real startRadius: roundStart ? height / 2 : 4
-    readonly property real endRadius: roundEnd ? height / 2 : 4
+    readonly property real startRadius: roundStart ? Math.min(cap, height / 2) : 4
+    readonly property real endRadius: roundEnd ? Math.min(cap, height / 2) : 4
     height: 30
     topLeftRadius: startRadius
     bottomLeftRadius: startRadius
