@@ -5,7 +5,6 @@ import qs.modules.common.models
 import QtQuick
 import QtQuick.Controls
 import Quickshell
-import Quickshell.Wayland
 import Quickshell.Hyprland
 
 /**
@@ -18,18 +17,18 @@ import Quickshell.Hyprland
 Item {
     id: root
     readonly property HyprlandMonitor monitor: Hyprland.monitorFor(root.QsWindow.window?.screen)
-    readonly property Toplevel activeWindow: ToplevelManager.activeToplevel
     readonly property int shown: Config.options.bar.workspaces.shown
     readonly property int activeId: monitor?.activeWorkspace?.id ?? 1
     readonly property int firstId: Math.floor((activeId - 1) / shown) * shown + 1 // Groups of `shown`
-    readonly property var occupiedIds: Hyprland.workspaces.values.map(ws => ws.id)
+    readonly property var occupiedIds: Hyprland.workspaces.values.filter(ws => ws.toplevels.values.length > 0).map(ws => ws.id)
     readonly property int cellSize: 24
     readonly property int padding: 3 // Round the cells, so the first and last sit concentric in the segment's round ends
     readonly property int inset: 2 // The current one's pill inside its cell
     readonly property int cellRadius: cellSize / 2 // Round
-    // Has windows. The current workspace with nothing focused on it counts as empty, so its block fades out
+    // Has windows, by its own window list (Hyprland lists an empty workspace while you're on it, and going by focus
+    // instead blinked the blocks while switching)
     function occupied(id) {
-        return root.occupiedIds.includes(id) && !(id === root.activeId && !root.activeWindow?.activated);
+        return root.occupiedIds.includes(id);
     }
     // The runs of neighbouring workspaces with windows, as cell indexes: their blocks' rims go round each run
     readonly property var runs: {
@@ -80,13 +79,14 @@ Item {
             }
         }
     }
-    Repeater { // The blocks' accent rims, one round each run
-        model: root.runs
+    Repeater { // The blocks' accent rims, one round each run (by count: the same rims move, a new list doesn't remake them)
+        model: root.runs.length
         Rectangle {
-            required property var modelData
-            x: root.padding + modelData.start * root.cellSize
+            required property int index
+            readonly property var run: root.runs[index] ?? { start: 0, end: 0 }
+            x: root.padding + run.start * root.cellSize
             anchors.verticalCenter: parent.verticalCenter
-            width: (modelData.end - modelData.start + 1) * root.cellSize
+            width: (run.end - run.start + 1) * root.cellSize
             height: root.cellSize
             radius: root.cellRadius
             color: "transparent"
