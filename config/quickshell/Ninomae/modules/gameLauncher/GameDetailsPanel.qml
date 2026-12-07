@@ -1716,12 +1716,13 @@ Item {
                 // Playing: when it started (GameClips), its minutes kept up while the page shows
                 property real now: Date.now()
                 Timer { running: playButton.playing && root.visible; repeat: true; interval: 30000; triggeredOnStart: true; onTriggered: playButton.now = Date.now() }
-                // While it downloads: how long is left (the Downloads feed), for the chip at the right end ("" unknown)
-                readonly property string timeLeft: {
+                // While it downloads: how long is left (the Downloads feed), for the circle at the right end: { n, unit },
+                // or null when not known
+                readonly property var timeLeft: {
                     const eta = root._downloading && root._downloadPhase === "game" ? root._feedItem?.eta ?? -1 : -1;
-                    if (eta < 0) return "";
+                    if (eta < 0) return null;
                     const mins = Math.max(1, Math.round(eta / 60));
-                    return mins < 60 ? Translation.tr("%1 min").arg(mins) : Translation.tr("%1 h").arg(Math.round(mins / 6) / 10);
+                    return mins < 60 ? { n: String(mins), unit: Translation.tr("min") } : { n: String(Math.round(mins / 6) / 10), unit: Translation.tr("h") };
                 }
                 // Under the name: how far a download has got, how long it has been running, else when you last played it
                 readonly property string subline: {
@@ -1735,7 +1736,7 @@ Item {
                         const it = root._feedItem;
                         const size = root._dlSize;
                         const amount = it.toDownload > 0 ? (it.progress >= 0 ? Translation.tr("%1 of %2").arg(size(it.toDownload * it.progress)).arg(size(it.toDownload)) : size(it.toDownload)) : "";
-                        return [amount, root._paused ? Translation.tr("paused") : ""].filter(t => t).join(" · ");
+                        return amount; // Paused: the title and the circle say so
                     }
                     if (root._modsOnly) return Translation.tr("Workshop mods");
                     if (root.installState !== "installed" || root._lastPlayedText === "") return "";
@@ -1841,40 +1842,46 @@ Item {
                             font.pixelSize: Appearance.font.pixelSize.smallest
                         }
                     }
-                    Rectangle { // At the right end, in a glass chip: how long is left while it runs, how far it got paused
+                    Rectangle { // At the right end, a circle mirroring Play's disc (C2): how long is left while it runs,
+                        // how far it got paused, the figure bold and what it counts under it
                         id: progressChip
                         visible: parent.showProgress
-                        anchors { right: parent.right; rightMargin: 9; verticalCenter: parent.verticalCenter }
-                        width: chipCol.width + 20; height: 38; radius: 19
-                        color: Appearance.ink(0.08)
-                        border { width: 1; color: Appearance.ink(0.14) }
+                        anchors { right: parent.right; rightMargin: 7; verticalCenter: parent.verticalCenter }
+                        width: 42; height: 42; radius: 21
+                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7)
+                        border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) }
+                        readonly property bool hasLeft: playButton.timeLeft !== null
                         Column {
-                            id: chipCol
                             anchors.centerIn: parent
                             spacing: -3
                             Row {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                spacing: 2
-                                MaterialSymbol {
-                                    visible: root._paused
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "pause"; iconSize: 13; fill: 1
-                                    color: Appearance.colors.colPrimary
-                                }
                                 StyledText {
-                                    text: playButton.timeLeft || Math.floor(root.downloadProgress * 100) + "%"
+                                    id: chipNumber
+                                    text: progressChip.hasLeft ? playButton.timeLeft.n : Math.floor(root.downloadProgress * 100)
                                     color: Appearance.colors.colInk
                                     font.pixelSize: 14
                                     font.family: Appearance.font.family.numbers
                                     font.variableAxes: ({})
                                     font.weight: Font.Bold
                                 }
+                                StyledText { // %, beside the number
+                                    visible: !progressChip.hasLeft
+                                    anchors.baseline: chipNumber.baseline
+                                    text: "%"
+                                    color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.45)
+                                    font.pixelSize: 10
+                                    font.family: Appearance.font.family.numbers
+                                    font.variableAxes: ({})
+                                    font.weight: Font.DemiBold
+                                }
                             }
-                            StyledText {
-                                visible: playButton.timeLeft !== ""
+                            StyledText { // "min left", "h left", or "paused"
+                                visible: text !== ""
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: Translation.tr("left")
-                                font.pixelSize: 10
+                                text: progressChip.hasLeft ? Translation.tr("%1 left").arg(playButton.timeLeft.unit)
+                                    : root._paused ? Translation.tr("paused") : ""
+                                font.pixelSize: 9
                                 color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.55)
                             }
                         }
