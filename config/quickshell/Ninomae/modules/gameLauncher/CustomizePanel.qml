@@ -73,6 +73,10 @@ LauncherTopPanel {
     readonly property string previewHero: _src(tab === "hero" && hoverArt ? hoverArt : heroNow)
     readonly property string previewLogo: _src(tab === "logo" && hoverArt ? hoverArt : logoNow)
     readonly property string previewCover: _src(tab === "grid" && hoverArt ? hoverArt : coverNow)
+    // A result's thumbnail is decoded at this width, in the grid and in the preview alike: Qt keeps a picture by its
+    // address and size, so a hovered one shows at once instead of being fetched and decoded again for the preview.
+    // In 256 px steps: a size following the cell's would reload every thumbnail as the panel grows
+    readonly property int thumbWidth: Math.ceil(artGrid.cellWidth * 2 / 256) * 256
 
     // ── SteamGridDB results: fetched the first time a tab shows, kept while the panel is open ──
     // Per tab and search: { results, hasMore, matched }
@@ -316,7 +320,7 @@ LauncherTopPanel {
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 retainWhileLoading: true
-                sourceSize.width: 800
+                sourceSize.width: root.tab === "hero" && root.hoverArt !== "" ? root.thumbWidth : 800
                 opacity: root.tab === "grid" ? 0 : 1
                 scale: root.tab === "grid" ? 1.08 : 1
                 Behavior on opacity { PreviewAnim {} }
@@ -355,7 +359,7 @@ LauncherTopPanel {
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
                 retainWhileLoading: true
-                sourceSize.width: 600
+                sourceSize.width: root.tab === "logo" && root.hoverArt !== "" ? root.thumbWidth : 600
             }
             Row { // The cover as in the library: between the games beside it there, faded. It rises into place,
                 // the neighbours sliding out from behind it
@@ -392,7 +396,7 @@ LauncherTopPanel {
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             retainWhileLoading: true
-                            sourceSize.width: 264
+                            sourceSize.width: root.hoverArt !== "" ? root.thumbWidth : 264
                         }
                     }
                     Rectangle {
@@ -689,8 +693,7 @@ LauncherTopPanel {
                         source: cell.modelData.thumb
                         fillMode: root.tab === "logo" ? Image.PreserveAspectFit : Image.PreserveAspectCrop
                         asynchronous: true
-                        // In 256 px steps: a size following the cell's would reload every thumbnail as the panel grows
-                        sourceSize.width: Math.ceil(artGrid.cellWidth * 2 / 256) * 256
+                        sourceSize.width: root.thumbWidth
                         opacity: status === Image.Ready ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: 200 } }
                     }

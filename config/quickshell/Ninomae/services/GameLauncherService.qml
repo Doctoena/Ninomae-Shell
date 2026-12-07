@@ -572,6 +572,8 @@ Singleton {
             stdout: StdioCollector { onStreamFinished: queryProc.done(text) }
         }
     }
+    // The shell's own Python (it has Pillow), for the helpers that read pictures
+    readonly property string _venvPython: Quickshell.env("HOME") + "/.local/state/quickshell/.venv/bin/python"
     function _helper(name) {
         return Quickshell.shellPath("scripts/game-launcher/" + name);
     }
@@ -650,11 +652,37 @@ Singleton {
                 const result = JSON.parse(text);
                 root.news = result.items ?? [];
                 root.newsError = result.error ?? "";
+                // The list's and the banner's pictures: each post's first
+                root.loadNewsArt(root.news.map(root.newsFirstImage));
             } catch (e) {
                 root.news = [];
                 root.newsError = String(e);
             }
         });
+    }
+    // News pictures, made small once and kept on disk (news_art.py): url → { thumb, large } paths, or { failed }
+    // (shown from the web). Kept while the shell runs, so a sheet opened again has them at once
+    property var newsArt: ({})
+    property var _newsArtAsked: ({})
+    function loadNewsArt(urls) {
+        const wanted = [...new Set(urls)].filter(u => u && root._newsArtAsked[u] === undefined);
+        if (wanted.length === 0) return;
+        wanted.forEach(u => root._newsArtAsked[u] = true);
+        _query([root._venvPython, "-I", _helper("news_art.py"),
+                root.cacheDir, ...wanted], "", text => {
+            let made = {};
+            try { made = JSON.parse(text); } catch (e) {}
+            for (const u of wanted) made[u] = made[u] ?? { failed: true }; // The helper failed: from the web
+            root.newsArt = Object.assign({}, root.newsArt, made);
+        });
+    }
+    function newsFirstImage(post) { return post?.blocks.find(b => b.type === "image")?.url ?? ""; }
+    // A news picture to show: its copy ("thumb" or "large") once made, the web address if it couldn't be, "" meanwhile
+    function newsPicture(url, size) {
+        if (!url) return "";
+        const art = root.newsArt[url];
+        if (!art) return "";
+        return art.failed ? url : "file://" + art[size];
     }
     function getMetadata(gameId) {
         return root.metadataCache[gameId] || null;
@@ -1854,7 +1882,7 @@ Singleton {
         Qt.callLater(() => { // Not while a binding is reading it
             if (root.logoBounds[path] !== undefined) return;
             root.logoBounds = Object.assign({}, root.logoBounds, { [path]: null }); // Asked
-            _query([Quickshell.env("HOME") + "/.local/state/quickshell/.venv/bin/python", "-I", _helper("image_bounds.py"), path], path, text => {
+            _query([root._venvPython, "-I", _helper("image_bounds.py"), path], path, text => {
                 const n = text.trim().split(/\s+/).map(Number);
                 const b = n.length === 4 && n.every(x => x >= 0) && n[2] > 0 && n[3] > 0 ? Qt.rect(n[0], n[1], n[2], n[3]) : null;
                 if (b) root.logoBounds = Object.assign({}, root.logoBounds, { [path]: b });

@@ -64,7 +64,7 @@ LauncherTopPanel {
         }
         return out;
     }
-    function firstImage(p) { return p?.blocks.find(b => b.type === "image")?.url ?? ""; }
+    function firstImage(p) { return GameLauncherService.newsFirstImage(p); }
     function firstVideo(p) { return p?.blocks.find(b => b.type === "video")?.url ?? ""; }
     // A YouTube video's thumbnail: maxresdefault (not every video has one: hqdefault then), mqdefault (small, 16:9)
     function videoThumb(url, size) {
@@ -189,6 +189,7 @@ LauncherTopPanel {
     // A newly shown post starts at its title (the first row of the article)
     onPostChanged: {
         postBanner.thumbFallback = false;
+        if (post) GameLauncherService.loadNewsArt(post.blocks.filter(b => b.type === "image").map(b => b.url)); // Its article's
         releaseSection();
         Qt.callLater(() => article.positionViewAtBeginning());
     }
@@ -217,8 +218,9 @@ LauncherTopPanel {
     ClippingRectangle {
         id: postBanner
         property bool thumbFallback: false // The video has no maxresdefault thumbnail
-        readonly property string picture: root.postArt
-            || (root.postVideo !== "" ? root.videoThumb(root.postVideo, thumbFallback ? "hqdefault" : "maxresdefault") : "")
+        // The post's picture as kept on disk (GameLauncherService.newsPicture: "" while it's made)
+        readonly property string picture: root.postArt !== "" ? GameLauncherService.newsPicture(root.postArt, "large")
+            : (root.postVideo !== "" ? root.videoThumb(root.postVideo, thumbFallback ? "hqdefault" : "maxresdefault") : "")
             || GameLauncherService.bannerArt(root.game)
         anchors { top: parent.top; topMargin: 12; left: parent.left; leftMargin: 12; right: parent.right; rightMargin: 12 }
         height: 140
@@ -230,14 +232,14 @@ LauncherTopPanel {
             source: postBanner.picture
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
-            sourceSize.width: 1600 // A fixed size: posts often link 4K images
+            sourceSize.width: 1600 // A fixed size: posts often link 4K images (from the web, when a copy couldn't be made)
             opacity: status === Image.Ready ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 200 } }
             onStatusChanged: if (status === Image.Error && root.postArt === "" && root.postVideo !== "") postBanner.thumbFallback = true
         }
         MaterialSymbol {
             anchors.centerIn: parent
-            visible: postBanner.picture === ""
+            visible: postBanner.picture === "" && root.postArt === "" // Not while its picture is on its way
             text: "newspaper"
             iconSize: 40
             color: Appearance.colors.colSubtext
@@ -417,11 +419,12 @@ LauncherTopPanel {
                 TapHandler { onTapped: root.selected = postRow.index }
                 ClippingRectangle { // Its first picture, else its video's (a ▶ in the corner), else an icon for its kind
                     id: thumb
-                    readonly property string source: postRow.art || postRow.video
+                    readonly property bool hasPicture: postRow.art !== "" || postRow.video !== ""
+                    readonly property string source: postRow.art !== "" ? GameLauncherService.newsPicture(postRow.art, "thumb") : postRow.video
                     anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
                     width: 28; height: 28
                     radius: width / 2
-                    color: source !== "" ? Appearance.colors.colLayer3
+                    color: hasPicture ? Appearance.colors.colLayer3
                         : postRow.current ? Appearance.colors.colPrimary
                         : ColorUtils.transparentize(Appearance.colors.colInk, 0.92)
                     Image {
@@ -429,13 +432,13 @@ LauncherTopPanel {
                         source: thumb.source
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
-                        sourceSize.width: 80 // Fixed: posts link images up to 4K
+                        sourceSize.width: 80 // Fixed: from the web, posts link images up to 4K
                         opacity: status === Image.Ready ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: 200 } }
                     }
                     MaterialSymbol {
                         anchors.centerIn: parent
-                        visible: thumb.source === ""
+                        visible: !thumb.hasPicture
                         text: postRow.modelData.update ? "build" : "campaign"
                         iconSize: 15
                         fill: 1
@@ -663,7 +666,7 @@ LauncherTopPanel {
                         Image {
                             id: img
                             anchors.fill: parent
-                            source: block.modelData.url
+                            source: GameLauncherService.newsPicture(block.modelData.url, "large")
                             fillMode: imageItem.banner ? Image.PreserveAspectCrop : Image.PreserveAspectFit
                             asynchronous: true
                             sourceSize.width: 1400 // About the panel's width; posts often link 4K images
