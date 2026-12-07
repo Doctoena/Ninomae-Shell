@@ -18,6 +18,7 @@ Singleton {
     readonly property string themeDir: `${Directories.dotfiles}/themes/sddm`
     readonly property string installedDir: "/usr/share/sddm/themes/Ninomae"
 
+    function load() {} // Settings starts it (settings.qml): a clock format changed on the Bar page syncs too
     function check() { checkProc.running = true; }
     // Installing needs your password: a terminal runs it. The state's checked again every few seconds till it's in step
     // (a single-instance terminal, kitty -1, hands the window over and exits at once, so its exit says nothing)

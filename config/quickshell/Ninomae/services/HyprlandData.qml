@@ -7,7 +7,8 @@ import qs.modules.common
 
 /**
  * Provides access to Hyprland data not available in Quickshell.Hyprland.
- * Only the window list is kept live (the bar's workspace icons use it). Monitors, layers and
+ * Only the window list is kept live, from the shell's start (load(), shell.qml): closing apps before a shutdown reads
+ * it (Session), and a battery or lock screen shutdown can come before anything else has. Monitors, layers and
  * workspaces are fetched on demand with updateAll(), e.g. when the region selector opens.
  */
 Singleton {
@@ -26,6 +27,7 @@ Singleton {
     function updateAll() {
         getAllData.runNow()
     }
+    function load() {}
     function updateWindows() {
         getWindows.trigger()
     }
@@ -33,9 +35,9 @@ Singleton {
     Component.onCompleted: updateAll()
 
     // Events that can't change the window list's workspaces, sizes or classes. Title changes are
-    // the big one: terminals and browsers send them constantly
+    // the big one: terminals and browsers send them constantly; focus and switching workspaces come next
     readonly property var ignoredEvents: new Set(["activelayout", "submap", "bell", "screencast", "windowtitle",
-        "windowtitlev2", "activewindow", "urgent", "minimized", "lockgroups", "ignoregrouplock", "focusedmon",
+        "windowtitlev2", "activewindow", "activewindowv2", "workspace", "workspacev2", "urgent", "minimized", "lockgroups", "ignoregrouplock", "focusedmon",
         "focusedmonv2", "activespecial", "activespecialv2", "openlayer", "closelayer", "custom"])
 
     Connections {

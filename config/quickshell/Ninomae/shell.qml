@@ -88,6 +88,7 @@ ShellRoot {
         GlassBlur.load()
         KeybindOverrides.load()
         EasyEffects.load()
+        HyprlandData.load()
     }
 
     // ------------------------------------------------------------------------
