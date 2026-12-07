@@ -5,10 +5,10 @@ import QtQuick
 import QtQuick.Layouts
 
 /**
- * A control centre row you click (a device to use, a network to join, a link out), a glass capsule of its own (C1a):
- * the name and the line about it on the left, `trailing` on the right (a check, a lock, a switch), and `below` under
- * it (a password box) while `expanded`, `leading` before the name (RowSquircle). `current` (the network in use) tints
- * it in the accent with an accent rim, the name in accent.
+ * A control centre row you click (a device to use, a network to join, a link out), flat on its section's card (L2),
+ * lit softly while pointed at: the name and the line about it on the left, `trailing` on the right (a check, a lock,
+ * a switch), and `below` under it (a password box) while `expanded`, `leading` before the name (RowSquircle).
+ * `current` (the network in use) puts its name in the accent.
  */
 RippleButton {
     id: root
@@ -24,20 +24,12 @@ RippleButton {
     topPadding: 12
     bottomPadding: 12
     implicitHeight: Math.max(52, contentItem.implicitHeight + topPadding + bottomPadding)
-    // Round ends while it's one line; softer corners once it opens (the password box under it)
-    readonly property real capsuleRadius: Math.min(height / 2, 26)
-    buttonRadius: capsuleRadius
-    buttonRadiusTop: capsuleRadius
-    buttonRadiusBottom: capsuleRadius
-    colBackground: current ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84) : Appearance.ink(0.04)
-    colBackgroundHover: current ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78) : Appearance.ink(0.08)
-    colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.75)
-    Rectangle { // Its rim: glass, or the accent for the one in use
-        anchors.fill: parent
-        radius: root.capsuleRadius
-        color: "transparent"
-        border { width: 1; color: root.current ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : Appearance.ink(0.1) }
-    }
+    buttonRadius: 14
+    buttonRadiusTop: 14
+    buttonRadiusBottom: 14
+    colBackground: ColorUtils.transparentize(Appearance.colors.colPrimary, 1) // Not black: no dark flash
+    colBackgroundHover: Appearance.ink(0.05)
+    colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.85)
     contentItem: ColumnLayout {
         spacing: 10
         RowLayout {

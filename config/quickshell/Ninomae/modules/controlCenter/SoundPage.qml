@@ -87,7 +87,6 @@ ColumnLayout {
     ContentSection {
         RowButton {
             text: Translation.tr("Advanced mixer")
-            description: Translation.tr("Every app and device, with more options")
             onClicked: {
                 Quickshell.execDetached(["bash", "-c", `${Config.options.apps.volumeMixer}`]);
                 GlobalStates.controlCenterOpen = false;

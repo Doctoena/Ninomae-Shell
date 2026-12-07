@@ -7,11 +7,13 @@ import qs.modules.settings
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Bluetooth
+import Quickshell.Services.UPower
 
 /**
- * The control centre window's content, laid out as Settings: its page list on the left (SettingsNav: its name at
- * the top, a page each, Settings and Collapse at the bottom), the open page on the right under Settings' header, with the on/off
- * switch beside Close for Wi-Fi and Bluetooth.
+ * The control centre window's content: its page list on the left (ControlNav: its name at the top, a page each with
+ * where it stands, Settings and Collapse at the foot), the open page on the right under Settings' header, with the
+ * on/off switch beside Close for Wi-Fi and Bluetooth.
  * A page is a ColumnLayout that can set `subtitle`, and `hasSwitch` / `switchChecked` / setSwitch(on)
  */
 Item {
@@ -19,12 +21,34 @@ Item {
     Component.onCompleted: forceActiveFocus()
 
     readonly property var sections: [
-        { id: "sound", name: Translation.tr("Sound"), icon: "volume_up", page: "SoundPage.qml" },
-        { id: "wifi", name: Translation.tr("Wi-Fi"), icon: "wifi", page: "WifiPage.qml" },
-        { id: "bluetooth", name: Translation.tr("Bluetooth"), icon: "bluetooth", page: "BluetoothPage.qml" },
-        { id: "display", name: Translation.tr("Display"), icon: "brightness_6", page: "DisplayPage.qml" },
-        { id: "power", name: Translation.tr("Power"), icon: "bolt", page: "PowerPage.qml" },
+        { id: "sound", name: Translation.tr("Sound"), icon: "volume_up", page: "SoundPage.qml", status: soundStatus },
+        { id: "wifi", name: Translation.tr("Wi-Fi"), icon: "wifi", page: "WifiPage.qml", status: wifiStatus },
+        { id: "bluetooth", name: Translation.tr("Bluetooth"), icon: "bluetooth", page: "BluetoothPage.qml", status: bluetoothStatus },
+        { id: "display", name: Translation.tr("Display"), icon: "brightness_6", page: "DisplayPage.qml",
+            status: Hyprsunset.active ? Translation.tr("Night light on") : Translation.tr("Night light off") },
+        { id: "power", name: Translation.tr("Power"), icon: "bolt", page: "PowerPage.qml", status: powerStatus },
     ]
+    // Where each page stands, under its name in the list
+    readonly property string soundStatus: {
+        const sink = Audio.sink;
+        if (sink?.audio?.muted) return Translation.tr("Muted");
+        const name = (sink?.description || sink?.nickname || "").replace(/\s+(Analog|Digital) Stereo.*$/i, "");
+        const volume = `${Math.round((sink?.audio?.volume ?? 0) * 100)} %`;
+        return /^Built-in Audio/i.test(name) || name === "" ? volume : `${name} · ${volume}`;
+    }
+    readonly property string wifiStatus: Network.ethernet ? Translation.tr("Wired")
+        : !Network.wifiEnabled ? Translation.tr("Off")
+        : Network.networkName || Translation.tr("Not connected")
+    readonly property string bluetoothStatus: {
+        if (!(Bluetooth.defaultAdapter?.enabled ?? false)) return Translation.tr("Off");
+        const on = Bluetooth.devices.values.filter(d => d.connected);
+        return on.length === 1 ? on[0].name : on.length > 1 ? Translation.tr("%1 connected").arg(on.length) : Translation.tr("Not connected");
+    }
+    readonly property string powerStatus: {
+        const mode = PowerProfiles.profile === PowerProfile.PowerSaver ? Translation.tr("Power saver")
+            : PowerProfiles.profile === PowerProfile.Performance ? Translation.tr("Performance") : Translation.tr("Balanced");
+        return Battery.available ? `${mode} · ${Battery.percent} %` : mode;
+    }
     readonly property int currentIndex: Math.max(0, sections.findIndex(s => s.id === GlobalStates.controlCenterSection))
     readonly property var current: sections[currentIndex]
     readonly property var page: pageLoader.item
@@ -45,26 +69,15 @@ Item {
         anchors { fill: parent; margins: 10 }
         spacing: 8
 
-        SettingsNav { // The page list, as Settings': its name where Settings shows you, Settings at the bottom
-            id: nav
+        ControlNav {
             pages: root.sections
             currentPage: root.currentIndex
             stateFile: `${FileUtils.trimFileProtocol(Directories.state)}/user/control_centre.json`
             narrow: root.width <= 760
-            expandedWidth: 220
-            title: Translation.tr("Control centre")
-            subtitle: Translation.tr("Quick settings")
-            badgeIcon: "tune"
             onPageChosen: index => GlobalStates.controlCenterSection = root.sections[index].id
-            NavRow {
-                Layout.fillWidth: true
-                expanded: nav.expanded
-                symbol: "settings"
-                text: Translation.tr("Settings")
-                onClicked: {
-                    Quickshell.execDetached([Quickshell.shellPath("scripts/open-settings.sh")]);
-                    root.close();
-                }
+            onSettingsClicked: {
+                Quickshell.execDetached([Quickshell.shellPath("scripts/open-settings.sh")]);
+                root.close();
             }
         }
 

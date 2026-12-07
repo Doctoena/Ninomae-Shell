@@ -32,8 +32,8 @@ ColumnLayout {
             }
         }
     }
-    ContentSection {
-        title: Translation.tr("Night light")
+    ContentSection { // Easier on the eyes: Night light, then Anti-flashbang (each row names itself)
+        title: Translation.tr("Comfort")
         SettingsCard { // One card: the switch, and while it's on, a tint and its warmth and timer
             id: nightCard
             readonly property bool active: Hyprsunset.active
@@ -66,7 +66,7 @@ ColumnLayout {
             RowLayout { // Warmth: the slider between its name and the figure
                 visible: nightCard.active
                 Layout.fillWidth: true
-                Layout.leftMargin: 48
+                Layout.leftMargin: 46
                 spacing: 12
                 StyledText {
                     Layout.preferredWidth: 160 // Its slider starts where the brightness rows' do
@@ -74,15 +74,13 @@ ColumnLayout {
                     font.pixelSize: Appearance.font.pixelSize.small
                     color: nightCard.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
                 }
-                RowSlider { // Right is warmer: the level runs from 6500 K down to 1200 K
-                    Layout.fillWidth: true
+                InsetSlider { // Right is warmer: the level runs from 6500 K down to 1200 K, in steps of 100
+                    Layout.leftMargin: 2
                     level: (6500 - page.night.colorTemperature) / 5300
-                    onMoved: value => Config.options.light.night.colorTemperature = Math.round(6500 - value * 5300)
+                    onMoved: value => Config.options.light.night.colorTemperature = Math.round((6500 - value * 5300) / 100) * 100
                 }
-                ValueChip {
-                    minWidth: 76
-                    implicitHeight: 32
-                    textSize: 14
+                InsetFigure { // Typed in on a click
+                    implicitWidth: 76
                     unit: "K"
                     value: page.night.colorTemperature
                     from: 1200
@@ -93,7 +91,7 @@ ColumnLayout {
             RowLayout { // Automatic: on and off by the clock
                 visible: nightCard.active
                 Layout.fillWidth: true
-                Layout.leftMargin: 48
+                Layout.leftMargin: 46
                 spacing: 12
                 StyledText {
                     Layout.fillWidth: true
@@ -108,12 +106,9 @@ ColumnLayout {
                 }
             }
         }
-    }
-    ContentSection {
-        title: Translation.tr("Anti-flashbang")
         SwitchRow {
-            text: Translation.tr("Dim bright windows")
-            description: Translation.tr("Experimental. Dims a window that's far brighter than the rest")
+            text: Translation.tr("Anti-flashbang")
+            description: Translation.tr("Dims a window that's far brighter than the rest. Experimental")
             leading: RowSquircle { symbol: "flare" }
             on: Config.options.light.antiFlashbang.enable
             onSwitched: on => Config.set("light.antiFlashbang.enable", on)

@@ -26,6 +26,7 @@ Rectangle {
     property bool boxless: false // No box at all: what it sits in shows pointing and typing (Settings' value chip)
     property color textColor: Appearance.colors.colOnLayer1
     property int textWeight: Font.Medium
+    property bool tabular: false // Every digit as wide: the number keeps its width as it changes
     readonly property bool hovered: boxHover.hovered
     function edit() { input.forceActiveFocus(); } // Start typing (it selects it all)
     property bool onFill: false // On a slider's fill (LitSlider's copy of its figure): the text in fillInk, to read
@@ -83,6 +84,7 @@ Rectangle {
         font.family: Appearance.font.family.numbers
         font.variableAxes: ({})
         font.hintingPreference: Font.PreferDefaultHinting
+        font.features: root.tabular ? { "tnum": 1 } : {}
         font.pixelSize: root.textSize
         font.weight: root.textWeight
         color: root.onFill ? root.fillInk : root.textColor

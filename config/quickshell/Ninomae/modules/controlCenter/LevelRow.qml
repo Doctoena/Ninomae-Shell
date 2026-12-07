@@ -4,10 +4,10 @@ import QtQuick
 import QtQuick.Layouts
 
 /**
- * A control centre row with a level, on one line (P1b): its squircle (a symbol, or an app's icon), the name over the
- * line about it in a column of `nameWidth`, Settings' slider (RowSlider) and its figure in a lit chip (ValueChip, typed
- * in, as a %), then `trailing` (a device menu). With `canMute` the squircle is Mute (muteClicked): lit while the
- * sound is on; an app's icon fades and gets a badge while muted. Every step (0–1) comes out in moved().
+ * A control centre row with a level, on one line (L2): its circle (a symbol, or an app's icon), the name over the
+ * line about it in a 160 px column, so every row's slider lines up, the slim slider (InsetSlider) and its figure as a
+ * plain % you can click and type in, then `trailing` (a device menu). With `canMute` the circle is Mute (muteClicked): filled while the sound is
+ * on; an app's icon fades and gets a badge while muted. Every step (0–1) comes out in moved().
  */
 SettingsCard {
     id: root
@@ -37,9 +37,9 @@ SettingsCard {
         Layout.fillWidth: true
         spacing: 12
         opacity: root.enabled ? 1 : 0.4
-        Item { // The squircle: Mute with canMute
-            implicitWidth: 36
-            implicitHeight: 36
+        Item { // The circle: Mute with canMute
+            implicitWidth: 34
+            implicitHeight: 34
             RowSquircle {
                 anchors.fill: parent
                 symbol: root.iconSource !== "" ? "" : root.symbol
@@ -92,20 +92,17 @@ SettingsCard {
             descriptionColor: root.descriptionColor ?? (glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext)
             color: root.muted ? Appearance.colors.colSubtext : Appearance.colors.colOnLayer1
         }
-        RowSlider {
+        InsetSlider {
             id: slider
-            Layout.fillWidth: true
+            Layout.leftMargin: 2
             level: root.shownLevel
-            opacity: root.muted ? 0.4 : 1
+            dimmed: root.muted
             onMoved: value => {
                 root.dragLevel = value;
                 root.moved(value);
             }
         }
-        ValueChip {
-            minWidth: 62
-            implicitHeight: 32
-            textSize: 14
+        InsetFigure { // Typed in on a click
             unit: "%"
             value: Math.round(root.shownLevel * 100)
             dimmed: root.muted

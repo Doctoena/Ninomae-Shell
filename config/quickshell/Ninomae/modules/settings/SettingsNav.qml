@@ -7,30 +7,25 @@ import QtQuick
 import QtQuick.Layouts
 
 /**
- * A window's page list (Settings, the control centre): you at the top (your picture or initial, your name, the
- * system; or `title`, `subtitle` and a `badgeIcon` instead), the pages in their groups with a hairline between
- * groups, `extras` and Collapse at the bottom. The open page: its icon on an accent squircle and its name in
+ * Settings' page list: you at the top (your picture or initial, your name, the system), the pages in their groups
+ * with a hairline between groups, Collapse at the bottom. The open page: its icon on an accent squircle and its name in
  * accent, on a neutral row. Collapse (icons only) is kept for next time in `stateFile`; `narrow` shows icons only
  * too, without changing it.
  *   pages: [{ name, icon, iconRotation?, group? }]
  */
 Rectangle {
     id: nav
-    // In a glass window (`glass: true`: Settings, the control centre): in a well on the glass
+    // In a glass window (`glass: true`): in a well on the glass
     readonly property bool glass: QsWindow.window?.glass ?? Window.window?.glass ?? false
     // Settings' glass (`titledWells`): straight on the glass, the open page marked by an accent bar (NavRow.marked)
     readonly property bool titled: glass && (QsWindow.window?.titledWells ?? Window.window?.titledWells ?? false)
-    // The control centre's (`litCapsules`): the list in a glass capsule, its rows round, the open one lit (NavRow.lit)
-    readonly property bool lit: glass && (QsWindow.window?.litCapsules ?? Window.window?.litCapsules ?? false)
     required property var pages
     required property int currentPage
     required property string stateFile
     property bool narrow: false
     property real expandedWidth: 236
-    property string title: SystemInfo.username
-    property string subtitle: SystemInfo.distroName.replace(/\s*\(.*\)$/, "") // "Fedora Linux 44", not the edition
-    property string badgeIcon: "" // Shown in the circle instead of your picture
-    default property alias extras: extraColumn.data
+    readonly property string title: SystemInfo.username
+    readonly property string subtitle: SystemInfo.distroName.replace(/\s*\(.*\)$/, "") // "Fedora Linux 44", not the edition
     readonly property bool collapsed: navState.value.navCollapsed ?? false
     readonly property bool expanded: !collapsed && !narrow
     signal pageChosen(int index)
@@ -50,15 +45,8 @@ Rectangle {
         onLoaded: ready = true
     }
 
-    Rectangle { // Lit: a glass capsule
-        visible: nav.lit
-        anchors.fill: parent
-        radius: nav.expanded ? 26 : width / 2
-        color: Appearance.ink(0.04)
-        border { width: 1; color: Appearance.ink(0.1) }
-    }
     GlassWell { // With glass: the list in a well (not in Settings', where it's straight on the glass)
-        visible: nav.glass && !nav.titled && !nav.lit
+        visible: nav.glass && !nav.titled
         anchors.fill: parent
         radius: nav.radius
     }
@@ -73,10 +61,7 @@ Rectangle {
             Layout.topMargin: 4
             Layout.bottomMargin: 14
             spacing: 12
-            Avatar {
-                icon: nav.badgeIcon
-                tooltipBeside: true
-            }
+            Avatar { tooltipBeside: true }
             ColumnLayout {
                 visible: nav.expanded
                 Layout.fillWidth: true
@@ -117,7 +102,6 @@ Rectangle {
                     Layout.fillWidth: true
                     expanded: nav.expanded
                     marked: nav.titled
-                    lit: nav.lit
                     symbol: entry.modelData.icon
                     symbolRotation: entry.modelData.iconRotation || 0
                     text: entry.modelData.name
@@ -128,17 +112,10 @@ Rectangle {
         }
         Item { Layout.fillHeight: true }
         Hairline {}
-        ColumnLayout {
-            id: extraColumn
-            Layout.fillWidth: true
-            visible: children.length > 0
-            spacing: 2
-        }
         NavRow {
             Layout.fillWidth: true
             expanded: nav.expanded
             marked: nav.titled
-            lit: nav.lit
             symbol: nav.expanded ? "left_panel_close" : "left_panel_open"
             text: nav.expanded ? Translation.tr("Collapse") : Translation.tr("Expand")
             onClicked: navState.commit(Object.assign({}, navState.value, { navCollapsed: !nav.collapsed }))

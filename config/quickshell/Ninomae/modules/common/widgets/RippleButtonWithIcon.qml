@@ -30,8 +30,8 @@ RippleButton {
     GlassFinish {
         visible: buttonWithIconRoot.glass
         radius: buttonWithIconRoot.buttonRadius
-        leftRadius: radius
-        rightRadius: radius
+        leftRadius: buttonWithIconRoot._radiusLeft // As the ripple's: a joined pair sets 4 where they meet
+        rightRadius: buttonWithIconRoot._radiusRight
         hovered: buttonWithIconRoot.hovered
     }
     contentItem: RowLayout {

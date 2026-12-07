@@ -19,8 +19,8 @@ Item {
     // In a glass window (`glass: true`: Settings, the control centre): Appearance's colWindowGlass* shades
     readonly property bool glass: QsWindow.window?.glass ?? Window.window?.glass ?? false
     readonly property bool titled: glass && (QsWindow.window?.titledWells ?? Window.window?.titledWells ?? false)
-    // The control centre's (`litCapsules`): the icon on a glowing accent squircle, the name in the main font
-    readonly property bool lit: glass && (QsWindow.window?.litCapsules ?? Window.window?.litCapsules ?? false)
+    // The control centre's (`insetLists`): the icon on an accent circle, the name in the main font, a round Close
+    readonly property bool inset: glass && (QsWindow.window?.insetLists ?? Window.window?.insetLists ?? false)
     required property var page // { name, group, icon, iconRotation, description }
     property alias searchField: field
     property alias searchBox: searchBox // The results panel hangs just under it
@@ -51,21 +51,12 @@ Item {
         spacing: 16
 
         Rectangle {
-            Layout.alignment: header.titled || header.lit ? Qt.AlignVCenter : Qt.AlignBottom
-            Layout.bottomMargin: header.titled || header.lit ? 0 : 4
-            implicitWidth: header.titled || header.lit ? 46 : 52
+            Layout.alignment: header.titled || header.inset ? Qt.AlignVCenter : Qt.AlignBottom
+            Layout.bottomMargin: header.titled || header.inset ? 0 : 4
+            implicitWidth: header.inset ? 44 : header.titled ? 46 : 52
             implicitHeight: implicitWidth
-            radius: header.titled ? 14 : header.lit ? 16 : Appearance.rounding.normal
+            radius: header.titled ? 14 : header.inset ? width / 2 : Appearance.rounding.normal
             color: Appearance.colors.colPrimary
-            Rectangle { // Lit: a soft glow round it
-                visible: header.lit
-                z: -1
-                anchors.centerIn: parent
-                width: parent.width + 10
-                height: width
-                radius: parent.radius + 4
-                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
-            }
             EdgeLight { // Glass: a light along its top, as the shell's other accent squircles
                 visible: header.glass
                 anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 8; rightMargin: 8; topMargin: 1 }
@@ -75,7 +66,7 @@ Item {
                 anchors.centerIn: parent
                 text: header.page.icon
                 rotation: header.page.iconRotation || 0
-                iconSize: header.titled ? 24 : 28
+                iconSize: header.titled || header.inset ? 24 : 28
                 fill: 1
                 color: Appearance.colors.colOnPrimary
             }
@@ -93,9 +84,9 @@ Item {
             StyledText {
                 Layout.fillWidth: true
                 text: header.page.name
-                font.family: header.lit ? Appearance.font.family.main : Appearance.font.family.title
-                font.pixelSize: header.titled ? 26 : header.lit ? 28 : 34
-                font.weight: header.lit ? Font.Bold : Font.Black
+                font.family: header.inset ? Appearance.font.family.main : Appearance.font.family.title
+                font.pixelSize: header.titled ? 26 : header.inset ? 24 : 34
+                font.weight: header.inset ? Font.Bold : Font.Black
                 color: Appearance.colors.colOnLayer0
                 elide: Text.ElideRight
             }
@@ -111,7 +102,7 @@ Item {
 
         RowLayout {
             id: extraRow
-            Layout.alignment: header.titled ? Qt.AlignVCenter : Qt.AlignTop
+            Layout.alignment: header.titled || header.inset ? Qt.AlignVCenter : Qt.AlignTop
             Layout.minimumHeight: 42 // As tall as Close: what's in it lines up with it
             visible: children.length > 0
             spacing: 8
@@ -194,12 +185,12 @@ Item {
                 }
             }
         }
-        RippleButton { // Close: a compact squircle in the cards' shade (on glass, the soft card)
-            Layout.alignment: header.titled ? Qt.AlignVCenter : Qt.AlignTop
-            Layout.topMargin: header.titled ? 0 : 6
-            implicitWidth: 30
-            implicitHeight: 30
-            buttonRadius: 9
+        RippleButton { // Close: a compact squircle in the cards' shade (on glass, the soft card); round in the control centre
+            Layout.alignment: header.titled || header.inset ? Qt.AlignVCenter : Qt.AlignTop
+            Layout.topMargin: header.titled || header.inset ? 0 : 6
+            implicitWidth: header.inset ? 36 : 30
+            implicitHeight: implicitWidth
+            buttonRadius: header.inset ? implicitWidth / 2 : 9
             colBackground: header.glass ? Appearance.colors.colWellRowHover : Appearance.m3colors.m3surfaceContainer
             colBackgroundHover: header.glass ? Appearance.colors.colWellRowActive : Appearance.m3colors.m3surfaceContainerHigh
             colRipple: header.glass ? Appearance.colors.colWellRowActive : Appearance.m3colors.m3surfaceContainerHighest

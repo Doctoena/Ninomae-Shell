@@ -55,25 +55,36 @@ SettingRow {
         return root.kind[1];
     }
 
-    RippleButtonWithIcon {
-        enabled: !root.connecting && !root.disconnecting
-        opacity: enabled ? 1 : 0.5
-        materialIcon: root.connecting ? "hourglass_top" : root.device?.connected ? "link_off" : root.pairing ? "close" : root.known ? "link" : "add_link"
-        mainText: root.connecting ? Translation.tr("Connecting…")
-            : root.device?.connected ? Translation.tr("Disconnect")
-            : root.pairing ? Translation.tr("Cancel")
-            : root.known ? Translation.tr("Connect") : Translation.tr("Pair")
-        onClicked: {
-            if (root.device?.connected) root.device.disconnect();
-            else if (root.pairing) { root.pairRequested = false; root.device.cancelPair(); }
-            else if (root.known) root.device.connect();
-            else { root.pairRequested = true; root.device.pair(); }
+    Row { // Plain links, a fine line between them, Forget in red
+        spacing: 4
+        LinkButton {
+            enabled: !root.connecting && !root.disconnecting
+            symbol: root.connecting ? "hourglass_top" : root.device?.connected ? "link_off" : root.pairing ? "close" : root.known ? "link" : "add_link"
+            label: root.connecting ? Translation.tr("Connecting…")
+                : root.device?.connected ? Translation.tr("Disconnect")
+                : root.pairing ? Translation.tr("Cancel")
+                : root.known ? Translation.tr("Connect") : Translation.tr("Pair")
+            onClicked: {
+                if (root.device?.connected) root.device.disconnect();
+                else if (root.pairing) { root.pairRequested = false; root.device.cancelPair(); }
+                else if (root.known) root.device.connect();
+                else { root.pairRequested = true; root.device.pair(); }
+            }
         }
-    }
-    RippleButtonWithIcon {
-        visible: root.known && !root.device?.connected
-        materialIcon: "delete"
-        mainText: Translation.tr("Forget")
-        onClicked: root.device?.forget()
+        Rectangle { // Between the links
+            visible: forget.visible
+            anchors.verticalCenter: parent.verticalCenter
+            width: 1
+            height: 16
+            color: Appearance.ink(0.15)
+        }
+        LinkButton {
+            id: forget
+            visible: root.known && !root.device?.connected
+            symbol: "delete"
+            label: Translation.tr("Forget")
+            danger: true
+            onClicked: root.device?.forget()
+        }
     }
 }

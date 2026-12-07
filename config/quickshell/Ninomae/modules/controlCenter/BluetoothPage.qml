@@ -28,7 +28,10 @@ ColumnLayout {
         : !on ? Translation.tr("Off")
         : connectedDevices.length === 1 ? Translation.tr("Connected to %1").arg(connectedDevices[0].name)
         : connectedDevices.length > 1 ? Translation.tr("%1 devices connected").arg(connectedDevices.length)
-        : adapter.discovering ? Translation.tr("Searching…") : Translation.tr("No device connected")
+        // Nearby says when it's searching; up here, what's paired
+        : pairedDevices.length === 1 ? Translation.tr("%1 isn't connected").arg(pairedDevices[0].name)
+        : pairedDevices.length > 1 ? Translation.tr("%1 paired, none connected").arg(pairedDevices.length)
+        : Translation.tr("Nothing paired yet")
     readonly property bool hasSwitch: adapter !== null
     readonly property bool switchChecked: on
     function setSwitch(enabled) { if (adapter) adapter.enabled = enabled; }
@@ -61,7 +64,6 @@ ColumnLayout {
     ContentSection {
         RowButton {
             text: Translation.tr("Bluetooth settings")
-            description: Translation.tr("Every device BlueZ knows, and the adapter's options")
             leading: RowSquircle { symbol: "settings_bluetooth" }
             onClicked: {
                 Quickshell.execDetached(["bash", "-c", `${Config.options.apps.bluetooth}`]);

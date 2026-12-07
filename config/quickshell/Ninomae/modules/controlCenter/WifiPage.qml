@@ -38,30 +38,49 @@ ColumnLayout {
         SettingRow {
             text: page.connected?.ssid ?? ""
             labelColor: Appearance.colors.colPrimary
-            description: Translation.tr("Connected · %1 % · %2").arg(page.connected?.strength ?? 0)
+            description: Translation.tr("%1 % signal · %2").arg(page.connected?.strength ?? 0)
                 .arg(page.connected?.isSecure ? page.connected.security : Translation.tr("Open network"))
             leading: RowSquircle {
                 accent: true
                 symbol: Network.wifiBars(page.connected?.strength ?? 0)
             }
-            RippleButtonWithIcon { // An open network (a café's, a hotel's) may want you to sign in on a web page
-                visible: !(page.connected?.isSecure ?? true)
-                materialIcon: "open_in_browser"
-                mainText: Translation.tr("Sign in")
-                onClicked: {
-                    Network.openPublicWifiPortal();
-                    GlobalStates.controlCenterOpen = false;
+            Row { // Plain links, a fine line between them, Forget in red
+                spacing: 4
+                LinkButton { // An open network (a café's, a hotel's) may want you to sign in on a web page
+                    id: signIn
+                    visible: !(page.connected?.isSecure ?? true)
+                    symbol: "open_in_browser"
+                    label: Translation.tr("Sign in")
+                    onClicked: {
+                        Network.openPublicWifiPortal();
+                        GlobalStates.controlCenterOpen = false;
+                    }
                 }
-            }
-            RippleButtonWithIcon {
-                materialIcon: "link_off"
-                mainText: Translation.tr("Disconnect")
-                onClicked: page.connected?.network?.disconnect()
-            }
-            RippleButtonWithIcon {
-                materialIcon: "delete"
-                mainText: Translation.tr("Forget")
-                onClicked: page.connected?.network?.forget()
+                Rectangle { // Between the links
+                    visible: signIn.visible
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 1
+                    height: 16
+                    color: Appearance.ink(0.15)
+                }
+                LinkButton {
+                    symbol: "link_off"
+                    label: Translation.tr("Disconnect")
+                    onClicked: page.connected?.network?.disconnect()
+                }
+                Rectangle { // Between the links
+                    visible: true
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 1
+                    height: 16
+                    color: Appearance.ink(0.15)
+                }
+                LinkButton {
+                    symbol: "delete"
+                    label: Translation.tr("Forget")
+                    danger: true
+                    onClicked: page.connected?.network?.forget()
+                }
             }
         }
     }
@@ -80,7 +99,6 @@ ColumnLayout {
     ContentSection {
         RowButton {
             text: Translation.tr("Network settings")
-            description: Translation.tr("Saved networks, VPN and wired connections")
             leading: RowSquircle { symbol: "settings_ethernet" }
             onClicked: {
                 Quickshell.execDetached(["bash", "-c", `${Network.ethernet ? Config.options.apps.networkEthernet : Config.options.apps.network}`]);
