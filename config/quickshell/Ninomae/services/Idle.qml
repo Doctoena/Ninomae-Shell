@@ -10,15 +10,19 @@ Singleton {
     id: root
     property alias inhibit: idleInhibitor.enabled
     inhibit: false
+    // Kept over a shell restart, off again after a reboot (a new Hyprland)
+    function restore() {
+        if (!Persistent.ready) return
+        if (!Persistent.isNewHyprlandInstance) {
+            root.inhibit = Persistent.states.idle.inhibit
+        } else {
+            Persistent.states.idle.inhibit = root.inhibit
+        }
+    }
+    Component.onCompleted: restore() // Persistent may be ready already: no signal then
     Connections {
         target: Persistent
-        function onReadyChanged() {
-            if (!Persistent.isNewHyprlandInstance) {
-                root.inhibit = Persistent.states.idle.inhibit
-            } else {
-                Persistent.states.idle.inhibit = root.inhibit
-            }
-        }
+        function onReadyChanged() { root.restore() }
     }
     function toggleInhibit() {
         root.inhibit = !root.inhibit

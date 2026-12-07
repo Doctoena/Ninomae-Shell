@@ -51,6 +51,9 @@ Singleton {
             property JsonObject idle: JsonObject {
                 property bool inhibit: false
             }
+            property JsonObject notifications: JsonObject {
+                property bool silent: false // Do not disturb: kept over a shell restart, not a reboot
+            }
             property JsonObject sound: JsonObject {
                 property bool equalizerOpen: false // The control centre's EQ graph, unfolded
                 // Easy Effects' settings, put back when it starts afresh (it doesn't keep them over a reboot)

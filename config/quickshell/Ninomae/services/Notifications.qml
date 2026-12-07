@@ -75,7 +75,20 @@ Singleton {
     }
     // Saved history is capped; the oldest notifications that aren't showing as popups go first
     readonly property int maxHistory: 200
+    // Do not disturb: kept over a shell restart or reload, off again after a reboot (a new Hyprland), like Idle's
     property bool silent: false
+    property bool silentRestored: false
+    onSilentChanged: if (silentRestored) Persistent.states.notifications.silent = silent
+    function restoreSilent() {
+        if (!Persistent.ready || silentRestored) return;
+        if (!Persistent.isNewHyprlandInstance) root.silent = Persistent.states.notifications.silent;
+        else Persistent.states.notifications.silent = root.silent;
+        silentRestored = true;
+    }
+    Connections {
+        target: Persistent
+        function onReadyChanged() { root.restoreSilent(); }
+    }
     // Do not disturb from scripts and keybinds: `qs -c Ninomae ipc call notifications dnd true`
     IpcHandler {
         target: "notifications"
@@ -288,6 +301,7 @@ Singleton {
     }
     Component.onCompleted: {
         refresh()
+        restoreSilent() // Persistent may be ready already: no signal then
     }
     FileView {
         id: notifFileView
