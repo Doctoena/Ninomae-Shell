@@ -15,12 +15,14 @@ ColumnLayout {
     property color color: Appearance.colors.colOnLayer1
     property string descriptionSymbol: ""
     property color descriptionColor: glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
+    property bool oneLine: false // Each on one line, cut short with "…", for rows in a tight column
     spacing: 2
     Layout.fillWidth: true
     StyledText {
         Layout.fillWidth: true
         text: root.text
-        wrapMode: Text.Wrap
+        wrapMode: root.oneLine ? Text.NoWrap : Text.Wrap
+        elide: root.oneLine ? Text.ElideRight : Text.ElideNone
         font.pixelSize: Appearance.font.pixelSize.normal
         font.weight: Font.Medium
         color: root.color
@@ -40,7 +42,8 @@ ColumnLayout {
         StyledText {
             Layout.fillWidth: true
             text: root.description
-            wrapMode: Text.Wrap
+            wrapMode: root.oneLine ? Text.NoWrap : Text.Wrap
+            elide: root.oneLine ? Text.ElideRight : Text.ElideNone
             font.pixelSize: Appearance.font.pixelSize.smaller
             color: root.descriptionColor
         }

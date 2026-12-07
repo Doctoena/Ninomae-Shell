@@ -25,6 +25,7 @@ ComboBox {
     property string icon: "" // With `lit`
     property bool glow: true // With `lit`: false is a quiet glass capsule till it's opened (an app on the default output)
     property bool accentText: false // With `lit`: its icon and name in the accent (an app sent to another output)
+    property bool iconOnly: false // With `lit` and `icon`: a round button of just its icon, its list as wide as ever
     readonly property bool open: popup.visible
     readonly property bool inset: lit && (QsWindow.window?.glass ?? Window.window?.glass ?? false)
         && (QsWindow.window?.insetLists ?? Window.window?.insetLists ?? false)
@@ -41,11 +42,12 @@ ComboBox {
     displayText: currentIndex >= 0 ? currentText : fallbackText
     // One width for every menu in a section (so they line up), wider when the text needs it
     property real minimumWidth: 160
-    implicitWidth: Math.max(minimumWidth, contentItem.implicitWidth + (lit ? 24 : 8)) // `lit`: room for its bold text
+    implicitWidth: iconOnly ? implicitHeight : Math.max(minimumWidth, contentItem.implicitWidth + (lit ? 24 : 8)) // `lit`: room for its bold text
     implicitHeight: inset ? 32 : lit ? 36 : 38
     readonly property int rowHeight: 34 // A row of the list (2 px apart)
 
     indicator: MaterialSymbol {
+        visible: !root.iconOnly
         x: root.width - width - 12
         y: (root.availableHeight - height) / 2
         text: root.lit ? "expand_more" : "unfold_more"
@@ -55,6 +57,7 @@ ComboBox {
         Behavior on rotation { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
     }
     contentItem: StyledText {
+        visible: !root.iconOnly
         leftPadding: root.lit && root.icon !== "" ? 36 : 16
         rightPadding: 36
         verticalAlignment: Text.AlignVCenter
@@ -66,7 +69,7 @@ ComboBox {
     }
     MaterialSymbol { // `lit`: what it sets
         visible: root.lit && root.icon !== ""
-        anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
+        anchors { left: parent.left; leftMargin: root.iconOnly ? (root.width - width) / 2 : 12; verticalCenter: parent.verticalCenter }
         text: root.icon
         iconSize: 17
         fill: root.open || root.accentText ? 1 : 0

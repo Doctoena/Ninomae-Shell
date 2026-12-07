@@ -24,8 +24,10 @@ PACKAGES=(
     wl-clipboard cliphist grim slurp swappy tesseract wtype
     # Audio, media, hardware (mpvpaper: video wallpapers, it brings mpv's library; nm-connection-editor and
     # blueman: the Wi-Fi and Bluetooth menus' Settings buttons; pipewire-utils: pw-play, the lightest player for
-    # the shell's sounds, services/Audio.qml)
+    # the shell's sounds, services/Audio.qml; easyeffects: the mic's noise suppression and the sound presets,
+    # services/EasyEffects.qml, its gate, leveller and EQ from lsp-plugins-lv2)
     wireplumber pipewire-utils pavucontrol playerctl cava mpvpaper ffmpeg-free brightnessctl
+    easyeffects lsp-plugins-lv2
     NetworkManager nm-connection-editor bluez blueman upower power-profiles-daemon
     # Compressed swap in RAM, Fedora's default (removing the KDE group took it out once)
     zram-generator-defaults

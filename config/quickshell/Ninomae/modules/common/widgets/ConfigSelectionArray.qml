@@ -59,6 +59,10 @@ Item {
                 buttonIcon: modelData.icon || ""
                 buttonText: modelData.displayName
                 toggled: root.currentValue == modelData.value
+                StyledToolTip { // An option's `tip`: what it does, on hover
+                    text: modelData.tip ?? ""
+                    extraVisibleCondition: text !== ""
+                }
                 onClicked: {
                     if (root.option !== "") Config.set(root.option, modelData.value);
                     root.selected(modelData.value);

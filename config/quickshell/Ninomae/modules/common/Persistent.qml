@@ -51,6 +51,9 @@ Singleton {
             property JsonObject idle: JsonObject {
                 property bool inhibit: false
             }
+            property JsonObject sound: JsonObject {
+                property bool equalizerOpen: false // The control centre's EQ graph, unfolded
+            }
         }
     }
 }

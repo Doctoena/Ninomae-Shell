@@ -18,6 +18,8 @@ RowLayout {
     property string unit: ""
     property int decimals: 0
     property bool dimmed: false // Muted
+    property real meter: -1 // A live level on the track (InsetSlider's)
+    property bool meterInFill: false
     property real figureScale: 1 // 100: a 0–1 level shown as a percentage
     property real figureValue: Math.round(level * figureScale * Math.pow(10, decimals)) / Math.pow(10, decimals)
     property real figureFrom: from * figureScale
@@ -46,6 +48,8 @@ RowLayout {
             to: root.to
             stepSize: root.stepSize
             dimmed: root.dimmed
+            meter: root.meter
+            meterInFill: root.meterInFill
             onMoved: value => root.moved(value)
         }
     }

@@ -1,0 +1,45 @@
+{
+    "input": {
+        "blocklist": [],
+        "plugins_order": [
+            "rnnoise#0",
+            "gate#0",
+            "compressor#0"
+        ],
+        "rnnoise#0": {
+            "bypass": false,
+            "input-gain": 0.0,
+            "output-gain": 0.0,
+            "use-standard-model": true,
+            "wet": 0.0,
+            "enable-vad": false,
+            "vad-thres": 60.0,
+            "release": 200.0
+        },
+        "gate#0": {
+            "bypass": false,
+            "input-gain": 0.0,
+            "output-gain": 0.0,
+            "mode": "Downward",
+            "attack": 5.0,
+            "release": 150.0,
+            "curve-threshold": -45.0,
+            "curve-zone": -6.0,
+            "hysteresis": false,
+            "reduction": -30.0,
+            "makeup": 0.0
+        },
+        "compressor#0": {
+            "bypass": true,
+            "input-gain": 0.0,
+            "output-gain": 0.0,
+            "mode": "Downward",
+            "attack": 10.0,
+            "release": 120.0,
+            "threshold": -22.0,
+            "ratio": 3.0,
+            "knee": -6.0,
+            "makeup": 4.0
+        }
+    }
+}

@@ -112,7 +112,7 @@ and one script that sets it all up. Change the wallpaper and everything follows.
 </td>
 <td width="50%" align="center">
 <img src="assets/readme/control-centre.jpg" alt="The control centre on its Sound page, with Wi-Fi, Bluetooth, Display and Power down the side"><br>
-<sub><b>Control centre</b> · sound (each app on its own output), Wi-Fi, Bluetooth, display and power</sub>
+<sub><b>Control centre</b> · sound (each app on its own output, mic noise suppression and a gate, sound presets and an EQ graph to shape them by hand), Wi-Fi, Bluetooth, display and power</sub>
 </td>
 </tr>
 <tr>

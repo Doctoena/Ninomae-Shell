@@ -15,6 +15,7 @@ SettingsCard {
     property string description
     property string descriptionSymbol: ""
     property var descriptionColor: undefined
+    property bool oneLine: false // The name and its line each on one line
     property string symbol // On the squircle
     property string iconSource: "" // An app's icon, on the squircle instead
     property bool accent: false // A lit squircle (with canMute: while not muted)
@@ -22,6 +23,7 @@ SettingsCard {
     property bool muted: false
     property string tip: ""
     property real level: 0
+    property real meter: -1 // The sound coming through, inside the slider's fill (a mic's level): 0–1, −1 for none
     default property alias trailing: trailingRow.data
     signal moved(real value)
     signal muteClicked()
@@ -89,6 +91,7 @@ SettingsCard {
             text: root.text
             description: root.description
             descriptionSymbol: root.descriptionSymbol
+            oneLine: root.oneLine
             descriptionColor: root.descriptionColor ?? (glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext)
             color: root.muted ? Appearance.colors.colSubtext : Appearance.colors.colOnLayer1
         }
@@ -99,6 +102,8 @@ SettingsCard {
             figureScale: 100
             unit: "%"
             dimmed: root.muted
+            meter: root.meter
+            meterInFill: true
             onMoved: value => {
                 root.dragLevel = value;
                 root.moved(value);
@@ -108,7 +113,9 @@ SettingsCard {
         RowLayout {
             id: trailingRow
             Layout.fillWidth: false // A layout stretches by default: it took half the slider's room
-            visible: implicitWidth > 0 // Nothing shown in it (one device): no gap for it either
+            // Nothing shown in it (one device): no gap for it either. From what's in it, not its own width: hidden, it
+            // measures nothing, and something in it that grew later (the mic's end) never brought it back
+            visible: children.some(child => child.implicitWidth > 0)
             spacing: 6
         }
     }

@@ -63,11 +63,14 @@ Singleton {
         players.forEach(p => { if (AppSearch.playerName(p) === name) p.volume = value; });
     }
     // Where an app plays: a stream's target in PipeWire's metadata (WirePlumber moves it). The default output clears
-    // it, so the app follows the default again when that changes
+    // it, so the app follows the default again when that changes; with Easy Effects running, the default is its sink
+    // (it plays into the default output), else the app would skip the effects. Another output skips them
     function sendToOutput(stream, sink) {
         if (!stream || !sink) return;
-        Quickshell.execDetached(sink.id === Pipewire.defaultAudioSink?.id
-            ? ["pw-metadata", "-d", String(stream.id), "target.object"]
+        const toDefault = sink.id === Pipewire.defaultAudioSink?.id;
+        Quickshell.execDetached(toDefault && EasyEffects.running
+            ? ["pw-metadata", String(stream.id), "target.object", "easyeffects_sink"]
+            : toDefault ? ["pw-metadata", "-d", String(stream.id), "target.object"]
             : ["pw-metadata", String(stream.id), "target.object", sink.name]);
     }
     // One scroll notch on a volume area: finer steps under 10%. Does nothing while there's

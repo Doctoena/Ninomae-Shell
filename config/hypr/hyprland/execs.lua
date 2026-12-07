@@ -47,6 +47,9 @@ hl.on("hyprland.start", function()
 
     -- Shell
     hl.exec_cmd("qs -c " .. qs)
+    -- Easy Effects in the background: the mic's noise suppression and gate, the output's sound preset (the control
+    -- centre's Sound page sets them, services/EasyEffects.qml)
+    hl.exec_cmd("easyeffects --service-mode --hide-window")
     -- Rebuild the gooey drawer plugin if Qt was updated (or its sources changed); offers a shell restart after
     hl.exec_cmd("~/.config/quickshell/plugins/ninomae-blobs/ensure-built.sh")
     -- Theme Zen and Steam once they've been opened (a fresh install hasn't yet); exits straight away when they're done

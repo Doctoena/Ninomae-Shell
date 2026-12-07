@@ -20,7 +20,7 @@ GlassWell {
     property bool outputMenuOpen: false
     onOutputsChanged: if (outputs.length < 2) outputMenuOpen = false // Nothing to choose from any more
     readonly property Item outputButton: outputChooser
-    readonly property var outputs: Pipewire.nodes.values.filter(n => n.isSink && n.audio && !n.isStream)
+    readonly property var outputs: Pipewire.nodes.values.filter(n => n.isSink && n.audio && !n.isStream && !EasyEffects.isOwnNode(n))
     // Every app's streams, tracked here so their names and processes are in before they're grouped
     readonly property var streams: Pipewire.nodes.values.filter(n => n.isSink && n.audio && n.isStream)
     PwObjectTracker { objects: root.streams }

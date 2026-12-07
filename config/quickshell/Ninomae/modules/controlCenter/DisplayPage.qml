@@ -34,39 +34,19 @@ ColumnLayout {
     }
     ContentSection { // Easier on the eyes: Night light, then Anti-flashbang (each row names itself)
         title: Translation.tr("Comfort")
-        SettingsCard { // One card: the switch, and while it's on, a tint and its warmth and timer
+        FeatureCard { // One card: the switch, and while it's on, a tint and its warmth and timer
             id: nightCard
-            readonly property bool active: Hyprsunset.active
-            leftPadding: 12
-            rightPadding: 14
-            verticalPadding: 12
-            spacing: 12
-            color: glass ? ColorUtils.transparentize(Appearance.colors.colPrimary, active ? 0.92 : 1) // On the well: tinted while on
-                : active ? Qt.tint(Appearance.m3colors.m3surfaceContainer, ColorUtils.transparentize(Appearance.colors.colPrimary, 0.92))
-                : Appearance.m3colors.m3surfaceContainer
-            Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 12
-                RowSquircle {
-                    accent: nightCard.active
-                    symbol: "nightlight"
-                }
-                RowText {
-                    text: Translation.tr("Night light")
-                    description: nightCard.active ? (page.night.automatic ? Translation.tr("On until %1").arg(page.night.to) : Translation.tr("On"))
-                        : page.night.automatic ? Translation.tr("Off. Comes on at %1").arg(page.night.from) : Translation.tr("Off")
-                }
-                StyledSwitch {
-                    sizeScale: 0.6
-                    checked: nightCard.active
-                    onClicked: Hyprsunset.toggle(checked)
-                }
-            }
+            active: Hyprsunset.active
+            switchable: true
+            symbol: "nightlight"
+            text: Translation.tr("Night light")
+            description: nightCard.active ? (page.night.automatic ? Translation.tr("On until %1").arg(page.night.to) : Translation.tr("On"))
+                : page.night.automatic ? Translation.tr("Off. Comes on at %1").arg(page.night.from) : Translation.tr("Off")
+            onSwitched: on => Hyprsunset.toggle(on)
             RowLayout { // Warmth: the slider between its name and the figure
                 visible: nightCard.active
                 Layout.fillWidth: true
-                Layout.leftMargin: 46
+                Layout.leftMargin: nightCard.indent
                 spacing: 12
                 StyledText {
                     Layout.preferredWidth: 160 // Its slider starts where the brightness rows' do
@@ -89,7 +69,7 @@ ColumnLayout {
             RowLayout { // Automatic: on and off by the clock
                 visible: nightCard.active
                 Layout.fillWidth: true
-                Layout.leftMargin: 46
+                Layout.leftMargin: nightCard.indent
                 spacing: 12
                 StyledText {
                     Layout.fillWidth: true
