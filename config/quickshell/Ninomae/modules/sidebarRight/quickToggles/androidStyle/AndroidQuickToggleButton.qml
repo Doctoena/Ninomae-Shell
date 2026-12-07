@@ -8,8 +8,9 @@ import qs.modules.common.widgets
  * A quick toggle, a capsule on the sidebar's controls well (AndroidQuickPanel, S2b): on, the bar's lit capsule with a
  * light along its top; off, a faint glass outline; a shade when pointed at. Wide: the icon on a round, solid accent
  * with a soft glow when on, the name over the state (the state in the accent when on), and a › that opens its page in
- * the control centre. Small: the icon alone, in the accent and filled when on. Clicking toggles; a right click also
- * opens the page (GroupButton's altAction), the › is the visible way. In edit mode: click turns it on or off,
+ * the control centre. Small: the icon alone, a segment of its row's capsule (AndroidQuickPanel): solid accent with a
+ * glow when on, a hairline to the next one; while editing, its own capsule, the icon in the accent when on. Clicking
+ * toggles; a right click also opens the page (GroupButton's altAction), the › is the visible way. In edit mode: click turns it on or off,
  * right-click changes its size, drag moves it.
  */
 GroupButton {
@@ -26,6 +27,9 @@ GroupButton {
     property string statusText: toggled ? Translation.tr("On") : Translation.tr("Off")
     readonly property bool editMode: chooser.editMode
     readonly property var panel: chooser.panel
+    // A segment of its row's capsule (not while editing, nor in the unused list)
+    readonly property bool strip: !expandedSize && !editMode && !chooser.unused
+    readonly property bool lastInRow: index >= (parent?.items?.length ?? 0) - 1
 
     // Dragged in edit mode: it follows the pointer, a little larger, over everything else; where it would land
     // shows as an accent line beside the tile there. Over the unused toggles it fades: let go to take it out
@@ -35,7 +39,7 @@ GroupButton {
     transform: Translate { x: root.dragX; y: root.dragY }
     scale: dragging ? 1.05 : 1
     Behavior on scale { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
-    z: dragging ? 10 : 0
+    z: dragging ? 10 : strip && toggled ? 1 : 0 // A lit segment over the hairline before it
     readonly property bool isDropTarget: !!panel && panel.dragType !== "" && panel.dragType !== buttonData.type
         && panel.dropType === buttonData.type
     readonly property bool leaving: dragging && !!panel && panel.dropUnused && !chooser.unused
@@ -67,10 +71,27 @@ GroupButton {
 
     background: Item {
         // Small ones fill a fixed cell: the capsule sits 3 px in from each side, so neighbours are 6 px apart
-        anchors { fill: parent; leftMargin: root.expandedSize ? 0 : 3; rightMargin: root.expandedSize ? 0 : 3 }
-        anchors.topMargin: root.expandedSize ? 0 : (parent.height - 38) / 2
+        anchors { fill: parent; leftMargin: root.expandedSize || root.strip ? 0 : 3; rightMargin: root.expandedSize || root.strip ? 0 : 3 }
+        anchors.topMargin: root.expandedSize || root.strip ? 0 : (parent.height - 38) / 2
         anchors.bottomMargin: anchors.topMargin
+        Rectangle { // A segment that's on: its glow
+            visible: root.strip
+            anchors { fill: parent; margins: -3 }
+            radius: height / 2
+            color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
+            opacity: root.toggled ? 1 : 0
+            Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
+        }
+        Rectangle { // The hairline to the next segment (one that's on covers it)
+            visible: root.strip && !root.toggled && !root.lastInRow
+            x: parent.width - 0.5
+            anchors.verticalCenter: parent.verticalCenter
+            width: 1
+            height: 16
+            color: Appearance.ink(0.1)
+        }
         LitCapsule {
+            visible: !root.strip
             anchors.fill: parent
             opacity: root.toggled ? 1 : 0
             Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
@@ -78,8 +99,10 @@ GroupButton {
         Rectangle { // Off: a faint glass outline; on and off: the shade when pointed at
             anchors.fill: parent
             radius: height / 2
-            color: root.toggled ? root.color : Qt.tint(Appearance.ink(0.03), root.color)
-            border { width: 1; color: root.toggled ? "transparent" : Appearance.ink(0.1) }
+            // A segment: solid accent when on, else clear (the strip is its fill); a capsule: a faint glass outline
+            color: root.strip ? (root.toggled ? Appearance.colors.colPrimary : root.color)
+                : root.toggled ? root.color : Qt.tint(Appearance.ink(0.03), root.color)
+            border { width: 1; color: root.toggled || root.strip ? "transparent" : Appearance.ink(0.1) }
             Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
         }
         EdgeLight {
@@ -131,7 +154,7 @@ GroupButton {
             Layout.alignment: Qt.AlignVCenter
             fill: root.toggled ? 1 : 0
             iconSize: 18
-            color: root.toggled ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
+            color: root.toggled ? (root.strip ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary) : Appearance.colors.colOnLayer3
             text: root.buttonIcon
         }
         ColumnLayout { // A wide one: its name over its state

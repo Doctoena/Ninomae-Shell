@@ -8,8 +8,8 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
-// Your machine in a well: RAM, CPU and GPU, each a capsule (S2b) with its icon and name on the left, the figure on the
-// right and a fine bar along its foot filled to the level (Asleep: a moon and a dash). Clicking one selects it (the
+// Your machine in a well (F3a): RAM, CPU and GPU flat on it, hairlines between, each its icon on a disc, the name and
+// figure on one line over a fine bar filled to the level (Asleep: a moon and a dash). Clicking one selects it (the
 // bar's lit capsule) and grows the well to hold its panel: a usage graph of the last couple of minutes with the figure and model on
 // it, a few stats and the temperature, and (CPU and RAM) the apps using the most of it, each with End. Clicking it
 // again (or the panel) closes it
@@ -207,21 +207,25 @@ Item {
     Item {
         id: tileRow
         anchors { left: parent.left; right: parent.right; top: parent.top }
-        implicitHeight: 56
+        implicitHeight: 58
         RowLayout {
-            anchors { fill: parent; margins: 10 }
-            spacing: 6
+            anchors { fill: parent; margins: 6 }
+            spacing: 8 // A hairline in the middle of each gap (RingTile)
             RingTile {
+                id: ramTile
                 key: "ram"; label: "RAM"; icon: "memory"
                 usage: ResourceUsage.memoryUsedPercentage; warning: root.ramWarning
                 detail: root.usedOfTotal(ResourceUsage.memoryUsed / 1048576, ResourceUsage.memoryTotal / 1048576)
             }
             RingTile {
+                id: cpuTile
+                before: ramTile
                 key: "cpu"; label: "CPU"; icon: "developer_board"
                 usage: ResourceUsage.cpuUsage; warning: root.cpuWarning
                 detail: root.temperature(ResourceUsage.cpuTemp)
             }
             RingTile {
+                before: cpuTile
                 key: "gpu"; label: "GPU"; icon: "stadia_controller"
                 usage: ResourceUsage.gpuUsage; warning: root.gpuWarning
                 asleep: ResourceUsage.gpuAsleep
@@ -453,8 +457,8 @@ Item {
         }
     }
 
-    // A component in the well (R3): its icon on a round disc (red at a warning), the name and the figure beside it
-    // over its level. A button: a soft card when pointed at, the accent card while its panel is open
+    // A component flat on the well (F3a): its icon on a round disc (red at a warning), the name and the figure beside it
+    // over its level, a hairline before it. A button: a soft card when pointed at, lit while its panel is open
     component RingTile: Item {
         id: tile
         required property string key
@@ -464,7 +468,9 @@ Item {
         required property bool warning
         property string detail: "" // Used of total, the temperature: in the tooltip (the panel shows them too)
         property bool asleep: false // Powered-down GPU: no reading
+        property Item before: null // The tile before it: the hairline between them, unless either is lit or pointed at
         readonly property bool selected: root.selected === key
+        readonly property bool raised: selected || tileMouse.containsMouse
         readonly property color accent: warning ? Appearance.colors.colError : Appearance.colors.colPrimary
         Layout.fillWidth: true
         Layout.preferredWidth: 1
@@ -475,12 +481,19 @@ Item {
             opacity: tile.selected ? 1 : 0
             Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
         }
-        Rectangle { // Its rim (in the accent, as the bar's capsules), a shade when pointed at
+        Rectangle { // Flat on the well: a soft card when pointed at
             anchors.fill: parent
             radius: height / 2
-            color: tileMouse.containsMouse && !tile.selected ? Appearance.ink(0.07) : tile.selected ? "transparent" : Appearance.ink(0.04)
-            border { width: 1; color: ColorUtils.transparentize(tile.accent, 0.72) }
+            color: tileMouse.containsMouse && !tile.selected ? Appearance.ink(0.06) : "transparent"
             Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
+        }
+        Rectangle { // The hairline before it, in the middle of the gap
+            visible: tile.before !== null && !tile.raised && !tile.before.raised
+            x: -4.5
+            anchors.verticalCenter: parent.verticalCenter
+            width: 1
+            height: 26
+            color: Appearance.ink(0.09)
         }
         MouseArea {
             id: tileMouse
@@ -494,18 +507,18 @@ Item {
             text: tile.detail
         }
         RowLayout { // The disc concentric with the round end, the name and figure over the level beside it
-            anchors { fill: parent; leftMargin: (parent.height - 26) / 2; rightMargin: 14 }
+            anchors { fill: parent; leftMargin: (parent.height - 30) / 2; rightMargin: 12 }
             spacing: 8
             Rectangle { // Its icon on a round disc, as the toggles': solid accent while its panel is open
-                implicitWidth: 26
-                implicitHeight: 26
-                radius: 13
-                color: tile.asleep ? Appearance.ink(0.06) : tile.selected ? tile.accent : ColorUtils.transparentize(tile.accent, 0.8)
+                implicitWidth: 30
+                implicitHeight: 30
+                radius: 15
+                color: tile.asleep ? Appearance.ink(0.06) : tile.selected ? tile.accent : ColorUtils.transparentize(tile.accent, 0.84)
                 Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
                 MaterialSymbol {
                     anchors.centerIn: parent
                     text: tile.asleep ? "bedtime" : tile.icon
-                    iconSize: 15
+                    iconSize: 16
                     fill: 1
                     color: tile.asleep ? Appearance.colors.colSubtextGlass : tile.selected ? Appearance.colors.colOnPrimary : tile.accent
                 }
@@ -522,7 +535,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignBaseline // The name and the figure on one line, not centred on each other
                         text: tile.label
-                        font.pixelSize: Appearance.font.pixelSize.smallest
+                        font.pixelSize: Appearance.font.pixelSize.smaller
                         color: Appearance.colors.colSubtextGlass
                     }
                     StyledText {

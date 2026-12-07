@@ -7,16 +7,15 @@ import QtQuick.Layouts
 
 // The sidebar's notifications, in its well (SidebarRightContent): a header with "Notifications" and how many in a
 // small lit capsule, Do not disturb and
-// Clear all (only while there's something to clear), then the groups as cards like the pop-ups (C4, see
-// NotificationGroup), or when there are none a card of the same shape saying so (E1)
+// Clear all as tinted discs (Clear all only while there's something to clear), then the groups as cards like the
+// pop-ups (C4, see NotificationGroup), or when there are none a slim capsule saying so (F3a, as the Internet tile)
 ColumnLayout {
     spacing: 0
-    Rectangle {
+    Item { // The header, straight on the well
         Layout.fillWidth: true
-        implicitHeight: 40
-        color: "transparent" // Straight on the well
+        implicitHeight: 36
         RowLayout {
-            anchors { fill: parent; leftMargin: 14; rightMargin: 4 }
+            anchors { fill: parent; leftMargin: 6; rightMargin: 2 }
             spacing: 6
             StyledText {
                 text: Translation.tr("Notifications")
@@ -72,22 +71,22 @@ ColumnLayout {
         Rectangle {
             id: emptyCard
             anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 4 }
-            height: 64
-            radius: 22
+            height: 50
+            radius: 25
             color: Appearance.ink(0.04)
-            border { width: 1; color: Appearance.ink(0.1) }
+            border { width: 1; color: Appearance.ink(0.09) }
             visible: opacity > 0
             opacity: Notifications.list.length === 0 ? 1 : 0
             Behavior on opacity {
                 animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
             }
             RowLayout {
-                anchors { fill: parent; leftMargin: 12; rightMargin: 14 }
-                spacing: 12
+                anchors { fill: parent; leftMargin: 6; rightMargin: 14 }
+                spacing: 10
                 Rectangle {
-                    implicitWidth: 40
-                    implicitHeight: 40
-                    radius: 20
+                    implicitWidth: 38
+                    implicitHeight: 38
+                    radius: 19
                     color: Appearance.colors.colPrimary
                     Rectangle { // The glow
                         z: -1
@@ -98,17 +97,17 @@ ColumnLayout {
                     MaterialSymbol {
                         anchors.centerIn: parent
                         text: Notifications.silent ? "notifications_paused" : "done_all"
-                        iconSize: 20
+                        iconSize: 18
                         fill: 1
                         color: Appearance.colors.colOnPrimary
                     }
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 0
+                    spacing: -1
                     StyledText {
                         text: Translation.tr("All caught up")
-                        font.pixelSize: Appearance.font.pixelSize.normal
+                        font.pixelSize: Appearance.font.pixelSize.smallie
                         font.weight: Font.DemiBold
                         color: Appearance.colors.colOnLayer3
                     }
@@ -117,18 +116,21 @@ ColumnLayout {
                         elide: Text.ElideRight
                         text: Notifications.silent ? Translation.tr("Do not disturb is on. New ones wait here")
                             : Translation.tr("New ones show up here")
-                        font.pixelSize: Appearance.font.pixelSize.smallie
+                        font.pixelSize: Appearance.font.pixelSize.smallest
                         color: Appearance.colors.colSubtextGlass
                     }
                 }
             }
         }
     }
-    // A button on the header, the size of the ones by your name at the top
+    // A button on the header: a disc tinted in the accent, as the ones by your name at the top
     component HeaderButton: IconButton {
-        size: 32
-        colBackground: "transparent" // On the well
-        colBackgroundHover: Appearance.colors.colGlassHover
-        colRipple: Appearance.colors.colGlassActive
+        size: 30
+        round: true
+        filled: true
+        iconSize: 15
+        colBackground: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84)
+        colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.74)
+        colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6)
     }
 }

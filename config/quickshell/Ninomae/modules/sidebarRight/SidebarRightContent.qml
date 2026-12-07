@@ -17,10 +17,10 @@ Item {
     property bool editMode: false
     implicitHeight: mainColumn.implicitHeight + mainColumn.anchors.margins * 2
     implicitWidth: Appearance.sizes.sidebarWidth - Appearance.sizes.hyprlandGapsOut * 2
-    // The sidebar (S2b, lit capsules in wells): you, straight on the glass, your buttons in a capsule; then three wells:
-    // your machine as capsules filled to their level (RAM, CPU, GPU); the controls (the quick toggles as lit capsules,
-    // then the sound: what's playing as a glass piece with the sliders in it, or the sliders alone, each a thick lit
-    // capsule); the notifications last, so the one list that grows has the room under it
+    // The sidebar (F3a): you, straight on the glass, your buttons as discs; then wells: your machine flat in a slim
+    // strip (RAM, CPU, GPU); the controls (Internet and Bluetooth as lit capsules, the small toggles as one segmented
+    // capsule, then the sound: what's playing as a glass piece with the sliders in it, or the sliders alone, each the
+    // control centre's level row); the notifications last, so the one list that grows has the room under it
     ColumnLayout {
         id: mainColumn
         readonly property var sliderOptions: Config.options.sidebar.quickSliders
@@ -78,13 +78,13 @@ Item {
         Item { // The notifications, in their well
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.preferredHeight: notificationList.implicitHeight + 12
+            Layout.preferredHeight: notificationList.implicitHeight + 20
             GlassWell {
                 anchors.fill: parent
             }
             NotificationList { // "Notifications 3", Do not disturb and Clear all, then the cards (or All caught up)
                 id: notificationList
-                anchors { fill: parent; margins: 6 }
+                anchors { fill: parent; margins: 10 }
             }
         }
     }
@@ -105,9 +105,9 @@ Item {
             function onOpenWifiPage() { GlobalStates.openControlCenter("wifi"); }
         }
     }
-    // You, greeted, straight on the glass with a soft halo behind your picture: the date, the weather and how long the
-    // system's been up under it, then the system buttons as discs (edit the quick toggles, reload, Settings, the session screen)
-    component SystemButtonRow: Rectangle {
+    // You, greeted, straight on the glass: the date, the weather and how long the system's been up under it, then the
+    // system buttons as discs (edit the quick toggles, reload, Settings, the session screen)
+    component SystemButtonRow: Item {
         id: headerCard
         readonly property int hour: DateTime.clock.date.getHours()
         readonly property string greeting: hour < 6 ? Translation.tr("Good night")
@@ -115,23 +115,14 @@ Item {
             : hour < 18 ? Translation.tr("Good afternoon") : Translation.tr("Good evening")
         readonly property bool showWeather: Weather.enabled && (Weather.data.temp ?? "") !== ""
         implicitHeight: 56
-        color: "transparent"
-        Halo { // The halo behind your picture
-            colour: Appearance.colors.colPrimary
-            strength: 0.32
-            reach: 31
-            // The picture's centre in the header (it sits in the row, which is set in from the header's edge)
-            centreX: headerRow.x + avatar.x + avatar.width / 2
-            centreY: headerRow.y + avatar.y + avatar.height / 2
-        }
         RowLayout {
             id: headerRow
-            anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
-            spacing: 10
+            anchors { fill: parent; leftMargin: 6; rightMargin: 4 }
+            spacing: 12
             Avatar {
                 id: avatar
-                implicitWidth: 40
-                implicitHeight: 40
+                implicitWidth: 44
+                implicitHeight: 44
             }
             ColumnLayout {
                 Layout.fillWidth: true
@@ -173,16 +164,13 @@ Item {
                     }
                 }
             }
-            Rectangle { // The buttons, a set in their own capsule (H2): each a tinted disc, power solid accent at the end
-                implicitWidth: buttonRow.implicitWidth + 6 // 3 px round every disc
-                implicitHeight: 32
-                radius: height / 2
-                color: Appearance.ink(0.04)
-                border { width: 1; color: Appearance.ink(0.1) }
+            Item { // The buttons (F3a): tinted discs straight on the glass, power solid accent at the end
+                implicitWidth: buttonRow.implicitWidth
+                implicitHeight: 30
                 RowLayout {
                     id: buttonRow
                     anchors.centerIn: parent
-                    spacing: 2
+                    spacing: 12
                     SideButton {
                         visible: Config.options.sidebar.quickToggles.style === "android"
                         symbol: "edit"
@@ -220,14 +208,14 @@ Item {
             }
         }
     }
-    // A system button by your name, in the buttons' capsule: a disc tinted in the accent, as the sidebar's other icons
+    // A system button by your name: a disc tinted in the accent, as the sidebar's other icons
     component SideButton: IconButton {
-        size: 26
+        size: 30
         round: true
         filled: true // As the other discs' icons: filled, so they sit centred on the disc
-        iconSize: 14
-        colBackground: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
-        colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.72)
+        iconSize: 15
+        colBackground: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84)
+        colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.74)
         colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6)
     }
 }

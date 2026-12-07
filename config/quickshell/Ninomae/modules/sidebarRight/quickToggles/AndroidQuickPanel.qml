@@ -5,9 +5,10 @@ import QtQuick.Layouts
 import Quickshell
 import qs.modules.sidebarRight.quickToggles.androidStyle
 /**
- * The quick toggles, straight on the sidebar's controls well, as capsules (S2b): the wide ones two to a row (a round
- * icon, the name over the state, ›), then the small ones just their icons, as many to a row as fit (about 60 px apart), ending with ⋯ for the
- * control centre. Edit mode lists the unused toggles under a line, and tiles can be dragged: onto another tile to
+ * The quick toggles, straight on the sidebar's controls well (F3a): the wide ones two to a row as lit capsules (a round
+ * icon, the name over the state, ›), then the small ones just their icons, as many to a row as fit (about 60 px apart),
+ * ending with ⋯ for the control centre, each row one segmented capsule (the ones that are on solid accent). Edit mode
+ * lists the unused toggles under a line, each toggle its own capsule, and tiles can be dragged: onto another tile to
  * move next to it (taking that tile's size), below the line to take it out, from below the line into the block to
  * add it. ⋯ isn't there while editing: it isn't a toggle, so it can't be moved or taken out.
  */
@@ -21,7 +22,7 @@ AbstractQuickPanel {
     }
     readonly property real spacing: 6
     readonly property real wideHeight: 50
-    readonly property real smallHeight: 44 // A 38 px capsule in it
+    readonly property real smallHeight: editMode ? 44 : 42 // Editing: a 38 px capsule in it; else a strip, 36 px segments 3 px in
     readonly property int smallPerRow: Math.max(1, Math.floor(width / 60))
     readonly property list<string> availableToggleTypes: ["network", "bluetooth", "idleInhibitor", "nightLight", "gameMode", "screenSnip", "colorPicker", "mic", "audio", "notifications", "powerProfile", "antiFlashbang"]
     readonly property list<var> toggles: Config.ready ? Config.options.sidebar.quickToggles.android.toggles.filter(t => !!t) : []
@@ -30,6 +31,8 @@ AbstractQuickPanel {
     readonly property var unusedToggleRows: chunk(availableToggleTypes
         .filter(type => !toggles.some(toggle => toggle.type === type))
         .map(type => ({ type: type, size: 1 })), smallPerRow)
+    // The wide rows come first (toggleRows), so a small row's place follows from how many wide rows there are
+    readonly property int wideRowCount: toggleRows.filter(row => (row[0]?.size ?? 1) > 1).length
     readonly property bool isQuickPanel: true // Where a dragged tile stops raising its parents (AndroidQuickToggleButton)
 
     // ── Dragging in edit mode ──
@@ -113,6 +116,18 @@ AbstractQuickPanel {
         return rows;
     }
 
+    Repeater { // The strips behind the small rows (not while editing: then each toggle is its own capsule)
+        model: root.editMode ? 0 : root.toggleRows.length - root.wideRowCount
+        delegate: Rectangle {
+            required property int index
+            y: root.wideRowCount * (root.wideHeight + root.spacing) + index * (root.smallHeight + root.spacing)
+            width: root.width
+            height: root.smallHeight
+            radius: height / 2
+            color: Appearance.ink(0.04)
+            border { width: 1; color: Appearance.ink(0.09) }
+        }
+    }
     Column {
         id: contentItem
         anchors { left: parent.left; right: parent.right; top: parent.top }
@@ -156,7 +171,9 @@ AbstractQuickPanel {
                 required property int index
                 readonly property var items: block.rows[index] ?? []
                 readonly property bool wide: (items[0]?.size ?? 1) > 1
+                readonly property bool strip: !wide && !root.editMode && !block.unused // In its segmented capsule
                 spacing: wide ? root.spacing : 0 // Small ones are spaced by their cells
+                padding: strip ? 3 : 0
                 Repeater {
                     model: ScriptModel {
                         values: toggleRow.items
@@ -166,10 +183,11 @@ AbstractQuickPanel {
                         panel: root
                         editMode: root.editMode
                         unused: block.unused
-                        // Small ones: a fixed cell, so a short row lines up under the full ones
+                        // Small ones: a fixed cell, so a short row lines up under the full ones (in a strip they share it)
                         cellWidth: toggleRow.wide ? (block.width - toggleRow.spacing * (toggleRow.items.length - 1)) / Math.max(1, toggleRow.items.length)
+                            : toggleRow.strip ? (block.width - 6) / Math.max(1, toggleRow.items.length)
                             : block.width / root.smallPerRow
-                        cellHeight: toggleRow.wide ? root.wideHeight : root.smallHeight
+                        cellHeight: toggleRow.wide ? root.wideHeight : toggleRow.strip ? root.smallHeight - 6 : root.smallHeight
                         onOpenAudioOutputPage: root.openAudioOutputPage()
                         onOpenAudioInputPage: root.openAudioInputPage()
                         onOpenBluetoothPage: root.openBluetoothPage()
