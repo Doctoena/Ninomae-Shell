@@ -156,7 +156,6 @@ Singleton {
         property color colWellRowHover: ColorUtils.transparentize(colOnLayer0, 0.93)
         property color colWellRowActive: ColorUtils.transparentize(colOnLayer0, 0.88)
         // A text field on glass (Settings' search, its other fields): darker than the glass, a fine light rim
-        property color colGlassField: ColorUtils.transparentize(m3colors.m3background, 0.55)
         property color colGlassFieldRim: ColorUtils.transparentize("white", 0.9)
         // Glass with nothing blurring it (the screenshot selector: a blur would blur the frozen screen you're picking
         // from): darker, as the launcher tiles' glass piece, so what's under it doesn't read through

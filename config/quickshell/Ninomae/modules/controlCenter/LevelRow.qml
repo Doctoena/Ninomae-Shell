@@ -5,8 +5,8 @@ import QtQuick.Layouts
 
 /**
  * A control centre row with a level, on one line (L2): its circle (a symbol, or an app's icon), the name over the
- * line about it in a 160 px column, so every row's slider lines up, the slim slider (InsetSlider) and its figure as a
- * plain % you can click and type in, then `trailing` (a device menu). With `canMute` the circle is Mute (muteClicked): filled while the sound is
+ * line about it in a 160 px column, so every row's slider lines up, the slider and its % joined (CapsuleSlider: typed
+ * in on a click), then `trailing` (a device menu). With `canMute` the circle is Mute (muteClicked): filled while the sound is
  * on; an app's icon fades and gets a badge while muted. Every step (0–1) comes out in moved().
  */
 SettingsCard {
@@ -92,21 +92,18 @@ SettingsCard {
             descriptionColor: root.descriptionColor ?? (glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext)
             color: root.muted ? Appearance.colors.colSubtext : Appearance.colors.colOnLayer1
         }
-        InsetSlider {
+        CapsuleSlider {
             id: slider
             Layout.leftMargin: 2
             level: root.shownLevel
+            figureScale: 100
+            unit: "%"
             dimmed: root.muted
             onMoved: value => {
                 root.dragLevel = value;
                 root.moved(value);
             }
-        }
-        InsetFigure { // Typed in on a click
-            unit: "%"
-            value: Math.round(root.shownLevel * 100)
-            dimmed: root.muted
-            onAccepted: newValue => root.moved(newValue / 100)
+            onAccepted: figure => root.moved(figure / 100)
         }
         RowLayout {
             id: trailingRow

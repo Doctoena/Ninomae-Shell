@@ -1,5 +1,6 @@
 import qs.modules.common.widgets
 import qs.modules.common
+import Quickshell
 import QtQuick
 import QtQuick.Layouts
 
@@ -8,8 +9,8 @@ import QtQuick.Layouts
  * (LitSlider) in the controls' column on the right with the value on it, which can be typed in. Give it
  * `option: "dock.height"` to read and write that option (times `factor`: 100 shows a 0–1 option as a percentage, 0.001 shows milliseconds as seconds), or bind `value` and
  * handle `onValueChanged` yourself. `suffix` is the unit, after the value in its lit chip beside the slider ("7 px"),
- * where it can be typed in too. It saves when you let go, not at every step of a drag. (Named for the number box it
- * used to be.)
+ * where it can be typed in too. In an `insetLists` window (O2) the joined capsule slider and figure (CapsuleSlider, G1).
+ * It saves when you let go, not at every step of a drag. (Named for the number box it used to be.)
  */
 SettingsCard {
     id: root
@@ -25,8 +26,8 @@ SettingsCard {
     property real to: 100
     property real controlWidth: 260 // The slider and its chip: the controls' column. Narrower where rows sit two across
     readonly property int decimals: Math.max(0, (String(stepSize).split(".")[1] ?? "").length)
+    readonly property bool inset: glass && (QsWindow.window?.insetLists ?? Window.window?.insetLists ?? false)
     verticalPadding: 12
-    hoverable: true
     Binding {
         when: root.option !== ""
         target: root
@@ -45,15 +46,17 @@ SettingsCard {
         RowText {
             text: root.text
             description: root.description !== "" ? root.description : root.tooltip
-            color: root.lit ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
+            color: Appearance.colors.colOnLayer1
         }
         RowLayout { // In the controls' column: the slider, and its value in a lit chip to type in
             Layout.fillWidth: false
             Layout.preferredWidth: root.controlWidth
+            Layout.minimumWidth: root.controlWidth // Never squeezed out by the name (it wraps instead)
             Layout.alignment: Qt.AlignVCenter
             spacing: 8
             RowSlider { // No wheel: it scrolls the page
                 id: slider
+                visible: !root.inset
                 Layout.fillWidth: true
                 from: root.from
                 to: root.to
@@ -65,7 +68,24 @@ SettingsCard {
                 }
                 onPressedChanged: if (!pressed) root.commit() // The end of a drag
             }
+            CapsuleSlider {
+                id: insetSlider
+                visible: root.inset
+                level: root.value
+                from: root.from
+                to: root.to
+                stepSize: root.stepSize
+                unit: root.suffix
+                decimals: root.decimals
+                onMoved: value => {
+                    root.value = value;
+                    if (!insetSlider.pressed) root.commit();
+                }
+                onPressedChanged: if (!pressed) root.commit()
+                onAccepted: figure => { root.value = figure; root.commit(); }
+            }
             ValueChip {
+                visible: !root.inset
                 implicitHeight: 36 // As the text boxes
                 unit: root.suffix
                 value: root.value

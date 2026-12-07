@@ -16,7 +16,8 @@ SettingRow {
     StyledComboBox {
         id: comboBox
         Layout.fillWidth: false
-        minimumWidth: 160 // Fits its text: the whole controls' column (260) was mostly empty
+        // Fits its text: the whole controls' column (260) was mostly empty. Inset (O2): the column, as the sliders
+        minimumWidth: inset ? 260 : 160
         lit: true
         onSelected: newValue => root.selected(newValue)
     }

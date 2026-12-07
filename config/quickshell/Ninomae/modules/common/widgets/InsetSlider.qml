@@ -2,7 +2,7 @@ import qs.modules.common
 import QtQuick
 import QtQuick.Layouts
 /**
- * The control centre's slider (L2): a slim track filled in the accent to its level, a round knob ringed in the accent
+ * The control centre's and Settings' slider (L2): a slim track filled in the accent to its level, a round knob ringed in the accent
  * at the fill's end, a little bigger while it's held. Drag or click anywhere on it; every step comes out in moved(),
  * and `pressed` says when a drag ends.
  */

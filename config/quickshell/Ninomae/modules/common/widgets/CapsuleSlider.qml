@@ -1,0 +1,65 @@
+import qs.modules.common
+import QtQuick
+import QtQuick.Layouts
+
+/**
+ * A slider and its figure as joined pieces (G1: Settings, the control centre): the slim knob slider (InsetSlider) in a
+ * soft capsule, round on the left, and its figure (InsetFigure, typed in on a click) in a pill joined to its end, 3 px
+ * apart with 5 px corners where they meet, as the bar's pieces join. The capsule takes what the figure leaves, so rows
+ * of one width line up. moved(level) at every step, accepted(figure) for a typed figure (in the figure's own units:
+ * `figureValue` and the like, by default the level times `figureScale`).
+ */
+RowLayout {
+    id: root
+    property real level: 0
+    property real from: 0
+    property real to: 1
+    property real stepSize: 0
+    property string unit: ""
+    property int decimals: 0
+    property bool dimmed: false // Muted
+    property real figureScale: 1 // 100: a 0–1 level shown as a percentage
+    property real figureValue: Math.round(level * figureScale * Math.pow(10, decimals)) / Math.pow(10, decimals)
+    property real figureFrom: from * figureScale
+    property real figureTo: to * figureScale
+    property real figureStep: stepSize > 0 ? stepSize * figureScale : 1
+    readonly property alias pressed: slider.pressed
+    signal moved(real value)
+    signal accepted(real figure)
+    Layout.fillWidth: true
+    spacing: 3
+
+    Rectangle { // The slider's capsule
+        Layout.fillWidth: true
+        implicitHeight: 32
+        topLeftRadius: 16
+        bottomLeftRadius: 16
+        topRightRadius: 5 // Where it meets the figure's pill
+        bottomRightRadius: 5
+        color: Appearance.ink(0.045)
+        border { width: 1; color: Appearance.ink(0.08) }
+        InsetSlider {
+            id: slider
+            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 10; rightMargin: 10 }
+            level: root.level
+            from: root.from
+            to: root.to
+            stepSize: root.stepSize
+            dimmed: root.dimmed
+            onMoved: value => root.moved(value)
+        }
+    }
+    InsetFigure {
+        Layout.fillWidth: false
+        Layout.preferredWidth: 78 // Fixed: one that grew once laid out ("100 %") squeezed the slider to nothing
+        joined: true
+        unit: root.unit
+        value: root.figureValue
+        from: root.figureFrom
+        to: root.figureTo
+        stepSize: root.figureStep
+        decimals: root.decimals
+        dimmed: root.dimmed
+        onAccepted: newValue => root.accepted(newValue)
+    }
+}

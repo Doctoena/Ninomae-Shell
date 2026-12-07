@@ -219,9 +219,12 @@ ContentPage {
                 }
             }
         }
-        ContentSubsection { // hypridle's timeouts (services/IdleTimes.qml)
+    }
+    SectionPair { // When it locks beside Security
+        ContentSection { // hypridle's timeouts (services/IdleTimes.qml)
             visible: IdleTimes.loaded
             title: Translation.tr("When it locks")
+            icon: "timer"
             IdleRow {
                 kind: "lock"
                 icon: "lock_clock"
@@ -244,8 +247,9 @@ ContentPage {
                 choices: [300, 600, 900, 1800, 3600, 7200]
             }
         }
-        ContentSubsection {
+        ContentSection {
             title: Translation.tr("Security")
+            icon: "shield"
             ConfigSwitch {
                 text: Translation.tr("Lock at login")
                 option: "lock.launchOnStartup"

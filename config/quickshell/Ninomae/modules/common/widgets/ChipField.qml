@@ -2,10 +2,12 @@ import qs.modules.common
 import qs.modules.common.functions
 import QtQuick
 import QtQuick.Controls.Basic
+import Quickshell
 /**
  * A settings row's text box (T3a): at rest a lit chip like a slider's value chip, an `icon` for what goes in and a
  * pencil for typing in. Typing, the chip brightens a little, with a fine accent rim and the switch's glow round it.
- * One line: Enter or Escape finishes (what's typed is applied as it changes, as before).
+ * One line: Enter or Escape finishes (what's typed is applied as it changes, as before). In an `insetLists` window, the
+ * controls' capsule instead (InsetCapsule), 32 px as a CapsuleSlider.
  *   SettingRow { text: "City"; ChipField { icon: "location_on"; text: …; onTextChanged: … } }
  */
 TextField {
@@ -13,7 +15,9 @@ TextField {
     property string icon: ""
     property bool pencil: true // The pencil at the end (a time chip is too small for it)
     readonly property bool typing: activeFocus
-    implicitHeight: 36
+    readonly property bool inset: (QsWindow.window?.glass ?? Window.window?.glass ?? false)
+        && (QsWindow.window?.insetLists ?? Window.window?.insetLists ?? false)
+    implicitHeight: inset ? 32 : 36
     leftPadding: icon !== "" ? 36 : 14
     rightPadding: typing || !pencil ? 14 : 34
     topPadding: 0
@@ -36,7 +40,14 @@ TextField {
     Keys.onEscapePressed: focus = false
     HoverHandler { id: hover; cursorShape: Qt.IBeamCursor }
     background: Item {
+        InsetCapsule {
+            visible: root.inset
+            anchors.fill: parent
+            hovered: hover.hovered
+            active: root.typing
+        }
         Rectangle { // The switch's glow, typing
+            visible: !root.inset
             anchors { fill: parent; margins: -3 }
             radius: height / 2
             color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
@@ -44,11 +55,13 @@ TextField {
             Behavior on opacity { NumberAnimation { duration: 120 } }
         }
         LitCapsule {
+            visible: !root.inset
             anchors.fill: parent
             strength: root.typing ? 1.3 : hover.hovered ? 1.05 : 0.75
             Behavior on strength { NumberAnimation { duration: 120 } }
         }
         Rectangle { // The rim, typing
+            visible: !root.inset
             anchors.fill: parent
             radius: height / 2
             color: "transparent"

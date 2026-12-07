@@ -20,7 +20,7 @@ import qs.modules.common.functions
  */
 Item {
     id: page
-    // Settings' glass: soft cards on the glass, the parts as rows in a titled well
+    // Settings' glass: soft cards on the glass
     readonly property bool glass: QsWindow.window?.glass ?? Window.window?.glass ?? false
     readonly property color soft: Appearance.colors.colWellRowHover
     readonly property color softer: Appearance.colors.colWellRowActive

@@ -11,7 +11,7 @@ import Quickshell.Bluetooth
 import Quickshell.Services.UPower
 
 /**
- * The control centre window's content: its page list on the left (ControlNav: its name at the top, a page each with
+ * The control centre window's content: its page list on the left (PageMenu: its name at the top, a page each with
  * where it stands, Settings and Collapse at the foot), the open page on the right under Settings' header, with the
  * on/off switch beside Close for Wi-Fi and Bluetooth.
  * A page is a ColumnLayout that can set `subtitle`, and `hasSwitch` / `switchChecked` / setSwitch(on)
@@ -69,13 +69,17 @@ Item {
         anchors { fill: parent; margins: 10 }
         spacing: 8
 
-        ControlNav {
+        PageMenu {
             pages: root.sections
             currentPage: root.currentIndex
             stateFile: `${FileUtils.trimFileProtocol(Directories.state)}/user/control_centre.json`
             narrow: root.width <= 760
+            title: Translation.tr("Control centre")
+            subtitle: Translation.tr("Quick settings")
+            badgeIcon: "tune"
+            footLinks: [{ symbol: "settings", label: Translation.tr("Settings") }]
             onPageChosen: index => GlobalStates.controlCenterSection = root.sections[index].id
-            onSettingsClicked: {
+            onFootClicked: {
                 Quickshell.execDetached([Quickshell.shellPath("scripts/open-settings.sh")]);
                 root.close();
             }

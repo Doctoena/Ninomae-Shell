@@ -214,10 +214,11 @@ ApplicationWindow {
     width: 1477 // As the window rule "settings-window" floats it
     height: 859
     // Glass (Settings → Appearance → Glass panels): the bar's 80 % over Hyprland's window blur, as the control centre;
-    // the rows (ContentSection, SettingsCard…) read `glass` and sit straight on wells, and `titledWells` gives Settings
-    // its own look: each group's title inside its well, the page list straight on the glass, a washed header
+    // the rows (ContentSection, SettingsCard…) read `glass`, and `insetLists` gives it the control centre's look (O2):
+    // each group one glass card, its name inside in accent capitals, the rows flat on it with hairlines from `insetIndent`
     readonly property bool glass: true
-    readonly property bool titledWells: true
+    readonly property bool insetLists: true
+    readonly property real insetIndent: 16 // Its rows start with their name (the control centre's, with an icon)
     color: Appearance.colors.colWindowGlass
     Rectangle { // Glass: the edge light along the top, brightest in the middle, as the control centre's
         anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 160; rightMargin: 160 }
@@ -245,11 +246,15 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: root.contentPadding
-            SettingsNav { // You, the pages in their groups, Collapse
-                pages: root.pages
+            PageMenu { // You, the pages in their groups (the open one with its line), Collapse
+                pages: root.pages.map(page => Object.assign({ status: page.description }, page))
                 currentPage: root.currentPage
                 stateFile: `${CF.FileUtils.trimFileProtocol(Directories.state)}/user/settings_app.json`
                 narrow: root.width <= 900
+                compact: true
+                expandedWidth: 226
+                title: SystemInfo.username
+                subtitle: SystemInfo.distroName.replace(/\s*\(.*\)$/, "") // "Fedora Linux 44", not the edition
                 onPageChosen: index => root.currentPage = index
             }
             Item { // The open page

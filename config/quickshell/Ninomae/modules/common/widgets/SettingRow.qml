@@ -17,7 +17,6 @@ SettingsCard {
     property var descriptionColor: undefined // A colour for the line under the name (a warning), else the usual
     default property alias controls: controlRow.data
     property alias leading: leadingRow.data
-    hoverable: true
     leftPadding: leadingRow.visible ? 12 : 16
     rightPadding: 14
     verticalPadding: 12
@@ -34,7 +33,7 @@ SettingsCard {
             opacity: root.enabled ? 1 : 0.4
             text: root.text
             description: root.description !== "" ? root.description : root.tooltip
-            color: root.lit ? Appearance.colors.colPrimary : root.labelColor
+            color: root.labelColor
             descriptionColor: root.descriptionColor ?? (glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext)
         }
         RowLayout {

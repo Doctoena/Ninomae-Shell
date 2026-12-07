@@ -13,7 +13,8 @@ import qs.modules.common.widgets
  * as active items are everywhere else. options: [{ displayName, value }]. value picks the one shown (numbers match within
  * 0.001, so a scale of 1.0 finds 1); fallbackText shows when none matches, e.g. a scale Hyprland rounded.
  * `lit` (a Settings row's): a lit chip like the text boxes (ChipField), an `icon` for what it sets, its name bold and an
- * arrow that turns over while open; open, it brightens a little, with a fine rim and the switch's glow.
+ * arrow that turns over while open; open, it brightens a little, with a fine rim and the switch's glow. In an
+ * `insetLists` window its chip is the controls' capsule instead (InsetCapsule), 32 px as a CapsuleSlider.
  */
 ComboBox {
     id: root
@@ -25,6 +26,8 @@ ComboBox {
     property bool glow: true // With `lit`: false is a quiet glass capsule till it's opened (an app on the default output)
     property bool accentText: false // With `lit`: its icon and name in the accent (an app sent to another output)
     readonly property bool open: popup.visible
+    readonly property bool inset: lit && (QsWindow.window?.glass ?? Window.window?.glass ?? false)
+        && (QsWindow.window?.insetLists ?? Window.window?.insetLists ?? false)
     signal selected(var newValue)
 
     function matches(a, b) {
@@ -39,7 +42,7 @@ ComboBox {
     // One width for every menu in a section (so they line up), wider when the text needs it
     property real minimumWidth: 160
     implicitWidth: Math.max(minimumWidth, contentItem.implicitWidth + (lit ? 24 : 8)) // `lit`: room for its bold text
-    implicitHeight: lit ? 36 : 38
+    implicitHeight: inset ? 32 : lit ? 36 : 38
     readonly property int rowHeight: 34 // A row of the list (2 px apart)
 
     indicator: MaterialSymbol {
@@ -69,10 +72,16 @@ ComboBox {
         fill: root.open || root.accentText ? 1 : 0
         color: root.open || root.accentText ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
     }
-    background: root.lit ? litBackground : glassBackground
+    background: root.inset ? insetBackground : root.lit ? litBackground : glassBackground
+    InsetCapsule {
+        id: insetBackground
+        visible: root.inset
+        hovered: root.hovered
+        active: root.open
+    }
     Item { // `lit`: the chip, as a text box's
         id: litBackground
-        visible: root.lit
+        visible: root.lit && !root.inset
         Rectangle { // The switch's glow, open
             anchors { fill: parent; margins: -3 }
             radius: height / 2

@@ -9,8 +9,7 @@ import QtQuick.Layouts
 
 /**
  * Settings' header (and the control centre's): the page's icon on an accent squircle, its group small over its
- * name (large and bold) and the line about it, and the search box (Ctrl K) and Close on the right. In Settings'
- * glass (`titledWells`) it's a compact banner, a faint accent wash fading out by its middle, without the group.
+ * name (large and bold) and the line about it, and the search box (Ctrl K) and Close on the right.
  * The search's keys come out as signals, so the window decides what Up, Down and Enter do. `searchable: false`
  * leaves the search out; children go on the right, before Close (the control centre's on/off switch).
  */
@@ -18,8 +17,7 @@ Item {
     id: header
     // In a glass window (`glass: true`: Settings, the control centre): Appearance's colWindowGlass* shades
     readonly property bool glass: QsWindow.window?.glass ?? Window.window?.glass ?? false
-    readonly property bool titled: glass && (QsWindow.window?.titledWells ?? Window.window?.titledWells ?? false)
-    // The control centre's (`insetLists`): the icon on an accent circle, the name in the main font, a round Close
+    // `insetLists` (Settings, the control centre): the icon on an accent circle, the name in the main font, a round Close
     readonly property bool inset: glass && (QsWindow.window?.insetLists ?? Window.window?.insetLists ?? false)
     required property var page // { name, group, icon, iconRotation, description }
     property alias searchField: field
@@ -29,33 +27,19 @@ Item {
     signal closeClicked()
     signal searchMoved(int step) // Up / Down in the results
     signal searchAccepted() // Enter
-    implicitHeight: titled ? 76 : row.implicitHeight
+    implicitHeight: row.implicitHeight
 
-    Rectangle { // Settings' glass: the faint accent wash, gone by the middle
-        visible: header.titled
-        anchors.fill: parent
-        radius: Appearance.rounding.large
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84) }
-            GradientStop { position: 0.5; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 1) }
-        }
-    }
     RowLayout {
         id: row
-        anchors {
-            left: parent.left; right: parent.right
-            leftMargin: header.titled ? 16 : 0; rightMargin: header.titled ? 16 : 0
-            verticalCenter: header.titled ? parent.verticalCenter : undefined
-        }
+        anchors { left: parent.left; right: parent.right }
         spacing: 16
 
         Rectangle {
-            Layout.alignment: header.titled || header.inset ? Qt.AlignVCenter : Qt.AlignBottom
-            Layout.bottomMargin: header.titled || header.inset ? 0 : 4
-            implicitWidth: header.inset ? 44 : header.titled ? 46 : 52
+            Layout.alignment: header.inset ? Qt.AlignVCenter : Qt.AlignBottom
+            Layout.bottomMargin: header.inset ? 0 : 4
+            implicitWidth: header.inset ? 44 : 52
             implicitHeight: implicitWidth
-            radius: header.titled ? 14 : header.inset ? width / 2 : Appearance.rounding.normal
+            radius: header.inset ? width / 2 : Appearance.rounding.normal
             color: Appearance.colors.colPrimary
             EdgeLight { // Glass: a light along its top, as the shell's other accent squircles
                 visible: header.glass
@@ -66,7 +50,7 @@ Item {
                 anchors.centerIn: parent
                 text: header.page.icon
                 rotation: header.page.iconRotation || 0
-                iconSize: header.titled || header.inset ? 24 : 28
+                iconSize: header.inset ? 24 : 28
                 fill: 1
                 color: Appearance.colors.colOnPrimary
             }
@@ -75,7 +59,7 @@ Item {
             Layout.fillWidth: true
             spacing: 0
             StyledText {
-                visible: (header.page.group ?? "") !== "" && !header.titled
+                visible: (header.page.group ?? "") !== "" && !header.inset
                 text: header.page.group ?? ""
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 font.weight: Font.Medium
@@ -85,7 +69,7 @@ Item {
                 Layout.fillWidth: true
                 text: header.page.name
                 font.family: header.inset ? Appearance.font.family.main : Appearance.font.family.title
-                font.pixelSize: header.titled ? 26 : header.inset ? 24 : 34
+                font.pixelSize: header.inset ? 24 : 34
                 font.weight: header.inset ? Font.Bold : Font.Black
                 color: Appearance.colors.colOnLayer0
                 elide: Text.ElideRight
@@ -102,7 +86,7 @@ Item {
 
         RowLayout {
             id: extraRow
-            Layout.alignment: header.titled || header.inset ? Qt.AlignVCenter : Qt.AlignTop
+            Layout.alignment: header.inset ? Qt.AlignVCenter : Qt.AlignTop
             Layout.minimumHeight: 42 // As tall as Close: what's in it lines up with it
             visible: children.length > 0
             spacing: 8
@@ -110,14 +94,21 @@ Item {
         Rectangle { // Search: any option on any page, and keybinds
             id: searchBox
             visible: header.searchable
-            Layout.alignment: header.titled ? Qt.AlignVCenter : Qt.AlignTop
+            Layout.alignment: header.inset ? Qt.AlignVCenter : Qt.AlignTop
             Layout.preferredWidth: Math.min(300, header.width * 0.36)
-            implicitHeight: 42
+            implicitHeight: header.inset ? 36 : 42
             radius: height / 2
-            // Settings' glass: a darker field with a fine rim, as the launcher's search
-            color: header.titled ? Appearance.colors.colGlassField : Appearance.m3colors.m3surfaceContainerHigh
-            border.width: field.activeFocus ? 2 : header.titled ? 1 : 0
+            // Inset: the controls' capsule
+            color: header.inset ? "transparent" : Appearance.m3colors.m3surfaceContainerHigh
+            border.width: header.inset ? 0 : field.activeFocus ? 2 : 0
             border.color: field.activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) : Appearance.colors.colGlassFieldRim
+            InsetCapsule {
+                visible: header.inset
+                anchors.fill: parent
+                hovered: searchHover.hovered
+                active: field.activeFocus
+            }
+            HoverHandler { id: searchHover; cursorShape: Qt.IBeamCursor }
             MaterialSymbol {
                 id: searchIcon
                 anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
@@ -186,8 +177,8 @@ Item {
             }
         }
         RippleButton { // Close: a compact squircle in the cards' shade (on glass, the soft card); round in the control centre
-            Layout.alignment: header.titled || header.inset ? Qt.AlignVCenter : Qt.AlignTop
-            Layout.topMargin: header.titled || header.inset ? 0 : 6
+            Layout.alignment: header.inset ? Qt.AlignVCenter : Qt.AlignTop
+            Layout.topMargin: header.inset ? 0 : 6
             implicitWidth: header.inset ? 36 : 30
             implicitHeight: implicitWidth
             buttonRadius: header.inset ? implicitWidth / 2 : 9

@@ -74,18 +74,16 @@ ColumnLayout {
                     font.pixelSize: Appearance.font.pixelSize.small
                     color: nightCard.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
                 }
-                InsetSlider { // Right is warmer: the level runs from 6500 K down to 1200 K, in steps of 100
+                CapsuleSlider { // Right is warmer: the level runs from 6500 K down to 1200 K, in steps of 100
                     Layout.leftMargin: 2
                     level: (6500 - page.night.colorTemperature) / 5300
-                    onMoved: value => Config.options.light.night.colorTemperature = Math.round((6500 - value * 5300) / 100) * 100
-                }
-                InsetFigure { // Typed in on a click
-                    implicitWidth: 76
                     unit: "K"
-                    value: page.night.colorTemperature
-                    from: 1200
-                    to: 6500
-                    onAccepted: newValue => Config.options.light.night.colorTemperature = Math.round(newValue)
+                    figureValue: page.night.colorTemperature
+                    figureFrom: 1200
+                    figureTo: 6500
+                    figureStep: 100
+                    onMoved: value => Config.options.light.night.colorTemperature = Math.round((6500 - value * 5300) / 100) * 100
+                    onAccepted: figure => Config.options.light.night.colorTemperature = Math.round(figure)
                 }
             }
             RowLayout { // Automatic: on and off by the clock

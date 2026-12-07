@@ -23,9 +23,9 @@ Scope {
             minimumSize: Qt.size(640, 420)
             // Glass (Settings → Appearance → Glass panels): the bar's 80 %, over Hyprland's window blur, and the rows
             // (ContentSection, SettingsCard, RowButton…) read this and sit straight on wells. Settings, built on the
-            // same rows, sets it too, and `titledWells` for its own look
+            // same rows, sets it too
             readonly property bool glass: true
-            // Its own design (L2): each section one glass card with its rows flat on it (ContentSection, SettingsHeader)
+            // Its design (L2, Settings too): each section one glass card with its rows flat on it (ContentSection, SettingsHeader)
             readonly property bool insetLists: true
             color: Appearance.colors.colWindowGlass
             onClosed: GlobalStates.controlCenterOpen = false // Closed by Hyprland (Super+Q, the killactive bind…)
