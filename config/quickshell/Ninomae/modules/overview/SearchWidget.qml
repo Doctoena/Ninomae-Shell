@@ -42,7 +42,9 @@ Item { // Wrapper
             ["Bluetooth"], () => GlobalStates.openControlCenter("bluetooth")),
         shellEntry(Translation.tr("Power mode"), Translation.tr("Control centre · Power"), "bolt",
             ["Power mode", "Power profile", "Battery", "Keep awake"], () => GlobalStates.openControlCenter("power")),
-        shellEntry(Translation.tr("Ninomae Settings"), "", "settings",
+        shellEntry(Translation.tr("Display"), Translation.tr("Control centre · Display"), "brightness_6",
+            ["Display", "Brightness", "Night light", "Screen"], () => GlobalStates.openControlCenter("display")),
+        shellEntry(Translation.tr("Ninomae Settings"), Translation.tr("Everything else"), "settings",
             ["Ninomae Settings"], () => Quickshell.execDetached([Quickshell.shellPath("scripts/open-settings.sh")])),
     ]
     // pavucontrol's own entry is called "Volume Control" too: it only shows for its program name, so that name
@@ -124,7 +126,7 @@ Item { // Wrapper
         return hit ? root.searchingText.slice(hit[0].length) : root.searchingText;
     }
     readonly property bool typing: modeQuery.trim() !== ""
-    readonly property bool listMode: effectiveMode === "all" || effectiveMode === "apps" || effectiveMode === "clipboard"
+    readonly property bool listMode: effectiveMode !== "emoji"
     function setMode(m) { // A segment chosen: a prefix typed for another goes
         const hit = prefixModes.find(([p]) => root.searchingText.startsWith(p));
         if (hit) root.setSearchingText(root.modeQuery);
@@ -136,25 +138,22 @@ Item { // Wrapper
         root.setMode(root.modes[(i + step + root.modes.length) % root.modes.length].key);
     }
     readonly property string placeholder: ({
-        all: Translation.tr("Search apps and settings"), apps: Translation.tr("Search apps"), shell: Translation.tr("Search the shell's controls"),
+        all: Translation.tr("Search apps and settings"), apps: Translation.tr("Search apps"), shell: Translation.tr("Search the shell"),
         clipboard: Translation.tr("Search what you copied"), emoji: Translation.tr("Search emoji")
     })[root.mode] ?? ""
     // The keys, from the search field: each segment's view takes them its own way
     readonly property var currentResult: root.listMode ? appResults.currentItem : null
     function move(step) {
         if (root.effectiveMode === "emoji") emojiGrid.move(0, step);
-        else if (root.effectiveMode === "shell") shellControls.move(step);
         else if (step > 0) appResults.incrementCurrentIndex();
         else appResults.decrementCurrentIndex();
     }
     function horizontal(step) { // Whether it was used (else the field moves its cursor)
         if (root.effectiveMode === "emoji") { emojiGrid.move(step, 0); return true; }
-        if (root.effectiveMode === "shell") return shellControls.horizontal(step);
         return false;
     }
     function activate() {
         if (root.effectiveMode === "emoji") emojiGrid.activate();
-        else if (root.effectiveMode === "shell") shellControls.activate();
         else appResults.currentItem?.clicked();
     }
     QtObject { // The Emoji segment's grid, while it's built
@@ -294,6 +293,10 @@ Item { // Wrapper
             };
         });
     }
+    // The Shell segment: the shell's own entries, the ones matching what's typed
+    function shellResults(query) {
+        return query.trim() === "" ? root.shellEntries : root.shellEntries.filter(e => Fuzzy.go(query, e.targets).length > 0);
+    }
     // Everything, for All (what it always was: the shell's entries, apps, actions, then maths, a command, the web)
     function allEntries() {
         if (!root.typing) return root.appEntries("");
@@ -314,7 +317,7 @@ Item { // Wrapper
         };
         const appQuery = root.searchingText;
         const appResultObjects = root.appEntries(appQuery);
-        const shellObjects = root.shellEntries.filter(e => Fuzzy.go(appQuery, e.targets).length > 0);
+        const shellObjects = root.shellResults(appQuery);
         const pavucontrol = DesktopEntries.byId(root.pavucontrolId);
         const pavucontrolObjects = pavucontrol && Fuzzy.go(appQuery, [root.pavucontrolTarget]).length > 0 ? [{
             key: "pavucontrol",
@@ -408,6 +411,7 @@ Item { // Wrapper
             const apps = root.appEntries(root.modeQuery);
             return root.typing ? apps : apps.slice().sort((a, b) => a.name.localeCompare(b.name)); // A–Z with none
         }
+        case "shell": return root.shellResults(root.modeQuery);
         case "clipboard": return root.clipboardEntries(root.modeQuery);
         case "all": return root.allEntries();
         default: return [];
@@ -438,7 +442,7 @@ Item { // Wrapper
         all: root.effectiveMode === "all" ? root.results.length : -1,
         apps: root.effectiveMode === "all" ? root.results.filter(e => e.type === Translation.tr("App")).length
             : root.effectiveMode === "apps" ? root.results.length : root.appEntries(root.modeQuery).length,
-        shell: shellControls.count,
+        shell: root.effectiveMode === "shell" ? root.results.length : root.shellResults(root.modeQuery).length,
     } : ({})
 
     // ════════════════════════════════════════════════════════════════════
@@ -715,14 +719,6 @@ Item { // Wrapper
                     }
                 }
 
-                ShellControls { // The Shell segment: the controls themselves
-                    id: shellControls
-                    visible: root.effectiveMode === "shell"
-                    Layout.fillWidth: true
-                    query: root.modeQuery
-                    screen: root.QsWindow.window?.screen ?? null
-                    onCloseRequested: GlobalStates.overviewOpen = false
-                }
                 Loader { // The Emoji segment: a grid (built while it's shown)
                     active: root.effectiveMode === "emoji"
                     visible: active
@@ -823,13 +819,13 @@ Item { // Wrapper
                             enter: root.entrance(index)
                             onBackRequested: root.focusSearchInput()
                             query: root.matchQuery
+                            showKind: root.effectiveMode !== "shell"
                         }
                     }
                 }
 
                 StyledText { // Nothing found
-                    visible: root.listMode ? appResults.count === 0 : root.effectiveMode === "shell" ? shellControls.count === 0
-                        : (emojiGrid.target?.count ?? 1) === 0
+                    visible: root.listMode ? appResults.count === 0 : (emojiGrid.target?.count ?? 1) === 0
                     Layout.alignment: Qt.AlignHCenter
                     Layout.topMargin: 14
                     Layout.bottomMargin: 10

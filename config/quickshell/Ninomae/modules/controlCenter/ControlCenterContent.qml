@@ -18,7 +18,8 @@ import Quickshell.Services.UPower
  */
 Item {
     id: root
-    Component.onCompleted: forceActiveFocus()
+    property bool shown: true // Its page is only built while it's shown: Wi-Fi and Bluetooth search while theirs exists
+    onShownChanged: if (shown) forceActiveFocus()
 
     readonly property var sections: [
         { id: "sound", name: Translation.tr("Sound"), icon: "volume_up", page: "SoundPage.qml", status: soundStatus },
@@ -113,6 +114,15 @@ Item {
                     id: pageLoader
                     x: (flick.width - width) / 2
                     width: Math.min(flick.width - 40, 1260)
+                    active: root.shown
+                    // Built in the background: the window shows at once and the page fades in as it's ready (Wi-Fi's
+                    // list of networks could hold the window back for a quarter of a second)
+                    asynchronous: true
+                    opacity: status === Loader.Ready ? 1 : 0
+                    Behavior on opacity {
+                        enabled: pageLoader.status === Loader.Ready
+                        NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                    }
                     source: root.current.page
                     onSourceChanged: flick.contentY = 0
                 }

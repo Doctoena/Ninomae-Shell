@@ -14,26 +14,27 @@ Scope {
     id: root
     readonly property string title: "Control centre" // The window rule in window-rules.default.json matches this
 
-    LazyLoader {
-        active: GlobalStates.controlCenterOpen
-        FloatingWindow {
-            title: root.title
-            implicitWidth: 1081
-            implicitHeight: 634
-            minimumSize: Qt.size(640, 420)
-            // Glass (Settings → Appearance → Glass panels): the bar's 80 %, over Hyprland's window blur, and the rows
-            // (ContentSection, SettingsCard, RowButton…) read this and sit straight on wells. Settings, built on the
-            // same rows, sets it too
-            readonly property bool glass: true
-            // Its design (L2, Settings too): each section one glass card with its rows flat on it (ContentSection, SettingsHeader)
-            readonly property bool insetLists: true
-            color: Appearance.colors.colWindowGlass
-            onClosed: GlobalStates.controlCenterOpen = false // Closed by Hyprland (Super+Q, the killactive bind…)
-            ControlCenterContent { anchors.fill: parent }
-            EdgeLight { // Glass: the edge light along the top, brightest in the middle, as the bar's and the launcher's
-                anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 120; rightMargin: 120 }
-                strength: 0.4
-            }
+    FloatingWindow { // Built with the shell and hidden, so opening only shows it (building it each time took ~80 ms)
+        title: root.title
+        visible: GlobalStates.controlCenterOpen
+        implicitWidth: 1081
+        implicitHeight: 634
+        minimumSize: Qt.size(640, 420)
+        // Glass (Settings → Appearance → Glass panels): the bar's 80 %, over Hyprland's window blur, and the rows
+        // (ContentSection, SettingsCard, RowButton…) read this and sit straight on wells. Settings, built on the
+        // same rows, sets it too
+        readonly property bool glass: true
+        // Its design (L2, Settings too): each section one glass card with its rows flat on it (ContentSection, SettingsHeader)
+        readonly property bool insetLists: true
+        color: Appearance.colors.colWindowGlass
+        onClosed: GlobalStates.controlCenterOpen = false // Closed by Hyprland (Super+Q, the killactive bind…)
+        ControlCenterContent {
+            anchors.fill: parent
+            shown: GlobalStates.controlCenterOpen
+        }
+        EdgeLight { // Glass: the edge light along the top, brightest in the middle, as the bar's and the launcher's
+            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 120; rightMargin: 120 }
+            strength: 0.4
         }
     }
 

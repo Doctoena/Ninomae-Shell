@@ -38,7 +38,8 @@ RippleButton {
     // Apps and the shell's entries have a description; other kinds say what they are
     readonly property string itemSubtitle: entry?.comment || entry?.genericName || (itemType !== Translation.tr("App") ? itemType : "")
     // What kind it is, in a small capsule on a plain row, when it isn't an app (and the description doesn't say it already)
-    readonly property string kindChip: itemType !== Translation.tr("App") && itemType !== itemSubtitle && !isClipboard ? itemType : ""
+    property bool showKind: true // Off where every row is the same kind (the Shell segment)
+    readonly property string kindChip: showKind && itemType !== Translation.tr("App") && itemType !== itemSubtitle && !isClipboard ? itemType : ""
     readonly property var itemActions: entry?.actions ?? []
     readonly property int chipsShown: 3 // A line of actions: past it, "+N" opens the rest
     property bool showAllActions: false
