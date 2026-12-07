@@ -21,11 +21,10 @@ Item { // Wrapper
     }
     // The shell's own windows: not installed apps, so they're added here, above the apps ("settings" opens
     // these Settings rather than GNOME's). Built once, names prepared once and matched every keystroke
-    function shellEntry(name, shortName, comment, symbol, words, execute) {
+    function shellEntry(name, comment, symbol, words, execute) {
         return {
             key: "ninomae-" + symbol,
             name: name,
-            shortName: shortName, // On its button under the search field
             comment: comment,
             clickActionName: Translation.tr("Open"),
             type: Translation.tr("Shell"),
@@ -35,15 +34,15 @@ Item { // Wrapper
         };
     }
     readonly property var shellEntries: [
-        shellEntry(Translation.tr("Volume control"), Translation.tr("Volume"), Translation.tr("Control centre · Sound"), "volume_up",
+        shellEntry(Translation.tr("Volume control"), Translation.tr("Control centre · Sound"), "volume_up",
             ["Volume control", "Control centre"], () => GlobalStates.openControlCenter("sound")),
-        shellEntry(Translation.tr("Wi-Fi"), Translation.tr("Wi-Fi"), Translation.tr("Control centre · Wi-Fi"), "wifi",
+        shellEntry(Translation.tr("Wi-Fi"), Translation.tr("Control centre · Wi-Fi"), "wifi",
             ["Wi-Fi", "Wifi", "Internet", "Network"], () => GlobalStates.openControlCenter("wifi")),
-        shellEntry(Translation.tr("Bluetooth"), Translation.tr("Bluetooth"), Translation.tr("Control centre · Bluetooth"), "bluetooth",
+        shellEntry(Translation.tr("Bluetooth"), Translation.tr("Control centre · Bluetooth"), "bluetooth",
             ["Bluetooth"], () => GlobalStates.openControlCenter("bluetooth")),
-        shellEntry(Translation.tr("Power mode"), Translation.tr("Power"), Translation.tr("Control centre · Power"), "bolt",
+        shellEntry(Translation.tr("Power mode"), Translation.tr("Control centre · Power"), "bolt",
             ["Power mode", "Power profile", "Battery", "Keep awake"], () => GlobalStates.openControlCenter("power")),
-        shellEntry(Translation.tr("Ninomae Settings"), Translation.tr("Settings"), "", "settings",
+        shellEntry(Translation.tr("Ninomae Settings"), "", "settings",
             ["Ninomae Settings"], () => Quickshell.execDetached([Quickshell.shellPath("scripts/open-settings.sh")])),
     ]
     // pavucontrol's own entry is called "Volume Control" too: it only shows for its program name, so that name
@@ -106,15 +105,74 @@ Item { // Wrapper
             }
         },
     ]
+    // The segments under the field (V5a): what's searched. A typed prefix (";" clipboard, ":" emoji, ">" apps) lights
+    // its segment too, so both ways work
+    readonly property var modes: [
+        { key: "all", name: Translation.tr("All"), symbol: "apps" },
+        { key: "apps", name: Translation.tr("Apps"), symbol: "grid_view" },
+        { key: "shell", name: Translation.tr("Shell"), symbol: "tune" },
+        { key: "clipboard", name: Translation.tr("Clipboard"), symbol: "content_paste" },
+        { key: "emoji", name: Translation.tr("Emoji"), symbol: "mood" },
+    ]
+    property string mode: "all"
+    readonly property var prefixModes: [[Config.options.search.prefix.clipboard, "clipboard"], [Config.options.search.prefix.emojis, "emoji"],
+        [Config.options.search.prefix.app, "apps"]]
+    readonly property string effectiveMode: prefixModes.find(([p]) => root.searchingText.startsWith(p))?.[1] ?? root.mode
+    // The query without the prefix that chose its segment
+    readonly property string modeQuery: {
+        const hit = prefixModes.find(([p]) => root.searchingText.startsWith(p));
+        return hit ? root.searchingText.slice(hit[0].length) : root.searchingText;
+    }
+    readonly property bool typing: modeQuery.trim() !== ""
+    readonly property bool listMode: effectiveMode === "all" || effectiveMode === "apps" || effectiveMode === "clipboard"
+    function setMode(m) { // A segment chosen: a prefix typed for another goes
+        const hit = prefixModes.find(([p]) => root.searchingText.startsWith(p));
+        if (hit) root.setSearchingText(root.modeQuery);
+        root.mode = m;
+        root.focusSearchInput();
+    }
+    function cycleMode(step) {
+        const i = root.modes.findIndex(m => m.key === root.effectiveMode);
+        root.setMode(root.modes[(i + step + root.modes.length) % root.modes.length].key);
+    }
+    readonly property string placeholder: ({
+        all: Translation.tr("Search apps and settings"), apps: Translation.tr("Search apps"), shell: Translation.tr("Search the shell's controls"),
+        clipboard: Translation.tr("Search what you copied"), emoji: Translation.tr("Search emoji")
+    })[root.mode] ?? ""
+    // The keys, from the search field: each segment's view takes them its own way
+    readonly property var currentResult: root.listMode ? appResults.currentItem : null
+    function move(step) {
+        if (root.effectiveMode === "emoji") emojiGrid.move(0, step);
+        else if (root.effectiveMode === "shell") shellControls.move(step);
+        else if (step > 0) appResults.incrementCurrentIndex();
+        else appResults.decrementCurrentIndex();
+    }
+    function horizontal(step) { // Whether it was used (else the field moves its cursor)
+        if (root.effectiveMode === "emoji") { emojiGrid.move(step, 0); return true; }
+        if (root.effectiveMode === "shell") return shellControls.horizontal(step);
+        return false;
+    }
+    function activate() {
+        if (root.effectiveMode === "emoji") emojiGrid.activate();
+        else if (root.effectiveMode === "shell") shellControls.activate();
+        else appResults.currentItem?.clicked();
+    }
+    QtObject { // The Emoji segment's grid, while it's built
+        id: emojiGrid
+        property var target: null
+        function move(dx, dy) { target?.move(dx, dy); }
+        function activate() { target?.activate(); }
+    }
     function focusFirstItem() {
         appResults.currentIndex = 0;
     }
     function focusSearchInput() {
         searchBar.forceFocus();
     }
-    function cancelSearch() { // Opening starts with an empty search (it used to keep the last query, selected)
+    function cancelSearch() { // Opening starts with an empty search on All (it used to keep the last query, selected)
         searchBar.searchInput.text = "";
         root.searchingText = "";
+        root.mode = "all";
         // And on the first result: the text may have been empty already, so nothing else resets it
         appResults.currentIndex = 0;
         appResults.positionViewAtBeginning();
@@ -196,6 +254,193 @@ Item { // Wrapper
             }
         }
     }
+    // ---- The results, for the segment ----
+    // Apps for the query (or all, most used first, with none), without game shortcuts: Apps and All share them
+    function appEntries(query) {
+        const list = query.trim() === ""
+            ? AppSearch.list.filter(e => !root.isGameShortcut(e))
+                .map(entry => ({ entry: entry, score: AppSearch.usageScore(entry) }))
+                .sort((a, b) => b.score - a.score || a.entry.name.localeCompare(b.entry.name))
+                .map(({ entry }) => entry)
+            : AppSearch.fuzzyQuery(query).filter(e => !root.isGameShortcut(e) && e.id !== root.pavucontrolId);
+        return list.map(entry => {
+            entry.clickActionName = Translation.tr("Launch");
+            entry.type = Translation.tr("App");
+            entry.key = entry.execute;
+            return entry;
+        });
+    }
+    function clipboardEntries(query) {
+        return Cliphist.fuzzyQuery(query).map(entry => {
+            const text = StringUtils.cleanCliphistEntry(entry);
+            const image = Cliphist.entryIsImage(entry);
+            const size = image ? (entry.match(/(\d+x\d+)/)?.[1] ?? "").replace("x", " × ") : "";
+            const link = !image && /^https?:\/\/\S+$/.test(text.trim());
+            const colour = !image && /^(#[0-9a-f]{3}|#[0-9a-f]{6}|#[0-9a-f]{8})$/i.test(text.trim()) ? text.trim() : "";
+            return {
+                key: entry,
+                cliphistRawString: entry,
+                name: image ? Translation.tr("Picture") : text,
+                comment: image ? Translation.tr("Image") + (size ? ` · ${size}` : "") : link ? Translation.tr("Link") : colour ? Translation.tr("Colour") : Translation.tr("Text"),
+                materialSymbol: image ? "image" : link ? "link" : colour ? "palette" : "notes",
+                swatch: colour,
+                clickActionName: Translation.tr("Copy"),
+                type: Translation.tr("Clipboard"),
+                execute: () => Cliphist.copy(entry),
+                actions: [
+                    { name: Translation.tr("Copy"), materialIcon: "content_copy", execute: () => Cliphist.copy(entry) },
+                    { name: Translation.tr("Delete"), materialIcon: "delete", execute: () => Cliphist.deleteEntry(entry) },
+                ]
+            };
+        });
+    }
+    // Everything, for All (what it always was: the shell's entries, apps, actions, then maths, a command, the web)
+    function allEntries() {
+        if (!root.typing) return root.appEntries("");
+        ////////////////// Init ///////////////////
+        // qalc only when the result is shown (a number or the maths prefix), not on every keystroke
+        if (/^\d/.test(root.searchingText) || root.searchingText.startsWith(Config.options.search.prefix.math))
+            nonAppResultsTimer.restart();
+        const mathResultObject = {
+            key: `Math result: ${root.mathResult}`,
+            name: root.mathResult,
+            clickActionName: Translation.tr("Copy"),
+            type: Translation.tr("Math result"),
+            fontType: "monospace",
+            materialSymbol: 'calculate',
+            execute: () => {
+                Quickshell.clipboardText = root.mathResult;
+            }
+        };
+        const appQuery = root.searchingText;
+        const appResultObjects = root.appEntries(appQuery);
+        const shellObjects = root.shellEntries.filter(e => Fuzzy.go(appQuery, e.targets).length > 0);
+        const pavucontrol = DesktopEntries.byId(root.pavucontrolId);
+        const pavucontrolObjects = pavucontrol && Fuzzy.go(appQuery, [root.pavucontrolTarget]).length > 0 ? [{
+            key: "pavucontrol",
+            name: "pavucontrol",
+            comment: pavucontrol.comment,
+            icon: pavucontrol.icon,
+            clickActionName: Translation.tr("Launch"),
+            type: Translation.tr("App"),
+            execute: () => pavucontrol.execute()
+        }] : [];
+        const commandResultObject = {
+            key: `cmd ${root.searchingText}`,
+            name: StringUtils.cleanPrefix(root.searchingText, Config.options.search.prefix.shellCommand).replace("file://", ""),
+            clickActionName: Translation.tr("Run"),
+            type: Translation.tr("Run command"),
+            fontType: "monospace",
+            materialSymbol: 'terminal',
+            execute: () => {
+                let cleanedCommand = root.searchingText.replace("file://", "");
+                cleanedCommand = StringUtils.cleanPrefix(cleanedCommand, Config.options.search.prefix.shellCommand);
+                if (cleanedCommand.startsWith(Config.options.search.prefix.shellCommand)) {
+                    cleanedCommand = cleanedCommand.slice(Config.options.search.prefix.shellCommand.length);
+                }
+                // sudo needs a terminal for the password; the command goes in as an argument so
+                // quotes in it reach fish intact
+                if (cleanedCommand.trim().startsWith("sudo"))
+                    Quickshell.execDetached(["bash", "-c", `${Config.options.apps.terminal} fish -C "$1"`, "run-in-terminal", cleanedCommand]);
+                else
+                    Quickshell.execDetached(["bash", "-c", cleanedCommand]);
+            }
+        };
+        const webSearchResultObject = {
+            key: `website ${root.searchingText}`,
+            name: StringUtils.cleanPrefix(root.searchingText, Config.options.search.prefix.webSearch),
+            clickActionName: Translation.tr("Search"),
+            type: Translation.tr("Search the web"),
+            materialSymbol: 'travel_explore',
+            execute: () => {
+                let query = StringUtils.cleanPrefix(root.searchingText, Config.options.search.prefix.webSearch);
+                for (let site of Config.options.search.excludedSites) {
+                    query += ` -site:${site}`;
+                }
+                // Encoded, so "c++", "a & b" or "#tag" reach the search engine as typed
+                Qt.openUrlExternally(Config.options.search.engineBaseUrl + encodeURIComponent(query));
+            }
+        }
+        const launcherActionObjects = root.searchActions.map(action => {
+            const actionString = `${Config.options.search.prefix.action}${action.action}`;
+            if (actionString.startsWith(root.searchingText) || root.searchingText.startsWith(actionString)) {
+                return {
+                    key: `Action ${actionString}`,
+                    name: root.searchingText.startsWith(actionString) ? root.searchingText : actionString,
+                    clickActionName: Translation.tr("Run"),
+                    type: Translation.tr("Action"),
+                    materialSymbol: 'settings_suggest',
+                    execute: () => {
+                        action.execute(root.searchingText.split(" ").slice(1).join(" "));
+                    }
+                };
+            }
+            return null;
+        }).filter(Boolean);
+        //////// Prioritized by prefix /////////
+        let result = [];
+        const startsWithNumber = /^\d/.test(root.searchingText);
+        const startsWithMathPrefix = root.searchingText.startsWith(Config.options.search.prefix.math);
+        const startsWithShellCommandPrefix = root.searchingText.startsWith(Config.options.search.prefix.shellCommand);
+        const startsWithWebSearchPrefix = root.searchingText.startsWith(Config.options.search.prefix.webSearch);
+        if (startsWithNumber || startsWithMathPrefix) {
+            result.push(mathResultObject);
+        } else if (startsWithShellCommandPrefix) {
+            result.push(commandResultObject);
+        } else if (startsWithWebSearchPrefix) {
+            result.push(webSearchResultObject);
+        }
+        //////////////// Apps //////////////////
+        result = result.concat(shellObjects, pavucontrolObjects, appResultObjects);
+        ////////// Launcher actions ////////////
+        result = result.concat(launcherActionObjects);
+        /// Math result, command, web search ///
+        if (Config.options.search.prefix.showDefaultActionsWithoutPrefix) {
+            if (!startsWithShellCommandPrefix) result.push(commandResultObject);
+            if (!startsWithNumber && !startsWithMathPrefix) result.push(mathResultObject);
+            if (!startsWithWebSearchPrefix) result.push(webSearchResultObject);
+        }
+        return result;
+    }
+    readonly property var results: {
+        switch (root.effectiveMode) {
+        case "apps": {
+            const apps = root.appEntries(root.modeQuery);
+            return root.typing ? apps : apps.slice().sort((a, b) => a.name.localeCompare(b.name)); // A–Z with none
+        }
+        case "clipboard": return root.clipboardEntries(root.modeQuery);
+        case "all": return root.allEntries();
+        default: return [];
+        }
+    }
+    // The sections: All's most used, or its best match and then each kind as it starts
+    function sectionOf(e) {
+        switch (e?.type) {
+        case Translation.tr("App"): return Translation.tr("Apps");
+        case Translation.tr("Shell"): return Translation.tr("Shell");
+        case Translation.tr("Action"): return Translation.tr("Actions");
+        case Translation.tr("Math result"): return Translation.tr("Maths");
+        case Translation.tr("Run command"): return Translation.tr("Command");
+        case Translation.tr("Search the web"): return Translation.tr("Web");
+        default: return "";
+        }
+    }
+    readonly property var sectionHeads: {
+        const r = root.results;
+        if (root.effectiveMode === "apps") return r.map((e, i) => i === 0 ? (root.typing ? "" : Translation.tr("All apps")) : "");
+        if (root.effectiveMode !== "all") return r.map(() => "");
+        if (!root.typing) return r.map((e, i) => i === 0 ? Translation.tr("Most used") : "");
+        return r.map((e, i) => i === 0 ? Translation.tr("Best match")
+            : (i === 1 || root.sectionOf(e) !== root.sectionOf(r[i - 1])) ? root.sectionOf(e) : "");
+    }
+    // While typing, how many each segment has
+    readonly property var counts: root.typing ? {
+        all: root.effectiveMode === "all" ? root.results.length : -1,
+        apps: root.effectiveMode === "all" ? root.results.filter(e => e.type === Translation.tr("App")).length
+            : root.effectiveMode === "apps" ? root.results.length : root.appEntries(root.modeQuery).length,
+        shell: shellControls.count,
+    } : ({})
+
     // ════════════════════════════════════════════════════════════════════
     // Drawer that slides out of the bar (inspired by caelestia-dots/shell):
     // same colour and border as the bar, joined to it by concave corners.
@@ -215,7 +460,7 @@ Item { // Wrapper
     readonly property bool barAttached: GlobalStates.barShownOn(root.QsWindow.window?.screen ?? null)
     readonly property real bottomRadius: 28
     readonly property int maxShown: 7 // Plain rows under the chosen one before the list scrolls
-    readonly property real itemHeight: 50
+    readonly property real itemHeight: 52
     readonly property real fullHeight: content.implicitHeight
     // 0 = fully out, 1 = tucked behind the bar. Overview.qml keeps the window
     // mapped while this animates so the drawer can slide back in on close.
@@ -380,85 +625,89 @@ Item { // Wrapper
                 SearchBar {
                     id: searchBar
                     Layout.fillWidth: true
-                    resultCount: appResults.count
+                    widget: root
                     Synchronizer on searchingText {
                         property alias source: root.searchingText
                     }
                 }
 
-                Item { // The shell's own pages (B2a): one glass capsule split into equal segments, the pointed-at one lit
+                Item { // The segments (V5a): one glass capsule, the chosen one solid accent, counts while typing
                     Layout.fillWidth: true
                     Layout.topMargin: 6
                     Layout.bottomMargin: 6
-                    implicitHeight: 42
+                    implicitHeight: 40
                     Rectangle {
                         anchors.fill: parent
                         radius: height / 2
                         color: Appearance.ink(0.04)
                         border { width: 1; color: Appearance.ink(0.1) }
                     }
-                    Row { // Equal segments, a fading divider between each
-                        id: shellRow
-                        anchors.fill: parent
-                        property int hoveredIndex: -1
+                    Row {
+                        id: segmentRow
+                        anchors { fill: parent; margins: 3 }
                         Repeater {
-                            model: root.shellEntries
+                            model: root.modes
                             delegate: RippleButton {
-                                id: shellButton
+                                id: segment
                                 required property var modelData
                                 required property int index
+                                readonly property bool chosen: root.effectiveMode === modelData.key
+                                readonly property int count: root.counts[modelData.key] ?? -1
                                 readonly property real enter: root.entrance(index * 0.6)
                                 opacity: enter
-                                transform: Translate { y: (1 - shellButton.enter) * 10 }
-                                width: shellRow.width / root.shellEntries.length
-                                implicitHeight: 42
+                                transform: Translate { y: (1 - segment.enter) * 10 }
+                                width: segmentRow.width / root.modes.length
+                                implicitHeight: 34
                                 buttonRadius: height / 2
-                                colBackground: "transparent"
-                                colBackgroundHover: "transparent"
-                                colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
-                                onHoveredChanged: {
-                                    if (hovered) shellRow.hoveredIndex = index;
-                                    else if (shellRow.hoveredIndex === index) shellRow.hoveredIndex = -1;
+                                colBackground: chosen ? Appearance.colors.colPrimary : "transparent"
+                                colBackgroundHover: chosen ? Appearance.colors.colPrimaryHover : Appearance.ink(0.06)
+                                colRipple: chosen ? Appearance.colors.colPrimaryActive : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+                                onClicked: root.setMode(modelData.key)
+                                StyledToolTip { text: Translation.tr("Ctrl+Tab: the next one") }
+                                Rectangle { // The chosen one's glow
+                                    visible: segment.chosen
+                                    z: -1
+                                    anchors { fill: parent; margins: -3 }
+                                    radius: height / 2
+                                    color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
                                 }
-                                onClicked: {
-                                    GlobalStates.overviewOpen = false;
-                                    shellButton.modelData.execute();
-                                }
-                                LitCapsule { // Pointed at: lit, a light along its top
-                                    anchors { fill: parent; margins: 3 }
-                                    opacity: shellButton.hovered ? 1 : 0
-                                    Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
-                                    EdgeLight {
-                                        anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 18; rightMargin: 18 }
-                                        strength: 0.4
-                                    }
-                                }
-                                Rectangle { // The divider before it, fading at its ends (not beside the lit one)
-                                    visible: shellButton.index > 0 && shellRow.hoveredIndex !== shellButton.index
-                                        && shellRow.hoveredIndex !== shellButton.index - 1
+                                Rectangle { // The divider before it (not beside the chosen one)
+                                    visible: segment.index > 0 && !segment.chosen && root.modes[segment.index - 1].key !== root.effectiveMode
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 1
-                                    height: parent.height - 14
-                                    gradient: Gradient {
-                                        GradientStop { position: 0; color: "transparent" }
-                                        GradientStop { position: 0.5; color: Appearance.ink(0.14) }
-                                        GradientStop { position: 1; color: "transparent" }
-                                    }
+                                    height: parent.height * 0.5
+                                    color: Appearance.ink(0.1)
                                 }
                                 contentItem: Item {
                                     RowLayout {
                                         anchors.centerIn: parent
-                                        spacing: 8
+                                        spacing: 6
                                         MaterialSymbol {
-                                            text: shellButton.modelData.shellSymbol
-                                            iconSize: 17
-                                            fill: 1
-                                            color: Appearance.colors.colPrimary
+                                            text: segment.modelData.symbol
+                                            iconSize: 16
+                                            fill: segment.chosen ? 1 : 0
+                                            color: segment.chosen ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3
                                         }
                                         StyledText {
-                                            text: shellButton.modelData.shortName
+                                            text: segment.modelData.name
                                             font.pixelSize: Appearance.font.pixelSize.smallie
-                                            color: shellButton.hovered ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
+                                            font.weight: segment.chosen ? Font.DemiBold : Font.Medium
+                                            color: segment.chosen ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3
+                                        }
+                                        Rectangle { // How many, while typing
+                                            visible: segment.count >= 0
+                                            implicitWidth: Math.max(18, countText.implicitWidth + 10)
+                                            implicitHeight: 18
+                                            radius: 9
+                                            color: segment.chosen ? ColorUtils.transparentize(Appearance.colors.colOnPrimary, 0.82) : Appearance.ink(0.08)
+                                            StyledText {
+                                                id: countText
+                                                anchors.centerIn: parent
+                                                text: segment.count
+                                                font.pixelSize: Appearance.font.pixelSize.smallest
+                                                font.weight: Font.Bold
+                                                color: segment.chosen ? Appearance.colors.colOnPrimary : Appearance.colors.colSubtext
+                                            }
                                         }
                                     }
                                 }
@@ -467,25 +716,47 @@ Item { // Wrapper
                     }
                 }
 
-                Item { // The results, in a well
-                    visible: appResults.count > 0
+                ShellControls { // The Shell segment: the controls themselves
+                    id: shellControls
+                    visible: root.effectiveMode === "shell"
+                    Layout.fillWidth: true
+                    query: root.modeQuery
+                    screen: root.QsWindow.window?.screen ?? null
+                    onCloseRequested: GlobalStates.overviewOpen = false
+                }
+                Loader { // The Emoji segment: a grid (built while it's shown)
+                    active: root.effectiveMode === "emoji"
+                    visible: active
+                    Layout.fillWidth: true
+                    sourceComponent: EmojiGrid {
+                        query: root.modeQuery
+                        onCloseRequested: GlobalStates.overviewOpen = false
+                    }
+                    onLoaded: emojiGrid.target = item
+                }
+
+                Item { // The results, on a card (the control centre's L2)
+                    visible: root.listMode && appResults.count > 0
                     Layout.fillWidth: true
                     implicitHeight: appResults.implicitHeight + 12
-                    GlassWell {
+                    Rectangle {
                         anchors.fill: parent
+                        radius: 20
+                        color: Appearance.ink(0.035)
+                        border { width: 1; color: Appearance.ink(0.08) }
                     }
                     ListView { // Results (all apps, most used first, when the query is empty)
                         id: appResults
                         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 6 }
                         // The chosen result's lit row and up to maxShown rows under it
-                        readonly property real maxHeight: 70 + (root.itemHeight + spacing) * root.maxShown
+                        readonly property real maxHeight: 110 + (root.itemHeight + spacing) * root.maxShown
                         implicitHeight: Math.min(contentHeight, maxHeight)
                         Behavior on implicitHeight { // The drawer resizes smoothly as results come and go
                             enabled: GlobalStates.overviewOpen && root.windowReady
                             NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel }
                         }
                         clip: true
-                        spacing: 4
+                        spacing: 0
                         // No add/move transitions: they work out where each row goes when they start, and the chosen card
                         // growing at the same moment left rows stranded on top of each other while typing fast
                         highlightFollowsCurrentItem: false
@@ -548,181 +819,7 @@ Item { // Wrapper
                                 scrollAnim.stop();
                                 appResults.positionViewAtBeginning();
                             }
-                            values: {
-                                // Search results are handled here
-                                ////////////////// Skip? //////////////////
-                                if (root.searchingText == "") // Like caelestia: show every app right away, the most used first (then A–Z)
-                                    return AppSearch.list.filter(e => !root.isGameShortcut(e))
-                                        .map(entry => ({ entry: entry, score: AppSearch.usageScore(entry) }))
-                                        .sort((a, b) => b.score - a.score || a.entry.name.localeCompare(b.entry.name))
-                                        .map(({ entry }) => {
-                                        entry.clickActionName = Translation.tr("Launch");
-                                        entry.type = Translation.tr("App");
-                                        entry.key = entry.execute;
-                                        return entry;
-                                    });
-                                ///////////// Special cases ///////////////
-                                if (root.searchingText.startsWith(Config.options.search.prefix.clipboard)) {
-                                    // Clipboard
-                                    const searchString = StringUtils.cleanPrefix(root.searchingText, Config.options.search.prefix.clipboard);
-                                    return Cliphist.fuzzyQuery(searchString).map(entry => {
-                                        const type = `#${entry.match(/^\s*(\S+)/)?.[1] || ""}`
-                                        return {
-                                            key: type,
-                                            cliphistRawString: entry,
-                                            name: StringUtils.cleanCliphistEntry(entry),
-                                            clickActionName: "",
-                                            type: type,
-                                            execute: () => {
-                                                Cliphist.copy(entry)
-                                            },
-                                            actions: [
-                                                {
-                                                    name: "Copy",
-                                                    materialIcon: "content_copy",
-                                                    execute: () => {
-                                                        Cliphist.copy(entry);
-                                                    }
-                                                },
-                                                {
-                                                    name: "Delete",
-                                                    materialIcon: "delete",
-                                                    execute: () => {
-                                                        Cliphist.deleteEntry(entry);
-                                                    }
-                                                }
-                                            ]
-                                        };
-                                    }).filter(Boolean);
-                                }
-                                else if (root.searchingText.startsWith(Config.options.search.prefix.emojis)) {
-                                    // Clipboard
-                                    const searchString = StringUtils.cleanPrefix(root.searchingText, Config.options.search.prefix.emojis);
-                                    return Emojis.fuzzyQuery(searchString).map(entry => {
-                                        const emoji = entry.match(/^\s*(\S+)/)?.[1] || ""
-                                        return {
-                                            key: emoji,
-                                            cliphistRawString: entry,
-                                            bigText: emoji,
-                                            name: entry.replace(/^\s*\S+\s+/, ""),
-                                            clickActionName: "",
-                                            type: "Emoji",
-                                            execute: () => {
-                                                Quickshell.clipboardText = entry.match(/^\s*(\S+)/)?.[1];
-                                            }
-                                        };
-                                    }).filter(Boolean);
-                                }
-                                ////////////////// Init ///////////////////
-                                // qalc only when the result is shown (a number or the maths prefix), not on every keystroke
-                                if (/^\d/.test(root.searchingText) || root.searchingText.startsWith(Config.options.search.prefix.math))
-                                    nonAppResultsTimer.restart();
-                                const mathResultObject = {
-                                    key: `Math result: ${root.mathResult}`,
-                                    name: root.mathResult,
-                                    clickActionName: Translation.tr("Copy"),
-                                    type: Translation.tr("Math result"),
-                                    fontType: "monospace",
-                                    materialSymbol: 'calculate',
-                                    execute: () => {
-                                        Quickshell.clipboardText = root.mathResult;
-                                    }
-                                };
-                                const appQuery = StringUtils.cleanPrefix(root.searchingText, Config.options.search.prefix.app);
-                                const appResultObjects = AppSearch.fuzzyQuery(appQuery).filter(e => !root.isGameShortcut(e) && e.id !== root.pavucontrolId).map(entry => {
-                                    entry.clickActionName = Translation.tr("Launch");
-                                    entry.type = Translation.tr("App");
-                                    entry.key = entry.execute
-                                    return entry;
-                                })
-                                const shellObjects = root.shellEntries.filter(e => Fuzzy.go(appQuery, e.targets).length > 0);
-                                const pavucontrol = DesktopEntries.byId(root.pavucontrolId);
-                                const pavucontrolObjects = pavucontrol && Fuzzy.go(appQuery, [root.pavucontrolTarget]).length > 0 ? [{
-                                    key: "pavucontrol",
-                                    name: "pavucontrol",
-                                    comment: pavucontrol.comment,
-                                    icon: pavucontrol.icon,
-                                    clickActionName: Translation.tr("Launch"),
-                                    type: Translation.tr("App"),
-                                    execute: () => pavucontrol.execute()
-                                }] : [];
-                                const commandResultObject = {
-                                    key: `cmd ${root.searchingText}`,
-                                    name: StringUtils.cleanPrefix(root.searchingText, Config.options.search.prefix.shellCommand).replace("file://", ""),
-                                    clickActionName: Translation.tr("Run"),
-                                    type: Translation.tr("Run command"),
-                                    fontType: "monospace",
-                                    materialSymbol: 'terminal',
-                                    execute: () => {
-                                        let cleanedCommand = root.searchingText.replace("file://", "");
-                                        cleanedCommand = StringUtils.cleanPrefix(cleanedCommand, Config.options.search.prefix.shellCommand);
-                                        if (cleanedCommand.startsWith(Config.options.search.prefix.shellCommand)) {
-                                            cleanedCommand = cleanedCommand.slice(Config.options.search.prefix.shellCommand.length);
-                                        }
-                                        // sudo needs a terminal for the password; the command goes in as an argument so
-                                        // quotes in it reach fish intact
-                                        if (cleanedCommand.trim().startsWith("sudo"))
-                                            Quickshell.execDetached(["bash", "-c", `${Config.options.apps.terminal} fish -C "$1"`, "run-in-terminal", cleanedCommand]);
-                                        else
-                                            Quickshell.execDetached(["bash", "-c", cleanedCommand]);
-                                    }
-                                };
-                                const webSearchResultObject = {
-                                    key: `website ${root.searchingText}`,
-                                    name: StringUtils.cleanPrefix(root.searchingText, Config.options.search.prefix.webSearch),
-                                    clickActionName: Translation.tr("Search"),
-                                    type: Translation.tr("Search the web"),
-                                    materialSymbol: 'travel_explore',
-                                    execute: () => {
-                                        let query = StringUtils.cleanPrefix(root.searchingText, Config.options.search.prefix.webSearch);
-                                        for (let site of Config.options.search.excludedSites) {
-                                            query += ` -site:${site}`;
-                                        }
-                                        // Encoded, so "c++", "a & b" or "#tag" reach the search engine as typed
-                                        Qt.openUrlExternally(Config.options.search.engineBaseUrl + encodeURIComponent(query));
-                                    }
-                                }
-                                const launcherActionObjects = root.searchActions.map(action => {
-                                    const actionString = `${Config.options.search.prefix.action}${action.action}`;
-                                    if (actionString.startsWith(root.searchingText) || root.searchingText.startsWith(actionString)) {
-                                        return {
-                                            key: `Action ${actionString}`,
-                                            name: root.searchingText.startsWith(actionString) ? root.searchingText : actionString,
-                                            clickActionName: Translation.tr("Run"),
-                                            type: Translation.tr("Action"),
-                                            materialSymbol: 'settings_suggest',
-                                            execute: () => {
-                                                action.execute(root.searchingText.split(" ").slice(1).join(" "));
-                                            }
-                                        };
-                                    }
-                                    return null;
-                                }).filter(Boolean);
-                                //////// Prioritized by prefix /////////
-                                let result = [];
-                                const startsWithNumber = /^\d/.test(root.searchingText);
-                                const startsWithMathPrefix = root.searchingText.startsWith(Config.options.search.prefix.math);
-                                const startsWithShellCommandPrefix = root.searchingText.startsWith(Config.options.search.prefix.shellCommand);
-                                const startsWithWebSearchPrefix = root.searchingText.startsWith(Config.options.search.prefix.webSearch);
-                                if (startsWithNumber || startsWithMathPrefix) {
-                                    result.push(mathResultObject);
-                                } else if (startsWithShellCommandPrefix) {
-                                    result.push(commandResultObject);
-                                } else if (startsWithWebSearchPrefix) {
-                                    result.push(webSearchResultObject);
-                                }
-                                //////////////// Apps //////////////////
-                                result = result.concat(shellObjects, pavucontrolObjects, appResultObjects);
-                                ////////// Launcher actions ////////////
-                                result = result.concat(launcherActionObjects);
-                                /// Math result, command, web search ///
-                                if (Config.options.search.prefix.showDefaultActionsWithoutPrefix) {
-                                    if (!startsWithShellCommandPrefix) result.push(commandResultObject);
-                                    if (!startsWithNumber && !startsWithMathPrefix) result.push(mathResultObject);
-                                    if (!startsWithWebSearchPrefix) result.push(webSearchResultObject);
-                                }
-                                return result;
-                            }
+                            values: root.results
                         }
                         delegate: SearchItem {
                             required property var modelData
@@ -731,6 +828,8 @@ Item { // Wrapper
                             anchors.right: parent?.right
                             entry: modelData
                             grown: ListView.isCurrentItem
+                            sectionHead: root.sectionHeads[index] ?? ""
+                            hairline: index > 0 && sectionHead === "" && !grown && appResults.currentIndex !== index - 1
                             enter: root.entrance(index)
                             onBackRequested: root.focusSearchInput()
                             query: root.matchQuery
@@ -739,7 +838,8 @@ Item { // Wrapper
                 }
 
                 StyledText { // Nothing found
-                    visible: appResults.count === 0
+                    visible: root.listMode ? appResults.count === 0 : root.effectiveMode === "shell" ? shellControls.count === 0
+                        : (emojiGrid.target?.count ?? 1) === 0
                     Layout.alignment: Qt.AlignHCenter
                     Layout.topMargin: 14
                     Layout.bottomMargin: 10

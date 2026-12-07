@@ -10,7 +10,8 @@ Rectangle {
     property real maxWidth
     property real maxHeight
     property string imageDecodePath: Directories.cliphistDecode
-    property string imageDecodeFileName: `${entryNumber}`
+    // One file per size: a row's thumbnail and its opened picture both exist for a moment, and each deletes its own
+    property string imageDecodeFileName: `${entryNumber}-${Math.round(maxHeight)}`
     property string imageDecodeFilePath: `${imageDecodePath}/${imageDecodeFileName}`
     property string source
     property int entryNumber: {
@@ -36,8 +37,8 @@ Rectangle {
     }
     color: Appearance.colors.colLayer1
     radius: Appearance.rounding.small
-    implicitHeight: imageHeight * scale
-    implicitWidth: imageWidth * scale
+    implicitHeight: imageHeight * imageScale
+    implicitWidth: imageWidth * imageScale
     Component.onCompleted: {
         decodeImageProcess.running = true;
     }

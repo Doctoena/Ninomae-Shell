@@ -25,6 +25,31 @@ Singleton {
             return r.obj.entry
         });
     }
+    // Emojis with a word starting with each typed word, those whose name has it first; scattered-letter matches
+    // only when nothing does
+    function search(text: string): var {
+        const typed = text.toLowerCase().split(/\s+/).filter(w => w !== "");
+        const hasAll = words => typed.every(t => words.some(w => w.startsWith(t)));
+        const byName = [], byKeyword = [];
+        for (const line of root.list) {
+            const [name, keywords = ""] = line.replace(/^\S+\s+/, "").toLowerCase().split(" · ");
+            if (hasAll(name.split(" "))) byName.push(line);
+            else if (hasAll(`${name} ${keywords}`.split(" "))) byKeyword.push(line);
+        }
+        const found = byName.concat(byKeyword);
+        return found.length > 0 ? found : fuzzyQuery(text);
+    }
+    // The ones copied lately, newest first, as their lines
+    readonly property int recentKept: 9
+    readonly property var lineOf: { // Each emoji's line
+        const map = {};
+        for (const line of root.list) map[line.split(" ")[0]] = line;
+        return map;
+    }
+    readonly property var recent: Persistent.states.emoji.recent.map(e => root.lineOf[e]).filter(Boolean)
+    function remember(emoji: string): void {
+        Persistent.states.emoji.recent = [emoji, ...Persistent.states.emoji.recent.filter(e => e !== emoji)].slice(0, root.recentKept);
+    }
     function load() {
         emojiFileView.reload()
     }

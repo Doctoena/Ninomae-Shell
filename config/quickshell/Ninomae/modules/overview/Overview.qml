@@ -79,9 +79,9 @@ Scope {
             }
             implicitWidth: columnLayout.implicitWidth
             implicitHeight: columnLayout.implicitHeight
-            function setSearchingText(text) {
+            function showSegment(mode, text) {
                 searchWidget.setSearchingText(text);
-                searchWidget.focusFirstItem();
+                searchWidget.setMode(mode);
             }
             Column {
                 id: columnLayout
@@ -118,35 +118,17 @@ Scope {
             }
         }
     }
-    function toggleClipboard() {
-        if (GlobalStates.overviewOpen && overviewScope.dontAutoCancelSearch) {
-            GlobalStates.overviewOpen = false;
-            return;
-        }
-        for (let i = 0; i < overviewVariants.instances.length; i++) {
-            let panelWindow = overviewVariants.instances[i];
-            if (panelWindow.modelData.name == Hyprland.focusedMonitor.name) {
-                overviewScope.dontAutoCancelSearch = true;
-                panelWindow.setSearchingText(Config.options.search.prefix.clipboard);
-                GlobalStates.overviewOpen = true;
-                return;
-            }
-        }
+    // Opens the search on the focused screen, on a segment (all, apps, shell, clipboard, emoji) with the text typed in
+    function openSegment(mode, text) {
+        const panelWindow = overviewVariants.instances.find(w => w.modelData.name === Hyprland.focusedMonitor?.name);
+        if (!panelWindow) return;
+        overviewScope.dontAutoCancelSearch = true;
+        panelWindow.showSegment(mode, text);
+        GlobalStates.overviewOpen = true;
     }
-    function toggleEmojis() {
-        if (GlobalStates.overviewOpen && overviewScope.dontAutoCancelSearch) {
-            GlobalStates.overviewOpen = false;
-            return;
-        }
-        for (let i = 0; i < overviewVariants.instances.length; i++) {
-            let panelWindow = overviewVariants.instances[i];
-            if (panelWindow.modelData.name == Hyprland.focusedMonitor.name) {
-                overviewScope.dontAutoCancelSearch = true;
-                panelWindow.setSearchingText(Config.options.search.prefix.emojis);
-                GlobalStates.overviewOpen = true;
-                return;
-            }
-        }
+    function toggleSegment(mode) { // The clipboard and emoji keys: a second press closes it
+        if (GlobalStates.overviewOpen && overviewScope.dontAutoCancelSearch) GlobalStates.overviewOpen = false;
+        else openSegment(mode, "");
     }
     IpcHandler {
         target: "overview"
@@ -163,7 +145,11 @@ Scope {
             GlobalStates.superReleaseMightTrigger = false;
         }
         function clipboardToggle() {
-            overviewScope.toggleClipboard();
+            overviewScope.toggleSegment("clipboard");
+        }
+        // Opens the search on a segment (all, apps, shell, clipboard, emoji), the text typed in: for scripts and tests
+        function segment(mode: string, text: string): void {
+            overviewScope.openSegment(mode, text);
         }
     }
     GlobalShortcut {
@@ -203,16 +189,16 @@ Scope {
     }
     GlobalShortcut {
         name: "overviewClipboardToggle"
-        description: "Toggle clipboard query on overview widget"
+        description: "Opens the search on the clipboard"
         onPressed: {
-            overviewScope.toggleClipboard();
+            overviewScope.toggleSegment("clipboard");
         }
     }
     GlobalShortcut {
         name: "overviewEmojiToggle"
-        description: "Toggle emoji query on overview widget"
+        description: "Opens the search on the emoji"
         onPressed: {
-            overviewScope.toggleEmojis();
+            overviewScope.toggleSegment("emoji");
         }
     }
 }
