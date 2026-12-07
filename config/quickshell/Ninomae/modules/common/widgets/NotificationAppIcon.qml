@@ -24,6 +24,7 @@ Rectangle {
     property real materialIconScale: 0.57
     property real appIconScale: 0.8
     property real smallAppIconScale: 0.49
+    property color symbolColour: isUrgent ? Appearance.colors.colError : Appearance.colors.colPrimary // Set on a lit disc
     property real materialIconSize: implicitSize * materialIconScale
     property real appIconSize: implicitSize * appIconScale
     property real smallAppIconSize: implicitSize * smallAppIconScale
@@ -56,7 +57,7 @@ Rectangle {
                 return root.isUrgent && guessed === "chat" ? "priority_high" : guessed;
             }
             anchors.fill: parent
-            color: root.isUrgent ? Appearance.colors.colError : Appearance.colors.colPrimary
+            color: root.symbolColour
             iconSize: root.materialIconSize
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter

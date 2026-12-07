@@ -7,10 +7,11 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.Notifications
 /**
- * A group of notifications from the same app.
- * Collapsed it shows the newest two (one in popups), expanded all of them. Pop-ups and the sidebar alike (C4, V1): each
- * group a well of its own, washed from the left in its app's colour (its icon's, IconColours; red when urgent), 6 px
- * apart. A lone notification names its app in its title's chip instead of a header line.
+ * A group of notifications from the same app, pop-ups and sidebar alike (P4): a card with the app's line on top (its
+ * icon and name, how many, the time and ×), the newest notification in full, the older ones as one-line rows under
+ * hairlines (pointed at, × dismisses just that one), and the newest's actions on a piece joined under the card. The newest group is lit: its card in a deep
+ * accent tint, its icon in a solid accent disc, its time in a solid capsule and its actions solid accent. The others
+ * are plain cards. Urgent ones light in the error colour.
  */
 MouseArea { // Notification group area
     id: root
@@ -20,14 +21,14 @@ MouseArea { // Notification group area
     property bool multipleNotifications: notificationCount > 1
     property bool expanded: false
     property bool popup: false
-    readonly property bool compact: !popup // The sidebar: shorter bodies on collapsed rows
-    // Collapsed, a popup is a heads-up: just the newest. The sidebar shows the newest two
-    readonly property int collapsedRows: popup ? 1 : 2
-    readonly property bool moreHidden: !expanded && notificationCount > collapsedRows
+    readonly property bool lit: root.index === 0 // The newest group
     readonly property var newestFirst: notifications.slice().reverse()
+    readonly property var newest: newestFirst[0] ?? null
+    // The older ones: two rows collapsed, all of them expanded
+    readonly property var older: expanded ? newestFirst.slice(1) : newestFirst.slice(1, 3)
+    readonly property int actionCount: newest?.actions?.length ?? 0
     // A view transition still moving the cards below won't notice this one grew (see NotificationListView)
     onImplicitHeightChanged: root.ListView.view?.requestRelayout?.()
-    property real padding: 4 // Rows carry their own padding (and hover highlight)
     implicitHeight: background.implicitHeight
     property real dragConfirmThreshold: 70
     property real dismissOvershoot: 20
@@ -40,16 +41,29 @@ MouseArea { // Notification group area
         dragIndexDiff == 1 ? (parentDragDistance * 0.3) :
         dragIndexDiff == 2 ? (parentDragDistance * 0.1) : 0
     readonly property bool isUrgent: notifications.some(n => n.urgency === NotificationUrgency.Critical.toString())
-    readonly property string appIconName: notificationGroup?.appIcon ?? ""
-    onAppIconNameChanged: IconColours.request(appIconName)
-    Component.onCompleted: IconColours.request(appIconName)
-    property color tint: isUrgent ? Appearance.colors.colError : IconColours.colourFor(appIconName)
-    Behavior on tint { ColorAnimation { duration: 300 } }
+    readonly property color accent: isUrgent ? Appearance.colors.colError : Appearance.colors.colPrimary
+    readonly property color onAccent: isUrgent ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
+    function tint(alpha) { return ColorUtils.transparentize(root.accent, alpha); }
+
     function destroyWithAnimation(left = false) {
         root.qmlParent.resetDrag()
         background.anchors.leftMargin = background.anchors.leftMargin;
         destroyAnimation.left = left;
         destroyAnimation.running = true;
+    }
+    // A symbol for an action's label, if it's a common one (else just the label)
+    function actionSymbol(label) {
+        const t = (label ?? "").toLowerCase();
+        if (t === "open" || t === "view" || t === "show") return "open_in_new";
+        if (t.startsWith("reply")) return "reply";
+        if (t.startsWith("mark") && t.includes("read")) return "done_all";
+        if (t === "copy") return "content_copy";
+        if (t === "edit") return "edit";
+        if (t === "delete") return "delete";
+        if (t === "play" || t === "launch") return "play_arrow";
+        if (t === "dismiss" || t === "close") return "close";
+        if (t.includes("folder")) return "folder_open";
+        return "";
     }
     hoverEnabled: true
     onContainsMouseChanged: {
@@ -87,11 +101,10 @@ MouseArea { // Notification group area
     DragManager {
         id: dragManager
         anchors.fill: parent
-        interactive: !expanded
         automaticallyReset: false
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         onPressed: (mouse) => {
-            if (mouse.button === Qt.RightButton)
+            if (mouse.button === Qt.RightButton && root.multipleNotifications)
                 root.toggleExpanded();
         }
         onClicked: (mouse) => {
@@ -113,13 +126,14 @@ MouseArea { // Notification group area
                 dragManager.resetDrag();
         }
     }
-    Rectangle {
+    HoverHandler { id: cardHover }
+
+    Item { // The card and its actions, swiped as one
         id: background
         anchors.left: parent.left
-        width: parent.width
-        radius: 22
         anchors.leftMargin: root.xOffset
-        clip: true
+        width: parent.width
+        implicitHeight: card.height + (actionPiece.visible ? 3 + actionPiece.height : 0)
         Behavior on anchors.leftMargin {
             enabled: !dragManager.dragging
             NumberAnimation {
@@ -128,121 +142,284 @@ MouseArea { // Notification group area
                 easing.bezierCurve: Appearance.animationCurves.expressiveFastSpatial
             }
         }
-        color: "transparent"
-        GlassWell { // A well of its own, washed from the left in its app's colour (C4)
-            anchors.fill: parent
-            radius: background.radius
-            Rectangle {
-                anchors.fill: parent
-                radius: parent.radius
-                border { width: 1; color: ColorUtils.transparentize(root.tint, 0.8) }
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: ColorUtils.transparentize(root.tint, 0.8) }
-                    GradientStop { position: 0.6; color: ColorUtils.transparentize(root.tint, 0.95) }
-                    GradientStop { position: 1; color: ColorUtils.transparentize(root.tint, 0.97) }
-                }
+
+        Rectangle {
+            id: card
+            width: parent.width
+            // Sized by its rows, animated both ways and clipped, so expanding reveals the extra rows as it grows
+            height: contentCol.implicitHeight + 32
+            Behavior on height {
+                animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
             }
-            EdgeLight {
-                anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 30; rightMargin: 30 }
-                strength: 0.3
-            }
-        }
-        // Sized by its rows (a fixed cap cut rows off once they got thumbnails). Animated both ways, and
-        // clipped, so expanding reveals the extra rows as the card grows
-        implicitHeight: contentCol.implicitHeight + padding * 2
-        Behavior on implicitHeight {
-            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-        }
-        ColumnLayout {
-            id: contentCol
-            anchors {
-                top: parent.top
-                left: parent.left
-                right: parent.right
-                margins: root.padding
-            }
-            spacing: 2
-            // ── Header: app icon, name and time, plus the count / expand chip for groups ──
-            RowLayout {
-                visible: root.multipleNotifications // A lone one: its row says it
-                Layout.fillWidth: true
-                Layout.leftMargin: 8
-                Layout.rightMargin: 4
-                Layout.topMargin: root.compact ? 2 : 4
-                spacing: 6
-                NotificationAppIcon {
-                    implicitSize: 18
-                    radius: 6
-                    materialIconScale: 0.8
-                    appIconScale: 0.9
-                    image: ""
-                    appIcon: notificationGroup?.appIcon || ""
-                    appName: notificationGroup?.appName || ""
-                    summary: notificationGroup?.notifications[root.notificationCount - 1]?.summary || ""
-                    body: notificationGroup?.notifications[root.notificationCount - 1]?.body || ""
-                    urgency: root.isUrgent ? NotificationUrgency.Critical : NotificationUrgency.Normal
-                    color: "transparent"
+            clip: true
+            topLeftRadius: 20
+            topRightRadius: 20
+            bottomLeftRadius: actionPiece.visible ? 6 : 20
+            bottomRightRadius: bottomLeftRadius
+            color: root.lit ? root.tint(0.6) : Appearance.ink(0.04)
+            Behavior on color { ColorAnimation { duration: 200 } }
+
+            ColumnLayout {
+                id: contentCol
+                x: 16
+                y: 16
+                width: parent.width - 32
+                spacing: 10
+                // ── The app's line: its icon (in a lit disc on the newest), name, then copy, the time and × ──
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 7
+                    Rectangle {
+                        implicitWidth: root.lit ? 24 : 18
+                        implicitHeight: implicitWidth
+                        radius: width / 2
+                        color: root.lit ? root.accent : "transparent"
+                        NotificationAppIcon {
+                            anchors.centerIn: parent
+                            implicitSize: 18
+                            materialIconScale: root.lit ? 0.8 : 0.9
+                            appIconScale: root.lit ? 0.8 : 1
+                            image: (root.newest?.image ?? "").startsWith("image://icon/") ? root.newest.image : ""
+                            appIcon: root.notificationGroup?.appIcon || ""
+                            appName: root.notificationGroup?.appName || ""
+                            summary: root.newest?.summary || ""
+                            body: root.newest?.body || ""
+                            urgency: root.isUrgent ? NotificationUrgency.Critical : NotificationUrgency.Normal
+                            symbolColour: root.lit ? root.onAccent : root.accent
+                            color: "transparent"
+                        }
+                    }
+                    StyledText {
+                        Layout.fillWidth: false
+                        Layout.maximumWidth: 220
+                        elide: Text.ElideRight
+                        text: root.notificationGroup?.appName || ""
+                        textFormat: Text.PlainText
+                        color: Appearance.colors.colOnSurface
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        font.weight: Font.DemiBold
+                    }
+                    NotificationGroupExpandButton { // How many, opening the older ones
+                        visible: root.multipleNotifications
+                        count: root.notificationCount
+                        expanded: root.expanded
+                        fontSize: Appearance.font.pixelSize.smallest
+                        onClicked: root.toggleExpanded()
+                        altAction: () => root.toggleExpanded()
+                    }
+                    Item { Layout.fillWidth: true }
+                    LineButton { // Copy, while the card is pointed at
+                        id: copyButton
+                        property bool copied: false
+                        visible: cardHover.hovered
+                        symbol: copied ? "check" : "content_copy"
+                        tip: Translation.tr("Copy")
+                        onClicked: {
+                            Quickshell.clipboardText = root.newest?.body ?? "";
+                            copied = true;
+                            copiedReset.restart();
+                        }
+                        Timer { id: copiedReset; interval: 1500; onTriggered: copyButton.copied = false }
+                    }
+                    Rectangle { // The time: a solid capsule on the newest
+                        readonly property string time: NotificationUtils.getFriendlyNotifTimeString(root.notificationGroup?.time)
+                        visible: time !== ""
+                        implicitWidth: timeText.implicitWidth + (root.lit ? 16 : 0)
+                        implicitHeight: 20
+                        radius: 10
+                        color: root.lit ? root.accent : "transparent"
+                        StyledText {
+                            id: timeText
+                            anchors.centerIn: parent
+                            text: parent.time
+                            font.pixelSize: root.lit ? Appearance.font.pixelSize.smallest : Appearance.font.pixelSize.smaller
+                            font.weight: root.lit ? Font.DemiBold : Font.Normal
+                            font.family: Appearance.font.family.numbers
+                            font.variableAxes: ({}) // Not Roboto Flex's tuning (its light wght would win over font.weight)
+                            color: root.lit ? root.onAccent : Appearance.colors.colSubtext
+                        }
+                    }
+                    LineButton { // Dismiss the group: in a soft disc on the newest
+                        symbol: "close"
+                        tip: Translation.tr("Dismiss")
+                        disc: root.lit
+                        onClicked: root.destroyWithAnimation()
+                    }
                 }
-                StyledText {
-                    elide: Text.ElideRight
-                    Layout.fillWidth: false
-                    Layout.maximumWidth: 240
-                    text: notificationGroup?.appName || ""
-                    textFormat: Text.PlainText
-                    color: Appearance.colors.colOnSurfaceVariant
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    font.weight: Font.DemiBold
+                // ── The newest, in full ──
+                NotificationItem {
+                    Layout.fillWidth: true
+                    notificationObject: root.newest
+                    bodyLines: root.expanded ? 10 : root.popup ? 4 : 2
                 }
-                StyledText {
-                    readonly property string time: NotificationUtils.getFriendlyNotifTimeString(notificationGroup?.time)
-                    visible: time !== ""
-                    text: "· " + time
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    font.family: Appearance.font.family.numbers
-                    font.variableAxes: ({}) // Not Roboto Flex's tuning (its light wght would win over font.weight)
-                    color: root.popup ? Appearance.colors.colSubtext : Appearance.colors.colSubtextGlass
+                // ── The older ones, one line each under a hairline ──
+                Repeater {
+                    model: root.older
+                    delegate: ColumnLayout {
+                        id: olderRow
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: 6
+                        readonly property int actions: modelData?.actions?.length ?? 0
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: 1
+                            color: Appearance.ink(0.07)
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            HoverHandler { id: rowHover }
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: `<b>${StringUtils.escapeHtml(olderRow.modelData?.summary ?? "")}</b>  ${olderRow.modelData?.body ?? ""}`
+                                    .replace(/<\s*img\b[^>]*>/gi, "").replace(/\n/g, " ")
+                                textFormat: Text.StyledText
+                                wrapMode: root.expanded ? Text.Wrap : Text.NoWrap
+                                maximumLineCount: root.expanded ? 6 : 1
+                                elide: Text.ElideRight
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                color: Appearance.colors.colOnSurfaceVariant
+                            }
+                            LineButton { // Pointed at, the time gives way to dismissing just this one
+                                visible: rowHover.hovered
+                                Layout.alignment: Qt.AlignTop
+                                implicitWidth: 18
+                                implicitHeight: 18
+                                symbol: "close"
+                                tip: Translation.tr("Dismiss")
+                                onClicked: Notifications.discardNotification(olderRow.modelData?.notificationId)
+                            }
+                            StyledText {
+                                visible: !rowHover.hovered
+                                Layout.alignment: Qt.AlignTop
+                                text: NotificationUtils.getFriendlyNotifTimeString(olderRow.modelData?.time)
+                                font.pixelSize: Appearance.font.pixelSize.smallest
+                                font.family: Appearance.font.family.numbers
+                                font.variableAxes: ({})
+                                color: Appearance.colors.colSubtext
+                            }
+                        }
+                        Row { // Expanded: its actions as text links
+                            visible: root.expanded && olderRow.actions > 0
+                            spacing: 14
+                            Repeater {
+                                model: root.expanded ? (olderRow.modelData?.actions ?? []) : []
+                                delegate: StyledText {
+                                    required property var modelData
+                                    text: modelData.text
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.weight: Font.DemiBold
+                                    color: root.accent
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: Notifications.attemptInvokeAction(olderRow.modelData?.notificationId, parent.modelData.identifier)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
-                Item { Layout.fillWidth: true }
-                NotificationGroupExpandButton {
-                    id: expandButton
-                    visible: root.multipleNotifications
-                    Layout.alignment: Qt.AlignVCenter
-                    count: root.notificationCount
-                    expanded: root.expanded
-                    fontSize: Appearance.font.pixelSize.smallest
-                    onClicked: { root.toggleExpanded() }
-                    altAction: () => { root.toggleExpanded() }
-                    StyledToolTip {
-                        text: Translation.tr("Tip: right-clicking a group\nalso expands it")
+                StyledText { // More than the rows show
+                    visible: !root.expanded && root.notificationCount > 3
+                    text: Translation.tr("+ %1 more").arg(root.notificationCount - 3)
+                    font.pixelSize: Appearance.font.pixelSize.smallest
+                    color: Appearance.colors.colSubtext
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.toggleExpanded()
                     }
                 }
             }
-            // ── Notification items list ──
-            StyledListView {
-                id: notificationsColumn
-                implicitHeight: contentHeight
-                Layout.fillWidth: true
-                spacing: 0
-                interactive: false
-                model: ScriptModel {
-                    values: root.expanded ? root.newestFirst : root.newestFirst.slice(0, root.collapsedRows)
-                }
-                delegate: NotificationItem {
-                    required property int index
-                    required property var modelData
-                    notificationObject: modelData
-                    expanded: root.expanded
-                    compact: root.compact
-                    tint: root.tint
-                    onlyNotification: (root.notificationCount === 1)
-                    appLabel: !root.multipleNotifications ? (notificationGroup?.appName ?? "") : ""
-                    // The last collapsed row fades when more are hidden below it (not a lone row in popups)
-                    opacity: root.moreHidden && root.collapsedRows > 1 && index === root.collapsedRows - 1 ? 0.5 : 1
-                    anchors.left: parent?.left
-                    anchors.right: parent?.right
+        }
+
+        Rectangle { // The newest's actions, on a piece joined under the card: solid accent on the newest group
+            id: actionPiece
+            visible: root.actionCount > 0
+            y: card.height + 3
+            width: parent.width
+            height: 36
+            topLeftRadius: 6
+            topRightRadius: 6
+            bottomLeftRadius: 20
+            bottomRightRadius: 20
+            color: root.lit ? root.accent : root.tint(0.84)
+            Behavior on color { ColorAnimation { duration: 200 } }
+            Row {
+                id: segments
+                anchors { fill: parent; margins: 3 }
+                Repeater {
+                    model: root.newest?.actions ?? []
+                    delegate: MouseArea {
+                        id: segment
+                        required property var modelData
+                        required property int index
+                        readonly property string symbol: root.actionSymbol(modelData.text)
+                        readonly property color ink: root.lit ? root.onAccent : root.accent
+                        width: segments.width / root.actionCount
+                        height: segments.height
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Notifications.attemptInvokeAction(root.newest?.notificationId, modelData.identifier)
+                        Rectangle { // Pointed at: a shade over the piece
+                            anchors.fill: parent
+                            topLeftRadius: 4
+                            topRightRadius: 4
+                            bottomLeftRadius: segment.index === 0 ? 17 : 4
+                            bottomRightRadius: segment.index === root.actionCount - 1 ? 17 : 4
+                            color: segment.containsMouse ? ColorUtils.transparentize(segment.ink, 0.85) : "transparent"
+                            Behavior on color { ColorAnimation { duration: 120 } }
+                        }
+                        Row {
+                            anchors.centerIn: parent
+                            spacing: 6
+                            MaterialSymbol {
+                                id: segmentIcon
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: segment.symbol !== ""
+                                text: segment.symbol
+                                iconSize: 16
+                                color: segment.ink
+                            }
+                            StyledText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.min(implicitWidth, segment.width - 20 - (segmentIcon.visible ? segmentIcon.width + 6 : 0))
+                                elide: Text.ElideRight
+                                text: segment.modelData.text
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                font.weight: Font.DemiBold
+                                color: segment.ink
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+
+    // A small round button on the app's line ("icon" is a reserved Button property, hence symbol)
+    component LineButton: RippleButton {
+        id: lineButton
+        property string symbol
+        property string tip
+        property bool disc: false
+        implicitWidth: 22
+        implicitHeight: 22
+        buttonRadius: 11
+        padding: 0
+        colBackground: disc ? Appearance.ink(0.1) : "transparent"
+        colBackgroundHover: Appearance.ink(0.16)
+        colRipple: Appearance.ink(0.2)
+        contentItem: Item {
+            MaterialSymbol {
+                anchors.centerIn: parent
+                text: lineButton.symbol
+                iconSize: 14
+                color: Appearance.colors.colOnSurfaceVariant
+            }
+        }
+        StyledToolTip { text: lineButton.tip }
     }
 }

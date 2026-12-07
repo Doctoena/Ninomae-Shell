@@ -13,7 +13,7 @@ StyledListView { // Scrollable window
     // pass (forceLayout() only applies changes the view already knows about), and the nudge is undone
     // straight away, so only the pass runs. Debounced: a burst of resizes costs one pass
     property real spacingNudge: 0
-    spacing: 6 + spacingNudge // Each group its own well, 6 px apart
+    spacing: 6 + spacingNudge // Each group its own card, 6 px apart
     function requestRelayout() {
         relayoutTimer.restart();
     }

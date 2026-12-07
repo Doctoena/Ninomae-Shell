@@ -8,7 +8,7 @@ import QtQuick.Layouts
 // The sidebar's notifications, in its well (SidebarRightContent): a header with "Notifications" and how many in a
 // small lit capsule, Do not disturb and
 // Clear all as tinted discs (Clear all only while there's something to clear), then the groups as cards like the
-// pop-ups (C4, see NotificationGroup), or when there are none a slim capsule saying so (F3a, as the Internet tile)
+// pop-ups (P4, see NotificationGroup), or when there are none a slim capsule saying so (F3a, as the Internet tile)
 ColumnLayout {
     spacing: 0
     Item { // The header, straight on the well
