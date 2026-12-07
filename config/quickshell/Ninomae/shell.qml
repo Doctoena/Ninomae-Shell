@@ -87,6 +87,7 @@ ShellRoot {
         WindowRules.load()
         GlassBlur.load()
         KeybindOverrides.load()
+        EasyEffects.load()
     }
 
     // ------------------------------------------------------------------------

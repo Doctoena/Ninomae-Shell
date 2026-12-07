@@ -53,6 +53,12 @@ Singleton {
             }
             property JsonObject sound: JsonObject {
                 property bool equalizerOpen: false // The control centre's EQ graph, unfolded
+                // Easy Effects' settings, put back when it starts afresh (it doesn't keep them over a reboot)
+                property string outputPreset: ""
+                property int suppression: 2
+                property bool gate: true
+                property real gateThreshold: -45
+                property bool leveller: false
             }
         }
     }

@@ -13,8 +13,9 @@ import Quickshell.Io
  * The mic's chain is Ninomae's preset (assets/easyeffects/input/ninomae-mic.json): RNNoise, a gate, a compressor (the
  * leveller); the output's is one of the EQ presets (`outputPresets`), for everything playing. Both are copied into
  * Easy Effects' own folder at each connection (they're only ours, ninomae-*), and loaded the first time (it had none).
- * Easy Effects keeps what's set here itself, so the state is read back from it: on connecting and when the control
- * centre opens (the Easy Effects window may have changed it).
+ * The state is read back from Easy Effects: on connecting and when the control centre opens (the Easy Effects window
+ * may have changed it). It forgets it all over a reboot, so what's read is kept too (Persistent's sound) and put back
+ * when it starts afresh (no preset loaded).
  * The output presets are all the same five EQ points (`bands`: a low shelf, three bells, a high shelf), the graph's
  * (SoundPage's EqGraph): moved there, they're set live, and on letting go saved as ninomae-custom (written straight into
  * Easy Effects' folder, never copied over) and loaded, so it's what Easy Effects says is loaded.
@@ -62,6 +63,7 @@ Singleton {
     readonly property string presetFolder: `${Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share"}/easyeffects`
 
     // Its own sink and mic: where apps go to get the effects, not devices of their own
+    function load() {} // Referenced from shell.qml: connected from the start, so a fresh start's settings go back at once
     function isOwnNode(node) {
         return node?.name === "easyeffects_sink" || node?.name === "easyeffects_source";
     }
@@ -86,6 +88,7 @@ Singleton {
         root.outputPreset = name;
         send(`load_preset:output:${name}`);
         readBands();
+        remember();
     }
     // A point moved on the graph: set live (rounded, so a drag doesn't send every pixel's worth)
     function setBand(index, frequency, gain, q) {
@@ -140,23 +143,57 @@ Singleton {
     function setSuppression(level) {
         root.suppression = level;
         set("rnnoise", "bypass", level === 0);
-        if (level === 0) return;
-        set("rnnoise", "wet", level === 1 ? -6 : 0);
-        set("rnnoise", "enableVad", level === 3);
+        if (level !== 0) {
+            set("rnnoise", "wet", level === 1 ? -6 : 0);
+            set("rnnoise", "enableVad", level === 3);
+        }
+        remember();
     }
     function setGate(on) {
         root.gate = on;
         set("gate", "bypass", !on);
+        remember();
     }
     function setGateThreshold(db) { // Whole dB: a drag sends each one once, not every pixel
         const rounded = Math.round(Math.max(root.gateFrom, Math.min(root.gateTo, db)));
         if (rounded === root.gateThreshold) return;
         root.gateThreshold = rounded;
         set("gate", "curveThreshold", rounded);
+        remember();
     }
     function setLeveller(on) {
         root.leveller = on;
         set("compressor", "bypass", !on);
+        remember();
+    }
+
+    // Kept for the next start (the mic's only while it's our preset: another's settings aren't these rows')
+    property bool restorePending: false
+    function remember() {
+        if (!Persistent.ready || root.restorePending) return;
+        const kept = Persistent.states.sound;
+        if (root.outputPreset !== "") kept.outputPreset = root.outputPreset;
+        if (!root.micReady) return;
+        kept.suppression = root.suppression;
+        kept.gate = root.gate;
+        kept.gateThreshold = root.gateThreshold;
+        kept.leveller = root.leveller;
+    }
+    // Started afresh: our presets loaded and what was set put back (the socket takes them in order), then read back
+    function restore() {
+        root.restorePending = false;
+        const sound = Persistent.states.sound; // Read whole first: each setter keeps them all again
+        const kept = { output: sound.outputPreset, suppression: sound.suppression, gate: sound.gate,
+            threshold: sound.gateThreshold, leveller: sound.leveller };
+        send(`load_preset:input:${root.micPreset}`);
+        root.outputPreset = kept.output || "ninomae-flat";
+        send(`load_preset:output:${root.outputPreset}`);
+        setSuppression(kept.suppression);
+        setGate(kept.gate);
+        root.gateThreshold = kept.threshold;
+        set("gate", "curveThreshold", kept.threshold); // Not setGateThreshold: it skips the value it thinks is set
+        setLeveller(kept.leveller);
+        refresh();
     }
 
     // Reads everything back from Easy Effects
@@ -172,7 +209,10 @@ Singleton {
         });
         ask("get_property:input:gate:0:bypass", value => root.gate = value === "false");
         ask("get_property:input:gate:0:curveThreshold", value => { if (!isNaN(Number(value))) root.gateThreshold = Number(value); });
-        ask("get_property:input:compressor:0:bypass", value => root.leveller = value === "false");
+        ask("get_property:input:compressor:0:bypass", value => {
+            root.leveller = value === "false";
+            root.remember();
+        });
         readBands();
     }
 
@@ -229,11 +269,9 @@ Singleton {
             "copy-presets", FileUtils.trimFileProtocol(`${Directories.assetsPath}/easyeffects`)]
         onExited: {
             root.ask("get_last_loaded_preset:input", value => {
-                if (value === "") root.send(`load_preset:input:${root.micPreset}`);
-            });
-            root.ask("get_last_loaded_preset:output", value => {
-                if (value === "") root.send("load_preset:output:ninomae-flat");
-                root.refresh();
+                if (value !== "") root.refresh();
+                else if (Persistent.ready) root.restore();
+                else root.restorePending = true; // Put back once the shell's state is read
             });
         }
     }
@@ -245,6 +283,13 @@ Singleton {
         onSaved: {
             root.outputPreset = root.customPreset;
             root.send(`load_preset:output:${root.customPreset}`);
+            root.remember();
+        }
+    }
+    Connections {
+        target: Persistent
+        function onReadyChanged() {
+            if (Persistent.ready && root.restorePending && root.running) root.restore();
         }
     }
     Connections {
