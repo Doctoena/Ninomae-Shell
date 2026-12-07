@@ -128,6 +128,8 @@ Singleton {
                     property bool invertPinnedItems: true // Makes the below a whitelist for the tray and blacklist for the pinned area
                     property list<string> pinnedItems: [ ]
                     property bool filterPassive: true
+                    // Never shown, by id (Easy Effects: it runs in the background for the control centre's Sound page)
+                    property list<string> hiddenItems: ["easyeffects"]
                 }
                 property JsonObject workspaces: JsonObject {
                     property int shown: 10

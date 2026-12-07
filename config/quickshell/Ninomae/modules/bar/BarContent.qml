@@ -97,7 +97,8 @@ Item { // Bar content region
         lit: true
     }
     // The tray's apps that show (as SysTray picks them), counted on its folded segment
-    readonly property int trayCount: SystemTray.items.values.filter(i => !Config.options.bar.tray.filterPassive || i.status !== Status.Passive).length
+    readonly property int trayCount: SystemTray.items.values.filter(i => !Config.options.bar.tray.hiddenItems.includes(i.id)
+        && (!Config.options.bar.tray.filterPassive || i.status !== Status.Passive)).length
     FocusedScrollMouseArea { // Left side | scroll to change brightness
         id: barLeftSideMouseArea
         anchors {

@@ -12,8 +12,11 @@ Item {
     property bool trayOverflowOpen: false
     property var activeMenu: null
     property bool smartTray: Config.options.bar.tray.filterPassive
-    property list<var> itemsInUserList: SystemTray.items.values.filter(i => (Config.options.bar.tray.pinnedItems.includes(i.id) && (!smartTray || i.status !== Status.Passive)))
-    property list<var> itemsNotInUserList: SystemTray.items.values.filter(i => (!Config.options.bar.tray.pinnedItems.includes(i.id) && (!smartTray || i.status !== Status.Passive)))
+    // What the tray shows: not the hidden ones (Config's hiddenItems), nor passive ones with `smartTray`
+    readonly property list<var> shownItems: SystemTray.items.values.filter(i => !Config.options.bar.tray.hiddenItems.includes(i.id)
+        && (!smartTray || i.status !== Status.Passive))
+    property list<var> itemsInUserList: shownItems.filter(i => Config.options.bar.tray.pinnedItems.includes(i.id))
+    property list<var> itemsNotInUserList: shownItems.filter(i => !Config.options.bar.tray.pinnedItems.includes(i.id))
     property bool invertPins: Config.options.bar.tray.invertPinnedItems
     property list<var> pinnedItems: invertPins ? itemsNotInUserList : itemsInUserList
     property list<var> unpinnedItems: invertPins ? itemsInUserList : itemsNotInUserList

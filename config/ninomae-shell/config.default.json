@@ -60,6 +60,7 @@
     "showBackground": true,
     "tray": {
       "filterPassive": true,
+      "hiddenItems": ["easyeffects"],
       "invertPinnedItems": true,
       "monochromeIcons": true,
       "pinnedItems": [],
