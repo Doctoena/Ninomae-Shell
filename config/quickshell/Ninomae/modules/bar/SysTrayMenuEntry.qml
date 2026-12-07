@@ -8,8 +8,8 @@ import Quickshell
 import Quickshell.Widgets
 
 /**
- * One row of a tray icon's menu (T1d), straight on the menu's well, 36 px. The row you're on is white with an arrow,
- * over the menu's gliding lit capsule (SysTrayMenu); a submenu has a ›. On/off entries are switches, the row lit while
+ * One row of a tray icon's menu (W1), on the menu's entries card, 36 px. The row you're on is the menu's gliding solid
+ * accent row (SysTrayMenu), its name and arrow in the ink for it; a submenu has a ›. On/off entries are switches, the row lit while
  * it's on; choices radio buttons, on the right. "Quit" / "Exit" are red (in a submenu: the top level's is at the
  * menu's foot). Entries the app greys out stay dim.
  */
@@ -25,6 +25,7 @@ RippleButton {
     readonly property bool danger: /^(quit|exit)\b/i.test(menuEntry.text ?? "")
     readonly property bool lit: hovered && enabled
     readonly property color accent: danger ? Appearance.colors.colError : Appearance.colors.colPrimary
+    readonly property color onAccent: danger ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
 
     enabled: menuEntry.enabled !== false
     opacity: enabled ? 1 : 0.45
@@ -84,7 +85,7 @@ RippleButton {
             text: root.menuEntry.text
             elide: Text.ElideRight
             font.pixelSize: Appearance.font.pixelSize.smallie
-            color: root.danger ? ColorUtils.mix(root.accent, Appearance.colors.colInk, 0.75) : root.lit ? Appearance.colors.colInk : Appearance.colors.colOnLayer3
+            color: root.lit ? root.onAccent : root.danger ? ColorUtils.mix(root.accent, Appearance.colors.colInk, 0.75) : Appearance.colors.colOnLayer3
             Behavior on color { ColorAnimation { duration: 120 } }
         }
         Loader { // On / off: a switch; one of a few choices: a radio button (made only for those rows)
@@ -96,7 +97,7 @@ RippleButton {
             visible: root.menuEntry.hasChildren || (root.lit && !root.isCheck && !root.isRadio)
             text: root.menuEntry.hasChildren ? "chevron_right" : "arrow_forward"
             iconSize: 17
-            color: root.lit ? Appearance.colors.colInk : Appearance.colors.colSubtext
+            color: root.lit ? root.onAccent : Appearance.colors.colSubtext
         }
     }
     Component {

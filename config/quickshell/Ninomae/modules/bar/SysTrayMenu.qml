@@ -11,27 +11,25 @@ import Quickshell.Wayland
 import Quickshell.Widgets
 
 // Right-click menu of a tray icon. Drops out of the bar under the icon as a gooey drawer, like the other bar drawers
-// (BarDrawerPopup.qml). T1d: the app on top (its icon large in a ring of its colour, its name, its status line as a lit
-// chip), its entries in one well, split by hairlines, the row you're on lit by a capsule that glides between them
-// (SysTrayMenuEntry; a few choices as one segmented capsule, SysTrayMenuChoices), and Open and Quit in a strip at the
-// foot, always in the same place. Submenus open in place, the header becoming Back with where you are.
+// (BarDrawerPopup.qml). W1: three pieces joined 3 px apart, like a notification's card and actions: the app's line in an
+// accent tint (its icon on a disc in an accent ring, its name, its status in a solid capsule), its entries on a card with the row
+// you're on solid accent, gliding between them (SysTrayMenuEntry; a few choices as one segmented capsule,
+// SysTrayMenuChoices), then Open (solid accent) and the app's Quit (red) at the foot, always in the same place.
+// Submenus open in place, the app's line becoming Back with where you are.
 PanelWindow {
     id: root
     required property QsMenuHandle trayItemMenuHandle
     property string appTitle: "" // Shown as the header (with appIcon)
     property string appIcon: ""
     property string appStatus: "" // The app's own status line (its tooltip's description), if any
-    property string appId: "" // For its colour: the main icon of the app, not the (often grey) tray one
     property var trayItem: null // Open: the same as left-clicking its icon
-    readonly property color tint: IconColours.colourFor(appId.toLowerCase())
-    Component.onCompleted: IconColours.request(appId.toLowerCase())
     property real centerX: 0 // Screen x of the icon's centre, set by SysTrayItem
     signal menuClosed
     signal menuOpened(qsWindow: var) // Correct type is QsWindow, but QML does not like that
 
     readonly property real sideMargin: 40 // Room for the gooey joins beside the drawer
     readonly property real padding: 10
-    readonly property real bottomRadius: 32 // Round the foot's capsule
+    readonly property real bottomRadius: 32 // The drawer's foot corners, round the foot's pieces
     readonly property real hiddenExtra: 60
     readonly property real barBottom: GlobalStates.drawerTopOn(screen) // Below the bar, or near the top without one
     // Content size, animated when a submenu opens or closes (but not while the menu first fills in)
@@ -214,7 +212,7 @@ PanelWindow {
             menu: submenu.handle
         }
         property string title: "" // A submenu's: the entry it came from
-        spacing: 8
+        spacing: 3
         // ── What's shown, and how ──
         readonly property var entries: menuOpener.children.values
         // The app's own way out, at the foot instead (the last one, if it has several)
@@ -264,137 +262,115 @@ PanelWindow {
                    && submenu.entries[end].buttonType === QsMenuButtonType.RadioButton && submenu.parts[end] === "") end++;
             return submenu.entries.slice(i, end);
         }
-        Item { // The app, or in a submenu Back and where you are
+        // Three pieces joined 3 px apart (W1): the app's line, its entries, then Open and Quit
+        readonly property bool hasHead: submenu.isSubMenu || root.appTitle.length > 0
+        readonly property bool hasRows: submenu.parts.some(p => p !== "")
+        readonly property bool hasFoot: submenu.canOpen || submenu.quitEntry !== null
+        Rectangle { // The app (its icon in a solid accent disc, name, status), or in a submenu Back and where you are
             id: header
-            visible: submenu.isSubMenu || root.appTitle.length > 0
+            visible: submenu.hasHead
             Layout.fillWidth: true
-            implicitHeight: submenu.isSubMenu ? 44 : appColumn.implicitHeight + 4
-            // A submenu: room either side for Back, so the centred middle never runs under it
-            implicitWidth: submenu.isSubMenu ? where.implicitWidth + (backButton.implicitWidth + 8) * 2 : appName.implicitWidth
-            Halo {
-                visible: !submenu.isSubMenu
-                colour: root.tint
-                strength: 0.4
-                reach: 44
-                centreX: header.width / 2
-                centreY: appTile.y + appTile.height / 2
-            }
-            ColumnLayout {
-                id: appColumn
-                visible: !submenu.isSubMenu
-                anchors { left: parent.left; right: parent.right; top: parent.top }
-                spacing: 4
-                Rectangle {
-                    id: appTile
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.topMargin: 6
-                    implicitWidth: 52
-                    implicitHeight: 52
-                    radius: 26
+            implicitWidth: headRow.implicitWidth + 22
+            implicitHeight: 50
+            topLeftRadius: 20
+            topRightRadius: 20
+            bottomLeftRadius: submenu.hasRows || submenu.hasFoot ? 6 : 20
+            bottomRightRadius: bottomLeftRadius
+            color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.75)
+            RowLayout {
+                id: headRow
+                anchors { fill: parent; leftMargin: 10; rightMargin: 12 }
+                spacing: 9
+                Rectangle { // The app's icon on a dark disc in an accent ring (tray icons are often white: a solid accent disc hid them)
+                    visible: !submenu.isSubMenu
+                    implicitWidth: 30
+                    implicitHeight: 30
+                    radius: 15
                     color: Appearance.m3colors.m3background
-                    border { width: 2; color: ColorUtils.mix(root.tint, Appearance.colors.colInk, 0.75) } // A dark colour (Steam's) still shows
+                    border { width: 1.5; color: Appearance.colors.colPrimary }
                     IconImage {
                         anchors.centerIn: parent
                         source: root.appIcon
-                        implicitSize: 28
+                        implicitSize: 20
                         asynchronous: true
                         mipmap: true
                     }
                 }
-                StyledText {
-                    id: appName
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    text: root.appTitle
-                    elide: Text.ElideRight
-                    font.family: Appearance.font.family.title
-                    font.weight: Font.Black
-                    font.pixelSize: Appearance.font.pixelSize.large
-                    color: Appearance.colors.colInk
-                }
-                Item { // Its status line
-                    Layout.alignment: Qt.AlignHCenter
-                    visible: root.appStatus !== ""
-                    implicitWidth: Math.min(statusText.implicitWidth + 20, header.width)
-                    implicitHeight: 20
-                    LitCapsule {
-                        anchors.fill: parent
-                        colour: root.tint
-                        strength: 1.6
+                RippleButton { // Back, in a submenu
+                    visible: submenu.isSubMenu
+                    implicitWidth: 30
+                    implicitHeight: 30
+                    buttonRadius: 15
+                    colBackground: Appearance.colors.colPrimary
+                    colBackgroundHover: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colOnPrimary, 0.85)
+                    colRipple: ColorUtils.transparentize(Appearance.colors.colOnPrimary, 0.7)
+                    downAction: () => stackView.pop()
+                    StyledToolTip { text: Translation.tr("Back") }
+                    contentItem: MaterialSymbol {
+                        horizontalAlignment: Text.AlignHCenter
+                        text: "chevron_left"
+                        iconSize: 20
+                        color: Appearance.colors.colOnPrimary
                     }
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    StyledText {
+                        Layout.fillWidth: true
+                        text: submenu.isSubMenu ? submenu.title : root.appTitle
+                        elide: Text.ElideRight
+                        font.pixelSize: Appearance.font.pixelSize.normal
+                        font.weight: Font.Bold
+                        color: Appearance.colors.colInk
+                    }
+                    StyledText { // A submenu: which app
+                        Layout.fillWidth: true
+                        visible: submenu.isSubMenu && text !== ""
+                        text: root.appTitle
+                        elide: Text.ElideRight
+                        font.pixelSize: Appearance.font.pixelSize.smallest
+                        color: Appearance.colors.colSubtextGlass
+                    }
+                }
+                Rectangle { // Its status line, in a solid capsule
+                    visible: !submenu.isSubMenu && root.appStatus !== ""
+                    Layout.maximumWidth: 130
+                    implicitWidth: statusText.implicitWidth + 16
+                    implicitHeight: 20
+                    radius: 10
+                    color: Appearance.colors.colPrimary
                     StyledText {
                         id: statusText
-                        anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
+                        anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
                         verticalAlignment: Text.AlignVCenter
+                        horizontalAlignment: Text.AlignHCenter
                         text: root.appStatus
                         elide: Text.ElideRight
                         maximumLineCount: 1
-                        font.pixelSize: 11
-                        color: Appearance.colors.colInk
+                        font.pixelSize: Appearance.font.pixelSize.smallest
+                        font.weight: Font.DemiBold
+                        color: Appearance.colors.colOnPrimary
                     }
                 }
             }
-            RippleButton { // Back, in a submenu
-                id: backButton
-                visible: submenu.isSubMenu
-                anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                implicitWidth: 30
-                implicitHeight: 30
-                buttonRadius: height / 2
-                colBackground: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.91)
-                colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.84)
-                colRipple: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.76)
-                downAction: () => stackView.pop()
-                StyledToolTip { text: Translation.tr("Back") }
-                contentItem: MaterialSymbol {
-                    horizontalAlignment: Text.AlignHCenter
-                    text: "chevron_left"
-                    iconSize: 20
-                    color: Appearance.colors.colOnLayer3
-                }
-            }
-            ColumnLayout { // Where you are, and in which app
-                id: where
-                visible: submenu.isSubMenu
-                anchors.centerIn: parent
-                width: Math.min(implicitWidth, header.width - (backButton.implicitWidth + 8) * 2)
-                spacing: 0
-                StyledText {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    text: submenu.title
-                    elide: Text.ElideRight
-                    font.family: Appearance.font.family.title
-                    font.weight: Font.Black
-                    font.pixelSize: Appearance.font.pixelSize.normal
-                    color: Appearance.colors.colInk
-                }
-                StyledText {
-                    Layout.fillWidth: true
-                    visible: text !== ""
-                    horizontalAlignment: Text.AlignHCenter
-                    text: root.appTitle
-                    elide: Text.ElideRight
-                    font.pixelSize: Appearance.font.pixelSize.smallest
-                    color: Appearance.colors.colSubtextGlass
-                }
-            }
         }
-        Item { // The app's entries, in one well
+        Rectangle { // The app's entries, on a card
             Layout.fillWidth: true
-            visible: submenu.parts.some(p => p !== "")
-            implicitWidth: rows.implicitWidth + 8
-            implicitHeight: Math.min(rows.implicitHeight + 8, root.maxRowsHeight)
-            GlassWell {
-                anchors.fill: parent
-                radius: 22
-            }
+            visible: submenu.hasRows
+            implicitWidth: rows.implicitWidth + 12
+            implicitHeight: Math.min(rows.implicitHeight + 12, root.maxRowsHeight)
+            topLeftRadius: submenu.hasHead ? 6 : 20
+            topRightRadius: topLeftRadius
+            bottomLeftRadius: submenu.hasFoot ? 6 : 20
+            bottomRightRadius: bottomLeftRadius
+            color: Appearance.ink(0.045)
             StyledFlickable { // Scrolls when the screen is too short for all of it
-                anchors { fill: parent; margins: 4 }
+                anchors { fill: parent; margins: 6 }
                 contentHeight: rows.implicitHeight
                 interactive: contentHeight > height
                 clip: interactive
-                LitCapsule { // The row you're on: glides between them, fading in where you come in
+                Rectangle { // The row you're on: solid, gliding between them, fading in where you come in
                     id: glide
                     property Item row: null
                     property Item last: null
@@ -405,20 +381,24 @@ PanelWindow {
                         last = item;
                         rowColour = colour;
                     }
-                    x: 0
                     y: last?.y ?? 0
                     width: rows.width
                     height: last?.height ?? 36
-                    radius: 18
-                    colour: rowColour
-                    strength: 1.8
+                    radius: 14
+                    color: rowColour
                     opacity: row !== null ? 1 : 0
+                    Rectangle { // Its glow
+                        z: -1
+                        anchors { fill: parent; margins: -3 }
+                        radius: 17
+                        color: ColorUtils.transparentize(glide.rowColour, 0.8)
+                    }
                     Behavior on y {
                         id: glideY
                         enabled: false
                         NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
                     }
-                    Behavior on colour { ColorAnimation { duration: 140 } }
+                    Behavior on rowColour { ColorAnimation { duration: 140 } }
                     Behavior on opacity { NumberAnimation { duration: 120 } }
                 }
                 ColumnLayout {
@@ -467,70 +447,93 @@ PanelWindow {
                 }
             }
         }
-        GlassStrip { // Open (the app's own, else as left-clicking its icon) and the app's own Quit, in the same place for every app
-            id: foot
+        RowLayout { // Open (the app's own, else as left-clicking its icon) and the app's own Quit, joined under the entries
             Layout.fillWidth: true
-            visible: submenu.canOpen || submenu.quitEntry !== null
-            DiscButton {
+            visible: submenu.hasFoot
+            spacing: 3
+            FootPiece { // Open: solid accent
                 visible: submenu.canOpen
                 Layout.fillWidth: true
-                symbol: "north_east"
+                leftEnd: true
+                rightEnd: !quitPiece.visible
+                topRound: !submenu.hasHead && !submenu.hasRows
+                fill: Appearance.colors.colPrimary
+                hoverFill: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colOnPrimary, 0.88)
+                ink: Appearance.colors.colOnPrimary
+                symbol: "open_in_new"
                 label: Translation.tr("Open %1").arg(root.appTitle)
-                releaseAction: () => {
+                onClicked: {
                     if (submenu.openEntry) submenu.openEntry.triggered();
                     else root.trayItem.activate();
                     root.close();
                 }
             }
-            RippleButton { // Quit: a red round beside Open, named where there's no Open
-                id: quitButton
-                readonly property color ink: ColorUtils.mix(Appearance.colors.colError, Appearance.colors.colInk, hovered ? 0.35 : 0.55)
+            FootPiece { // Quit, in the app's own words ("Exit Steam"): a red piece beside Open
+                id: quitPiece
                 visible: submenu.quitEntry !== null
                 enabled: submenu.quitEntry?.enabled ?? false
                 Layout.fillWidth: !submenu.canOpen
-                implicitWidth: submenu.canOpen ? 44 : quitRow.implicitWidth + 40
-                implicitHeight: 44
-                padding: 0
-                horizontalPadding: 0
-                buttonRadius: height / 2
-                colBackground: "transparent"
-                colBackgroundHover: "transparent"
-                colRipple: ColorUtils.transparentize(Appearance.colors.colError, 0.75)
-                releaseAction: () => {
+                leftEnd: !submenu.canOpen
+                rightEnd: true
+                topRound: !submenu.hasHead && !submenu.hasRows
+                fill: ColorUtils.transparentize(Appearance.colors.colError, 0.8)
+                hoverFill: ColorUtils.transparentize(Appearance.colors.colError, 0.65)
+                ink: Appearance.colors.colError
+                symbol: "power_settings_new"
+                label: submenu.quitEntry?.text ?? ""
+                onClicked: {
                     submenu.quitEntry?.triggered();
                     root.close();
                 }
-                contentItem: Item {
-                    Rectangle {
-                        anchors { fill: parent; margins: 5 }
-                        radius: height / 2
-                        color: ColorUtils.transparentize(Appearance.colors.colError, quitButton.hovered ? 0.55 : 0.75)
-                        Behavior on color { ColorAnimation { duration: 120 } }
-                    }
-                    Row {
-                        id: quitRow
-                        anchors.centerIn: parent
-                        spacing: 6
-                        MaterialSymbol {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "power_settings_new"
-                            iconSize: 18
-                            color: quitButton.ink
-                        }
-                        StyledText {
-                            visible: !submenu.canOpen
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: submenu.quitEntry?.text ?? ""
-                            font.pixelSize: Appearance.font.pixelSize.smallie
-                            font.weight: Font.Medium
-                            color: quitButton.ink
-                        }
-                    }
-                }
-                StyledToolTip { // The app's own wording ("Exit Steam")
-                    extraVisibleCondition: quitButton.hovered && submenu.canOpen
-                    text: submenu.quitEntry?.text ?? ""
-                }
+            }
+        }
+    }
+    // One of the foot's pieces: its outer corners round, the ones it shares 6 px
+    component FootPiece: MouseArea {
+        id: piece
+        property bool leftEnd: false
+        property bool rightEnd: false
+        property bool topRound: false // Nothing above it
+        property color fill
+        property color hoverFill
+        property color ink
+        property string symbol
+        property string label
+        // From the label's own width, not the row's: the row's follows the piece's width (eliding), which follows this
+        implicitWidth: pieceSymbol.implicitWidth + 7 + pieceLabel.implicitWidth + 30
+        implicitHeight: 40
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        opacity: enabled ? 1 : 0.45
+        Rectangle {
+            anchors.fill: parent
+            topLeftRadius: piece.topRound && piece.leftEnd ? 20 : 6
+            topRightRadius: piece.topRound && piece.rightEnd ? 20 : 6
+            bottomLeftRadius: piece.leftEnd ? 20 : 6
+            bottomRightRadius: piece.rightEnd ? 20 : 6
+            color: piece.containsMouse ? piece.hoverFill : piece.fill
+            Behavior on color { ColorAnimation { duration: 120 } }
+        }
+        Row {
+            id: pieceRow
+            anchors.centerIn: parent
+            spacing: 7
+            MaterialSymbol {
+                id: pieceSymbol
+                anchors.verticalCenter: parent.verticalCenter
+                text: piece.symbol
+                iconSize: 16
+                color: piece.ink
+            }
+            StyledText {
+                id: pieceLabel
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, piece.width - 50)
+                elide: Text.ElideRight
+                text: piece.label
+                font.pixelSize: Appearance.font.pixelSize.smallie
+                font.weight: Font.DemiBold
+                color: piece.ink
             }
         }
     }
