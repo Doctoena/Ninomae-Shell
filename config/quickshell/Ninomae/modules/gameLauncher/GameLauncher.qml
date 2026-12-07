@@ -188,6 +188,11 @@ Scope {
                 function onShowGameRequested(game, panel) {
                     if (!root.monitorIsFocused) return;
                     root.showingStats = false;
+                    const page = detailsLoader.item;
+                    if (root.showingDetails && page?._arrived && page.game?.id === game.id) { // Its page is up: the sheet now
+                        page.openPanel = panel;
+                        return;
+                    }
                     root.openOnShow = panel; // First: a page built ahead reads it as it's shown
                     root.selectedGame = game;
                     root.showingDetails = true;
