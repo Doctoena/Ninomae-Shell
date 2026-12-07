@@ -11,9 +11,10 @@ import Quickshell.Services.UPower
 
 /**
  * The search's Shell segment (V5a): the shell's own controls, working right in the rows, in two cards (sound and
- * connections, then power and screen). The chosen row is solid accent, as the search's chosen result. Typing
- * filters them by name. The keys come from the search field: Up/Down choose, Left/Right move a slider or a choice,
- * Enter flips a switch (mutes the volume, opens Settings).
+ * connections, then power and screen). The chosen row is solid accent, as the search's chosen result. No controls
+ * on the right: an on/off one's symbol lights up when it's on, a level or the power mode is named under its name.
+ * Clicking a row (or Enter) flips it, mutes, opens Settings or goes to the next power mode; scrolling over a level
+ * or the power mode moves it, as do Left/Right. Up/Down choose. Typing filters them by name.
  */
 ColumnLayout {
     id: root
@@ -74,7 +75,7 @@ ColumnLayout {
     }
     function subtitle(key) {
         switch (key) {
-        case "volume": return Audio.sink?.audio?.muted ? Translation.tr("Muted") : root.deviceName(Audio.sink);
+        case "volume": return Audio.sink?.audio?.muted ? Translation.tr("Muted") : `${root.deviceName(Audio.sink)} · ${root.percent("volume")}`;
         case "wifi": return !Network.wifiEnabled ? Translation.tr("Off") : Network.networkName || Translation.tr("Not connected");
         case "bluetooth": {
             const d = BluetoothStatus.firstActiveDevice;
@@ -83,11 +84,16 @@ ColumnLayout {
             return d.name + (d.batteryAvailable ? ` · ${Math.round(d.battery * 100)} %` : "");
         }
         case "dnd": return Notifications.silent ? Translation.tr("On: pop-ups held back") : Translation.tr("Off");
-        case "power": return root.batteryLine();
-        case "brightness": return root.screen?.name ?? "";
+        case "power": return `${root.profileName(PowerProfiles.profile)} · ${root.batteryLine()}`;
+        case "brightness": return `${root.screen?.name ?? ""} · ${root.percent("brightness")}`;
         case "night": return `${Config.options.light.night.colorTemperature} K`;
         default: return Translation.tr("Everything else");
         }
+    }
+    function percent(key) { return `${Math.round(root.level(key) * 100)} %`; }
+    function profileName(profile) {
+        return profile === PowerProfile.PowerSaver ? Translation.tr("Saver")
+            : profile === PowerProfile.Performance ? Translation.tr("Fast") : Translation.tr("Balanced");
     }
     function isOn(key) {
         switch (key) {
@@ -121,9 +127,14 @@ ColumnLayout {
             break;
         }
     }
-    function stepChoice(dir) {
-        const i = root.powerProfiles.indexOf(PowerProfiles.profile);
-        PowerProfiles.profile = root.powerProfiles[Math.max(0, Math.min(root.powerProfiles.length - 1, i + dir))];
+    function stepChoice(dir, wrap = false) { // The arrows stop at the ends, a click goes round
+        const n = root.powerProfiles.length;
+        const i = root.powerProfiles.indexOf(PowerProfiles.profile) + dir;
+        PowerProfiles.profile = root.powerProfiles[wrap ? (i + n) % n : Math.max(0, Math.min(n - 1, i))];
+    }
+    function press(control) { // A click on the row, or Enter: switches, mutes, opens, or the next power mode
+        if (control.kind === "choice") root.stepChoice(1, true);
+        else root.flip(control.key);
     }
     // ---- The keys, from the search field ----
     function move(dy) {
@@ -138,8 +149,7 @@ ColumnLayout {
         return false;
     }
     function activate() {
-        const c = root.current;
-        if (c && c.kind !== "choice") root.flip(c.key);
+        if (root.current) root.press(root.current);
     }
 
     Repeater {
@@ -177,8 +187,21 @@ ColumnLayout {
         id: row
         property var control
         property bool hairline: false
-        readonly property bool chosen: root.current === control
-        readonly property color ink: chosen ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3
+        readonly property bool chosen: root.current?.key === control.key // By key: the model hands the row a copy
+        // Being chosen eases in as the search's results do (in slower, out quickly); the colours follow it
+        property real reveal: chosen ? 1 : 0
+        Behavior on reveal {
+            NumberAnimation {
+                duration: row.chosen ? 300 : 90
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: row.chosen ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.emphasizedAccel
+            }
+        }
+        // An on/off one being on, eased the same way
+        property real lit: control.kind === "switch" && root.isOn(control.key) ? 1 : 0
+        Behavior on lit { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
+        function blend(plain, onChosen) { return ColorUtils.mix(onChosen, plain, row.reveal); }
+        readonly property color ink: blend(Appearance.colors.colOnLayer3, Appearance.colors.colOnPrimary)
         implicitHeight: 56
         Rectangle { // The line between it and the row above
             visible: row.hairline
@@ -186,33 +209,54 @@ ColumnLayout {
             color: Appearance.ink(0.07)
         }
         Rectangle { // Chosen: solid accent, its soft glow
-            visible: row.chosen
+            visible: row.reveal > 0
+            opacity: row.reveal
+            scale: 0.96 + 0.04 * row.reveal
             anchors { fill: parent; margins: 3 }
             radius: 20
             color: Appearance.colors.colPrimary
             Rectangle { z: -1; anchors { fill: parent; margins: -3 } radius: 23; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) }
         }
-        MouseArea { // Pointing chooses it, clicking its name flips or opens it
+        MouseArea { // Pointing chooses it, clicking it presses it
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onEntered: root.currentIndex = root.shown.indexOf(row.control)
-            onClicked: if (row.control.kind !== "slider" && row.control.kind !== "choice") root.flip(row.control.key)
+            onEntered: root.currentIndex = root.shown.findIndex(c => c.key === row.control.key)
+            onClicked: root.press(row.control)
         }
-        Rectangle { // Its symbol on a squircle
+        WheelHandler { // Scrolling moves a level or the power mode
+            enabled: row.control.kind === "slider" || row.control.kind === "choice"
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: event => {
+                const dir = event.angleDelta.y > 0 ? 1 : event.angleDelta.y < 0 ? -1 : 0;
+                if (row.control.kind === "slider") root.setLevel(row.control.key, root.level(row.control.key) + dir * 0.05);
+                else if (dir !== 0) root.stepChoice(dir);
+            }
+        }
+        Rectangle { // Its symbol on a squircle, lit when it's a switch that's on (no switch on the right)
             x: 11; anchors.verticalCenter: parent.verticalCenter
             width: 36; height: 36; radius: 11
-            color: row.chosen ? ColorUtils.transparentize(Appearance.colors.colOnPrimary, 0.86) : ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.9)
+            color: ColorUtils.mix(row.blend(Appearance.colors.colPrimary, Appearance.colors.colOnPrimary),
+                row.blend(ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.9), ColorUtils.transparentize(Appearance.colors.colOnPrimary, 0.86)), row.lit)
+            Rectangle { // Its glow, lit (not on the solid row)
+                z: -1
+                visible: opacity > 0
+                opacity: row.lit * (1 - row.reveal)
+                anchors { fill: parent; margins: -3 }
+                radius: 14
+                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+            }
             MaterialSymbol {
                 anchors.centerIn: parent
                 text: root.symbol(row.control.key)
                 iconSize: 19
                 fill: 1
-                color: row.chosen ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary
+                color: ColorUtils.mix(row.blend(Appearance.colors.colOnPrimary, Appearance.colors.colPrimary),
+                    row.blend(Appearance.colors.colPrimary, Appearance.colors.colOnPrimary), row.lit)
             }
         }
         ColumnLayout {
-            x: 58; width: parent.width - x - controlSlot.width - 24
+            x: 58; width: parent.width - x - 14
             anchors.verticalCenter: parent.verticalCenter
             spacing: 0
             StyledText {
@@ -228,153 +272,8 @@ ColumnLayout {
                 text: root.subtitle(row.control.key)
                 elide: Text.ElideRight
                 font.pixelSize: Appearance.font.pixelSize.smallest
-                color: row.chosen ? ColorUtils.transparentize(Appearance.colors.colOnPrimary, 0.25) : Appearance.colors.colSubtext
+                color: row.blend(Appearance.colors.colSubtext, ColorUtils.transparentize(Appearance.colors.colOnPrimary, 0.25))
             }
-        }
-        Item { // The control on the right
-            id: controlSlot
-            anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-            width: childrenRect.width
-            height: 28
-            RowLayout {
-                visible: row.control.kind === "slider"
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 10
-                LevelSlider {
-                    implicitWidth: 170
-                    value: root.level(row.control.key)
-                    onSolid: row.chosen
-                    onMoved: v => root.setLevel(row.control.key, v)
-                }
-                StyledText {
-                    Layout.preferredWidth: 38
-                    horizontalAlignment: Text.AlignRight
-                    text: `${Math.round(root.level(row.control.key) * 100)} %`
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    font.weight: Font.DemiBold
-                    color: row.ink
-                }
-            }
-            SmallSwitch {
-                visible: row.control.kind === "switch"
-                anchors.verticalCenter: parent.verticalCenter
-                on: root.isOn(row.control.key)
-                onSolid: row.chosen
-                onToggled: root.flip(row.control.key)
-            }
-            Rectangle { // Power mode: its choices, one lit
-                visible: row.control.kind === "choice"
-                anchors.verticalCenter: parent.verticalCenter
-                width: choiceRow.implicitWidth + 6
-                height: 28
-                radius: 14
-                color: row.chosen ? ColorUtils.transparentize(Appearance.colors.colOnPrimary, 0.88) : Appearance.ink(0.05)
-                border { width: row.chosen ? 0 : 1; color: Appearance.ink(0.1) }
-                Row {
-                    id: choiceRow
-                    x: 3; y: 3
-                    Repeater {
-                        model: root.powerProfiles
-                        Rectangle {
-                            required property var modelData
-                            readonly property bool lit: PowerProfiles.profile === modelData
-                            width: choiceText.implicitWidth + 20
-                            height: 22
-                            radius: 11
-                            color: lit ? (row.chosen ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary) : "transparent"
-                            StyledText {
-                                id: choiceText
-                                anchors.centerIn: parent
-                                text: modelData === PowerProfile.PowerSaver ? Translation.tr("Saver")
-                                    : modelData === PowerProfile.Performance ? Translation.tr("Fast") : Translation.tr("Balanced")
-                                font.pixelSize: Appearance.font.pixelSize.smallest
-                                font.weight: parent.lit ? Font.DemiBold : Font.Normal
-                                color: parent.lit ? (row.chosen ? Appearance.colors.colPrimary : Appearance.colors.colOnPrimary) : row.ink
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: PowerProfiles.profile = parent.modelData
-                            }
-                        }
-                    }
-                }
-            }
-            StyledText { // Settings
-                visible: row.control.kind === "open"
-                anchors.verticalCenter: parent.verticalCenter
-                text: Translation.tr("Open") + "  ›"
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                font.weight: Font.DemiBold
-                color: row.chosen ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary
-            }
-        }
-    }
-
-    // A capsule slider (the control centre's): filled from the round end, a knob; on the solid row in its ink
-    component LevelSlider: Item {
-        id: slider
-        property real value: 0
-        property bool onSolid: false
-        signal moved(real value)
-        implicitHeight: 22
-        Rectangle {
-            anchors.fill: parent
-            radius: height / 2
-            color: slider.onSolid ? ColorUtils.transparentize(Appearance.colors.colOnPrimary, 0.86) : Appearance.ink(0.08)
-        }
-        Rectangle {
-            width: Math.max(height, parent.width * Math.min(1, slider.value))
-            height: parent.height
-            radius: height / 2
-            color: slider.onSolid ? ColorUtils.transparentize(Appearance.colors.colOnPrimary, 0.55) : Appearance.colors.colPrimary
-        }
-        Rectangle {
-            x: Math.max(2, Math.min(parent.width - width - 2, parent.width * Math.min(1, slider.value) - width - 2))
-            y: 2
-            width: 18; height: 18; radius: 9
-            color: slider.onSolid ? "white" : Appearance.colors.colOnPrimary
-        }
-        MouseArea {
-            anchors { fill: parent; topMargin: -8; bottomMargin: -8 }
-            cursorShape: Qt.PointingHandCursor
-            preventStealing: true
-            function set(mouse) { slider.moved(Math.max(0, Math.min(1, mouse.x / width))); }
-            onPressed: mouse => set(mouse)
-            onPositionChanged: mouse => { if (pressed) set(mouse); }
-        }
-    }
-    // W4a's lit switch
-    component SmallSwitch: Rectangle {
-        id: sw
-        property bool on: false
-        property bool onSolid: false
-        signal toggled()
-        implicitWidth: 40
-        implicitHeight: 22
-        radius: height / 2
-        color: on ? (onSolid ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary)
-            : (onSolid ? ColorUtils.transparentize(Appearance.colors.colOnPrimary, 0.82) : Appearance.ink(0.1))
-        Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
-        Rectangle { // The glow, on
-            visible: sw.on && !sw.onSolid
-            z: -1
-            anchors { fill: parent; margins: -3 }
-            radius: height / 2
-            color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
-        }
-        Rectangle {
-            width: 16; height: 16; radius: 8
-            anchors.verticalCenter: parent.verticalCenter
-            x: sw.on ? parent.width - width - 3 : 3
-            Behavior on x { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
-            color: sw.on ? (sw.onSolid ? Appearance.colors.colPrimary : Appearance.colors.colOnPrimary)
-                : (sw.onSolid ? Appearance.colors.colOnPrimary : Appearance.colors.colSubtext)
-        }
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: sw.toggled()
         }
     }
 }

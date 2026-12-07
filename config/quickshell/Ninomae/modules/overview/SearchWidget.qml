@@ -495,7 +495,6 @@ Item { // Wrapper
         function onOverviewOpenChanged() {
             if (GlobalStates.overviewOpen) openRevealAnim.restart(); // Closing leaves it at 1: it slides back whole
             listHover.armed = false; // Hover waits for the pointer to move again
-            hoverChoose.stop();
         }
     }
     // When hidden, tuck the drawer this far past the bar edge so the blob merge leaves no bump
@@ -761,8 +760,8 @@ Item { // Wrapper
                         // growing at the same moment left rows stranded on top of each other while typing fast
                         highlightFollowsCurrentItem: false
                         onCurrentIndexChanged: positionTimer.restart()
-                        // Hovering chooses a result. Only after the pointer itself moves and settles: the chosen card
-                        // grows, so rows slide under a still pointer, and those slides mustn't choose anything
+                        // Hovering chooses a result, as soon as the pointer itself moves: the chosen card grows, so rows
+                        // slide under a still pointer, and those slides mustn't choose anything
                         HoverHandler {
                             id: listHover
                             property point lastScenePos: Qt.point(-1, -1)
@@ -772,19 +771,11 @@ Item { // Wrapper
                                 if (!hovered || (p.x === lastScenePos.x && p.y === lastScenePos.y)) return;
                                 lastScenePos = p;
                                 if (!armed) { armed = true; return; }
-                                hoverChoose.restart();
-                            }
-                        }
-                        Timer {
-                            id: hoverChoose
-                            interval: 80
-                            onTriggered: {
                                 // indexAt wants the list's content coordinates: mapped from the pointer's place on screen
                                 // (adding contentY to a position isn't enough: rows of different heights move the content's origin)
-                                const sp = listHover.point.scenePosition;
-                                const p = appResults.contentItem.mapFromItem(null, sp.x, sp.y);
-                                const i = appResults.indexAt(p.x, p.y);
-                                if (listHover.hovered && i >= 0) appResults.currentIndex = i;
+                                const c = appResults.contentItem.mapFromItem(null, p.x, p.y);
+                                const i = appResults.indexAt(c.x, c.y);
+                                if (i >= 0) appResults.currentIndex = i;
                             }
                         }
                         Timer { // Once the chosen card has grown, so it fits whole
@@ -815,7 +806,6 @@ Item { // Wrapper
                             // inserted above it, leaving the card on an old result halfway down
                             onValuesChanged: {
                                 appResults.currentIndex = 0;
-                                hoverChoose.stop();
                                 scrollAnim.stop();
                                 appResults.positionViewAtBeginning();
                             }
