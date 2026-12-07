@@ -16,12 +16,30 @@ import Quickshell.Services.Notifications
 MouseArea { // Notification group area
     id: root
     property var notificationGroup
-    property var notifications: notificationGroup?.notifications ?? []
+    // What it shows: the group, kept while the card leaves. A timed-out pop-up's group is gone from the list at once,
+    // which would blank the card while it fades
+    property var kept: null
+    property bool leftLit: false // Lit when it went, so it stays lit while it leaves (its index is -1 by then)
+    onNotificationGroupChanged: {
+        if (notificationGroup) kept = notificationGroup;
+        else leftLit = root.index === 0;
+    }
+    readonly property var group: notificationGroup ?? kept
+    property var notifications: group?.notifications ?? []
     property int notificationCount: notifications.length
     property bool multipleNotifications: notificationCount > 1
     property bool expanded: false
     property bool popup: false
-    readonly property bool lit: root.index === 0 // The newest group
+    readonly property bool lit: notificationGroup ? root.index === 0 : leftLit // The newest group
+    // How lit, eased: a new one arriving takes the light over while it slides in, the old newest dimming as it moves down
+    property real litness: lit ? 1 : 0
+    Behavior on litness {
+        NumberAnimation {
+            duration: 480 // The pop-ups' slide (NotificationListView)
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Appearance.animationCurves.emphasizedDecel
+        }
+    }
     readonly property var newestFirst: notifications.slice().reverse()
     readonly property var newest: newestFirst[0] ?? null
     // The older ones: two rows collapsed, all of them expanded
@@ -156,8 +174,7 @@ MouseArea { // Notification group area
             topRightRadius: 20
             bottomLeftRadius: actionPiece.visible ? 6 : 20
             bottomRightRadius: bottomLeftRadius
-            color: root.lit ? root.tint(0.6) : Appearance.ink(0.04)
-            Behavior on color { ColorAnimation { duration: 200 } }
+            color: ColorUtils.mix(root.tint(0.6), Appearance.ink(0.04), root.litness)
 
             ColumnLayout {
                 id: contentCol
@@ -170,22 +187,22 @@ MouseArea { // Notification group area
                     Layout.fillWidth: true
                     spacing: 7
                     Rectangle {
-                        implicitWidth: root.lit ? 24 : 18
+                        implicitWidth: 18 + 6 * root.litness
                         implicitHeight: implicitWidth
                         radius: width / 2
-                        color: root.lit ? root.accent : "transparent"
+                        color: root.tint(1 - root.litness)
                         NotificationAppIcon {
                             anchors.centerIn: parent
                             implicitSize: 18
-                            materialIconScale: root.lit ? 0.8 : 0.9
-                            appIconScale: root.lit ? 0.8 : 1
+                            materialIconScale: 0.9 - 0.1 * root.litness
+                            appIconScale: 1 - 0.2 * root.litness
                             image: (root.newest?.image ?? "").startsWith("image://icon/") ? root.newest.image : ""
-                            appIcon: root.notificationGroup?.appIcon || ""
-                            appName: root.notificationGroup?.appName || ""
+                            appIcon: root.group?.appIcon || ""
+                            appName: root.group?.appName || ""
                             summary: root.newest?.summary || ""
                             body: root.newest?.body || ""
                             urgency: root.isUrgent ? NotificationUrgency.Critical : NotificationUrgency.Normal
-                            symbolColour: root.lit ? root.onAccent : root.accent
+                            symbolColour: ColorUtils.mix(root.onAccent, root.accent, root.litness)
                             color: "transparent"
                         }
                     }
@@ -193,7 +210,7 @@ MouseArea { // Notification group area
                         Layout.fillWidth: false
                         Layout.maximumWidth: 220
                         elide: Text.ElideRight
-                        text: root.notificationGroup?.appName || ""
+                        text: root.group?.appName || ""
                         textFormat: Text.PlainText
                         color: Appearance.colors.colOnSurface
                         font.pixelSize: Appearance.font.pixelSize.smaller
@@ -222,27 +239,27 @@ MouseArea { // Notification group area
                         Timer { id: copiedReset; interval: 1500; onTriggered: copyButton.copied = false }
                     }
                     Rectangle { // The time: a solid capsule on the newest
-                        readonly property string time: NotificationUtils.getFriendlyNotifTimeString(root.notificationGroup?.time)
+                        readonly property string time: NotificationUtils.getFriendlyNotifTimeString(root.group?.time)
                         visible: time !== ""
-                        implicitWidth: timeText.implicitWidth + (root.lit ? 16 : 0)
+                        implicitWidth: timeText.implicitWidth + 16 * root.litness
                         implicitHeight: 20
                         radius: 10
-                        color: root.lit ? root.accent : "transparent"
+                        color: root.tint(1 - root.litness)
                         StyledText {
                             id: timeText
                             anchors.centerIn: parent
                             text: parent.time
-                            font.pixelSize: root.lit ? Appearance.font.pixelSize.smallest : Appearance.font.pixelSize.smaller
-                            font.weight: root.lit ? Font.DemiBold : Font.Normal
+                            font.pixelSize: Appearance.font.pixelSize.smallest
+                            font.weight: root.litness > 0.5 ? Font.DemiBold : Font.Normal
                             font.family: Appearance.font.family.numbers
                             font.variableAxes: ({}) // Not Roboto Flex's tuning (its light wght would win over font.weight)
-                            color: root.lit ? root.onAccent : Appearance.colors.colSubtext
+                            color: ColorUtils.mix(root.onAccent, Appearance.colors.colSubtext, root.litness)
                         }
                     }
                     LineButton { // Dismiss the group: in a soft disc on the newest
                         symbol: "close"
                         tip: Translation.tr("Dismiss")
-                        disc: root.lit
+                        disc: root.litness
                         onClicked: root.destroyWithAnimation()
                     }
                 }
@@ -345,8 +362,7 @@ MouseArea { // Notification group area
             topRightRadius: 6
             bottomLeftRadius: 20
             bottomRightRadius: 20
-            color: root.lit ? root.accent : root.tint(0.84)
-            Behavior on color { ColorAnimation { duration: 200 } }
+            color: root.tint(0.84 * (1 - root.litness))
             Row {
                 id: segments
                 anchors { fill: parent; margins: 3 }
@@ -357,7 +373,7 @@ MouseArea { // Notification group area
                         required property var modelData
                         required property int index
                         readonly property string symbol: root.actionSymbol(modelData.text)
-                        readonly property color ink: root.lit ? root.onAccent : root.accent
+                        readonly property color ink: ColorUtils.mix(root.onAccent, root.accent, root.litness)
                         width: segments.width / root.actionCount
                         height: segments.height
                         hoverEnabled: true
@@ -404,12 +420,12 @@ MouseArea { // Notification group area
         id: lineButton
         property string symbol
         property string tip
-        property bool disc: false
+        property real disc: 0 // How much of the soft disc behind it
         implicitWidth: 22
         implicitHeight: 22
         buttonRadius: 11
         padding: 0
-        colBackground: disc ? Appearance.ink(0.1) : "transparent"
+        colBackground: Appearance.ink(0.1 * disc)
         colBackgroundHover: Appearance.ink(0.16)
         colRipple: Appearance.ink(0.2)
         contentItem: Item {
