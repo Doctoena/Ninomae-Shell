@@ -13,6 +13,10 @@ GroupButton {
     horizontalPadding: 14
     verticalPadding: 0
     bounce: false
+    // No spring on the size: it follows the row's width at once (stretched to the control column, the segments
+    // sprang after every change of it, lagging and warping as the window was dragged or resized)
+    enableImplicitWidthAnimation: false
+    enableImplicitHeightAnimation: false
     baseHeight: 30 // A switch's height, in the capsule too (it's 36 round it)
     baseWidth: Math.max(minWidth, contentItem.implicitWidth + horizontalPadding * 2)
     property string buttonIcon

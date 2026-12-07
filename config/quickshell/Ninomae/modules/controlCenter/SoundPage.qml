@@ -91,7 +91,7 @@ ColumnLayout {
             description: preset?.description ?? Translation.tr("%1, from Easy Effects").arg(EasyEffects.outputPreset || Translation.tr("None"))
             control: ConfigSelectionArray {
                 Layout.fillWidth: false // Its own width (given the row's, it came out a hair short and wrapped)
-                minimumWidth: presetRow.controlWidth
+                fitWidth: Math.max(0, presetRow.controlWidth) // Narrow: tighter, then it scrolls
                 options: EasyEffects.outputPresets.map(p => ({ displayName: p.displayName, value: p.value, tip: p.description }))
                 currentValue: EasyEffects.outputPreset
                 onSelected: value => EasyEffects.setOutputPreset(value)
@@ -181,7 +181,7 @@ ColumnLayout {
             tip: Translation.tr("Takes the noise around you out of your mic")
             control: ConfigSelectionArray {
                 Layout.fillWidth: false
-                minimumWidth: suppressionRow.controlWidth
+                fitWidth: Math.max(0, suppressionRow.controlWidth) // Narrow: tighter, then it scrolls
                 options: [
                     { displayName: Translation.tr("Off"), value: 0, tip: Translation.tr("Your mic as it is") },
                     { displayName: Translation.tr("Minimal"), value: 1, tip: Translation.tr("Steady noise, a little") },
