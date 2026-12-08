@@ -91,6 +91,11 @@ Item {
         const _ = GameLauncherService.particleOverridesRevision;
         return game ? GameLauncherService.getParticleOverride(game.id) : "";
     }
+    // The Customize panel trying something on this page (GameLauncherService.tryArt): a background or logo on layers
+    // over the page's own (which are never touched: changing an Image's cache or retainWhileLoading reloads it, and
+    // switching them back left both stuck loading), an effect in place of its own
+    readonly property var _try: game && GameLauncherService.tryArt?.gameId === game.id ? GameLauncherService.tryArt : null
+    readonly property string _effect: _try?.effect || particleOverride
     readonly property string _bannerSource: {
         if (customHeroArt.length > 0 && customHeroArt.startsWith("/")) return customHeroArt;
         if (game?.heroArt?.length > 0 && game.heroArt.startsWith("/")) return game.heroArt;
@@ -249,6 +254,24 @@ Item {
             scale: (status === Image.Ready && root.animationReady) ? 1.0 : 1.04
             Behavior on scale { NumberAnimation { duration: 900; easing.type: Easing.OutCubic } }
         }
+        // Trying a background in Customize: its thumbnail at once (the last one kept while the next loads, so going
+        // from one to the next doesn't flick back to the page's own), its full size over that once it has come
+        Image {
+            anchors.fill: parent
+            visible: source.toString() !== "" && (status === Image.Ready || status === Image.Loading)
+            source: root._try?.hero ?? ""
+            fillMode: Image.PreserveAspectCrop
+            retainWhileLoading: true
+            asynchronous: true
+        }
+        Image {
+            anchors.fill: parent
+            visible: source.toString() !== "" && status === Image.Ready
+            source: root._try?.heroFull ?? ""
+            fillMode: Image.PreserveAspectCrop
+            sourceSize.width: bannerImage.sourceSize.width
+            asynchronous: true
+        }
         // The fades are in the panel's colour: dark shading in dark mode, but in light mode the same
         // amounts would wash the art out white, so there they stay light past the menu's edge
         readonly property bool _light: !Appearance.m3colors.darkmode
@@ -280,15 +303,16 @@ Item {
         Loader {
             anchors.fill: parent
             // Every game gets an effect: auto-detected, or the preset picked with the ✦ button ("None" turns it off)
-            active: root.animationReady && root._arrived && root.particleOverride !== "none" // Not for a page built ahead
+            active: root.animationReady && root._arrived && root._effect !== "none" // Not for a page built ahead
             asynchronous: true
             sourceComponent: GameParticles {
                 anchors.fill: parent
                 gameId: root.game ? (root.game.id || "") : ""
                 // Its strength, from the Customize panel's Effect tab
                 readonly property var tweak: { const _ = GameLauncherService.particleTweaksRevision; return GameLauncherService.getParticleTweak(gameId); }
-                densityScale: tweak.density
-                opacityScale: tweak.opacity
+                densityScale: root._try?.density ?? tweak.density // Its sliders while they move
+                opacityScale: root._try?.opacity ?? tweak.opacity
+                forcePreset: root._try?.effect ?? "" // One pointed at in Customize (Auto there comes resolved)
                 gameName: root.game ? (root.game.name || "") : ""
                 imageSource: {
                     if (bannerImage.source && bannerImage.source.toString() !== "") return bannerImage.source.toString();
@@ -323,7 +347,7 @@ Item {
         cache: false
         fillMode: Image.PreserveAspectFit; asynchronous: true
         visible: status === Image.Ready
-        opacity: shown ? 1.0 : 0.0
+        opacity: shown && !tryLogo.visible ? 1.0 : 0.0
         scale: shown ? 1.0 : 0.96
         z: 2
         transform: Translate {
@@ -332,6 +356,22 @@ Item {
         }
         Behavior on opacity { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
         Behavior on scale { NumberAnimation { duration: 500; easing.type: Easing.OutQuint } }
+    }
+    Image { // Trying a logo in Customize: in the logo's place, the last one kept while the next loads
+        id: tryLogo
+        anchors.centerIn: parent
+        readonly property real aspectRatio: sourceSize.height > 0 ? sourceSize.width / sourceSize.height : 1.0
+        width: Math.min(parent.width * 0.5, 650)
+        height: aspectRatio > 2.5 ? Math.min(parent.height * 0.35, 160)
+             : aspectRatio > 1.5  ? Math.min(parent.height * 0.45, 200)
+             :                      Math.min(parent.height * 0.5, 250)
+        source: root._try?.logo ?? ""
+        visible: source.toString() !== "" && (status === Image.Ready || status === Image.Loading) && root.animationReady
+        fillMode: Image.PreserveAspectFit
+        retainWhileLoading: true
+        asynchronous: true
+        mipmap: true
+        z: 2
     }
     MaterialSymbol {
         anchors.centerIn: parent
@@ -584,6 +624,7 @@ Item {
     readonly property bool _hasMore: _hasDetails || _hasBlurb // ⓘ shows, and opens something
     on_HasMoreChanged: Qt.callLater(_measureFacts)
     function _measureFacts() {
+        if (!chipsRepeater || !detailsCol) return; // Called later: the page may be gone (a reload)
         let c = (root._hasMore ? 34 : -root._factsGap) + 7; // + the row's padding in its well
         for (let i = 0; i < chipsRepeater.count; i++) c += (chipsRepeater.itemAt(i)?.implicitWidth ?? 0) + root._factsGap;
         let e = 0;

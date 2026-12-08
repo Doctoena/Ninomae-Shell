@@ -11,13 +11,13 @@ import "ParticlePresets.js" as Presets
 /**
  * A game's look, in a panel growing up out of the launcher (LauncherTopPanel): its background, cover and
  * logo (from SteamGridDB, or a file) and the particle effect over its page.
- * On the left, a preview of the part as the page shows it (the cover between its neighbours in the library), with
- * Choose file and Back to the game's own under it. On the right, one well: the four parts as tabs (each saying what
- * it's set to), the search (or the effect's sliders), then the art or the effects. Hover a result or an effect to
- * try it in the preview; a click applies it and the panel stays open, so the page below shows it too. Each art tab's results are fetched
- * once per opening, a page at a time (Load more), for the game or a name searched instead; each tile says its size,
- * and the one pointed at "Use this". The effect's amount and strength are per game too. Lit capsules (K1 + K1c): the
- * part being changed and the effect in use lit, the search a lit capsule, In use lit chips. Keys: ←/→ switch tabs,
+ * W3a. On the left, the four parts as art banners (each its own art, what it's set to under its name); the one being
+ * changed opens up to fill the column. Under them one joined piece: Choose file | Reset | close.
+ * On the right, one well: the search joined with SteamGridDB's styles for the part (or the effect's sliders), then
+ * the art or the effects. The game's own art leads the results. Hover a result or an effect to try it on the game's
+ * page below (a cover, which the page doesn't show, on its open banner); a click applies it and the panel stays open. Each art tab's results are fetched once per opening,
+ * a page at a time (Load more), for the game or a name searched instead, in a style or any; small art says its size,
+ * and the one pointed at "Use this". The effect's amount and strength are per game too. Keys: ←/→ switch parts,
  * ↑/↓ scroll, Esc closes.
  */
 LauncherTopPanel {
@@ -64,51 +64,70 @@ LauncherTopPanel {
         : tab === "logo" ? _file(custom.logo) !== ""
         : effectNow !== "auto" || tweaked
 
-    // ── Hovered for the preview: a result's thumbnail, or an effect ──
+    // ── Hovered to try: a result's thumbnail, or an effect ──
     property string hoverArt: ""
+    property var hoverResult: null // The result pointed at: its size and style, for the open banner
     property string hoverEffect: ""
-    readonly property bool trying: hoverArt !== "" || hoverEffect !== "" // Hovering one: the preview shows it
-    readonly property string shownEffect: hoverEffect || effectNow
+    readonly property bool trying: hoverArt !== "" || hoverEffect !== "" // Hovering one: the page shows it
     function _src(p) { return !p ? "" : p.startsWith("/") ? "file://" + p : p; }
-    readonly property string previewHero: _src(tab === "hero" && hoverArt ? hoverArt : heroNow)
-    readonly property string previewLogo: _src(tab === "logo" && hoverArt ? hoverArt : logoNow)
-    readonly property string previewCover: _src(tab === "grid" && hoverArt ? hoverArt : coverNow)
-    // A result's thumbnail is decoded at this width, in the grid and in the preview alike: Qt keeps a picture by its
-    // address and size, so a hovered one shows at once instead of being fetched and decoded again for the preview.
+    readonly property string shownHero: _src(tab === "hero" && hoverArt ? hoverArt : heroNow)
+    readonly property string shownLogo: _src(tab === "logo" && hoverArt ? hoverArt : logoNow)
+    readonly property string shownCover: _src(tab === "grid" && hoverArt ? hoverArt : coverNow)
+    // A result's thumbnail is decoded at this width, in the grid and on the open banner alike: Qt keeps a picture by
+    // its address and size, so a hovered one shows there at once instead of being fetched and decoded again.
     // In 256 px steps: a size following the cell's would reload every thumbnail as the panel grows
     readonly property int thumbWidth: Math.ceil(artGrid.cellWidth * 2 / 256) * 256
 
     // ── SteamGridDB results: fetched the first time a tab shows, kept while the panel is open ──
     // Per tab and search: { results, hasMore, matched }
     property string query: "" // A name searched instead of the game's own, for all three art tabs
+    // SteamGridDB's styles for each part ("" any), and the one chosen for each
+    readonly property var styleOptions: ({
+        hero: [["", Translation.tr("All")], ["alternate", Translation.tr("Alternate")], ["blurred", Translation.tr("Blurred")], ["material", Translation.tr("Material")]],
+        grid: [["", Translation.tr("All")], ["no_logo", Translation.tr("No logo")], ["alternate", Translation.tr("Alternate")], ["white_logo", Translation.tr("White logo")], ["blurred", Translation.tr("Blurred")], ["material", Translation.tr("Material")]],
+        logo: [["", Translation.tr("All")], ["official", Translation.tr("Official")], ["white", Translation.tr("White")], ["black", Translation.tr("Black")], ["custom", Translation.tr("Custom")]]
+    })
+    property var styleBy: ({ hero: "", grid: "", logo: "" })
+    readonly property string style: styleBy[tab] ?? ""
+    function setStyle(value) {
+        const s = Object.assign({}, styleBy);
+        s[tab] = value;
+        styleBy = s;
+        hoverArt = ""; hoverResult = null;
+        fetch();
+    }
+    function styleLabel(value) { return (styleOptions[tab] ?? []).find(o => o[0] === value)?.[1] ?? value; }
     property var cache: ({})
-    readonly property string cacheKey: tab + "|" + query
+    readonly property string cacheKey: tab + "|" + query + "|" + style
     readonly property var entry: cache[cacheKey]
     readonly property var results: entry?.results ?? []
     readonly property bool loading: isArt && hasKey && entry === undefined
     // The service's search is this one (another tab's may be loaded in it): only then can it fetch the next page
     readonly property bool serviceOnThis: GameLauncherService.sgdbArtType === tab && GameLauncherService.sgdbQuery === query
+        && GameLauncherService.sgdbStyle === style
     readonly property bool loadingMore: entry !== undefined && GameLauncherService.sgdbLoading && serviceOnThis
-    // Read from tab and query, not entry / serviceOnThis: run from onTabChanged, those can still be the last tab's
+    // Read from tab, query and style, not entry / serviceOnThis: run from onTabChanged, those can still be the last tab's
     function fetch() {
-        if (tab === "effect" || !hasKey || !game || cache[tab + "|" + query] !== undefined) return;
-        if (GameLauncherService.sgdbLoading && GameLauncherService.sgdbArtType === tab && GameLauncherService.sgdbQuery === query)
+        const st = styleBy[tab] ?? "";
+        if (tab === "effect" || !hasKey || !game || cache[tab + "|" + query + "|" + st] !== undefined) return;
+        if (GameLauncherService.sgdbLoading && GameLauncherService.sgdbArtType === tab && GameLauncherService.sgdbQuery === query
+            && GameLauncherService.sgdbStyle === st)
             return; // Already on its way
-        GameLauncherService.fetchSteamGridDbArt(game, tab, query);
+        GameLauncherService.fetchSteamGridDbArt(game, tab, query, st);
     }
     property string _moreAfter: "" // Fetch the next page once this search has loaded again
     function loadMore() {
-        const key = tab + "|" + query;
+        const key = cacheKey;
         if (!cache[key]?.hasMore || GameLauncherService.sgdbLoading) return;
-        if (GameLauncherService.sgdbArtType === tab && GameLauncherService.sgdbQuery === query) GameLauncherService.fetchMoreSteamGridDbArt();
-        else { _moreAfter = key; GameLauncherService.fetchSteamGridDbArt(game, tab, query); } // Its first page again, then more
+        if (serviceOnThis) GameLauncherService.fetchMoreSteamGridDbArt();
+        else { _moreAfter = key; GameLauncherService.fetchSteamGridDbArt(game, tab, query, style); } // Its first page again, then more
     }
     function search(name) { query = name.trim(); fetch(); }
     Connections {
         target: GameLauncherService
         function onSgdbLoadingChanged() {
             if (GameLauncherService.sgdbLoading || !root.shown) return;
-            const key = GameLauncherService.sgdbArtType + "|" + GameLauncherService.sgdbQuery;
+            const key = GameLauncherService.sgdbArtType + "|" + GameLauncherService.sgdbQuery + "|" + GameLauncherService.sgdbStyle;
             // A page added to what's shown: keep the place (a new list puts a GridView back at the top)
             if (key === root.cacheKey && root.cache[key] !== undefined) artGrid.keepY = artGrid.contentY;
             const c = Object.assign({}, root.cache);
@@ -126,8 +145,37 @@ LauncherTopPanel {
             root.applyingUrl = "";
         }
     }
-    onTabChanged: { hoverArt = ""; hoverEffect = ""; fetch(); }
-    onQueryChanged: hoverArt = ""
+    onTabChanged: { hoverArt = ""; hoverResult = null; hoverEffect = ""; fetch(); }
+    // What's pointed at, on the game's page below: its background, logo or effect (Auto resolved), and the effect's
+    // sliders while they move. Cleared when the panel closes
+    readonly property var tryState: shown && game ? ({
+        gameId: game.id,
+        hero: tab === "hero" ? hoverArt : "",
+        heroFull: tab === "hero" ? (hoverResult?.url ?? "") : "", // Full size, over the thumbnail once it's in
+        logo: tab === "logo" ? (hoverResult?.url || hoverArt) : "", // Logos are small: full size straight away
+        effect: hoverEffect === "auto" ? autoEffect : hoverEffect,
+        density: density,
+        opacity: effectOpacity
+    }) : ({})
+    onTryStateChanged: GameLauncherService.tryArt = tryState
+    Component.onDestruction: if (GameLauncherService.tryArt?.gameId === game?.id) GameLauncherService.tryArt = ({})
+    // Leaving one for the next: a moment before letting go, so the page doesn't flick back to its own in between
+    function hoverArtOn(result) { hoverLeave.stop(); hoverArt = result.thumb; hoverResult = result; }
+    function hoverEffectOn(key) { hoverLeave.stop(); hoverEffect = key; }
+    Timer {
+        id: hoverLeave
+        interval: 150
+        onTriggered: { root.hoverArt = ""; root.hoverResult = null; root.hoverEffect = ""; }
+    }
+    onQueryChanged: { hoverArt = ""; hoverResult = null; }
+
+    // ── The results: the game's own art first (with no search or style), then SteamGridDB's ──
+    readonly property string gameOwnArt: tab === "hero" ? (_file(game?.heroArt) || (game?.derivedHeroArt ?? ""))
+        : tab === "grid" ? _file(game?.boxArt) : tab === "logo" ? _file(game?.icon) : ""
+    readonly property var gridModel: (query === "" && style === "" && gameOwnArt !== ""
+        ? [{ own: true, url: "", thumb: _src(gameOwnArt), width: 0, height: 0, style: "" }] : []).concat(results)
+    // Small art: under what the page (or the library) shows it at
+    readonly property int smallBelow: tab === "hero" ? 1920 : tab === "grid" ? 600 : 0
     onShownChanged: {
         if (!shown) return;
         KeyringStorage.fetchKeyringData(); // A key added in Settings (its own process) since
@@ -192,7 +240,7 @@ LauncherTopPanel {
         { key: "leaves", label: Translation.tr("Leaves"), icon: "eco" },
         { key: "fireflies", label: Translation.tr("Fireflies"), icon: "flare" },
         { key: "bubbles", label: Translation.tr("Bubbles"), icon: "bubble_chart" },
-        { key: "embers", label: Translation.tr("Embers"), icon: "whatshot" },
+        { key: "embers", label: Translation.tr("Embers"), icon: "local_fire_department" },
         { key: "tracers", label: Translation.tr("Tracers"), icon: "trending_flat" },
         { key: "wasteland", label: Translation.tr("Dust storm"), icon: "air" },
         { key: "horror", label: Translation.tr("Horror"), icon: "skull" },
@@ -210,67 +258,173 @@ LauncherTopPanel {
     // What Auto picks for this game (its name, else its Steam tags)
     readonly property string autoEffect: game ? Presets.pick(game.name, game.storeTags) : "ambient"
 
-    // ── Right: one well (as the panels' lists) holding the four parts as tabs over the art to pick for them, close
-    //    beside them, the search (or, for the effect, its amount and strength) under them, then the art or the effects ──
-    GlassWell {
-        id: rightWell
-        anchors { top: parent.top; topMargin: 16; bottom: parent.bottom; bottomMargin: 16; left: side.right; leftMargin: 12; right: parent.right; rightMargin: 16 }
-    }
-    RowLayout { // The four parts: what each is, what it's set to under it; the one being changed lit
-        id: tabStrip
-        anchors { top: rightWell.top; topMargin: 6; left: rightWell.left; leftMargin: 6; right: rightWell.right; rightMargin: 8 }
-        height: 46
+    // ── Left: the four parts as art banners, the one being changed open; under them one joined piece:
+    //    Choose file | Reset (back to the game's own, or Auto) | close ──
+    ColumnLayout {
+        id: side
+        anchors { top: parent.top; topMargin: 16; bottom: parent.bottom; bottomMargin: 16; left: parent.left; leftMargin: 16 }
+        width: 290
         spacing: 6
+        readonly property real slim: 62
+        // The open one takes what the others and the foot leave
+        readonly property real openHeight: Math.max(slim, height - foot.implicitHeight - 3 * slim - 4 * spacing - 6)
         Repeater {
             model: root.tabs
-            LitRow {
-                id: partTab
+            PartBand {
                 required property var modelData
-                readonly property bool active: root.tab === modelData.key
-                on: active
+                key: modelData.key
+                label: modelData.label
+                icon: modelData.icon
+            }
+        }
+        Item { Layout.fillHeight: true }
+        RowLayout { // The foot: joined (6 px where they meet)
+            id: foot
+            Layout.fillWidth: true
+            spacing: 3
+            readonly property bool choose: root.isArt
+            readonly property bool back: root.isCustom
+            PillButton {
                 Layout.fillWidth: true
-                Layout.maximumWidth: 200
-                Layout.fillHeight: true
-                onClicked: root.tab = modelData.key
-                contentItem: RowLayout {
-                    anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
-                    spacing: 9
-                    MaterialSymbol { text: partTab.modelData.icon; iconSize: 18; fill: 1; color: partTab.active ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.3) : Appearance.colors.colSubtext }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
-                        StyledText {
-                            text: partTab.modelData.label
-                            font.pixelSize: Appearance.font.pixelSize.smallie; font.weight: Font.DemiBold
-                            color: partTab.active ? Appearance.colors.colInk : Appearance.colors.colOnLayer3
-                        }
-                        StyledText {
-                            Layout.fillWidth: true
-                            elide: Text.ElideRight
-                            text: root.partSource(partTab.modelData.key)
-                            font.pixelSize: Appearance.font.pixelSize.smallest
-                            color: partTab.active ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.55) : Appearance.colors.colSubtext
-                        }
-                    }
+                visible: foot.choose
+                buttonRadiusRight: 6
+                symbol: "folder_open"; caption: Translation.tr("Choose file")
+                onClicked: root.chooseFile()
+            }
+            PillButton { // Its own width (short: Choose file takes the rest); the whole width alone (the effect)
+                Layout.fillWidth: !foot.choose
+                visible: foot.back
+                buttonRadiusLeft: foot.choose ? 6 : -1
+                buttonRadiusRight: 6
+                symbol: "restart_alt"
+                caption: Translation.tr("Reset")
+                onClicked: root.reset()
+                StyledToolTip { text: root.tab === "effect" ? Translation.tr("Back to Auto") : Translation.tr("Back to the game's own") }
+            }
+            Item { Layout.fillWidth: true; visible: !foot.choose && !foot.back }
+            PillButton { // Close
+                buttonRadiusLeft: foot.choose || foot.back ? 6 : -1
+                symbol: "close"
+                onClicked: root.closeRequested()
+                StyledToolTip { text: Translation.tr("Close") }
+            }
+        }
+    }
+
+    // A part as a slim art banner (as the Tags panel's): its own art across it, faded from the left under its name.
+    // The one being changed opens up, a lit rim round it; trying a result, its size and style show under the name
+    component PartBand: Item {
+        id: band
+        property string key
+        property string label
+        property string icon
+        readonly property bool open: root.tab === key
+        readonly property bool trying: open && root.hoverResult !== null && !root.hoverResult.own
+        Layout.fillWidth: true
+        property real bandHeight: open ? side.openHeight : side.slim
+        Behavior on bandHeight { BandAnim {} }
+        Layout.preferredHeight: bandHeight
+        readonly property string art: key === "hero" ? root.shownHero : key === "grid" ? root.shownCover
+            : key === "logo" ? root.shownLogo : root.shownHero
+        ClippingRectangle {
+            id: bandClip
+            anchors.fill: parent
+            radius: 16
+            color: "#0d0b11"
+            Image { // The background or the cover across it (the effect's: the background, dim)
+                anchors.fill: parent
+                visible: band.key !== "logo"
+                source: band.art
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                retainWhileLoading: true
+                sourceSize.width: band.open && root.hoverArt !== "" && band.key !== "effect" ? root.thumbWidth : 600
+                opacity: band.key === "effect" ? (band.open ? 0.45 : 0.3) : band.open ? 1 : 0.55
+                Behavior on opacity { BandAnim {} }
+            }
+            Image { // The logo on the dark: to the right on a slim banner, centred over the name on the open one
+                visible: band.key === "logo"
+                width: band.open ? parent.width * 0.75 : parent.width * 0.5
+                height: band.open ? parent.height - 88 : parent.height - 16 // Open: clear of the name under it
+                x: band.open ? (parent.width - width) / 2 : parent.width - width - 14
+                y: band.open ? 20 : 8
+                source: band.art
+                fillMode: Image.PreserveAspectFit
+                horizontalAlignment: band.open ? Image.AlignHCenter : Image.AlignRight
+                asynchronous: true
+                retainWhileLoading: true
+                sourceSize.width: band.open && root.hoverArt !== "" ? root.thumbWidth : 400
+                opacity: band.open ? 1 : 0.6
+            }
+            MaterialSymbol { // The effect's sign, large on the right
+                visible: band.key === "effect"
+                anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                text: root.effects.find(e => e.key === (root.effectNow === "auto" ? root.autoEffect : root.effectNow))?.icon ?? "auto_awesome"
+                iconSize: band.open ? 64 : 30
+                fill: 1
+                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.25)
+            }
+            Rectangle { // Fades the art from the left, under the name (dark on any theme: the art is)
+                anchors.fill: parent
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Qt.rgba(0.05, 0.04, 0.07, 0.95) }
+                    GradientStop { position: 0.55; color: Qt.rgba(0.05, 0.04, 0.07, 0.4) }
+                    GradientStop { position: 1; color: Qt.rgba(0.05, 0.04, 0.07, 0) }
                 }
             }
         }
-        Item { Layout.fillWidth: true }
-        PillButton { // Close: round
-            Layout.preferredWidth: 36; Layout.preferredHeight: 36
-            Layout.rightMargin: 2
-            implicitWidth: 36; implicitHeight: 36
-            symbol: "close"
-            onClicked: root.closeRequested()
-            StyledToolTip { text: Translation.tr("Close") }
+        Rectangle { // Its rim: lit on the open one
+            anchors.fill: parent
+            radius: 16
+            color: "transparent"
+            border { width: band.open ? 2 : 1; color: band.open ? Appearance.colors.colPrimary : bandArea.containsMouse ? Qt.rgba(1, 1, 1, 0.3) : Qt.rgba(1, 1, 1, 0.1) }
+        }
+        ColumnLayout {
+            anchors { left: parent.left; leftMargin: 16; right: parent.right; rightMargin: 16; bottom: parent.bottom; bottomMargin: band.open ? 14 : (parent.height - implicitHeight) / 2 }
+            spacing: 1
+            StyledText {
+                text: band.label
+                font.pixelSize: band.open ? Appearance.font.pixelSize.larger : Appearance.font.pixelSize.small
+                font.weight: Font.DemiBold
+                color: "white"
+            }
+            StyledText {
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+                text: root.partSource(band.key)
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                color: band.open ? ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.4) : Qt.rgba(1, 1, 1, 0.75)
+            }
+            StyledText { // Trying one: its size and style
+                visible: band.trying && text !== ""
+                text: [(root.hoverResult?.width ?? 0) > 0 ? `${root.hoverResult.width} × ${root.hoverResult.height}` : "",
+                       root.hoverResult?.style ? root.styleLabel(root.hoverResult.style) : ""].filter(t => t).join("  ·  ")
+                font.pixelSize: Appearance.font.pixelSize.smallest
+                color: Qt.rgba(1, 1, 1, 0.6)
+            }
+        }
+        MouseArea {
+            id: bandArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: band.open ? Qt.ArrowCursor : Qt.PointingHandCursor
+            onClicked: root.tab = band.key
         }
     }
-    Item { // Under the tabs: the search, or the effect's sliders
+
+    // ── Right: one well with the search (or the effect's sliders) and the art or the effects. What's pointed at
+    //    shows on the game's page below (tryState) ──
+    GlassWell {
+        id: rightWell
+        anchors { top: parent.top; topMargin: 16; bottom: parent.bottom; bottomMargin: 16; left: side.right; leftMargin: 16; right: parent.right; rightMargin: 16 }
+    }
+    Item { // At the well's top: the search and its styles, or the effect's sliders
         id: topRow
-        anchors { top: tabStrip.bottom; topMargin: 8; left: rightWell.left; leftMargin: 10; right: rightWell.right; rightMargin: 10 }
+        anchors { top: rightWell.top; topMargin: 6; left: rightWell.left; leftMargin: 6; right: rightWell.right; rightMargin: 6 }
         height: 36
         RowLayout { // The effect's sliders, where the art tabs have their search
-            anchors { left: parent.left; leftMargin: 6; right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+            anchors { left: parent.left; leftMargin: 10; right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
             visible: root.tab === "effect" && root.effectNow !== "none"
             spacing: 24
             EffectSlider {
@@ -289,208 +443,11 @@ LauncherTopPanel {
             }
         }
     }
-
-    // ── Left: the page as it will look, the four parts, and their buttons ──
-    ColumnLayout {
-        id: side
-        anchors { top: parent.top; topMargin: 16; bottom: parent.bottom; bottomMargin: 16; left: parent.left; leftMargin: 16 }
-        width: 400
-        spacing: 6
-
-        ClippingRectangle { // The preview: the same card on every tab, its contents moving between them
-            id: preview
-            Layout.fillWidth: true
-            // The column's height, what the actions leave (set, not fillHeight: with both actions hidden, on the
-            // effect tab with Auto, the layout gave it nothing)
-            Layout.preferredHeight: side.height - (partActions.visible ? partActions.implicitHeight + side.spacing : 0)
-            radius: Appearance.rounding.normal
-            color: Appearance.colors.colLayer1
-
-            MaterialSymbol { // Nothing to show
-                anchors.centerIn: parent
-                visible: root.tab !== "grid" && heroImage.status !== Image.Ready
-                text: "panorama"
-                iconSize: 40
-                color: Appearance.colors.colSubtext
-            }
-            Image { // The background, as behind the page: it eases back and out for the cover, dims under the logo
-                id: heroImage
-                anchors.fill: parent
-                source: root.previewHero
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                retainWhileLoading: true
-                sourceSize.width: root.tab === "hero" && root.hoverArt !== "" ? root.thumbWidth : 800
-                opacity: root.tab === "grid" ? 0 : 1
-                scale: root.tab === "grid" ? 1.08 : 1
-                Behavior on opacity { PreviewAnim {} }
-                Behavior on scale { PreviewAnim {} }
-            }
-            Rectangle { // Dims the background while the logo is the part being changed
-                anchors.fill: parent
-                color: "black"
-                opacity: root.tab === "logo" ? 0.35 : 0
-                Behavior on opacity { PreviewAnim {} }
-            }
-            Loader { // The effect, live: the hovered one, else the one in use; fades in and out with its tab
-                anchors.fill: parent
-                active: (root.tab === "effect" || opacity > 0) && root.shownEffect !== "none" && root.shown
-                opacity: root.tab === "effect" ? 1 : 0
-                Behavior on opacity { PreviewAnim {} }
-                sourceComponent: GameParticles {
-                    // No game id: it would use the saved choice instead of the one shown here
-                    gameName: root.game?.name ?? ""
-                    storeTags: root.game?.storeTags ?? [] // Auto here picks as the page does
-                    forcePreset: root.shownEffect === "auto" ? "" : root.shownEffect
-                    imageSource: root.previewHero
-                    densityScale: root.density
-                    opacityScale: root.effectOpacity
-                }
-            }
-            Image { // The logo over it, as on the page: a little bigger while it's the part being changed
-                anchors.centerIn: parent
-                width: parent.width * 0.7; height: parent.height * 0.45
-                visible: root.previewLogo !== "" && opacity > 0
-                source: root.previewLogo
-                opacity: root.tab === "grid" ? 0 : 1
-                scale: root.tab === "logo" ? 1.1 : root.tab === "grid" ? 0.85 : 1
-                Behavior on opacity { PreviewAnim {} }
-                Behavior on scale { PreviewAnim {} }
-                fillMode: Image.PreserveAspectFit
-                asynchronous: true
-                retainWhileLoading: true
-                sourceSize.width: root.tab === "logo" && root.hoverArt !== "" ? root.thumbWidth : 600
-            }
-            Row { // The cover as in the library: between the games beside it there, faded. It rises into place,
-                // the neighbours sliding out from behind it
-                id: coverRow
-                anchors.centerIn: parent
-                property real away: root.tab === "grid" ? 0 : 1 // 0 in place, 1 tucked away
-                Behavior on away { PreviewAnim {} }
-                visible: away < 1
-                opacity: 1 - away
-                spacing: 12
-                NeighbourCover {
-                    game: root.neighbours[0] ?? null
-                    transform: Translate { x: (108 + 12) * 0.6 * coverRow.away }
-                }
-                Item {
-                    width: 132; height: 198
-                    anchors.verticalCenter: parent.verticalCenter
-                    z: 1
-                    transform: [Translate { y: 18 * coverRow.away }, Scale { origin.x: 66; origin.y: 99; xScale: 1 - 0.08 * coverRow.away; yScale: xScale }]
-                    ClippingRectangle {
-                        anchors.fill: parent
-                        radius: Appearance.rounding.small
-                        color: Appearance.colors.colLayer2
-                        MaterialSymbol {
-                            anchors.centerIn: parent
-                            visible: coverImage.status !== Image.Ready
-                            text: "photo_library"; iconSize: 32
-                            color: Appearance.colors.colSubtext
-                        }
-                        Image {
-                            id: coverImage
-                            anchors.fill: parent
-                            source: root.tab === "grid" ? root.previewCover : ""
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                            retainWhileLoading: true
-                            sourceSize.width: root.hoverArt !== "" ? root.thumbWidth : 264
-                        }
-                    }
-                    Rectangle {
-                        anchors { fill: parent; margins: -3 }
-                        radius: Appearance.rounding.small + 3
-                        color: "transparent"
-                        border.width: 2; border.color: Appearance.colors.colPrimary
-                    }
-                }
-                NeighbourCover {
-                    game: root.neighbours[1] ?? null
-                    transform: Translate { x: -(108 + 12) * 0.6 * coverRow.away }
-                }
-            }
-            Item { // Whether this is the hovered one or the one in use: a lit chip (brighter while trying one)
-                anchors { left: parent.left; top: parent.top; margins: 10 }
-                readonly property bool hovering: root.trying
-                width: previewRow.implicitWidth + 20; height: 26
-                Rectangle { anchors.fill: parent; radius: height / 2; color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.45) }
-                LitCapsule { anchors.fill: parent; strength: parent.hovering ? 2.8 : 2 }
-                Row {
-                    id: previewRow
-                    anchors.centerIn: parent
-                    spacing: 4
-                    MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: parent.parent.hovering ? "visibility" : "check_circle"; iconSize: 14; fill: 1; color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.4) }
-                    StyledText {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: parent.parent.hovering ? Translation.tr("Preview") : Translation.tr("In use")
-                        font.pixelSize: Appearance.font.pixelSize.smaller
-                        font.weight: Font.DemiBold
-                        color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.5)
-                    }
-                }
-            }
-        }
-
-        // Choose file (art) and back to the game's own: glass capsules under the preview
-        RowLayout {
-            id: partActions
-            visible: root.isArt || root.isCustom
-            Layout.fillWidth: true
-            spacing: 6
-            PillButton {
-                Layout.fillWidth: true; Layout.preferredWidth: 1 // Even halves
-                visible: root.isArt
-                symbol: "folder_open"; caption: Translation.tr("Choose file")
-                onClicked: root.chooseFile()
-            }
-            PillButton {
-                Layout.fillWidth: true; Layout.preferredWidth: 1 // Even halves
-                visible: root.isCustom
-                symbol: "restart_alt"
-                caption: root.tab === "effect" ? Translation.tr("Back to Auto") : Translation.tr("Back to the game's own")
-                onClicked: root.reset()
-            }
-        }
-    }
-    // The games beside this one in the library (as the grid shows it now), for the cover's preview
-    readonly property var neighbours: {
-        if (!game || tab !== "grid") return [];
-        const list = GameLauncherService.filteredGames.length > 2 ? GameLauncherService.filteredGames : GameLauncherService.games;
-        const i = list.findIndex(g => g.id === game.id);
-        const n = list.length;
-        if (n < 2) return [];
-        const at = i < 0 ? 0 : i;
-        return [list[(at - 1 + n) % n], list[(at + 1) % n]].filter(g => g.id !== game.id);
-    }
-    // The preview's moves between parts, on the shell's emphasized curve
-    component PreviewAnim: NumberAnimation {
+    // The banners opening and closing, on the shell's emphasized curve
+    component BandAnim: NumberAnimation {
         duration: 320
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Appearance.animationCurves.emphasizedDecel
-    }
-    component NeighbourCover: ClippingRectangle {
-        id: neighbour
-        property var game
-        width: 108; height: 162
-        anchors.verticalCenter: parent.verticalCenter
-        radius: Appearance.rounding.small
-        color: Appearance.colors.colLayer2
-        opacity: 0.35
-        visible: !!game
-        Image {
-            anchors.fill: parent
-            source: {
-                if (!neighbour.game) return "";
-                const _ = GameLauncherService.customArtRevision;
-                const c = GameLauncherService.getCustomArt(neighbour.game.id);
-                return root._src(root._file(c.boxArt) || root._file(neighbour.game.boxArt));
-            }
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            sourceSize.width: 216
-        }
     }
     // Where each part comes from, for its row ("Trying one" while one is hovered)
     function partSource(key) {
@@ -516,10 +473,11 @@ LauncherTopPanel {
         colBackgroundHover: primary ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.88) : ColorUtils.transparentize(Appearance.m3colors.m3background, 0.35)
         colRipple: ColorUtils.transparentize(primary ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3, 0.8)
         contentItem: Item {
-            Rectangle { // The glass one's rim
+            Rectangle { // The glass one's rim (its own corners each side: joined ones are 6 where they meet)
                 anchors.fill: parent
                 visible: !pill.primary
-                radius: height / 2
+                topLeftRadius: pill._radiusLeft; bottomLeftRadius: pill._radiusLeft
+                topRightRadius: pill._radiusRight; bottomRightRadius: pill._radiusRight
                 color: "transparent"
                 border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.88) }
             }
@@ -559,14 +517,20 @@ LauncherTopPanel {
     }
 
     // ── Right: SteamGridDB's art for the tab, or the effects ──
-    RowLayout { // Search SteamGridDB by another name (a non-Steam game it matched wrongly, or another game's art)
+    RowLayout { // Search SteamGridDB by another name (a non-Steam game it matched wrongly, or another game's art), joined
+        // to the part's styles (6 px where they meet), the chosen one lit
         visible: root.isArt && root.hasKey
-        anchors { verticalCenter: topRow.verticalCenter; left: topRow.left; right: topRow.right }
-        spacing: 8
-        Item { // A lit capsule (brighter while it has the keys)
+        anchors.fill: topRow
+        spacing: 3
+        Item {
             Layout.fillWidth: true
-            implicitHeight: 36
-            LitCapsule { anchors.fill: parent; strength: searchField.activeFocus ? 1.6 : 1.1 }
+            Layout.fillHeight: true
+            Rectangle {
+                anchors.fill: parent
+                topLeftRadius: 18; bottomLeftRadius: 18; topRightRadius: 6; bottomRightRadius: 6
+                color: Appearance.ink(searchField.activeFocus ? 0.09 : 0.06)
+                border { width: 1; color: searchField.activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.4) : Appearance.ink(0.1) }
+            }
             MaterialSymbol {
                 id: searchIcon
                 anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
@@ -575,30 +539,74 @@ LauncherTopPanel {
             }
             ToolbarTextField {
                 id: searchField
-                anchors { left: searchIcon.right; leftMargin: 4; right: parent.right; rightMargin: 10; top: parent.top; bottom: parent.bottom }
+                anchors { left: searchIcon.right; leftMargin: 4; right: searchEnd.left; rightMargin: 6; top: parent.top; bottom: parent.bottom }
                 colBackground: "transparent"
-                placeholderText: Translation.tr("Search SteamGridDB for another name")
+                placeholderText: Translation.tr("Search another name")
                 font.pixelSize: Appearance.font.pixelSize.small
                 Keys.onPressed: event => {
                     if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { root.search(text); event.accepted = true; }
                     else if (event.key === Qt.Key_Escape) { root.closeRequested(); event.accepted = true; }
                 }
             }
+            Row { // A search: whose art this is, and ✕ back to the game's own
+                id: searchEnd
+                anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+                spacing: 6
+                visible: root.query !== ""
+                width: visible ? implicitWidth : 0
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: (root.entry?.matched ?? "") !== ""
+                    width: Math.min(implicitWidth, 200)
+                    elide: Text.ElideRight
+                    text: Translation.tr("Art for %1").arg(root.entry?.matched ?? "")
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    color: Appearance.colors.colSubtext
+                }
+                PillButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    implicitHeight: 26
+                    symbol: "close"
+                    onClicked: { searchField.text = ""; root.search(""); }
+                    StyledToolTip { text: Translation.tr("Back to %1").arg(root.game?.name ?? "") }
+                }
+            }
         }
-        StyledText { // Whose art this is, for a search
-            visible: root.query !== "" && (root.entry?.matched ?? "") !== ""
-            Layout.maximumWidth: 220
-            elide: Text.ElideRight
-            text: Translation.tr("Art for %1").arg(root.entry?.matched ?? "")
-            font.pixelSize: Appearance.font.pixelSize.smaller
-            color: Appearance.colors.colSubtext
-        }
-        PillButton { // Back to the game's own
-            visible: root.query !== ""
-            implicitHeight: 36
-            symbol: "undo"
-            caption: Translation.tr("Back to %1").arg(root.game?.name ?? "")
-            onClicked: { searchField.text = ""; root.search(""); }
+        Repeater { // The styles
+            model: root.styleOptions[root.tab] ?? []
+            RippleButton {
+                id: styleSeg
+                required property var modelData
+                required property int index
+                readonly property bool on: root.style === modelData[0]
+                readonly property bool last: index === (root.styleOptions[root.tab] ?? []).length - 1
+                Layout.fillHeight: true
+                implicitWidth: styleText.implicitWidth + 26
+                padding: 0
+                buttonRadiusLeft: 6
+                buttonRadiusRight: last ? 18 : 6
+                colBackground: on ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.72) : Appearance.ink(0.05)
+                colBackgroundHover: on ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.65) : Appearance.ink(0.09)
+                colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7)
+                onClicked: if (!on) root.setStyle(modelData[0])
+                Rectangle { // Its rim
+                    z: -1
+                    anchors.fill: parent
+                    topLeftRadius: 6; bottomLeftRadius: 6
+                    topRightRadius: styleSeg.last ? 18 : 6; bottomRightRadius: topRightRadius
+                    color: "transparent"
+                    border { width: 1; color: styleSeg.on ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.35) : Appearance.ink(0.08) }
+                }
+                contentItem: StyledText {
+                    id: styleText
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    text: styleSeg.modelData[1]
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    font.weight: styleSeg.on ? Font.DemiBold : Font.Normal
+                    color: styleSeg.on ? Appearance.colors.colInk : Appearance.colors.colOnLayer3
+                }
+            }
         }
     }
 
@@ -631,7 +639,7 @@ LauncherTopPanel {
         }
         SheetEmptyState {
             anchors.centerIn: parent
-            visible: root.isArt && root.hasKey && (root.loading || root.results.length === 0)
+            visible: root.isArt && root.hasKey && root.gridModel.length === 0
             icon: root.loading ? "hourglass_empty" : "image_not_supported"
             text: root.loading ? Translation.tr("Fetching art…")
                 : root.query !== "" && (root.entry?.matched ?? "") === "" ? Translation.tr("No game called “%1” on SteamGridDB").arg(root.query)
@@ -642,8 +650,8 @@ LauncherTopPanel {
         GridView {
             id: artGrid
             anchors.fill: parent
-            visible: root.isArt && root.results.length > 0
-            readonly property int columns: root.tab === "grid" ? 5 : root.tab === "logo" ? 4 : 3
+            visible: root.isArt && root.hasKey && root.gridModel.length > 0
+            readonly property int columns: root.tab === "grid" ? 7 : root.tab === "logo" ? 5 : 4
             cellWidth: Math.floor(width / columns)
             cellHeight: root.tab === "grid" ? Math.round(cellWidth * 1.5) : root.tab === "logo" ? Math.round(cellWidth * 0.56) : Math.round(cellWidth * 0.42)
             clip: true
@@ -652,7 +660,7 @@ LauncherTopPanel {
             layer.enabled: !(atYBeginning && atYEnd)
             layer.effect: ScrollFadeMask { topActive: !artGrid.atYBeginning; bottomActive: !artGrid.atYEnd }
             boundsBehavior: Flickable.StopAtBounds
-            model: root.results
+            model: root.gridModel
             property real keepY: -1 // Where to stay once the longer list is in (Load more)
             onModelChanged: {
                 if (keepY < 0) { contentY = 0; return; } // Another tab or search: from the top
@@ -660,9 +668,19 @@ LauncherTopPanel {
                 keepY = -1;
                 Qt.callLater(() => artGrid.contentY = y);
             }
-            footer: Item { // Load more: the next page of this search
+            footer: Item { // Load more: the next page of this search; or, under the game's own, fetching or nothing found
                 width: artGrid.width
-                height: root.entry?.hasMore ? 64 : 8
+                height: root.entry?.hasMore || root.results.length === 0 ? 64 : 8
+                StyledText {
+                    anchors.centerIn: parent
+                    visible: root.results.length === 0
+                    text: root.loading ? Translation.tr("Fetching art…")
+                        : root.query !== "" && (root.entry?.matched ?? "") === "" ? Translation.tr("No game called “%1” on SteamGridDB").arg(root.query)
+                        : root.style !== "" ? Translation.tr("Nothing in this style on SteamGridDB")
+                        : Translation.tr("Nothing on SteamGridDB")
+                    font.pixelSize: Appearance.font.pixelSize.small
+                    color: Appearance.colors.colSubtext
+                }
                 PillButton {
                     visible: root.entry?.hasMore ?? false
                     anchors.centerIn: parent
@@ -678,8 +696,11 @@ LauncherTopPanel {
                 required property var modelData
                 width: artGrid.cellWidth
                 height: artGrid.cellHeight
-                readonly property bool inUse: root.appliedUrl[root.tab] === modelData.url
-                readonly property bool applying: root.applyingUrl === modelData.url
+                readonly property bool own: modelData.own ?? false
+                // The game's own: in use while nothing replaces it
+                readonly property bool inUse: own ? !root.isCustom && root.appliedUrl[root.tab] === undefined
+                                                  : root.appliedUrl[root.tab] === modelData.url
+                readonly property bool applying: !own && root.applyingUrl === modelData.url
                 ClippingRectangle {
                     id: tile
                     anchors { fill: parent; margins: 5 }
@@ -743,19 +764,37 @@ LauncherTopPanel {
                             StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Use this"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold; color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.5) }
                         }
                     }
-                    Item { // Its size, as SteamGridDB says it
-                        anchors { right: parent.right; bottom: parent.bottom; margins: 7 }
-                        visible: (cell.modelData.width ?? 0) > 0
-                        width: sizeText.implicitWidth + 14; height: 18
-                        Rectangle { anchors.fill: parent; radius: height / 2; color: ColorUtils.transparentize("black", 0.45); border { width: 1; color: ColorUtils.transparentize("white", 0.86) } }
-                        StyledText {
-                            id: sizeText
+                    Item { // The game's own: says so
+                        anchors { left: parent.left; bottom: parent.bottom; margins: 7 }
+                        visible: cell.own
+                        width: ownRow.implicitWidth + 16; height: 20
+                        Rectangle { anchors.fill: parent; radius: height / 2; color: ColorUtils.transparentize("black", 0.4); border { width: 1; color: ColorUtils.transparentize("white", 0.86) } }
+                        Row {
+                            id: ownRow
                             anchors.centerIn: parent
-                            text: `${cell.modelData.width}×${cell.modelData.height}`
-                            font.pixelSize: 10
-                            font.family: Appearance.font.family.numbers
-                            font.variableAxes: ({}) // Not Roboto Flex's tuning
-                            color: "white"
+                            spacing: 4
+                            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "sports_esports"; iconSize: 12; color: "white" }
+                            StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("The game's own"); font.pixelSize: 10; color: "white" }
+                        }
+                    }
+                    Item { // Small art (under what the page shows): its size, in the third colour
+                        anchors { right: parent.right; bottom: parent.bottom; margins: 7 }
+                        visible: (cell.modelData.width ?? 0) > 0 && cell.modelData.width < root.smallBelow
+                        width: sizeRow.implicitWidth + 14; height: 20
+                        Rectangle { anchors.fill: parent; radius: height / 2; color: ColorUtils.transparentize("black", 0.4); border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colTertiary, 0.5) } }
+                        Row {
+                            id: sizeRow
+                            anchors.centerIn: parent
+                            spacing: 3
+                            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "photo_size_select_small"; iconSize: 12; color: Appearance.colors.colTertiary }
+                            StyledText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: `${cell.modelData.width}×${cell.modelData.height}`
+                                font.pixelSize: 10
+                                font.family: Appearance.font.family.numbers
+                                font.variableAxes: ({}) // Not Roboto Flex's tuning
+                                color: Appearance.colors.colTertiary
+                            }
                         }
                     }
                 }
@@ -774,10 +813,10 @@ LauncherTopPanel {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onContainsMouseChanged: {
-                        if (containsMouse) root.hoverArt = cell.modelData.thumb;
-                        else if (root.hoverArt === cell.modelData.thumb) root.hoverArt = "";
+                        if (containsMouse) root.hoverArtOn(cell.modelData);
+                        else if (root.hoverArt === cell.modelData.thumb) hoverLeave.restart();
                     }
-                    onClicked: root.apply(cell.modelData)
+                    onClicked: cell.own ? (root.isCustom ? root.reset() : undefined) : root.apply(cell.modelData)
                 }
             }
         }
@@ -808,8 +847,8 @@ LauncherTopPanel {
                         Layout.preferredWidth: 1 // Equal columns
                         implicitHeight: 48
                         onHoveredChanged: {
-                            if (hovered) root.hoverEffect = modelData.key;
-                            else if (root.hoverEffect === modelData.key) root.hoverEffect = "";
+                            if (hovered) root.hoverEffectOn(modelData.key);
+                            else if (root.hoverEffect === modelData.key) hoverLeave.restart();
                         }
                         onClicked: if (root.game) GameLauncherService.setParticleOverride(root.game.id, modelData.key)
                         contentItem: RowLayout {

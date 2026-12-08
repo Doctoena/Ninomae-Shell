@@ -274,6 +274,10 @@ Singleton {
     property bool sgdbLoading: false
     property string sgdbArtType: "grid" // grid, hero, logo
     property string sgdbQuery: ""       // A name searched instead of the game's own, "" for the game
+    property string sgdbStyle: ""       // Only art in this SteamGridDB style (alternate, no_logo, white…), "" for any
+    // What the Customize panel is trying on a game's page (the art or effect pointed at, the effect's sliders while
+    // they move): { gameId, hero (its thumbnail), heroFull, logo, effect, density, opacity }. The page shows it in place of its own; {} when nothing
+    property var tryArt: ({})
     property string sgdbMatchedName: "" // The game SteamGridDB matched a name search to
     property bool sgdbHasMore: false    // A full page came back: there may be another
     readonly property int _sgdbPageSize: 24
@@ -282,10 +286,12 @@ Singleton {
     property string _sgdbIdType: ""
     property int _sgdbGeneration: 0
     property string screenshotsPage: "shots" // The Screenshots sheet's last page ("shots"/"clips"), for the session
-    // query: a name to search instead of the game's own (any game, Steam ones too: art from another game)
-    function fetchSteamGridDbArt(game, artType, query) {
+    // query: a name to search instead of the game's own (any game, Steam ones too: art from another game). style:
+    // only art in that SteamGridDB style
+    function fetchSteamGridDbArt(game, artType, query, style) {
         if (!game || root.steamGridDbApiKey.length === 0) return;
         root.sgdbQuery = (query ?? "").trim();
+        root.sgdbStyle = style ?? "";
         root.sgdbMatchedName = "";
         root.sgdbHasMore = false;
         root._sgdbPage = 0;
@@ -329,12 +335,13 @@ Singleton {
         root._sgdbIdType = idType;
         const endpoint = root.sgdbArtType === "hero" ? "heroes" : root.sgdbArtType === "logo" ? "logos" : "grids";
         const dims = root.sgdbArtType === "grid" ? "&dimensions=600x900" : "";
+        const styles = root.sgdbStyle !== "" ? "&styles=" + encodeURIComponent(root.sgdbStyle) : "";
         const prefix = idType === "steam" ? "steam/" : "game/";
         if (_sgdbFetchProc.running) _sgdbFetchProc.running = false;
         _sgdbFetchProc._generation = root._sgdbGeneration;
         _sgdbFetchProc.command = ["curl", "-sL", "--max-time", "10",
             "--variable", "%SGDB_KEY", "--expand-header", "Authorization: Bearer {{SGDB_KEY}}",
-            "https://www.steamgriddb.com/api/v2/" + endpoint + "/" + prefix + gameId + "?limit=" + root._sgdbPageSize + "&page=" + root._sgdbPage + dims];
+            "https://www.steamgriddb.com/api/v2/" + endpoint + "/" + prefix + gameId + "?limit=" + root._sgdbPageSize + "&page=" + root._sgdbPage + dims + styles];
         _sgdbFetchProc._started++;
         _sgdbFetchProc.running = true;
     }
