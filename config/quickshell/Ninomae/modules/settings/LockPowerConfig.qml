@@ -57,8 +57,8 @@ ContentPage {
         RowLayout {
             Layout.fillWidth: true
             spacing: 10
-            // The wallpaper (blurred as set), the chips top right, the time bottom left, the password pill bottom
-            // right. Exactly as tall as the settings beside it: its width comes from their height
+            // The wallpaper (blurred as set), the status strip top right, the three joined pieces along the foot.
+            // Exactly as tall as the settings beside it: its width comes from their height
             SettingsCard {
                 Layout.fillWidth: false
                 Layout.fillHeight: true
@@ -71,6 +71,7 @@ ContentPage {
                     Layout.preferredHeight: Math.round(width * 9 / 16)
                     radius: Appearance.rounding.small
                     color: Appearance.colors.colLayer2
+                    readonly property color glass: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.45)
                     StyledImage {
                         id: previewWallpaper
                         anchors.fill: parent
@@ -91,58 +92,69 @@ ContentPage {
                     Rectangle { // The lock screen's shade: light at the top, deeper at the foot
                         anchors.fill: parent
                         gradient: Gradient {
-                            GradientStop { position: 0.0; color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.8) }
-                            GradientStop { position: 0.5; color: "transparent" }
-                            GradientStop { position: 1.0; color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.25) }
+                            GradientStop { position: 0.0; color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.85) }
+                            GradientStop { position: 0.7; color: "transparent" }
+                            GradientStop { position: 1.0; color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.55) }
                         }
                     }
-                    Row { // The chips, top right
+                    Rectangle { // The status strip, top right
                         anchors { right: parent.right; top: parent.top; margins: 6 }
-                        spacing: 3
-                        Repeater {
-                            model: [18, 18, 10, 10, 10]
-                            Rectangle {
-                                required property int modelData
-                                width: modelData; height: 10; radius: 3.5
-                                color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.35)
+                        width: Math.round(lockPreview.width * 0.27); height: 10; radius: 5
+                        color: lockPreview.glass
+                    }
+                    Row { // The three joined pieces along the foot: the time, what's playing, you and the password
+                        id: previewDock
+                        readonly property real k: lockPreview.width / 1920 // The lock screen's sizes, scaled
+                        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Math.round(32 * k) }
+                        spacing: Math.max(1, Math.round(8 * k))
+                        Rectangle {
+                            width: Math.round(440 * previewDock.k); height: Math.round(150 * previewDock.k)
+                            topLeftRadius: 44 * previewDock.k; bottomLeftRadius: topLeftRadius
+                            topRightRadius: 14 * previewDock.k; bottomRightRadius: topRightRadius
+                            color: lockPreview.glass
+                            StyledText {
+                                anchors.centerIn: parent
+                                text: DateTime.time
+                                font.family: Appearance.font.family.expressive
+                                font.pixelSize: Math.round(parent.height * 0.5)
+                                font.weight: Font.DemiBold
+                                color: Appearance.colors.colOnLayer0
                             }
                         }
-                    }
-                    Column { // The time and the day, bottom left
-                        anchors { left: parent.left; bottom: parent.bottom; leftMargin: 10; bottomMargin: 8 }
-                        spacing: -2
-                        StyledText {
-                            text: DateTime.time
-                            font.family: Appearance.font.family.expressive
-                            font.pixelSize: Math.round(lockPreview.height * 0.2)
-                            font.weight: Font.DemiBold
-                            color: Appearance.colors.colOnLayer0
+                        Rectangle {
+                            width: Math.round(700 * previewDock.k); height: Math.round(150 * previewDock.k)
+                            radius: 14 * previewDock.k
+                            color: lockPreview.glass
                         }
-                        StyledText {
-                            text: Qt.locale().toString(DateTime.clock.date, "dddd, MMMM d")
-                            font.pixelSize: 8
-                            color: Appearance.colors.colOnLayer0
-                        }
-                    }
-                    Rectangle { // The password pill, bottom right
-                        anchors { right: parent.right; bottom: parent.bottom; rightMargin: 10; bottomMargin: 12 }
-                        width: parent.width * 0.36
-                        height: Math.round(parent.height * 0.13)
-                        radius: height / 3
-                        color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.35)
-                        Row { // Dots
-                            visible: !page.lock.materialShapeChars
-                            anchors.centerIn: parent
-                            spacing: 5
-                            Repeater {
-                                model: 6
-                                Rectangle { width: 5; height: 5; radius: 2.5; color: Appearance.colors.colOnLayer1 }
+                        Rectangle {
+                            width: Math.round(640 * previewDock.k); height: Math.round(150 * previewDock.k)
+                            topRightRadius: 44 * previewDock.k; bottomRightRadius: topRightRadius
+                            topLeftRadius: 14 * previewDock.k; bottomLeftRadius: topLeftRadius
+                            color: lockPreview.glass
+                            Rectangle { // The lit field
+                                anchors { right: parent.right; rightMargin: Math.round(32 * previewDock.k); verticalCenter: parent.verticalCenter }
+                                width: Math.round(320 * previewDock.k); height: Math.round(58 * previewDock.k); radius: height / 2
+                                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+                                Row { // Dots
+                                    visible: !page.lock.materialShapeChars
+                                    anchors { left: parent.left; leftMargin: 4; verticalCenter: parent.verticalCenter }
+                                    spacing: 2
+                                    Repeater {
+                                        model: 6
+                                        Rectangle { width: 3; height: 3; radius: 1.5; color: Appearance.colors.colOnLayer1 }
+                                    }
+                                }
+                                Loader { // Or the lock screen's own shapes
+                                    active: page.lock.materialShapeChars
+                                    anchors { fill: parent; leftMargin: 3; rightMargin: parent.height }
+                                    sourceComponent: PasswordChars { length: 6 }
+                                }
+                                Rectangle { // Unlock
+                                    anchors { right: parent.right; rightMargin: 1; verticalCenter: parent.verticalCenter }
+                                    width: parent.height - 2; height: width; radius: width / 2
+                                    color: Appearance.colors.colPrimary
+                                }
                             }
-                        }
-                        Loader { // Or the lock screen's own shapes
-                            active: page.lock.materialShapeChars
-                            anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
-                            sourceComponent: PasswordChars { length: 6 }
                         }
                     }
                 }
@@ -204,7 +216,7 @@ ContentPage {
                 }
                 ConfigSwitch {
                     text: Translation.tr("Blur the wallpaper")
-                    description: Translation.tr("Softened behind the clock. On the login screen too")
+                    description: Translation.tr("All of it. Off, only behind the glass. On the login screen too")
                     option: "lock.blur.enable"
                 }
                 ConfigSpinBox {

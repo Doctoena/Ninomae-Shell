@@ -1,11 +1,10 @@
-// Lock screen: the wallpaper as it is (blurred only when that's on in Settings), the time big in the bottom
-// left over a soft shade, and the password in a see-through pill with the avatar in the bottom right (a soft
-// glow behind it, show/hide, Caps Lock, a spinner while checking, red after a wrong password). While something
-// plays, a glass player tinted by its cover sits over the pill. Keyboard layout, battery, weather and the power
-// buttons are see-through chips in the top right.
+// Lock screen (K4a): the wallpaper sharp, and along the foot three frosted glass pieces joined by small inner corners:
+// the time with the day and weather, what's playing washed in its cover's colour (only while something plays), and
+// you with the password (a lit field, a round accent Unlock, show/hide, Caps Lock, a spinner while checking, red after
+// a wrong password). Only what's behind the pieces is blurred; with Blur on in Settings the whole wallpaper is.
+// Keyboard layout, battery, weather and the power buttons are one glass strip in the top right.
 import QtQuick
 import QtQuick.Effects
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Widgets
 import Quickshell.Services.Mpris
@@ -18,11 +17,16 @@ MouseArea {
     id: root
     required property LockContext context
     readonly property bool requirePasswordToPower: Config.options.lock.security.requirePasswordToPower
-    readonly property color glass: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.35)
-    readonly property color glassHover: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.15)
-    readonly property color edge: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.88)
+    readonly property color glass: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.5)
+    readonly property color glassHover: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.9)
+    readonly property color edge: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.86)
+    readonly property int outerRadius: 44 // The dock's outer corners; where pieces join, a small one
+    readonly property int innerRadius: 14
+    readonly property bool playing: MprisController.activePlayer !== null
+    readonly property bool failed: context.showFailure
+    readonly property bool checking: context.unlockInProgress
     property bool revealed: false
-    property bool showPassword: false // The eye in the pill. Off again whenever the field empties (cleared, Esc,
+    property bool showPassword: false // The eye in the field. Off again whenever the field empties (cleared, Esc,
     // unlocked), so a password shown once isn't shown the next time
 
     function forceFieldFocus() {
@@ -61,8 +65,8 @@ MouseArea {
         anchors.fill: parent
         color: Appearance.m3colors.m3background
     }
-    // The wallpaper: drawn as it is, or through the blur only when that's on (no effect pass otherwise). Either
-    // settles from a slight zoom as it locks
+    // The wallpaper, settling from a slight zoom as it locks. Blur on: all of it through the blur. Off: drawn as it
+    // is, and the blur shows only through the pieces' shapes (frostMask)
     readonly property bool blurred: Config.options.lock.blur.enable
     property real wallpaperScale: revealed ? 1 : Config.options.lock.blur.extraZoom
     Behavior on wallpaperScale {
@@ -80,112 +84,153 @@ MouseArea {
         fillMode: Image.PreserveAspectCrop
         sourceSize: Qt.size(root.width, root.height)
         asynchronous: true
-        visible: !root.blurred
         opacity: status === Image.Ready ? 1 : 0
         scale: root.wallpaperScale
     }
-    Loader {
+    MultiEffect {
         anchors.fill: parent
-        active: root.blurred
-        sourceComponent: MultiEffect {
-            source: wallpaper
-            autoPaddingEnabled: false
-            blurEnabled: true
-            blurMax: 64
-            blur: Math.min(1, Config.options.lock.blur.radius / 64)
-            opacity: wallpaper.status === Image.Ready ? 1 : 0
-            scale: root.wallpaperScale
+        source: wallpaper
+        autoPaddingEnabled: false
+        blurEnabled: true
+        blurMax: 64
+        blur: root.blurred ? Math.min(1, Config.options.lock.blur.radius / 64) : 1
+        maskEnabled: !root.blurred
+        maskSource: frostMask
+        maskThresholdMin: 0.5
+        maskSpreadAtMin: 1
+        opacity: wallpaper.status === Image.Ready ? (root.blurred ? 1 : dock.opacity) : 0
+        scale: root.wallpaperScale
+    }
+    Item { // The pieces' shapes, where the frost shows (as the dock places them)
+        id: frostMask
+        anchors.fill: parent
+        layer.enabled: !root.blurred
+        visible: false
+        Item {
+            x: dock.x
+            y: dock.y
+            width: dock.width
+            height: dock.height
+            scale: dock.scale
+            transformOrigin: dock.transformOrigin
+            Repeater {
+                model: [timePiece, playerPiece, youPiece]
+                Rectangle {
+                    required property Item modelData
+                    visible: modelData.visible
+                    x: modelData.x + (modelData === youPiece ? shakeTranslate.x : 0) // The frost shakes with it
+                    width: modelData.width
+                    height: modelData.height
+                    topLeftRadius: modelData.topLeftRadius
+                    bottomLeftRadius: modelData.bottomLeftRadius
+                    topRightRadius: modelData.topRightRadius
+                    bottomRightRadius: modelData.bottomRightRadius
+                    color: "white"
+                }
+            }
         }
     }
-    Rectangle { // A light shade at the top for the chips, a deeper one at the foot for the time and the password
+    Rectangle { // A light shade at the top for the strip, a deeper one at the foot under the pieces
         anchors.fill: parent
         gradient: Gradient {
-            GradientStop { position: 0.0; color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.8) }
-            GradientStop { position: 0.5; color: "transparent" }
-            GradientStop { position: 1.0; color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.25) }
+            GradientStop { position: 0.0; color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.85) }
+            GradientStop { position: 0.35; color: "transparent" }
+            GradientStop { position: 0.7; color: "transparent" }
+            GradientStop { position: 1.0; color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.55) }
         }
     }
 
-    // ════════════════════════ Top right: status and power ════════════════════════
+    // ════════════════════════ Top right: status and power, one strip ════════════════════════
+    GlassPiece {
+        anchors.right: parent.right
+        anchors.rightMargin: 28
+        y: root.revealed ? 28 : -60
+        radius: height / 2
+        height: 48
+        width: statusRow.implicitWidth + 16
+        Behavior on y {
+            animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
+        }
+        Row {
+            id: statusRow
+            x: 18
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 12
+            Repeater {
+                // Keyboard layout, battery, weather: whichever there are, dots between
+                model: [
+                    { icon: "keyboard_alt", text: HyprlandXkb.currentLayoutCode, warn: false, shown: HyprlandXkb.currentLayoutCode.length > 0 },
+                    { icon: Battery.icon, text: Battery.percent + "%", warn: Battery.isLowAndUnplugged, shown: Battery.available },
+                    { icon: Weather.data.icon ?? "cloud", text: Weather.data.temp ?? "", warn: false, shown: Weather.enabled && (Weather.data.temp ?? "") !== "" }
+                ].filter(s => s.shown)
+                Row {
+                    required property var modelData
+                    required property int index
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 12
+                    Rectangle {
+                        visible: parent.index > 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 4; height: 4; radius: 2
+                        color: Appearance.ink(0.3)
+                    }
+                    Row {
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 7
+                        MaterialSymbol {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: modelData.icon
+                            fill: 1
+                            iconSize: 19
+                            color: modelData.warn ? Appearance.colors.colError : Appearance.colors.colPrimary
+                        }
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: modelData.text
+                            font.pixelSize: Appearance.font.pixelSize.small
+                            color: modelData.warn ? Appearance.colors.colError : Appearance.colors.colOnLayer0
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 1; height: 24
+                color: Appearance.ink(0.14)
+            }
+            Row {
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 4
+                RoundButton {
+                    iconName: "dark_mode"
+                    tip: Translation.tr("Sleep")
+                    onClicked: Session.suspend()
+                }
+                GuardedRoundButton {
+                    iconName: "restart_alt"
+                    tip: Translation.tr("Restart")
+                    targetAction: LockContext.ActionEnum.Reboot
+                }
+                GuardedRoundButton {
+                    iconName: "power_settings_new"
+                    tip: Translation.tr("Shut down")
+                    targetAction: LockContext.ActionEnum.Poweroff
+                }
+            }
+            Item { width: 1; height: 1 }
+        }
+    }
+
+    // ════════════════════════ The foot: three joined pieces ════════════════════════
     Row {
-        anchors.right: parent.right
-        anchors.rightMargin: 16
-        y: root.revealed ? 16 : -50
-        spacing: 6
-        Behavior on y {
-            animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
-        }
-        GlassChip {
-            icon: "keyboard_alt"
-            text: HyprlandXkb.currentLayoutCode
-            visible: text.length > 0
-        }
-        GlassChip {
-            visible: Battery.available
-            icon: Battery.icon // Follows the level, like the bar's
-            text: Battery.percent + "%"
-            warn: Battery.isLowAndUnplugged
-        }
-        GlassChip {
-            visible: Weather.enabled && (Weather.data.temp ?? "") !== ""
-            icon: Weather.data.icon ?? "cloud"
-            text: Weather.data.temp ?? ""
-        }
-        Item { width: 6; height: 1 }
-        GlassButton {
-            iconName: "dark_mode"
-            tip: Translation.tr("Sleep")
-            onClicked: Session.suspend()
-        }
-        GuardedGlassButton {
-            iconName: "restart_alt"
-            tip: Translation.tr("Restart")
-            targetAction: LockContext.ActionEnum.Reboot
-        }
-        GuardedGlassButton {
-            iconName: "power_settings_new"
-            tip: Translation.tr("Shut down")
-            targetAction: LockContext.ActionEnum.Poweroff
-        }
-    }
-
-    // ════════════════════════ Bottom left: the time ════════════════════════
-    Column {
-        anchors.left: parent.left
-        anchors.leftMargin: Math.round(root.width * 0.03)
-        y: root.height - height - Math.round(root.height * 0.045) + (root.revealed ? 0 : 30)
+        id: dock
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.height - height - 32 + (root.revealed ? 0 : 40)
         opacity: root.revealed ? 1 : 0
-        spacing: -Math.round(root.height * 0.006)
-        Behavior on y {
-            animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
-        }
-        Behavior on opacity {
-            animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
-        }
-        StyledText {
-            text: DateTime.time
-            color: Appearance.colors.colOnLayer0
-            font.family: Appearance.font.family.expressive
-            font.pixelSize: Math.round(root.height * 0.2)
-            font.weight: Font.DemiBold
-            font.letterSpacing: -6
-        }
-        StyledText {
-            leftPadding: 6
-            text: Qt.locale().toString(DateTime.clock.date, "dddd, MMMM d")
-            color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.15)
-            font.pixelSize: Appearance.font.pixelSize.hugeass
-            font.weight: Font.Medium
-        }
-    }
-
-    // ════════════════════════ Bottom right: the password ════════════════════════
-    Column {
-        anchors.right: parent.right
-        anchors.rightMargin: Math.round(root.width * 0.03)
-        y: root.height - height - Math.round(root.height * 0.06) + (root.revealed ? 0 : 30)
-        opacity: root.revealed ? 1 : 0
-        spacing: 10
+        spacing: 8
+        // Narrower screens: the whole dock a size down rather than squeezed
+        scale: Math.min(1, (root.width - 48) / implicitWidth)
+        transformOrigin: Item.Bottom
         Behavior on y {
             animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
         }
@@ -193,28 +238,245 @@ MouseArea {
             animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
         }
 
-        Loader { // While something plays: the player over the pill, its size (built only then)
-            active: MprisController.activePlayer !== null
-            visible: active
-            sourceComponent: LockPlayer {}
+        // ── The time, the day and the weather ──
+        GlassPiece {
+            id: timePiece
+            width: Math.max(400, timeRow.implicitWidth + 96)
+            height: 150
+            topLeftRadius: root.outerRadius
+            bottomLeftRadius: root.outerRadius
+            topRightRadius: root.innerRadius
+            bottomRightRadius: root.innerRadius
+            Row {
+                id: timeRow
+                anchors.centerIn: parent
+                spacing: 22
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: DateTime.time
+                    color: Appearance.colors.colOnLayer0
+                    font.family: Appearance.font.family.expressive
+                    font.pixelSize: 104
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: -4
+                }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 3
+                    StyledText {
+                        text: Qt.locale().toString(DateTime.clock.date, "dddd")
+                        font.family: Appearance.font.family.title
+                        font.pixelSize: 24
+                        font.weight: Font.DemiBold
+                        color: Appearance.colors.colOnLayer0
+                    }
+                    StyledText {
+                        text: Qt.locale().toString(DateTime.clock.date, "MMMM d")
+                        font.pixelSize: Appearance.font.pixelSize.larger
+                        color: Appearance.colors.colSubtext
+                    }
+                    Row {
+                        visible: Weather.enabled && (Weather.data.temp ?? "") !== ""
+                        topPadding: 4
+                        spacing: 5
+                        MaterialSymbol {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Weather.data.icon ?? "cloud"
+                            iconSize: 17
+                            fill: 1
+                            color: Appearance.colors.colPrimary
+                        }
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: (Weather.data.condition ?? "") !== "" ? `${Weather.data.temp} · ${Weather.data.condition}` : Weather.data.temp
+                            font.pixelSize: Appearance.font.pixelSize.smallie
+                            color: Appearance.colors.colSubtext
+                        }
+                    }
+                }
+            }
         }
-        Rectangle {
-            id: field
-            width: 400
-            height: 66
-            radius: 22
-            readonly property bool failed: root.context.showFailure
-            readonly property bool checking: root.context.unlockInProgress
-            color: failed ? ColorUtils.mix(root.glass, Appearance.colors.colError, 0.82) : root.glass
-            Behavior on color {
-                animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+
+        // ── What's playing (only while something plays), washed in its cover's colour ──
+        GlassPiece {
+            id: playerPiece
+            visible: root.playing
+            width: playerRow.implicitWidth + 80
+            height: 150
+            radius: root.innerRadius
+            readonly property MprisPlayer player: MprisController.activePlayer
+            readonly property string artPath: CoverArt.coverFor(player)
+            TrackTiming { id: timing; player: playerPiece.player }
+            ColorQuantizer {
+                id: coverColours
+                source: playerPiece.artPath
+                depth: 0 // One colour: the cover's average
+                rescaleSize: 16
             }
-            border.width: failed || passwordInput.activeFocus ? 2 : 1
-            border.color: failed ? Appearance.colors.colError
-                : passwordInput.activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) : root.edge
-            Behavior on border.color {
-                animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
+            readonly property color tint: artPath !== "" && coverColours.colors.length > 0 ? coverColours.colors[0] : Appearance.colors.colPrimary
+            Rectangle { // The wash: the cover's colour from the left, gone by the right
+                anchors.fill: parent
+                anchors.margins: 1
+                radius: root.innerRadius - 1
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: ColorUtils.transparentize(playerPiece.tint, 0.78) }
+                    GradientStop { position: 0.6; color: ColorUtils.transparentize(playerPiece.tint, 0.95) }
+                    GradientStop { position: 1; color: "transparent" }
+                }
             }
+            Halo {
+                colour: playerPiece.tint
+                strength: 0.55
+                reach: 72
+                centreX: playerRow.x + cover.x + cover.width / 2
+                centreY: playerPiece.height / 2
+            }
+            Row {
+                id: playerRow
+                anchors.centerIn: parent
+                spacing: 20
+                Rectangle {
+                    id: cover
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 92
+                    height: 92
+                    radius: 22
+                    color: Appearance.colors.colLayer4
+                    MaterialSymbol {
+                        anchors.centerIn: parent
+                        visible: playerPiece.artPath === ""
+                        text: "music_note"
+                        iconSize: 40
+                        color: Appearance.colors.colOnLayer4
+                    }
+                    ClippingRectangle {
+                        anchors.fill: parent
+                        radius: parent.radius
+                        color: "transparent"
+                        visible: playerPiece.artPath !== ""
+                        StyledImage {
+                            anchors.fill: parent
+                            source: playerPiece.artPath
+                            fillMode: Image.PreserveAspectCrop
+                            cache: false
+                            sourceSize: Qt.size(184, 184)
+                        }
+                    }
+                }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 300
+                    spacing: 4
+                    StyledText {
+                        width: parent.width
+                        text: StringUtils.cleanMusicTitle(playerPiece.player?.trackTitle, playerPiece.player?.trackArtist) || Translation.tr("Unknown title")
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        font.family: Appearance.font.family.title
+                        font.weight: Font.Black
+                        font.pixelSize: 24
+                        color: Appearance.colors.colOnLayer0
+                    }
+                    StyledText {
+                        width: parent.width
+                        visible: text !== ""
+                        text: playerPiece.player?.trackArtist ?? ""
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.weight: Font.Medium
+                        color: ColorUtils.mix(Appearance.colors.colOnLayer0, playerPiece.tint, 0.55)
+                    }
+                    Row { // Progress, with the times either side
+                        visible: timing.hasLength
+                        topPadding: 8
+                        spacing: 10
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: StringUtils.friendlyTimeForSeconds(timing.position)
+                            font.family: Appearance.font.family.expressive
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            color: Appearance.colors.colSubtext
+                        }
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 220
+                            height: 8
+                            radius: 4
+                            color: Appearance.ink(0.1)
+                            Rectangle {
+                                width: Math.max(height, parent.width * (timing.hasLength ? Math.min(1, timing.position / timing.length) : 0))
+                                height: parent.height
+                                radius: 4
+                                color: ColorUtils.mix(playerPiece.tint, "white", 0.15)
+                            }
+                        }
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: StringUtils.friendlyTimeForSeconds(timing.length)
+                            font.family: Appearance.font.family.expressive
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            color: Appearance.colors.colSubtext
+                        }
+                    }
+                }
+                Rectangle { // Previous | play | next, one segmented capsule (the media panel's)
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: 50
+                    width: controlsRow.implicitWidth + 8
+                    radius: 25
+                    color: Appearance.ink(0.05)
+                    border { width: 1; color: Appearance.ink(0.1) }
+                    Row {
+                        id: controlsRow
+                        anchors.centerIn: parent
+                        PlayerButton {
+                            iconName: "skip_previous"
+                            enabled: playerPiece.player?.canGoPrevious ?? false
+                            onClicked: playerPiece.player?.previous()
+                        }
+                        RippleButton {
+                            anchors.verticalCenter: parent.verticalCenter
+                            implicitWidth: 58
+                            implicitHeight: 42
+                            buttonRadius: 21
+                            focusPolicy: Qt.NoFocus
+                            colBackground: playerPiece.tint
+                            colBackgroundHover: ColorUtils.mix(playerPiece.tint, "white", 0.85)
+                            colRipple: ColorUtils.mix(playerPiece.tint, "white", 0.7)
+                            onClicked: {
+                                playerPiece.player?.togglePlaying();
+                                root.forceFieldFocus();
+                            }
+                            contentItem: MaterialSymbol {
+                                horizontalAlignment: Text.AlignHCenter
+                                text: (playerPiece.player?.isPlaying ?? false) ? "pause" : "play_arrow"
+                                iconSize: 25
+                                fill: 1
+                                // Readable on the cover's colour, light or dark
+                                color: playerPiece.tint.hslLightness > 0.65 ? "#1c1b1f" : "white"
+                            }
+                        }
+                        PlayerButton {
+                            iconName: "skip_next"
+                            enabled: playerPiece.player?.canGoNext ?? false
+                            onClicked: playerPiece.player?.next()
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── You and the password ──
+        GlassPiece {
+            id: youPiece
+            width: youRow.implicitWidth + 64
+            height: 150
+            topLeftRadius: root.innerRadius
+            bottomLeftRadius: root.innerRadius
+            topRightRadius: root.outerRadius
+            bottomRightRadius: root.outerRadius
             // Shake on a wrong password
             transform: Translate { id: shakeTranslate }
             SequentialAnimation {
@@ -231,321 +493,227 @@ MouseArea {
                     if (GlobalStates.screenUnlockFailed) wrongPasswordShakeAnim.restart();
                 }
             }
-
-            Halo { // A soft glow behind your picture, inside the pill
-                colour: field.failed ? Appearance.colors.colError : Appearance.colors.colPrimary
-                strength: 0.4
-                reach: 32
-                centreX: avatar.x + avatar.width / 2
-                centreY: avatar.y + avatar.height / 2
+            Halo { // A soft glow behind your picture
+                colour: root.failed ? Appearance.colors.colError : Appearance.colors.colPrimary
+                strength: 0.45
+                reach: 60
+                centreX: youRow.x + avatar.x + avatar.width / 2
+                centreY: youPiece.height / 2
             }
-            Avatar { // Your picture or initial, its ring red after a wrong password
-                id: avatar
-                anchors.left: parent.left
-                anchors.leftMargin: 11
-                anchors.verticalCenter: parent.verticalCenter
-                editable: false
-                border.color: field.failed ? Appearance.colors.colError : Appearance.colors.colPrimary
-            }
-
-            // Above the typing: who (or what the password is for), and the field
-            StyledText {
-                id: fieldTitle
-                anchors.left: avatar.right
-                anchors.leftMargin: 12
-                anchors.right: fieldExtras.left
-                anchors.rightMargin: 10
-                anchors.top: parent.top
-                anchors.topMargin: 13
-                elide: Text.ElideRight
-                text: field.failed ? Translation.tr("Incorrect password")
-                    : root.context.targetAction === LockContext.ActionEnum.Poweroff ? Translation.tr("Enter your password to shut down")
-                    : root.context.targetAction === LockContext.ActionEnum.Reboot ? Translation.tr("Enter your password to restart")
-                    : Translation.tr("%1, %2").arg(root.greeting()).arg(SystemInfo.username)
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                color: field.failed ? Appearance.colors.colError
-                    : root.context.targetAction !== LockContext.ActionEnum.Unlock ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
-            }
-            StyledTextInput {
-                id: passwordInput
-                anchors.left: fieldTitle.left
-                anchors.right: fieldTitle.right
-                anchors.top: fieldTitle.bottom
-                anchors.topMargin: 1
-                height: 24
-                verticalAlignment: TextInput.AlignVCenter
-                clip: true
-                enabled: !root.context.unlockInProgress
-                opacity: field.checking ? 0.45 : 1 // Dims while it's being checked
-                Behavior on opacity { NumberAnimation { duration: 150 } }
-                echoMode: root.showPassword ? TextInput.Normal : TextInput.Password
-                inputMethodHints: Qt.ImhSensitiveData
-                font.pixelSize: Appearance.font.pixelSize.normal
-                // Dots are drawn by PasswordChars when material shapes are on
-                readonly property bool materialShapeChars: Config.options.lock.materialShapeChars
-                color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, materialShapeChars && !root.showPassword ? 1 : 0)
-                onTextChanged: root.context.currentText = text
-                onAccepted: root.context.tryUnlock()
-                Keys.onPressed: event => root.context.resetClearTimer()
-                Connections {
-                    target: root.context
-                    function onCurrentTextChanged() {
-                        passwordInput.text = root.context.currentText;
-                        if (root.context.currentText === "") root.showPassword = false;
+            Row {
+                id: youRow
+                anchors.centerIn: parent
+                spacing: 18
+                Avatar { // Your picture or initial, its ring red after a wrong password
+                    id: avatar
+                    anchors.verticalCenter: parent.verticalCenter
+                    implicitWidth: 72
+                    implicitHeight: 72
+                    border.width: 3
+                    editable: false
+                    border.color: root.failed ? Appearance.colors.colError : Appearance.colors.colPrimary
+                }
+                Column { // Who (or what the password is for), and a hint for the fingerprint sensor
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(150, nameText.implicitWidth)
+                    spacing: 0
+                    StyledText {
+                        width: Math.max(parent.width, implicitWidth)
+                        text: root.failed ? Translation.tr("Incorrect password")
+                            : root.context.targetAction === LockContext.ActionEnum.Poweroff ? Translation.tr("Password to shut down")
+                            : root.context.targetAction === LockContext.ActionEnum.Reboot ? Translation.tr("Password to restart")
+                            : root.greeting()
+                        font.pixelSize: Appearance.font.pixelSize.smallie
+                        color: root.failed ? Appearance.colors.colError
+                            : root.context.targetAction !== LockContext.ActionEnum.Unlock ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+                    }
+                    StyledText {
+                        id: nameText
+                        text: SystemInfo.username
+                        font.family: Appearance.font.family.title
+                        font.pixelSize: 24
+                        font.weight: Font.DemiBold
+                        color: Appearance.colors.colOnLayer0
+                    }
+                    StyledText {
+                        visible: root.context.fingerprintsConfigured
+                        topPadding: 2
+                        text: Translation.tr("Or touch the fingerprint sensor")
+                        font.pixelSize: Appearance.font.pixelSize.smallest
+                        color: Appearance.colors.colSubtext
                     }
                 }
-                StyledText {
+                Rectangle { // The field: lit in the accent, red after a wrong password
+                    id: field
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: passwordInput.text.length === 0
-                    text: field.failed ? Translation.tr("Try again")
-                        : root.context.unlockInProgress ? Translation.tr("Checking…")
-                        : Translation.tr("Password")
-                    color: field.failed ? Appearance.colors.colError : ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.4)
-                    font.pixelSize: Appearance.font.pixelSize.normal
-                }
-                Loader {
-                    active: passwordInput.materialShapeChars && !root.showPassword
-                    anchors.fill: parent
-                    sourceComponent: PasswordChars {
-                        length: root.context.currentText.length
+                    width: 320
+                    height: 58
+                    radius: 29
+                    color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.6)
+                    LitCapsule {
+                        anchors.fill: parent
+                        colour: root.failed ? Appearance.colors.colError : Appearance.colors.colPrimary
+                        strength: passwordInput.activeFocus || root.failed ? 1.3 : 0.8
                     }
-                }
-            }
-            Row { // Caps Lock, when it's on, and show/hide
-                id: fieldExtras
-                anchors.right: unlockButton.left
-                anchors.rightMargin: 6
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 6
-                Rectangle {
-                    visible: CapsLock.capsLockActive
-                    anchors.verticalCenter: parent.verticalCenter
-                    implicitWidth: capsRow.implicitWidth + 16
-                    implicitHeight: 28
-                    radius: 9
-                    color: ColorUtils.transparentize(Appearance.colors.colError, 0.82)
-                    RowLayout {
-                        id: capsRow
-                        anchors.centerIn: parent
-                        spacing: 4
-                        MaterialSymbol {
-                            text: "keyboard_capslock"
-                            iconSize: 15
-                            color: Appearance.colors.colError
+                    StyledTextInput {
+                        id: passwordInput
+                        anchors.left: parent.left
+                        anchors.leftMargin: 24
+                        anchors.right: fieldExtras.left
+                        anchors.rightMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: 26
+                        verticalAlignment: TextInput.AlignVCenter
+                        clip: true
+                        enabled: !root.context.unlockInProgress
+                        opacity: root.checking ? 0.45 : 1 // Dims while it's being checked
+                        Behavior on opacity { NumberAnimation { duration: 150 } }
+                        echoMode: root.showPassword ? TextInput.Normal : TextInput.Password
+                        inputMethodHints: Qt.ImhSensitiveData
+                        font.pixelSize: Appearance.font.pixelSize.normal
+                        font.letterSpacing: root.showPassword ? 0 : 3
+                        // Dots are drawn by PasswordChars when material shapes are on
+                        readonly property bool materialShapeChars: Config.options.lock.materialShapeChars
+                        color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, materialShapeChars && !root.showPassword ? 1 : 0)
+                        onTextChanged: root.context.currentText = text
+                        onAccepted: root.context.tryUnlock()
+                        Keys.onPressed: event => root.context.resetClearTimer()
+                        Connections {
+                            target: root.context
+                            function onCurrentTextChanged() {
+                                passwordInput.text = root.context.currentText;
+                                if (root.context.currentText === "") root.showPassword = false;
+                            }
                         }
                         StyledText {
-                            text: Translation.tr("Caps Lock")
-                            font.pixelSize: Appearance.font.pixelSize.smallest
-                            color: Appearance.colors.colError
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: passwordInput.text.length === 0
+                            text: root.failed ? Translation.tr("Try again")
+                                : root.context.unlockInProgress ? Translation.tr("Checking…")
+                                : Translation.tr("Password")
+                            color: root.failed ? Appearance.colors.colError : ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.45)
+                            font.pixelSize: Appearance.font.pixelSize.normal
+                        }
+                        Loader {
+                            active: passwordInput.materialShapeChars && !root.showPassword
+                            anchors.fill: parent
+                            sourceComponent: PasswordChars {
+                                length: root.context.currentText.length
+                            }
+                        }
+                    }
+                    Row { // Caps Lock, when it's on, and show/hide
+                        id: fieldExtras
+                        anchors.right: unlockButton.left
+                        anchors.rightMargin: 4
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 4
+                        Rectangle {
+                            visible: CapsLock.capsLockActive
+                            anchors.verticalCenter: parent.verticalCenter
+                            implicitWidth: 30
+                            implicitHeight: 30
+                            radius: 15
+                            color: ColorUtils.transparentize(Appearance.colors.colError, 0.82)
+                            MaterialSymbol {
+                                anchors.centerIn: parent
+                                text: "keyboard_capslock"
+                                iconSize: 17
+                                color: Appearance.colors.colError
+                            }
+                            StyledToolTip { text: Translation.tr("Caps Lock is on") }
+                        }
+                        RippleButton {
+                            anchors.verticalCenter: parent.verticalCenter
+                            implicitWidth: 34
+                            implicitHeight: 34
+                            buttonRadius: 17
+                            focusPolicy: Qt.NoFocus
+                            colBackground: "transparent"
+                            colBackgroundHover: root.glassHover
+                            onClicked: {
+                                root.showPassword = !root.showPassword;
+                                root.forceFieldFocus();
+                            }
+                            StyledToolTip { text: root.showPassword ? Translation.tr("Hide password") : Translation.tr("Show password") }
+                            contentItem: MaterialSymbol {
+                                horizontalAlignment: Text.AlignHCenter
+                                text: root.showPassword ? "visibility_off" : "visibility"
+                                iconSize: 20
+                                color: Appearance.colors.colSubtext
+                            }
+                        }
+                    }
+                    Halo {
+                        colour: root.failed ? Appearance.colors.colError : Appearance.colors.colPrimary
+                        strength: 0.3
+                        reach: 44
+                        centreX: unlockButton.x + unlockButton.width / 2
+                        centreY: unlockButton.y + unlockButton.height / 2
+                    }
+                    RippleButton {
+                        id: unlockButton
+                        anchors.right: parent.right
+                        anchors.rightMargin: 5
+                        anchors.verticalCenter: parent.verticalCenter
+                        implicitWidth: 48
+                        implicitHeight: 48
+                        buttonRadius: 24
+                        enabled: !root.context.unlockInProgress
+                        colBackground: root.failed ? Appearance.colors.colError : Appearance.colors.colPrimary
+                        colBackgroundHover: root.failed ? Appearance.colors.colError : Appearance.colors.colPrimaryHover
+                        colRipple: Appearance.colors.colPrimaryActive
+                        onClicked: root.context.tryUnlock()
+                        StyledToolTip {
+                            text: root.context.targetAction === LockContext.ActionEnum.Poweroff ? Translation.tr("Shut down")
+                                : root.context.targetAction === LockContext.ActionEnum.Reboot ? Translation.tr("Restart")
+                                : Translation.tr("Unlock")
+                        }
+                        contentItem: MaterialSymbol {
+                            id: unlockIcon
+                            anchors.centerIn: parent
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            iconSize: 23
+                            fill: 1
+                            RotationAnimation { // Checking: a spinner turns in the button
+                                target: unlockIcon
+                                running: root.checking
+                                from: 0; to: 360
+                                duration: 900
+                                loops: Animation.Infinite
+                                onStopped: unlockIcon.rotation = 0
+                            }
+                            text: root.checking ? "progress_activity"
+                                : root.context.targetAction === LockContext.ActionEnum.Poweroff ? "power_settings_new"
+                                : root.context.targetAction === LockContext.ActionEnum.Reboot ? "restart_alt"
+                                : "arrow_forward"
+                            color: root.failed ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
                         }
                     }
                 }
-                RippleButton {
-                    anchors.verticalCenter: parent.verticalCenter
-                    implicitWidth: 32
-                    implicitHeight: 32
-                    buttonRadius: 11
-                    focusPolicy: Qt.NoFocus
-                    colBackground: "transparent"
-                    colBackgroundHover: root.glassHover
-                    onClicked: {
-                        root.showPassword = !root.showPassword;
-                        root.forceFieldFocus();
-                    }
-                    StyledToolTip { text: root.showPassword ? Translation.tr("Hide password") : Translation.tr("Show password") }
-                    contentItem: MaterialSymbol {
-                        horizontalAlignment: Text.AlignHCenter
-                        text: root.showPassword ? "visibility_off" : "visibility"
-                        iconSize: 20
-                        color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.35)
-                    }
-                }
             }
-            RippleButton {
-                id: unlockButton
-                anchors.right: parent.right
-                anchors.rightMargin: 11
-                anchors.verticalCenter: parent.verticalCenter
-                implicitWidth: 44
-                implicitHeight: 44
-                buttonRadius: 15
-                enabled: !root.context.unlockInProgress
-                colBackground: Appearance.colors.colPrimary
-                colBackgroundHover: Appearance.colors.colPrimaryHover
-                colRipple: Appearance.colors.colPrimaryActive
-                onClicked: root.context.tryUnlock()
-                contentItem: MaterialSymbol {
-                    id: unlockIcon
-                    anchors.centerIn: parent
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    iconSize: 22
-                    RotationAnimation { // Checking: a spinner turns in the button
-                        target: unlockIcon
-                        running: field.checking
-                        from: 0; to: 360
-                        duration: 900
-                        loops: Animation.Infinite
-                        onStopped: unlockIcon.rotation = 0
-                    }
-                    text: field.checking ? "progress_activity"
-                        : root.context.targetAction === LockContext.ActionEnum.Poweroff ? "power_settings_new"
-                        : root.context.targetAction === LockContext.ActionEnum.Reboot ? "restart_alt"
-                        : "arrow_forward"
-                    color: Appearance.colors.colOnPrimary
-                }
-            }
-        }
-
-        // Under the pill: the fingerprint sensor works too
-        StyledText {
-            anchors.right: parent.right
-            anchors.rightMargin: 8
-            visible: root.context.fingerprintsConfigured
-            text: Translation.tr("Or touch the fingerprint sensor")
-            font.pixelSize: Appearance.font.pixelSize.smaller
-            color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.3)
         }
     }
 
     // ════════════════════════ Components ════════════════════════
-    // See-through, with a hairline edge, as the launcher's chips on art
-    // What's playing, as glass the pill's size tinted by its cover (the sidebar's player, smaller): the cover with a
-    // glow, title and artist, a progress line, previous / play / next. Only the small cover is clipped
-    component LockPlayer: Rectangle {
-        id: lockPlayer
-        readonly property MprisPlayer player: MprisController.activePlayer
-        readonly property string artPath: CoverArt.coverFor(player)
-        TrackTiming { id: timing; player: lockPlayer.player }
-        ColorQuantizer {
-            id: coverColours
-            source: lockPlayer.artPath
-            depth: 0 // One colour: the cover's average
-            rescaleSize: 16
-        }
-        readonly property color tint: artPath !== "" && coverColours.colors.length > 0 ? coverColours.colors[0] : Appearance.colors.colPrimary
-        width: 400
-        height: 76
-        radius: 22
-        color: ColorUtils.mix(root.glass, tint, 0.8)
+    // A frosted piece's glass: a tint over the blur behind it, a fine edge, the light along its top
+    component GlassPiece: Rectangle {
+        color: root.glass
         border.width: 1
-        border.color: ColorUtils.transparentize(tint, 0.5)
-        Halo {
-            colour: lockPlayer.tint
-            strength: 0.5
-            reach: 36
-            centreX: cover.x + cover.width / 2
-            centreY: cover.y + cover.height / 2
-        }
-        Rectangle {
-            id: cover
-            x: 11
-            anchors.verticalCenter: parent.verticalCenter
-            width: 54
-            height: 54
-            radius: 14
-            color: Appearance.colors.colLayer4
-            MaterialSymbol {
-                anchors.centerIn: parent
-                visible: lockPlayer.artPath === ""
-                text: "music_note"
-                iconSize: 26
-                color: Appearance.colors.colOnLayer4
-            }
-            ClippingRectangle {
-                anchors.fill: parent
-                radius: parent.radius
-                color: "transparent"
-                visible: lockPlayer.artPath !== ""
-                StyledImage {
-                    anchors.fill: parent
-                    source: lockPlayer.artPath
-                    fillMode: Image.PreserveAspectCrop
-                    cache: false
-                    sourceSize: Qt.size(108, 108)
-                }
-            }
-        }
-        ColumnLayout {
-            anchors { left: cover.right; right: playerControls.left; leftMargin: 13; rightMargin: 8; verticalCenter: parent.verticalCenter }
-            spacing: 0
-            StyledText {
-                Layout.fillWidth: true
-                text: StringUtils.cleanMusicTitle(lockPlayer.player?.trackTitle, lockPlayer.player?.trackArtist) || Translation.tr("Unknown title")
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
-                font.family: Appearance.font.family.title
-                font.weight: Font.Black
-                font.pixelSize: Appearance.font.pixelSize.large
-                color: Appearance.colors.colOnLayer0
-            }
-            StyledText {
-                Layout.fillWidth: true
-                visible: text !== ""
-                text: lockPlayer.player?.trackArtist ?? ""
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
-                font.pixelSize: Appearance.font.pixelSize.smallest
-                color: ColorUtils.mix(Appearance.colors.colOnLayer0, lockPlayer.tint, 0.6)
-            }
-            Rectangle { // Progress
-                Layout.fillWidth: true
-                Layout.topMargin: 6
-                visible: timing.hasLength
-                implicitHeight: 3
-                radius: 2
-                color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.85)
-                Rectangle {
-                    width: parent.width * (timing.hasLength ? Math.min(1, timing.position / timing.length) : 0)
-                    height: parent.height
-                    radius: 2
-                    color: ColorUtils.mix(Appearance.colors.colOnLayer0, lockPlayer.tint, 0.4)
-                }
-            }
-        }
-        Row {
-            id: playerControls
-            anchors { right: parent.right; rightMargin: 11; verticalCenter: parent.verticalCenter }
-            spacing: 2
-            PlayerButton {
-                iconName: "skip_previous"
-                enabled: lockPlayer.player?.canGoPrevious ?? false
-                onClicked: lockPlayer.player?.previous()
-            }
-            RippleButton {
-                implicitWidth: 44
-                implicitHeight: 44
-                buttonRadius: 15
-                focusPolicy: Qt.NoFocus
-                colBackground: Appearance.colors.colPrimary
-                colBackgroundHover: Appearance.colors.colPrimaryHover
-                colRipple: Appearance.colors.colPrimaryActive
-                onClicked: {
-                    lockPlayer.player?.togglePlaying();
-                    root.forceFieldFocus();
-                }
-                contentItem: MaterialSymbol {
-                    horizontalAlignment: Text.AlignHCenter
-                    text: (lockPlayer.player?.isPlaying ?? false) ? "pause" : "play_arrow"
-                    iconSize: 22
-                    fill: 1
-                    color: Appearance.colors.colOnPrimary
-                }
-            }
-            PlayerButton {
-                iconName: "skip_next"
-                enabled: lockPlayer.player?.canGoNext ?? false
-                onClicked: lockPlayer.player?.next()
-            }
+        border.color: root.edge
+        EdgeLight {
+            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 30; rightMargin: 30 }
+            strength: 0.3
         }
     }
     component PlayerButton: RippleButton {
         id: playerButton
         property string iconName
         anchors.verticalCenter: parent?.verticalCenter
-        implicitWidth: 36
-        implicitHeight: 44
-        buttonRadius: 12
+        implicitWidth: 46
+        implicitHeight: 42
+        buttonRadius: 21
         focusPolicy: Qt.NoFocus
         colBackground: "transparent"
         colBackgroundHover: root.glassHover
@@ -553,73 +721,39 @@ MouseArea {
         contentItem: MaterialSymbol {
             horizontalAlignment: Text.AlignHCenter
             text: playerButton.iconName
-            iconSize: 22
+            iconSize: 24
             fill: 1
             color: Appearance.colors.colOnLayer0
         }
     }
-    component GlassChip: Rectangle {
-        id: chip
-        property string icon
-        property string text
-        property bool warn: false
-        implicitHeight: 34
-        implicitWidth: chipRow.implicitWidth + 22
-        radius: 12
-        color: root.glass
-        border.width: 1
-        border.color: root.edge
-        RowLayout {
-            id: chipRow
-            anchors.centerIn: parent
-            spacing: 6
-            MaterialSymbol {
-                text: chip.icon
-                fill: 1
-                iconSize: 17
-                color: chip.warn ? Appearance.colors.colError : Appearance.colors.colPrimary
-            }
-            StyledText {
-                text: chip.text
-                font.pixelSize: Appearance.font.pixelSize.small
-                color: chip.warn ? Appearance.colors.colError : Appearance.colors.colOnLayer0
-            }
-        }
-    }
-    component GlassButton: RippleButton {
-        id: glassButton
+    // A round button in the status strip
+    component RoundButton: RippleButton {
+        id: roundButton
         property string iconName
         property string tip
         property bool danger: false
+        anchors.verticalCenter: parent?.verticalCenter
         implicitWidth: 34
         implicitHeight: 34
-        buttonRadius: 12
-        colBackground: root.glass
-        colBackgroundHover: danger ? ColorUtils.transparentize(Appearance.colors.colError, 0.75) : root.glassHover
+        buttonRadius: 17
+        colBackground: Appearance.ink(0.06)
+        colBackgroundHover: danger ? ColorUtils.transparentize(Appearance.colors.colError, 0.75) : Appearance.ink(0.12)
         colBackgroundToggled: Appearance.colors.colPrimary
         colBackgroundToggledHover: Appearance.colors.colPrimaryHover
         contentItem: MaterialSymbol {
             anchors.centerIn: parent
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
-            text: glassButton.iconName
+            text: roundButton.iconName
             iconSize: 18
-            color: glassButton.toggled ? Appearance.colors.colOnPrimary
-                : (glassButton.danger && glassButton.hovered) ? Appearance.colors.colError
+            color: roundButton.toggled ? Appearance.colors.colOnPrimary
+                : roundButton.danger ? Appearance.colors.colError
                 : Appearance.colors.colOnLayer0
         }
-        Rectangle { // Hairline edge
-            anchors.fill: parent
-            radius: 12
-            color: "transparent"
-            visible: !glassButton.toggled
-            border.width: 1
-            border.color: root.edge
-        }
-        StyledToolTip { text: glassButton.tip }
+        StyledToolTip { text: roundButton.tip }
     }
     // Shut down / restart: asks for the password first when the setting is on
-    component GuardedGlassButton: GlassButton {
+    component GuardedRoundButton: RoundButton {
         id: guardedBtn
         required property var targetAction
         danger: targetAction === LockContext.ActionEnum.Poweroff

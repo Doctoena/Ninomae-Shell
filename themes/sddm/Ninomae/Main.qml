@@ -1,11 +1,10 @@
-// Ninomae SDDM greeter, the twin of the shell's lock screen (modules/lock/LockSurface.qml): the wallpaper as it
-// is, the time big in the bottom left, the password in a see-through pill with the avatar in the bottom right,
-// and see-through chips in the corners: the machine top left; keyboard, battery, session and power top right.
-// Same design language as the shell: rounded rectangles (squircles), not pills; the accent for what's
-// active. Only the avatar (and its ring) stays round. Colors come from theme.conf, which matugen
-// regenerates from the current wallpaper.
+// Ninomae SDDM greeter, the twin of the shell's lock screen (modules/lock/LockSurface.qml, K4a): the wallpaper as
+// it is, and along the foot three frosted glass pieces joined by small inner corners: the time and the day, this
+// machine and its session, you and the password (a lit field, a round accent sign-in). Keyboard, battery and power
+// are one glass strip in the top right. Colors come from theme.conf, which matugen regenerates from the wallpaper.
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 // The lock screen's password shapes (the shell's shapes library, copied in by install-theme.sh)
 import "shapes"
 import "shapes/material-shapes.js" as MaterialShapes
@@ -25,16 +24,16 @@ Item {
     readonly property color colOnPrimary: config.on_primary || "#350097"
     readonly property color colSecondaryContainer: config.secondary_container || "#4d3d88"
     readonly property color colError: config.error || "#ffb4ab"
-    // See-through surfaces over the wallpaper, with a hairline edge (the lock screen's chips and pill)
-    readonly property color colGlass: Qt.alpha(colBackground, 0.65)
-    readonly property color colGlassHover: Qt.alpha(colBackground, 0.85)
-    readonly property color colEdge: Qt.alpha(colOnSurface, 0.12)
-    readonly property color colPrimaryTint: Qt.alpha(colPrimary, 0.18)
+    // Frosted glass over the blur, with a fine edge (the lock screen's pieces)
+    readonly property color colGlass: Qt.alpha(colBackground, 0.5)
+    readonly property color colEdge: Qt.alpha(colOnSurface, 0.14)
+    readonly property color colInk14: Qt.alpha(colOnSurface, 0.14)
+    readonly property color colInk30: Qt.alpha(colOnSurface, 0.3)
     // Corner radii: the lock screen's
-    readonly property int radiusChip: 12      // 34 px chips and buttons
+    readonly property int radiusOuter: 44     // The dock's outer corners
+    readonly property int radiusInner: 14     // Where its pieces join
     readonly property int radiusRow: 12       // popup rows
     readonly property int radiusPopup: 20
-    readonly property int radiusPill: 22
 
     // ── Fonts (bundled: the sddm user cannot read ~/.local/share/fonts) ──
     FontLoader { id: fontMain; source: "fonts/RobotoFlex.ttf" }
@@ -95,6 +94,11 @@ Item {
             passwordInput.forceActiveFocus()
     }
 
+    // Where a point along the dock lands on screen: the dock scales down from its bottom centre on narrow screens
+    function dockX(localX) {
+        return dock.x + dock.width * (1 - dock.scale) / 2 + localX * dock.scale
+    }
+
     function greeting() {
         const h = now.getHours()
         if (h < 5) return "Up late"
@@ -133,8 +137,8 @@ Item {
     // ════════════════════════ Background ════════════════════════
     Rectangle { anchors.fill: parent; color: root.colBackground }
 
-    // The wallpaper: drawn as it is, or through the blur only when theme.conf sets one. Either settles from a
-    // slight zoom
+    // The wallpaper, settling from a slight zoom. Blur set in theme.conf: all of it through the blur. None: drawn as
+    // it is, and the blur shows only through the pieces' shapes (frostMask), as the lock screen's
     property real wallpaperScale: revealed ? 1.0 : 1.08
     Behavior on wallpaperScale { NumberAnimation { duration: 1600; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveDecel } }
     Image {
@@ -143,23 +147,48 @@ Item {
         source: config.background
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
-        visible: root.blurAmount <= 0
         opacity: status === Image.Ready ? 1 : 0
         scale: root.wallpaperScale
         Behavior on opacity { NumberAnimation { duration: 600 } }
     }
-    Loader {
+    MultiEffect {
         anchors.fill: parent
-        active: root.blurAmount > 0
-        sourceComponent: MultiEffect {
-            source: wallpaper
-            autoPaddingEnabled: false
-            blurEnabled: true
-            blurMax: 64
-            blur: root.blurAmount
-            opacity: wallpaper.status === Image.Ready ? 1 : 0
-            scale: root.wallpaperScale
-            Behavior on opacity { NumberAnimation { duration: 600 } }
+        source: wallpaper
+        autoPaddingEnabled: false
+        blurEnabled: true
+        blurMax: 64
+        blur: root.blurAmount > 0 ? root.blurAmount : 1
+        maskEnabled: root.blurAmount <= 0
+        maskSource: frostMask
+        maskThresholdMin: 0.5
+        maskSpreadAtMin: 1
+        opacity: wallpaper.status === Image.Ready ? (root.blurAmount > 0 ? 1 : dock.opacity) : 0
+        scale: root.wallpaperScale
+    }
+    Item { // The pieces' shapes, where the frost shows (as the dock places them)
+        id: frostMask
+        anchors.fill: parent
+        layer.enabled: root.blurAmount <= 0
+        visible: false
+        Item {
+            x: dock.x; y: dock.y
+            width: dock.width; height: dock.height
+            scale: dock.scale
+            transformOrigin: dock.transformOrigin
+            Repeater {
+                model: [timePiece, placePiece, youPiece]
+                Rectangle {
+                    required property Item modelData
+                    x: modelData.x + (modelData === youPiece ? root.shakeOffset : 0) // The frost shakes with it
+                    width: modelData.width
+                    height: modelData.height
+                    topLeftRadius: modelData.topLeftRadius
+                    bottomLeftRadius: modelData.bottomLeftRadius
+                    topRightRadius: modelData.topRightRadius
+                    bottomRightRadius: modelData.bottomRightRadius
+                    color: "white"
+                }
+            }
         }
     }
     Rectangle { // An even dim, only when theme.conf asks for one
@@ -168,12 +197,13 @@ Item {
         color: root.colBackground
         opacity: root.dimAmount
     }
-    Rectangle { // A light shade at the top for the chips, a deeper one at the foot for the time and the password
+    Rectangle { // A light shade at the top for the strip, a deeper one at the foot under the pieces
         anchors.fill: parent
         gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.alpha(root.colBackground, 0.2) }
-            GradientStop { position: 0.5; color: "transparent" }
-            GradientStop { position: 1.0; color: Qt.alpha(root.colBackground, 0.75) }
+            GradientStop { position: 0.0; color: Qt.alpha(root.colBackground, 0.15) }
+            GradientStop { position: 0.35; color: "transparent" }
+            GradientStop { position: 0.7; color: "transparent" }
+            GradientStop { position: 1.0; color: Qt.alpha(root.colBackground, 0.45) }
         }
     }
 
@@ -183,370 +213,425 @@ Item {
         onClicked: { root.openPopup = ""; root.focusPassword() }
     }
 
-    // ════════════════════════ Top left: the machine ════════════════════════
-    Rectangle {
-        x: 16
-        y: root.revealed ? 16 : -50
-        Behavior on y { NumberAnimation { duration: 520; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveDrawerOpen } }
-        width: hostRow.implicitWidth + 16
-        height: 34
-        radius: root.radiusChip
-        color: root.colGlass
-        border.width: 1
-        border.color: root.colEdge
-        Row {
-            id: hostRow
-            anchors { left: parent.left; leftMargin: 4; verticalCenter: parent.verticalCenter }
-            spacing: 8
-            Rectangle {
-                width: 26; height: 26; radius: 9
-                color: root.colPrimaryTint
-                Image { id: distroLogo; anchors.centerIn: parent; width: 15; height: 15; source: "fedora-symbolic.svg"; sourceSize: Qt.size(30, 30); visible: false }
-                MultiEffect { anchors.fill: distroLogo; source: distroLogo; brightness: 1; colorization: 1; colorizationColor: root.colPrimary }
-            }
-            Label {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: text !== ""
-                text: sddm.hostName
-                color: root.colOnSurface
-                font.pixelSize: 14
-                font.weight: Font.Medium
-            }
-        }
-    }
-
-    // ════════════════════════ Top right: keyboard, battery, session, power ════════════════════════
-    Row {
+    // ════════════════════════ Top right: keyboard and battery, then power, one strip ════════════════════════
+    GlassPiece {
         id: topRight
         anchors.right: parent.right
-        anchors.rightMargin: 16
-        y: root.revealed ? 16 : -50
+        anchors.rightMargin: 28
+        y: root.revealed ? 28 : -60
         Behavior on y { NumberAnimation { duration: 520; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveDrawerOpen } }
-        spacing: 6
-
-        GlassChip {
-            icon: "keyboard_alt"
-            text: {
-                const l = keyboard.layouts[keyboard.currentLayout]
-                return l ? (l.longName.toLowerCase().indexOf("dvorak") >= 0 ? "dvorak" : l.shortName) : "us"
+        height: 48
+        radius: 24
+        width: statusRow.implicitWidth + 16
+        Row {
+            id: statusRow
+            x: 8
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 6
+            StripChip {
+                icon: "keyboard_alt"
+                text: {
+                    const l = keyboard.layouts[keyboard.currentLayout]
+                    return l ? (l.longName.toLowerCase().indexOf("dvorak") >= 0 ? "dvorak" : l.shortName) : "us"
+                }
+                enabled: keyboard.layouts.length > 1
+                onClicked: keyboard.currentLayout = (keyboard.currentLayout + 1) % keyboard.layouts.length
             }
-            enabled: keyboard.layouts.length > 1
-            onClicked: keyboard.currentLayout = (keyboard.currentLayout + 1) % keyboard.layouts.length
-        }
-        GlassChip { // Battery (laptops)
-            visible: root.batteryPercent >= 0
-            enabled: false
-            icon: root.batteryCharging ? "bolt" : "battery_android_full"
-            text: root.batteryPercent + "%"
-            warn: root.batteryPercent <= 20 && !root.batteryCharging
-        }
-        GlassChip {
-            id: sessionChip
-            icon: "desktop_windows"
-            text: root.sessionName
-            active: root.openPopup === "sessions"
-            enabled: sessionModel.count > 1
-            showArrow: sessionModel.count > 1
-            onClicked: root.openPopup = root.openPopup === "sessions" ? "" : "sessions"
-        }
-        Item { width: 6; height: 1 }
-        GlassButton { icon: "dark_mode"; tip: "Sleep"; visible: sddm.canSuspend; onClicked: sddm.suspend() }
-        GlassButton { icon: "restart_alt"; tip: "Restart"; visible: sddm.canReboot; onClicked: sddm.reboot() }
-        GlassButton { icon: "power_settings_new"; tip: "Shut down"; danger: true; visible: sddm.canPowerOff; onClicked: sddm.powerOff() }
-    }
-
-    // ════════════════════════ Bottom left: the time ════════════════════════
-    Column {
-        anchors.left: parent.left
-        anchors.leftMargin: Math.round(root.width * 0.03)
-        y: root.height - height - Math.round(root.height * 0.045) + (root.revealed ? 0 : 30)
-        opacity: root.revealed ? 1 : 0
-        spacing: -Math.round(root.height * 0.006)
-        Behavior on y { NumberAnimation { duration: 900; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveDecel } }
-        Behavior on opacity { NumberAnimation { duration: 700 } }
-        Text {
-            text: root.clock12 ? Qt.formatTime(root.now, "h:mm AP").replace(/\s*[AaPp][Mm]$/, "") : Qt.formatTime(root.now, "h:mm")
-            color: root.colOnSurface
-            font.family: fontExpressive.name
-            font.pixelSize: Math.round(root.height * 0.2)
-            font.weight: Font.DemiBold
-            font.letterSpacing: -6
-        }
-        Label {
-            leftPadding: 6
-            text: Qt.formatDate(root.now, "dddd, MMMM d")
-            color: Qt.alpha(root.colOnSurface, 0.85)
-            font.pixelSize: 28
-            font.weight: Font.Medium
+            Rectangle { visible: root.batteryPercent >= 0; anchors.verticalCenter: parent.verticalCenter; width: 4; height: 4; radius: 2; color: root.colInk30 }
+            StripChip { // Battery (laptops)
+                visible: root.batteryPercent >= 0
+                enabled: false
+                icon: root.batteryCharging ? "bolt" : "battery_android_full"
+                text: root.batteryPercent + "%"
+                warn: root.batteryPercent <= 20 && !root.batteryCharging
+            }
+            Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 24; color: root.colInk14 }
+            Item { width: 2; height: 1 }
+            RoundButton { icon: "dark_mode"; tip: "Sleep"; visible: sddm.canSuspend; onClicked: sddm.suspend() }
+            RoundButton { icon: "restart_alt"; tip: "Restart"; visible: sddm.canReboot; onClicked: sddm.reboot() }
+            RoundButton { icon: "power_settings_new"; tip: "Shut down"; danger: true; visible: sddm.canPowerOff; onClicked: sddm.powerOff() }
         }
     }
 
-    // ════════════════════════ Bottom right: who, and the password ════════════════════════
-    Column {
-        id: loginColumn
-        anchors.right: parent.right
-        anchors.rightMargin: Math.round(root.width * 0.03) - root.shakeOffset
-        y: root.height - height - Math.round(root.height * 0.06) + (root.revealed ? 0 : 30)
+    // ════════════════════════ The foot: three joined pieces ════════════════════════
+    Row {
+        id: dock
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.height - height - 32 + (root.revealed ? 0 : 40)
         opacity: root.revealed ? 1 : 0
-        spacing: 10
+        spacing: 8
+        // Narrower screens: the whole dock a size down rather than squeezed
+        scale: Math.min(1, (root.width - 48) / implicitWidth)
+        transformOrigin: Item.Bottom
         Behavior on y { NumberAnimation { duration: 650; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveDrawerOpen } }
         Behavior on opacity { NumberAnimation { duration: 400 } }
 
-        // Caps lock, a wrong password or what PAM says, over the pill
-        Rectangle {
-            id: notice
-            readonly property string message: root.infoMessage !== "" ? root.infoMessage
-                : root.failed ? "Incorrect password"
-                : keyboard.capsLock ? "Caps Lock is on" : ""
-            readonly property bool isError: root.failed || root.infoMessage !== ""
-            property string shownMessage: ""
-            onMessageChanged: if (message !== "") shownMessage = message
-            anchors.right: parent.right
-            width: noticeRow.implicitWidth + 28
-            height: message !== "" ? 34 : 0
-            radius: root.radiusChip
-            color: isError ? Qt.alpha(root.colError, 0.22) : root.colGlass
-            border.width: 1
-            border.color: root.colEdge
-            opacity: message !== "" ? 1 : 0
-            clip: true
-            Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveEffects } }
-            Behavior on height { NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveEffects } }
+        // ── The time and the day ──
+        GlassPiece {
+            id: timePiece
+            width: Math.max(400, timeRow.implicitWidth + 96)
+            height: 150
+            topLeftRadius: root.radiusOuter; bottomLeftRadius: root.radiusOuter
+            topRightRadius: root.radiusInner; bottomRightRadius: root.radiusInner
             Row {
-                id: noticeRow
+                id: timeRow
                 anchors.centerIn: parent
-                spacing: 8
-                Icon {
+                spacing: 22
+                Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: notice.isError ? "error" : "keyboard_capslock_badge"
-                    filled: true
-                    color: notice.isError ? root.colError : root.colPrimary
-                    font.pixelSize: 18
+                    text: root.clock12 ? Qt.formatTime(root.now, "h:mm AP").replace(/\s*[AaPp][Mm]$/, "") : Qt.formatTime(root.now, "h:mm")
+                    color: root.colOnSurface
+                    font.family: fontExpressive.name
+                    font.pixelSize: 104
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: -4
                 }
-                Label {
+                Column {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: notice.shownMessage
-                    color: notice.isError ? root.colError : root.colOnSurface
-                    font.pixelSize: 13
-                    font.weight: Font.Medium
+                    spacing: 3
+                    Label { text: Qt.formatDate(root.now, "dddd"); color: root.colOnSurface; font.pixelSize: 24; font.weight: Font.DemiBold }
+                    Label { text: Qt.formatDate(root.now, "MMMM d"); color: root.colOnSurfaceVariant; font.pixelSize: 19 }
                 }
             }
         }
 
-        // No user list (hidden users): type a username first, in a pill of its own
-        Rectangle {
-            visible: root.manualUser
-            width: 400; height: 56
-            radius: root.radiusPill
-            color: root.colGlass
-            border.width: manualUserInput.activeFocus ? 2 : 1
-            border.color: manualUserInput.activeFocus ? Qt.alpha(root.colPrimary, 0.55) : root.colEdge
-            Icon {
-                id: manualIcon
-                anchors { left: parent.left; leftMargin: 20; verticalCenter: parent.verticalCenter }
-                text: "person"; filled: true; color: root.colPrimary; font.pixelSize: 20
-            }
-            TextInput {
-                id: manualUserInput
-                anchors { left: manualIcon.right; leftMargin: 12; right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
-                color: root.colOnSurface
-                font.family: fontMain.name
-                font.variableAxes: root.mainAxes
-                font.pixelSize: 16
-                selectionColor: root.colSecondaryContainer
-                clip: true
-                onAccepted: passwordInput.forceActiveFocus()
-                Label {
-                    visible: !parent.text && !parent.activeFocus
-                    text: "Username"
-                    color: Qt.alpha(root.colOnSurface, 0.6)
-                    font.pixelSize: 16
-                }
-            }
-        }
-
-        // The pill: the avatar (switches users when there are several), who, the password, sign in
-        Rectangle {
-            id: field
-            width: 400
-            height: 66
-            radius: root.radiusPill
-            color: root.colGlass
-            border.width: root.failed || passwordInput.activeFocus ? 2 : 1
-            border.color: root.failed ? root.colError : passwordInput.activeFocus ? Qt.alpha(root.colPrimary, 0.55) : root.colEdge
-            Behavior on border.color { ColorAnimation { duration: 150 } }
-            MouseArea { anchors.fill: parent; onClicked: root.focusPassword() } // Keep clicks inside the pill
-
-            Item {
-                id: avatarBox
-                anchors { left: parent.left; leftMargin: 11; verticalCenter: parent.verticalCenter }
-                width: 44; height: 44
+        // ── This machine, and which session ──
+        GlassPiece {
+            id: placePiece
+            width: placeRow.implicitWidth + 80
+            height: 150
+            radius: root.radiusInner
+            Row {
+                id: placeRow
+                anchors.centerIn: parent
+                spacing: 18
                 Rectangle {
-                    anchors.fill: parent
-                    radius: width / 2
-                    color: "transparent"
-                    border.width: 2
-                    border.color: root.failed ? root.colError : root.colPrimary
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 64; height: 64; radius: 32
+                    color: Qt.alpha(root.colPrimary, 0.18)
+                    border.width: 1
+                    border.color: Qt.alpha(root.colPrimary, 0.5)
+                    Image { id: distroLogo; anchors.centerIn: parent; width: 30; height: 30; source: "fedora-symbolic.svg"; sourceSize: Qt.size(60, 60); visible: false }
+                    MultiEffect { anchors.fill: distroLogo; source: distroLogo; brightness: 1; colorization: 1; colorizationColor: root.colPrimary }
                 }
-                Avatar { anchors.centerIn: parent; size: 38; source: root.manualUser ? "" : root.userIcon }
-                Rectangle { // Switch-user hint
-                    visible: userModel.count > 1
-                    anchors { right: parent.right; bottom: parent.bottom; rightMargin: -4; bottomMargin: -4 }
-                    width: 20; height: 20; radius: 7
-                    color: root.colPrimary
-                    Icon { anchors.centerIn: parent; text: "swap_horiz"; color: root.colOnPrimary; font.pixelSize: 13 }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    Label { text: "Signing in to"; color: root.colOnSurfaceVariant; font.pixelSize: 14 }
+                    Label { text: sddm.hostName || "this computer"; color: root.colOnSurface; font.pixelSize: 24; font.weight: Font.DemiBold }
                 }
-                MouseArea {
-                    anchors.fill: parent
-                    enabled: userModel.count > 1
-                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: root.openPopup = root.openPopup === "users" ? "" : "users"
-                }
-            }
-
-            Label { // Above the typing: who
-                id: fieldTitle
-                anchors { left: avatarBox.right; leftMargin: 12; right: confirmButton.left; rightMargin: 10; top: parent.top; topMargin: 13 }
-                elide: Text.ElideRight
-                text: root.manualUser ? root.greeting() : root.greeting() + ", " + (root.userRealName || root.userName)
-                color: root.colOnSurfaceVariant
-                font.pixelSize: 13
-            }
-
-            TextInput {
-                id: passwordInput
-                anchors { left: fieldTitle.left; right: fieldTitle.right; top: fieldTitle.bottom; topMargin: 1 }
-                height: 24
-                verticalAlignment: TextInput.AlignVCenter
-                echoMode: TextInput.Password
-                color: root.passwordShapes ? "transparent" : root.colOnSurface // Shapes: drawn by hand below
-                passwordCharacter: "\u25cf"
-                selectionColor: "transparent"
-                selectedTextColor: "transparent"
-                cursorDelegate: Rectangle { // Dots: its own caret (the shapes draw theirs)
-                    width: 2
-                    radius: 1
-                    color: root.colPrimary
-                    visible: !root.passwordShapes && passwordInput.activeFocus && !root.busy
-                    SequentialAnimation on opacity {
-                        loops: Animation.Infinite
-                        NumberAnimation { to: 1; duration: 500 }
-                        NumberAnimation { to: 0; duration: 500 }
+                Item { width: 6; height: 1 }
+                Capsule { // The session: opens the list when there's more than one
+                    id: sessionChip
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: 50
+                    width: sessionRow.implicitWidth + 40
+                    active: root.openPopup === "sessions"
+                    enabled: sessionModel.count > 1
+                    onClicked: root.openPopup = root.openPopup === "sessions" ? "" : "sessions"
+                    Row {
+                        id: sessionRow
+                        anchors.centerIn: parent
+                        spacing: 7
+                        Icon { anchors.verticalCenter: parent.verticalCenter; text: "desktop_windows"; filled: true; color: root.colPrimary; font.pixelSize: 19 }
+                        Label { anchors.verticalCenter: parent.verticalCenter; text: root.sessionName; color: root.colOnSurface; font.pixelSize: 15; width: Math.min(implicitWidth, 200); elide: Text.ElideRight }
+                        Icon {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: sessionModel.count > 1
+                            text: "expand_more"
+                            color: root.colOnSurfaceVariant
+                            font.pixelSize: 18
+                            rotation: sessionChip.active ? 180 : 0
+                            Behavior on rotation { NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveDrawerOpen } }
+                        }
                     }
                 }
-                font.pixelSize: 16
-                enabled: !root.busy
-                focus: true
-                inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
-                onTextChanged: if (text.length > 0) { root.failed = false; root.infoMessage = "" }
-                onAccepted: root.login()
-                Keys.onEscapePressed: text = ""
             }
+        }
 
-            Label {
-                anchors { left: passwordInput.left; verticalCenter: passwordInput.verticalCenter }
-                visible: passwordInput.text.length === 0
-                text: root.busy ? "Signing in…" : "Password"
-                color: Qt.alpha(root.colOnSurface, 0.6)
-                font.pixelSize: 16
+        // ── Who, and the password ──
+        GlassPiece {
+            id: youPiece
+            width: youRow.implicitWidth + 64
+            height: 150
+            topLeftRadius: root.radiusInner; bottomLeftRadius: root.radiusInner
+            topRightRadius: root.radiusOuter; bottomRightRadius: root.radiusOuter
+            transform: Translate { x: root.shakeOffset }
+            MouseArea { anchors.fill: parent; onClicked: root.focusPassword() } // Keep clicks inside the piece
+            Glow { // Behind the picture
+                colour: root.failed ? root.colError : root.colPrimary
+                strength: 0.45
+                reach: 60
+                centreX: youRow.x + avatarBox.x + avatarBox.width / 2
+                centreY: youPiece.height / 2
             }
-
-            // Material-shape password characters, as the lock screen's (modules/lock/PasswordChars.qml)
-            Item {
-                visible: root.passwordShapes
-                anchors { left: passwordInput.left; right: passwordInput.right; top: passwordInput.top; bottom: passwordInput.bottom }
-                clip: true
-                Row {
+            Row {
+                id: youRow
+                anchors.centerIn: parent
+                spacing: 18
+                Item { // The picture in its ring: switches users when there are several
+                    id: avatarBox
                     anchors.verticalCenter: parent.verticalCenter
-                    x: Math.min(0, parent.width - width - 4)
-                    spacing: 2 // 20 px apart, as the lock screen's
-                    Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                    width: 72; height: 72
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: width / 2
+                        color: "transparent"
+                        border.width: 3
+                        border.color: root.failed ? root.colError : root.colPrimary
+                        Behavior on border.color { ColorAnimation { duration: 150 } }
+                    }
+                    Avatar { anchors.centerIn: parent; size: 62; source: root.manualUser ? "" : root.userIcon }
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: userModel.count > 1
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: root.openPopup = root.openPopup === "users" ? "" : "users"
+                    }
+                }
+                Column { // Greeting (or what went wrong) over the name; typed in when there's no user list
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(150, nameRow.implicitWidth)
+                    Label {
+                        text: root.failed ? "Incorrect password" : root.greeting()
+                        color: root.failed ? root.colError : root.colOnSurfaceVariant
+                        font.pixelSize: 14
+                    }
+                    Row {
+                        id: nameRow
+                        visible: !root.manualUser
+                        spacing: 4
+                        Label { text: root.userRealName || root.userName; color: root.colOnSurface; font.pixelSize: 24; font.weight: Font.DemiBold }
+                        Icon { // Switch user
+                            visible: userModel.count > 1
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "unfold_more"
+                            color: root.colOnSurfaceVariant
+                            font.pixelSize: 19
+                            MouseArea {
+                                anchors.fill: parent
+                                anchors.margins: -6
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.openPopup = root.openPopup === "users" ? "" : "users"
+                            }
+                        }
+                    }
+                    Capsule {
+                        visible: root.manualUser
+                        width: 190; height: 38
+                        active: manualUserInput.activeFocus
+                        onClicked: manualUserInput.forceActiveFocus()
+                        TextInput {
+                            id: manualUserInput
+                            anchors { left: parent.left; leftMargin: 16; right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                            color: root.colOnSurface
+                            font.family: fontMain.name
+                            font.variableAxes: root.mainAxes
+                            font.pixelSize: 16
+                            selectionColor: root.colSecondaryContainer
+                            clip: true
+                            onAccepted: passwordInput.forceActiveFocus()
+                            Label {
+                                visible: !parent.text && !parent.activeFocus
+                                text: "Username"
+                                color: Qt.alpha(root.colOnSurface, 0.6)
+                                font.pixelSize: 16
+                            }
+                        }
+                    }
+                }
+                Rectangle { // The field: lit in the accent, red after a wrong password
+                    id: field
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 320
+                    height: 58
+                    radius: 29
+                    color: Qt.alpha(root.colBackground, 0.4)
+                    LitCapsule {
+                        anchors.fill: parent
+                        colour: root.failed ? root.colError : root.colPrimary
+                        strength: passwordInput.activeFocus || root.failed ? 1.3 : 0.8
+                    }
+                    MouseArea { anchors.fill: parent; onClicked: root.focusPassword() }
 
-                    Repeater {
-                        model: passwordInput.text.length
-                        delegate: Item {
-                            required property int index
-                            width: 18
-                            height: 18
-                            ShapeCanvas {
-                                id: dot
-                                anchors.centerIn: parent
-                                // The lock screen's shapes, in its order
-                                readonly property var shapes: [MaterialShapes.getClover4Leaf, MaterialShapes.getArrow, MaterialShapes.getPill,
-                                    MaterialShapes.getSoftBurst, MaterialShapes.getDiamond, MaterialShapes.getClamShell, MaterialShapes.getPentagon]
-                                roundedPolygon: shapes[parent.index % shapes.length]()
-                                polygonIsNormalized: true
-                                width: size
-                                height: size
-                                property real size: 0
+                    TextInput {
+                        id: passwordInput
+                        anchors { left: parent.left; leftMargin: 24; right: capsBadge.visible ? capsBadge.left : confirmButton.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                        height: 26
+                        verticalAlignment: TextInput.AlignVCenter
+                        echoMode: TextInput.Password
+                        color: root.passwordShapes ? "transparent" : root.colOnSurface // Shapes: drawn by hand below
+                        passwordCharacter: "●"
+                        selectionColor: "transparent"
+                        selectedTextColor: "transparent"
+                        cursorDelegate: Rectangle { // Dots: its own caret (the shapes draw theirs)
+                            width: 2
+                            radius: 1
+                            color: root.colPrimary
+                            visible: !root.passwordShapes && passwordInput.activeFocus && !root.busy
+                            SequentialAnimation on opacity {
+                                loops: Animation.Infinite
+                                NumberAnimation { to: 1; duration: 500 }
+                                NumberAnimation { to: 0; duration: 500 }
+                            }
+                        }
+                        font.pixelSize: 16
+                        font.letterSpacing: 3
+                        enabled: !root.busy
+                        opacity: root.busy ? 0.45 : 1
+                        focus: true
+                        inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
+                        onTextChanged: if (text.length > 0) { root.failed = false; root.infoMessage = "" }
+                        onAccepted: root.login()
+                        Keys.onEscapePressed: text = ""
+                    }
+
+                    Label {
+                        anchors { left: passwordInput.left; verticalCenter: passwordInput.verticalCenter }
+                        visible: passwordInput.text.length === 0
+                        text: root.busy ? "Signing in…" : root.failed ? "Try again" : "Password"
+                        color: root.failed ? root.colError : Qt.alpha(root.colOnSurface, 0.55)
+                        font.pixelSize: 16
+                    }
+
+                    // Material-shape password characters, as the lock screen's (modules/lock/PasswordChars.qml)
+                    Item {
+                        visible: root.passwordShapes
+                        anchors { left: passwordInput.left; right: passwordInput.right; top: passwordInput.top; bottom: passwordInput.bottom }
+                        clip: true
+                        Row {
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: Math.min(0, parent.width - width - 4)
+                            spacing: 2 // 20 px apart, as the lock screen's
+                            Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+                            Repeater {
+                                model: passwordInput.text.length
+                                delegate: Item {
+                                    required property int index
+                                    width: 18
+                                    height: 18
+                                    ShapeCanvas {
+                                        id: dot
+                                        anchors.centerIn: parent
+                                        // The lock screen's shapes, in its order
+                                        readonly property var shapes: [MaterialShapes.getClover4Leaf, MaterialShapes.getArrow, MaterialShapes.getPill,
+                                            MaterialShapes.getSoftBurst, MaterialShapes.getDiamond, MaterialShapes.getClamShell, MaterialShapes.getPentagon]
+                                        roundedPolygon: shapes[parent.index % shapes.length]()
+                                        polygonIsNormalized: true
+                                        width: size
+                                        height: size
+                                        property real size: 0
+                                        color: root.colPrimary
+                                        scale: 0.5
+                                        opacity: 0
+                                        Component.onCompleted: appear.start()
+                                        ParallelAnimation {
+                                            id: appear
+                                            NumberAnimation { target: dot; property: "opacity"; to: 1; duration: 60 }
+                                            NumberAnimation { target: dot; property: "scale"; to: 1; duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveFastSpatial }
+                                            NumberAnimation { target: dot; property: "size"; to: 18; duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveFastSpatial }
+                                            ColorAnimation { target: dot; property: "color"; to: root.colOnSurface; duration: 1000 }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Rectangle { // Caret
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 2; height: 18; radius: 1
                                 color: root.colPrimary
-                                scale: 0.5
-                                opacity: 0
-                                Component.onCompleted: appear.start()
-                                ParallelAnimation {
-                                    id: appear
-                                    NumberAnimation { target: dot; property: "opacity"; to: 1; duration: 60 }
-                                    NumberAnimation { target: dot; property: "scale"; to: 1; duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveFastSpatial }
-                                    NumberAnimation { target: dot; property: "size"; to: 18; duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveFastSpatial }
-                                    ColorAnimation { target: dot; property: "color"; to: root.colOnSurface; duration: 1000 }
+                                visible: passwordInput.activeFocus && !root.busy
+                                SequentialAnimation on opacity {
+                                    loops: Animation.Infinite
+                                    NumberAnimation { to: 1; duration: 500 }
+                                    NumberAnimation { to: 0; duration: 500 }
                                 }
                             }
                         }
                     }
 
-                    Rectangle { // Caret
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 2; height: 18; radius: 1
-                        color: root.colPrimary
-                        visible: passwordInput.activeFocus && !root.busy
-                        SequentialAnimation on opacity {
-                            loops: Animation.Infinite
-                            NumberAnimation { to: 1; duration: 500 }
-                            NumberAnimation { to: 0; duration: 500 }
+                    Rectangle { // Caps Lock, when it's on
+                        id: capsBadge
+                        visible: keyboard.capsLock
+                        anchors { right: confirmButton.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                        width: 30; height: 30; radius: 15
+                        color: Qt.alpha(root.colError, 0.18)
+                        Icon { anchors.centerIn: parent; text: "keyboard_capslock"; color: root.colError; font.pixelSize: 17 }
+                    }
+
+                    Glow {
+                        colour: root.failed ? root.colError : root.colPrimary
+                        strength: 0.3
+                        reach: 44
+                        centreX: confirmButton.x + confirmButton.width / 2
+                        centreY: confirmButton.y + confirmButton.height / 2
+                    }
+                    Rectangle {
+                        id: confirmButton
+                        anchors { right: parent.right; rightMargin: 5; verticalCenter: parent.verticalCenter }
+                        width: 48; height: 48
+                        radius: 24
+                        readonly property color base: root.failed ? root.colError : root.colPrimary
+                        color: confirmMouse.pressed ? Qt.darker(base, 1.08)
+                             : confirmMouse.containsMouse ? Qt.lighter(base, 1.06) : base
+                        scale: confirmMouse.pressed ? 0.94 : 1
+                        Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveFastSpatial } }
+                        Behavior on color { ColorAnimation { duration: 150 } }
+                        Icon {
+                            anchors.centerIn: parent
+                            text: root.busy ? "progress_activity" : "arrow_forward"
+                            filled: true
+                            color: root.colOnPrimary
+                            font.pixelSize: 23
+                            RotationAnimator on rotation {
+                                running: root.busy
+                                from: 0; to: 360; duration: 900
+                                loops: Animation.Infinite
+                            }
+                            onTextChanged: if (!root.busy) rotation = 0
+                        }
+                        MouseArea {
+                            id: confirmMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            enabled: !root.busy
+                            onClicked: root.login()
                         }
                     }
-                }
-            }
-
-            Rectangle {
-                id: confirmButton
-                anchors { right: parent.right; rightMargin: 11; verticalCenter: parent.verticalCenter }
-                width: 44; height: 44
-                radius: 15 // The lock screen's unlock button
-                color: confirmMouse.pressed ? Qt.darker(root.colPrimary, 1.08)
-                     : confirmMouse.containsMouse ? Qt.lighter(root.colPrimary, 1.06) : root.colPrimary
-                scale: confirmMouse.pressed ? 0.94 : 1
-                Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveFastSpatial } }
-                Behavior on color { ColorAnimation { duration: 150 } }
-                Icon {
-                    anchors.centerIn: parent
-                    text: root.busy ? "progress_activity" : "arrow_forward"
-                    color: root.colOnPrimary
-                    font.pixelSize: 22
-                    RotationAnimator on rotation {
-                        running: root.busy
-                        from: 0; to: 360; duration: 900
-                        loops: Animation.Infinite
-                    }
-                    onTextChanged: if (!root.busy) rotation = 0
-                }
-                MouseArea {
-                    id: confirmMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    enabled: !root.busy
-                    onClicked: root.login()
                 }
             }
         }
     }
 
+    // What PAM says (or Caps Lock in words), in a capsule over the password piece
+    GlassPiece {
+        id: notice
+        readonly property string message: root.infoMessage !== "" ? root.infoMessage : ""
+        property string shownMessage: ""
+        onMessageChanged: if (message !== "") shownMessage = message
+        x: root.dockX(youPiece.x + youPiece.width) - width - 12
+        y: dock.y + (1 - dock.scale) * dock.height - height - 10
+        width: noticeRow.implicitWidth + 32
+        height: 40
+        radius: 20
+        opacity: message !== "" ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveEffects } }
+        Row {
+            id: noticeRow
+            anchors.centerIn: parent
+            spacing: 8
+            Icon { anchors.verticalCenter: parent.verticalCenter; text: "info"; filled: true; color: root.colPrimary; font.pixelSize: 18 }
+            Label { anchors.verticalCenter: parent.verticalCenter; text: notice.shownMessage; color: root.colOnSurface; font.pixelSize: 14; font.weight: Font.Medium }
+        }
+    }
+
     // ════════════════════════ Popups ════════════════════════
-    PopupCard { // Rises over the pill, from the avatar
+    PopupCard { // Rises over the password piece, from the picture
         shown: root.openPopup === "users"
-        x: loginColumn.x + loginColumn.width - width
-        y: loginColumn.y + field.y - height - 10 + (shown ? 0 : 12)
+        x: root.dockX(youPiece.x + youRow.x)
+        y: dock.y + (1 - dock.scale) * dock.height - height - 10 + (shown ? 0 : 12)
         transformOrigin: Item.Bottom
         Repeater {
             model: userModel
@@ -570,11 +655,11 @@ Item {
         }
     }
 
-    PopupCard { // Drops from the session chip
+    PopupCard { // Rises over the session capsule
         shown: root.openPopup === "sessions"
         x: Math.min(root.width - width - 16, sessionChip.mapToItem(root, 0, 0).x)
-        y: topRight.y + 34 + 8 + (shown ? 0 : -12)
-        transformOrigin: Item.Top
+        y: dock.y + (1 - dock.scale) * dock.height - height - 10 + (shown ? 0 : 12)
+        transformOrigin: Item.Bottom
         Repeater {
             model: sessionModel
             delegate: PopupItem {
@@ -643,44 +728,106 @@ Item {
         verticalAlignment: Text.AlignVCenter
     }
 
-    // A see-through chip: icon and text, clickable when enabled; tinted while its popup is open
-    component GlassChip: Rectangle {
+    // A frosted piece's glass: a tint over the blur behind it, a fine edge, the light along its top
+    component GlassPiece: Rectangle {
+        color: root.colGlass
+        border.width: 1
+        border.color: root.colEdge
+        Rectangle { // The light along the top: brightest in the middle
+            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 30; rightMargin: 30 }
+            height: 1
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: "transparent" }
+                GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.3) }
+                GradientStop { position: 1; color: "transparent" }
+            }
+        }
+    }
+
+    // A lit capsule (the shell's LitCapsule): its colour strongest at the left end, fading by the middle, a fine rim
+    component LitCapsule: Rectangle {
+        id: lit
+        property color colour: root.colPrimary
+        property real strength: 1
+        radius: height / 2
+        color: "transparent"
+        border { width: 1; color: Qt.alpha(lit.colour, 0.25 * lit.strength) }
+        Rectangle {
+            anchors { fill: parent; margins: 1 }
+            radius: Math.max(0, lit.radius - 1)
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: Qt.alpha(lit.colour, 0.28 * lit.strength) }
+                GradientStop { position: 0.55; color: Qt.alpha(lit.colour, 0.08 * lit.strength) }
+                GradientStop { position: 1; color: Qt.alpha(lit.colour, 0.05 * lit.strength) }
+            }
+        }
+    }
+
+    // A soft round glow behind something (the shell's Halo)
+    component Glow: Shape {
+        id: glow
+        property color colour
+        property real strength: 0.4
+        property real reach: 40
+        property real centreX: 0
+        property real centreY: 0
+        x: centreX - reach
+        y: centreY - reach
+        width: reach * 2
+        height: reach * 2
+        ShapePath {
+            strokeWidth: -1
+            fillGradient: RadialGradient {
+                centerX: glow.reach; centerY: glow.reach
+                focalX: centerX; focalY: centerY
+                centerRadius: glow.reach
+                GradientStop { position: 0.0; color: Qt.alpha(glow.colour, glow.strength) }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+            PathRectangle { width: glow.width; height: glow.height }
+        }
+    }
+
+    // A control's capsule: a soft fill with a fine rim, a shade brighter when hovered, tinted while its list is open
+    component Capsule: Rectangle {
+        id: capsule
+        property bool active: false
+        signal clicked()
+        radius: height / 2
+        color: active ? Qt.alpha(root.colPrimary, 0.14) : Qt.alpha(root.colOnSurface, capsuleMouse.containsMouse && enabled ? 0.075 : 0.045)
+        border { width: 1; color: active ? Qt.alpha(root.colPrimary, 0.5) : Qt.alpha(root.colOnSurface, capsuleMouse.containsMouse && enabled ? 0.14 : 0.08) }
+        Behavior on color { ColorAnimation { duration: 150 } }
+        MouseArea {
+            id: capsuleMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            enabled: capsule.enabled
+            cursorShape: capsule.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: capsule.clicked()
+        }
+    }
+
+    // An icon and its words in the status strip, clickable when enabled
+    component StripChip: Rectangle {
         id: chip
         property string icon
         property string text
-        property bool active: false
         property bool warn: false
-        property bool showArrow: false
         signal clicked()
+        anchors.verticalCenter: parent?.verticalCenter
         height: 34
-        width: chipRow.implicitWidth + 22
-        radius: root.radiusChip
-        color: active ? Qt.alpha(root.colPrimary, 0.3) : (chipMouse.containsMouse && enabled) ? root.colGlassHover : root.colGlass
-        border.width: 1
-        border.color: root.colEdge
+        width: chipRow.implicitWidth + 20
+        radius: 17
+        color: chipMouse.containsMouse && enabled ? Qt.alpha(root.colOnSurface, 0.08) : "transparent"
         Behavior on color { ColorAnimation { duration: 150 } }
         Row {
             id: chipRow
             anchors.centerIn: parent
-            spacing: 6
-            Icon { anchors.verticalCenter: parent.verticalCenter; text: chip.icon; filled: true; color: chip.warn ? root.colError : root.colPrimary; font.pixelSize: 17 }
-            Label {
-                anchors.verticalCenter: parent.verticalCenter
-                text: chip.text
-                color: chip.warn ? root.colError : chip.active ? root.colPrimary : root.colOnSurface
-                font.pixelSize: 14
-                width: Math.min(implicitWidth, 220)
-                elide: Text.ElideRight
-            }
-            Icon {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: chip.showArrow
-                text: "expand_more"
-                color: chip.active ? root.colPrimary : root.colOnSurfaceVariant
-                font.pixelSize: 18
-                rotation: chip.active ? 180 : 0
-                Behavior on rotation { NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveDrawerOpen } }
-            }
+            spacing: 7
+            Icon { anchors.verticalCenter: parent.verticalCenter; text: chip.icon; filled: true; color: chip.warn ? root.colError : root.colPrimary; font.pixelSize: 19 }
+            Label { anchors.verticalCenter: parent.verticalCenter; text: chip.text; color: chip.warn ? root.colError : root.colOnSurface; font.pixelSize: 15 }
         }
         MouseArea {
             id: chipMouse
@@ -692,25 +839,24 @@ Item {
         }
     }
 
-    // A see-through power button
-    component GlassButton: Rectangle {
+    // A round power button in the status strip
+    component RoundButton: Rectangle {
         id: btn
         property string icon
         property string tip
         property bool danger: false
         signal clicked()
+        anchors.verticalCenter: parent?.verticalCenter
         width: 34; height: 34
-        radius: root.radiusChip
-        color: !btnMouse.containsMouse ? root.colGlass : danger ? Qt.alpha(root.colError, 0.3) : root.colGlassHover
-        border.width: 1
-        border.color: root.colEdge
+        radius: 17
+        color: btnMouse.containsMouse ? (danger ? Qt.alpha(root.colError, 0.25) : Qt.alpha(root.colOnSurface, 0.12)) : Qt.alpha(root.colOnSurface, 0.06)
         scale: btnMouse.pressed ? 0.92 : 1
         Behavior on color { ColorAnimation { duration: 150 } }
         Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveFastSpatial } }
         Icon {
             anchors.centerIn: parent
             text: btn.icon
-            color: btnMouse.containsMouse && btn.danger ? root.colError : root.colOnSurface
+            color: btn.danger ? root.colError : root.colOnSurface
             font.pixelSize: 18
         }
         MouseArea {
