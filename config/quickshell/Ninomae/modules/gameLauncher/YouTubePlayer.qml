@@ -288,8 +288,15 @@ Item {
             FocusScope {
                 anchors.fill: parent
                 focus: true
+                // Esc and F leave on release, so the key isn't still down when the launcher takes the keyboard back
+                Keys.onReleased: event => {
+                    if ((event.key === Qt.Key_Escape || event.key === Qt.Key_F) && !event.isAutoRepeat) {
+                        yt.fullscreen = false;
+                        event.accepted = true;
+                    }
+                }
                 Keys.onPressed: event => {
-                    if (event.key === Qt.Key_Escape || event.key === Qt.Key_F) yt.fullscreen = false;
+                    if (event.key === Qt.Key_Escape || event.key === Qt.Key_F) { event.accepted = true; return; }
                     else if (event.key === Qt.Key_Space || event.key === Qt.Key_K) yt.toggle();
                     else if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) yt.seek(yt.position + (event.key === Qt.Key_Left ? -5000 : 5000));
                     else if (event.key === Qt.Key_M) yt.muted = !yt.muted;

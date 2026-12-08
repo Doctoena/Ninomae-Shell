@@ -132,9 +132,16 @@ Scope {
                 windows: [root]
                 property bool canBeActive: root.monitorIsFocused
                 active: false
+                property bool backFromAside: false // Armed again after stepping aside: one early clear is forgiven
                 onCleared: () => {
-                    if (!active && !GlobalStates.gameLauncherAside)
-                        GlobalStates.gameLauncherOpen = false;
+                    if (active || GlobalStates.gameLauncherAside)
+                        return;
+                    if (backFromAside) { // Cleared as it came back (the launcher's layer not yet up again): arm it again
+                        backFromAside = false;
+                        asideGrabTimer.restart();
+                        return;
+                    }
+                    GlobalStates.gameLauncherOpen = false;
                 }
             }
             Connections {
@@ -144,7 +151,10 @@ Scope {
                     if (GameLauncherService.launcherAside) {
                         grab.active = false;
                     } else if (GlobalStates.gameLauncherOpen) {
-                        delayedGrabTimer.start();
+                        // Later than on opening: armed while the launcher was still down a layer without the keyboard
+                        // (just after full screen video), Hyprland cleared the grab and the launcher closed
+                        grab.backFromAside = true;
+                        asideGrabTimer.restart();
                     }
                 }
             }
@@ -216,6 +226,18 @@ Scope {
                 function onSelectedTagChanged() { _refocusSearchBar(); }
                 function onLoadingChanged() { if (!GameLauncherService.loading) _refocusSearchBar(); }
             }
+            Timer {
+                id: asideGrabTimer
+                interval: 250
+                onTriggered: {
+                    if (grab.canBeActive && GlobalStates.gameLauncherOpen && !GameLauncherService.launcherAside)
+                        grab.active = true;
+                    else
+                        grab.backFromAside = false;
+                    forgiveTimer.restart();
+                }
+            }
+            Timer { id: forgiveTimer; interval: 500; onTriggered: grab.backFromAside = false }
             Timer {
                 id: delayedGrabTimer
                 interval: Config.options.hacks.arbitraryRaceConditionDelay
