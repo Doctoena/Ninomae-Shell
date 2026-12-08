@@ -3,6 +3,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Widgets
 
@@ -12,10 +13,12 @@ import Quickshell.Widgets
  * and author on it, on a smooth edge (GlassEdge, as Captures'); click it for the whole picture. In its corners, one
  * glass capsule with the newspaper and All / Updates (the feed narrowed to patch notes, offered when it has both, the
  * pick lit), and the post on Steam and close, round. A post without a picture shows its video's thumbnail instead (▶ Watch video
- * on the banner, its kind a lit chip). Under it, each in a well (GlassWell, as Captures'), the posts as one-line glass
- * capsules (N1a: a round picture of each one's first picture or video, an icon for its kind without either, the title,
- * the date at the right end or a lit New, the chosen one lit) and the post itself, laid out from blocks (scripts/game-launcher/steam_news.py). A long post's
- * sections fold out under it, in a card of their own: a timeline filled down to the one being read, each a click away (8
+ * on the banner, its kind a lit chip). Under it, each in a well (GlassWell, as Captures'), the posts (L3b: glass capsules
+ * with the title, a dot while New, the post's picture or video fading in at the right end; the chosen one its picture
+ * across as a banner, its whole title and New · date on it) and the post itself, laid out from blocks
+ * (scripts/game-launcher/steam_news.py): its opening paragraph a size up, videos across, headings written in capitals
+ * drawn in accent small caps. Its videos play in place (YouTubePlayer: yt-dlp + QtMultimedia; the banner's ▶ Watch video
+ * puts its video back at the post's start and plays it there). A long post's sections fold out under it: a timeline filled down to the one being read, each a click away (8
  * rows at most, the rest scrolling to follow). The post is a ListView, so its images load as they scroll into view
  * rather than all at once (some posts have dozens); images that can span the article become banners like Steam's own
  * headers (cropped from the centre; click for the whole one).
@@ -47,7 +50,21 @@ LauncherTopPanel {
     readonly property var postBlocks: {
         if (!post) return [];
         const i = post.blocks.findIndex(b => b.type === (root.postArt !== "" ? "image" : "video"));
-        return asLists(i >= 0 && i <= 2 ? post.blocks.filter((b, k) => k !== i) : post.blocks);
+        return asLists(i >= 0 && i <= 2 && !bannerVideoShown ? post.blocks.filter((b, k) => k !== i) : post.blocks);
+    }
+    // The video playing in the post (YouTubePlayer, in its place), and where it was if it's scrolled out of view
+    property string playingUrl: ""
+    property real resumeMs: 0
+    // The banner's video played: it's put back in the post, at its start, to play there
+    property bool bannerVideoShown: false
+    function playVideo(url) {
+        resumeMs = 0;
+        playingUrl = url;
+    }
+    function playBannerVideo() {
+        bannerVideoShown = true;
+        playVideo(postVideo);
+        Qt.callLater(() => article.positionViewAtBeginning());
     }
     // Notes written as text, every line starting "- ", "• ", "* " or "– " (Deadlock's): a list, as written ones are,
     // the marker dropped. Ones in a row become one list, so they're spaced as points, not paragraphs
@@ -64,6 +81,8 @@ LauncherTopPanel {
         }
         return out;
     }
+    // A heading written in capitals (no lower case): drawn in small caps from its lower case, quieter and narrower
+    function allCaps(html) { const t = (html ?? "").replace(/<[^>]+>/g, ""); return /[A-Z]/.test(t) && !/[a-z]/.test(t); }
     function firstImage(p) { return GameLauncherService.newsFirstImage(p); }
     function firstVideo(p) { return p?.blocks.find(b => b.type === "video")?.url ?? ""; }
     // A YouTube video's thumbnail: maxresdefault (not every video has one: hqdefault then), mqdefault (small, 16:9)
@@ -177,7 +196,10 @@ LauncherTopPanel {
             seenAtOpen = GameLauncherService.newsSeenFor(game?.id ?? "");
             selected = 0;
             GameLauncherService.loadNews(game);
-        } else markSeen();
+        } else {
+            markSeen();
+            playingUrl = ""; // Closing stops it
+        }
     }
     // Also when the launcher closes with the panel still up (the page goes away without it closing)
     Component.onDestruction: if (shown) markSeen()
@@ -189,6 +211,8 @@ LauncherTopPanel {
     // A newly shown post starts at its title (the first row of the article)
     onPostChanged: {
         postBanner.thumbFallback = false;
+        playingUrl = "";
+        bannerVideoShown = false;
         if (post) GameLauncherService.loadNewsArt(post.blocks.filter(b => b.type === "image").map(b => b.url)); // Its article's
         releaseSection();
         Qt.callLater(() => article.positionViewAtBeginning());
@@ -255,7 +279,10 @@ LauncherTopPanel {
             anchors.fill: parent
             enabled: root.postArt !== "" || root.postVideo !== ""
             cursorShape: Qt.PointingHandCursor
-            onClicked: StringUtils.openWebLink(root.postArt || root.postVideo) // Written by the game's developers
+            onClicked: {
+                if (root.postArt === "") root.playBannerVideo(); // Its video, played in the post
+                else StringUtils.openWebLink(root.postArt); // Written by the game's developers
+            }
         }
         Column {
             anchors { left: parent.left; leftMargin: 22; right: parent.right; rightMargin: watchVideo.visible ? watchVideo.width + 34 : 22; bottom: parent.bottom; bottomMargin: 14 }
@@ -311,7 +338,7 @@ LauncherTopPanel {
             colBackground: root.glassOverArt
             colBackgroundHover: root.glassOverArtHover
             colRipple: Appearance.colors.colLayer3Active
-            onClicked: StringUtils.openWebLink(root.postVideo)
+            onClicked: root.playBannerVideo()
             contentItem: Item {
                 Row {
                     id: watchRow
@@ -395,7 +422,7 @@ LauncherTopPanel {
             required property int index
             width: postList.width
             spacing: 4
-            Rectangle {
+            Item { // L3b: a glass capsule with its picture fading in at the right end; the chosen one its picture across, as a banner
                 id: postRow
                 readonly property var modelData: postItem.modelData
                 readonly property int index: postItem.index
@@ -403,92 +430,135 @@ LauncherTopPanel {
                 readonly property bool joined: current && root.sections.length > 0 // Its sections under it
                 readonly property bool isNew: modelData.date > root.seenAtOpen
                 readonly property string art: root.firstImage(modelData)
-                readonly property string video: art === "" ? root.videoThumb(root.firstVideo(modelData), "mqdefault") : ""
+                readonly property string picture: art !== "" ? GameLauncherService.newsPicture(art, "large")
+                    : root.videoThumb(root.firstVideo(modelData), current ? "hqdefault" : "mqdefault")
                 width: postList.width
-                height: 40
-                radius: height / 2
-                color: current ? "transparent" : Appearance.ink(postHover.hovered ? 0.07 : 0.035)
-                border { width: current ? 0 : 1; color: Appearance.ink(0.08) }
-                Behavior on color { ColorAnimation { duration: 120 } }
-                LitCapsule { // The chosen one
-                    anchors.fill: parent
-                    visible: postRow.current
-                    strength: 1.6
-                }
+                height: current ? 92 : 44
+                Behavior on height { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
                 HoverHandler { id: postHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: root.selected = postRow.index }
-                ClippingRectangle { // Its first picture, else its video's (a ▶ in the corner), else an icon for its kind
-                    id: thumb
-                    readonly property bool hasPicture: postRow.art !== "" || postRow.video !== ""
-                    readonly property string source: postRow.art !== "" ? GameLauncherService.newsPicture(postRow.art, "thumb") : postRow.video
-                    anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
-                    width: 28; height: 28
-                    radius: width / 2
-                    color: hasPicture ? Appearance.colors.colLayer3
-                        : postRow.current ? Appearance.colors.colPrimary
-                        : ColorUtils.transparentize(Appearance.colors.colInk, 0.92)
+                Rectangle { // Not chosen: a glass capsule
+                    anchors.fill: parent
+                    radius: height / 2
+                    opacity: postRow.current ? 0 : 1
+                    color: Appearance.ink(postHover.hovered ? 0.07 : 0.035)
+                    border { width: 1; color: Appearance.ink(0.08) }
+                    Behavior on color { ColorAnimation { duration: 120 } }
+                    Behavior on opacity { NumberAnimation { duration: 150 } }
+                }
+                Item { // Its picture at the right end, fading in from the left (a kind icon without one)
+                    id: endArt
+                    visible: !postRow.current
+                    anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+                    width: 154
                     Image {
+                        id: endImage
                         anchors.fill: parent
-                        source: thumb.source
+                        source: postRow.current ? "" : postRow.picture
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
-                        sourceSize.width: 80 // Fixed: from the web, posts link images up to 4K
+                        sourceSize.width: 320 // Fixed: from the web, posts link images up to 4K
+                        visible: false
+                    }
+                    Rectangle { // The fade, and the capsule's round end
+                        id: endMask
+                        anchors.fill: parent
+                        topRightRadius: height / 2; bottomRightRadius: height / 2
+                        visible: false
+                        layer.enabled: true
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0; color: "transparent" }
+                            GradientStop { position: 0.8; color: "black" }
+                        }
+                    }
+                    MultiEffect {
+                        anchors.fill: parent
+                        source: endImage
+                        visible: endImage.status === Image.Ready
+                        opacity: postHover.hovered ? 0.85 : 0.7
+                        maskEnabled: true
+                        maskThresholdMin: 0.5
+                        maskSpreadAtMin: 1.0 // Soft: the mask's alpha ramps the picture's
+                        maskSource: endMask
+                        Behavior on opacity { NumberAnimation { duration: 120 } }
+                    }
+                    MaterialSymbol {
+                        visible: postRow.picture === ""
+                        anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                        text: postRow.modelData.update ? "build" : "campaign"
+                        iconSize: 18; fill: 1
+                        color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.6)
+                    }
+                }
+                ClippingRectangle { // Chosen: its picture across, darkened under the title
+                    id: postBannerRow
+                    anchors.fill: parent
+                    visible: postRow.current
+                    radius: 16
+                    color: postRow.picture === "" ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : "#100e14"
+                    Image {
+                        anchors.fill: parent
+                        source: postRow.current ? postRow.picture : ""
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        sourceSize.width: 640
                         opacity: status === Image.Ready ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: 200 } }
                     }
                     MaterialSymbol {
-                        anchors.centerIn: parent
-                        visible: !thumb.hasPicture
+                        visible: postRow.picture === ""
+                        anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
                         text: postRow.modelData.update ? "build" : "campaign"
-                        iconSize: 15
-                        fill: 1
-                        color: postRow.current ? Appearance.colors.colOnPrimary : ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.3)
+                        iconSize: 44; fill: 1
+                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5)
                     }
-                    Rectangle { // A video's
-                        visible: postRow.video !== ""
-                        anchors.centerIn: parent
-                        width: 14; height: 14
-                        radius: 7
-                        color: ColorUtils.transparentize("black", 0.4)
-                        MaterialSymbol { anchors.centerIn: parent; text: "play_arrow"; iconSize: 12; fill: 1; color: "white" }
-                    }
-                }
-                StyledText { // The title, one line
-                    anchors { left: thumb.right; leftMargin: 10; right: rowEnd.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                    text: postRow.modelData.title
-                    font.pixelSize: Appearance.font.pixelSize.smallie
-                    font.weight: postRow.current ? Font.DemiBold : Font.Normal
-                    color: postRow.current ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.55) : Appearance.colors.colOnLayer0
-                    elide: Text.ElideRight
-                }
-                Item { // At the right end: New in a lit chip, else the date
-                    id: rowEnd
-                    anchors { right: parent.right; rightMargin: postRow.isNew ? 7 : 13; verticalCenter: parent.verticalCenter }
-                    width: postRow.isNew ? newChip.width : rowDate.implicitWidth
-                    height: 20
-                    LitCapsule {
-                        id: newChip
-                        visible: postRow.isNew
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: newText.implicitWidth + 14
-                        height: 20
-                        strength: 2
-                        StyledText {
-                            id: newText
-                            anchors.centerIn: parent
-                            text: Translation.tr("New")
-                            font.pixelSize: Appearance.font.pixelSize.smallest
-                            font.weight: Font.Bold
-                            color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.5)
+                    Rectangle {
+                        anchors.fill: parent
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0; color: ColorUtils.transparentize("#0d0b11", 0.1) }
+                            GradientStop { position: 0.7; color: ColorUtils.transparentize("#0d0b11", 0.65) }
+                            GradientStop { position: 1; color: ColorUtils.transparentize("#0d0b11", 1) }
                         }
                     }
-                    StyledText {
-                        id: rowDate
-                        visible: !postRow.isNew
+                    Rim { radius: postBannerRow.radius }
+                }
+                Row { // Not chosen: the title, a dot before it while it's New
+                    visible: !postRow.current
+                    anchors { left: parent.left; leftMargin: 16; right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                    spacing: 7
+                    Rectangle {
+                        visible: postRow.isNew
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.formatDate(postRow.modelData.date)
-                        font.pixelSize: Appearance.font.pixelSize.smallest + 1
-                        color: postRow.current ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.5) : Appearance.colors.colSubtext
+                        width: 6; height: 6; radius: 3
+                        color: Appearance.colors.colPrimary
+                    }
+                    StyledText {
+                        width: parent.width - (postRow.isNew ? 13 : 0)
+                        text: postRow.modelData.title
+                        font.pixelSize: Appearance.font.pixelSize.smallie
+                        font.weight: Font.Medium
+                        color: Appearance.colors.colOnLayer0
+                        elide: Text.ElideRight
+                    }
+                }
+                Column { // Chosen: its whole title (two lines at most), then New · its date
+                    visible: postRow.current
+                    anchors { left: parent.left; leftMargin: 14; right: parent.right; rightMargin: 14; bottom: parent.bottom; bottomMargin: 10 }
+                    spacing: 1
+                    StyledText {
+                        width: parent.width
+                        text: postRow.modelData.title
+                        wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.weight: Font.DemiBold
+                        color: "white"
+                    }
+                    StyledText {
+                        text: (postRow.isNew ? Translation.tr("New") + " · " : "") + root.formatDate(postRow.modelData.date)
+                        font.pixelSize: Appearance.font.pixelSize.smallest
+                        color: postRow.isNew ? ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.4) : "#c9c2d6"
                     }
                 }
             }
@@ -500,11 +570,6 @@ LauncherTopPanel {
                 visible: postRow.joined
                 width: postList.width
                 height: visible ? sectionList.height + 8 : 0
-                Rectangle { // Its own card, under the chosen post's capsule
-                    anchors.fill: parent
-                    radius: 16
-                    color: ColorUtils.transparentize(Appearance.colors.colLayer3Accent, 0.45)
-                }
                 ListView {
                     id: sectionList
                     y: 4
@@ -563,9 +628,12 @@ LauncherTopPanel {
                             StyledText {
                                 id: sectionName
                                 anchors { left: parent.left; leftMargin: 10; right: sectionCount.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                                text: sectionRow.modelData.name
+                                readonly property bool caps: root.allCaps(sectionRow.modelData.name)
+                                text: caps ? sectionRow.modelData.name.toLowerCase() : sectionRow.modelData.name
                                 textFormat: Text.StyledText // Entities (&amp;) as their characters
-                                font.pixelSize: Appearance.font.pixelSize.smallie
+                                font.capitalization: caps ? Font.SmallCaps : Font.MixedCase
+                                font.letterSpacing: caps ? 0.5 : 0
+                                font.pixelSize: caps ? Appearance.font.pixelSize.normal : Appearance.font.pixelSize.smallie
                                 font.weight: sectionRow.reading ? Font.DemiBold : Font.Medium
                                 color: sectionRow.reading ? Appearance.colors.colPrimary
                                     : sectionRow.read ? Appearance.colors.colSubtext : Appearance.colors.colOnLayer0
@@ -599,7 +667,7 @@ LauncherTopPanel {
         id: article
         anchors { fill: articleWell; topMargin: 14; bottomMargin: 8; leftMargin: 20; rightMargin: 20 }
         clip: true
-        layer.enabled: !(atYBeginning && atYEnd) // As the list's
+        layer.enabled: !(atYBeginning && atYEnd) && root.playingUrl === "" // As the list's. Not under a video playing: it'd redraw the whole post every frame
         layer.effect: ScrollFadeMask { topActive: !article.atYBeginning; bottomActive: !article.atYEnd }
         spacing: 12
         boundsBehavior: Flickable.StopAtBounds
@@ -613,6 +681,7 @@ LauncherTopPanel {
         delegate: Loader {
             id: block
             required property var modelData
+            required property int index
             width: article.width
             sourceComponent: modelData.type === "heading" ? headingBlock
                 : modelData.type === "image" ? imageBlock
@@ -623,7 +692,13 @@ LauncherTopPanel {
                 : textBlock
             Component {
                 id: textBlock
-                PostText { text: block.modelData.html }
+                PostText { // The opening paragraph a size up and brighter, as a lead
+                    readonly property bool lead: block.index === 0
+                    text: block.modelData.html
+                    font.pixelSize: lead ? Appearance.font.pixelSize.large : Appearance.font.pixelSize.small
+                    color: lead ? Appearance.colors.colOnLayer0 : Appearance.colors.colOnLayer1
+                    bottomPadding: lead ? 6 : 0
+                }
             }
             Component {
                 id: headingBlock
@@ -639,10 +714,13 @@ LauncherTopPanel {
                         id: headingText
                         x: 12; width: parent.width - 12
                         topPadding: 6
-                        text: block.modelData.html
-                        font.pixelSize: block.modelData.level === 1 ? Appearance.font.pixelSize.larger : Appearance.font.pixelSize.large
-                        font.weight: Font.DemiBold
-                        color: Appearance.colors.colOnLayer0
+                        readonly property bool caps: root.allCaps(block.modelData.html)
+                        text: caps ? block.modelData.html.toLowerCase() : block.modelData.html
+                        font.capitalization: caps ? Font.SmallCaps : Font.MixedCase
+                        font.letterSpacing: caps ? 0.6 : 0
+                        font.pixelSize: caps || block.modelData.level === 1 ? Appearance.font.pixelSize.larger : Appearance.font.pixelSize.large
+                        font.weight: caps ? Font.Bold : Font.DemiBold
+                        color: caps ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
                     }
                 }
             }
@@ -711,12 +789,26 @@ LauncherTopPanel {
             }
             Component {
                 id: videoBlock
-                Item { // The video's own thumbnail, a glass ▶ on it: a click opens it
-                    implicitHeight: 248
+                Item { // The video's own thumbnail, a glass ▶ on it: a click plays it here (YouTubePlayer)
+                    id: videoItem
+                    readonly property bool playing: root.playingUrl === block.modelData.url
+                    implicitHeight: Math.round(width * 9 / 16) // Across the post, as the pictures
+                    Loader {
+                        anchors.fill: parent
+                        active: videoItem.playing
+                        sourceComponent: YouTubePlayer {
+                            url: block.modelData.url
+                            poster: videoImage.source
+                            startAt: root.resumeMs
+                            // Scrolled out of view (the post's blocks are made as they show): back where it was
+                            Component.onDestruction: if (root.playingUrl === url) root.resumeMs = position
+                        }
+                    }
                     ClippingRectangle {
                         id: videoPicture
+                        visible: !videoItem.playing
                         property bool fallback: false // No maxresdefault thumbnail
-                        width: Math.min(440, parent.width)
+                        width: parent.width
                         height: parent.height
                         radius: Appearance.rounding.normal
                         color: videoImage.status === Image.Ready ? "transparent" : root.placeholderColor
@@ -726,7 +818,7 @@ LauncherTopPanel {
                             source: root.videoThumb(block.modelData.url, videoPicture.fallback ? "hqdefault" : "maxresdefault")
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
-                            sourceSize.width: 880
+                            sourceSize.width: 1280
                             opacity: status === Image.Ready ? 1 : 0
                             Behavior on opacity { NumberAnimation { duration: 200 } }
                             onStatusChanged: if (status === Image.Error) videoPicture.fallback = true
@@ -756,7 +848,7 @@ LauncherTopPanel {
                         }
                         Rim { radius: videoPicture.radius }
                         HoverHandler { id: videoHover; cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: StringUtils.openWebLink(block.modelData.url) } // Written by the game's developers
+                        TapHandler { onTapped: root.playVideo(block.modelData.url) }
                     }
                 }
             }

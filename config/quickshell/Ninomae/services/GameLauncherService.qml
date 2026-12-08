@@ -278,6 +278,8 @@ Singleton {
     // What the Customize panel is trying on a game's page (the art or effect pointed at, the effect's sliders while
     // they move): { gameId, hero (its thumbnail), heroFull, logo, effect, density, opacity }. The page shows it in place of its own; {} when nothing
     property var tryArt: ({})
+    // A News video playing (YouTubePlayer): the game page's particles rest meanwhile
+    property bool videoPlaying: false
     property string sgdbMatchedName: "" // The game SteamGridDB matched a name search to
     property bool sgdbHasMore: false    // A full page came back: there may be another
     readonly property int _sgdbPageSize: 24
@@ -750,6 +752,10 @@ Singleton {
     // zenity runs as a child and its output is read when it exits: no polling and no time limit
     // (it used to poll a temp file every 300 ms and drop a choice that took over two minutes)
     property bool filePickerActive: false
+    // A News video full screen (YouTubePlayer's own window over the screen)
+    property bool videoFullscreen: false
+    // The launcher steps aside (below the windows, no keyboard, kept open when it loses focus) for either
+    readonly property bool launcherAside: filePickerActive || videoFullscreen
     property string _pickerMode: ""
     property string _pickerGameId: ""
     function _resetPickerState() {

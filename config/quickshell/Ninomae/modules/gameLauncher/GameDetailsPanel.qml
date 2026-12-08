@@ -321,7 +321,7 @@ Item {
                     if (root.game?.icon?.length > 0 && root.game.icon.startsWith("/")) return root.game.icon;
                     return "";
                 }
-                active: true
+                active: !GameLauncherService.videoPlaying // Resting while a News video plays
             }
         }
     }

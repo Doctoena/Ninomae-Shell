@@ -123,8 +123,8 @@ Scope {
 
             visible: drawerWanted || drawerOffsetScale < 1 // Stay mapped while sliding back down
             WlrLayershell.namespace: "quickshell:gamelauncher"
-            WlrLayershell.layer: GameLauncherService.filePickerActive ? WlrLayer.Bottom : WlrLayer.Top
-            WlrLayershell.keyboardFocus: GameLauncherService.filePickerActive ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
+            WlrLayershell.layer: GameLauncherService.launcherAside ? WlrLayer.Bottom : WlrLayer.Top
+            WlrLayershell.keyboardFocus: GameLauncherService.launcherAside ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
             color: "transparent"
             anchors { top: true; bottom: true; left: true; right: true }
             HyprlandFocusGrab {
@@ -133,15 +133,15 @@ Scope {
                 property bool canBeActive: root.monitorIsFocused
                 active: false
                 onCleared: () => {
-                    if (!active && !GlobalStates.gameLauncherFilePickerActive)
+                    if (!active && !GlobalStates.gameLauncherAside)
                         GlobalStates.gameLauncherOpen = false;
                 }
             }
             Connections {
                 target: GameLauncherService
-                function onFilePickerActiveChanged() {
-                    GlobalStates.gameLauncherFilePickerActive = GameLauncherService.filePickerActive;
-                    if (GameLauncherService.filePickerActive) {
+                function onLauncherAsideChanged() {
+                    GlobalStates.gameLauncherAside = GameLauncherService.launcherAside;
+                    if (GameLauncherService.launcherAside) {
                         grab.active = false;
                     } else if (GlobalStates.gameLauncherOpen) {
                         delayedGrabTimer.start();
@@ -238,7 +238,7 @@ Scope {
             implicitHeight: gameLauncherBackground.height + Appearance.sizes.elevationMargin * 2
             MouseArea {
                 anchors.fill: parent; z: -1
-                onClicked: { if (!GameLauncherService.filePickerActive) GlobalStates.gameLauncherOpen = false; }
+                onClicked: { if (!GameLauncherService.launcherAside) GlobalStates.gameLauncherOpen = false; }
             }
             Item { // Blob background, flipped so the drawer's joins meet the bottom screen edge
                 id: drawerStage

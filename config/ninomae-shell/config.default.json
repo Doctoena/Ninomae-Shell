@@ -144,6 +144,7 @@
     "particleDepth": true,
     "particleParallax": false,
     "newsUpdatesOnly": false,
+    "newsVideoVolume": 1,
     "sortOrder": "recency",
     "showOnly": "all",
     "steamAtLogin": false,

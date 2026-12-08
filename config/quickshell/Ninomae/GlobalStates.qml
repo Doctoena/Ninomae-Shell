@@ -35,7 +35,7 @@ Singleton {
     property real themeRevealY: 0
     property bool gameLauncherOpen: false
     property bool gameOverlayOpen: false // The in-game overlay (modules/gameOverlay, Super+Shift+G)
-    property bool gameLauncherFilePickerActive: false
+    property bool gameLauncherAside: false
     property bool sidebarRightOpen: false
     // Quick settings window (modules/controlCenter): Sound, Wi-Fi, Bluetooth, Display. The sidebar tiles open it at theirs
     property bool controlCenterOpen: false
