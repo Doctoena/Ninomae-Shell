@@ -4,8 +4,8 @@ import qs.modules.common.widgets
 import QtQuick
 
 /**
- * A button in Settings' look: a lit chip (Open, Cancel, More options), or `solid` accent with the switch's glow for
- * the one that does the thing (Save, Add a rule). `symbol` before `label`; clicked().
+ * A lit chip button (the launcher's Customize panel), or `solid` accent with the switch's glow for the one that does
+ * the thing. Settings uses the glass capsule (RippleButtonWithIcon) instead. `symbol` before `label`; clicked().
  */
 Item {
     id: pillButton

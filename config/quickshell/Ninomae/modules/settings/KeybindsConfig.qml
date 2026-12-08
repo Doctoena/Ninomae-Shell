@@ -302,7 +302,7 @@ ContentPage {
         StyledToolTip { text: iconAction.tip }
     }
 
-    // Search (a text box like the rest of Settings'), and Add shortcut (solid, as a chosen choice)
+    // Search (a text box like the rest of Settings'), and Add shortcut
     RowLayout {
         Layout.fillWidth: true
         spacing: 10
@@ -316,48 +316,10 @@ ContentPage {
             Keys.onEscapePressed: text = ""
             Component.onCompleted: forceActiveFocus()
         }
-        Item {
-            implicitWidth: addRow.implicitWidth + 30
-            implicitHeight: 36
-            Rectangle { // The switch's glow
-                anchors { fill: parent; margins: -3 }
-                radius: height / 2
-                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
-                visible: !page.adding
-            }
-            Rectangle {
-                anchors.fill: parent
-                radius: height / 2
-                // Adding: a lit chip (it's Cancel then), else solid
-                color: page.adding ? "transparent" : addArea.containsPress ? Appearance.colors.colPrimaryActive
-                    : addArea.containsMouse ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary
-                EdgeLight {
-                    visible: !page.adding
-                    anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: parent.radius; rightMargin: parent.radius }
-                    strength: 0.6
-                }
-            }
-            LitCapsule { anchors.fill: parent; visible: page.adding; strength: addArea.containsMouse ? 1.1 : 0.75 }
-            Row {
-                id: addRow
-                anchors.centerIn: parent
-                spacing: 6
-                MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: page.adding ? "close" : "add"; iconSize: 17; color: page.adding ? Appearance.colors.colOnLayer1 : Appearance.colors.colOnPrimary }
-                StyledText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: page.adding ? Translation.tr("Cancel") : Translation.tr("Add shortcut")
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    font.weight: Font.DemiBold
-                    color: page.adding ? Appearance.colors.colOnLayer1 : Appearance.colors.colOnPrimary
-                }
-            }
-            MouseArea {
-                id: addArea
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: { page.closeRow(); page.adding = !page.adding; }
-            }
+        RippleButtonWithIcon { // The settings' capsule. Adding: Cancel
+            materialIcon: page.adding ? "close" : "add"
+            mainText: page.adding ? Translation.tr("Cancel") : Translation.tr("Add shortcut")
+            onClicked: { page.closeRow(); page.adding = !page.adding; }
         }
     }
 

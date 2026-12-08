@@ -124,7 +124,7 @@ ContentPage {
     }
     Timer { id: copiedTimer; interval: 1500; onTriggered: page.copied = false }
 
-    // A small lit chip: a version, or a link when it has a url
+    // A small glass chip, as the settings' buttons: a version, or a link when it has a url
     component Chip: Item {
         id: chip
         property string icon
@@ -133,10 +133,12 @@ ContentPage {
         visible: text !== "" && url !== ""
         implicitWidth: chipRow.implicitWidth + 22
         implicitHeight: 30
-        LitCapsule {
+        Rectangle {
             anchors.fill: parent
-            strength: chipHover.hovered ? 1.1 : (chip.url ? 0.75 : 0.5)
-            Behavior on strength { NumberAnimation { duration: 120 } }
+            radius: height / 2
+            color: Appearance.ink(chipHover.hovered ? 0.09 : 0.04)
+            Behavior on color { ColorAnimation { duration: 120 } }
+            GlassFinish { radius: parent.radius; hovered: chipHover.hovered }
         }
         Row {
             id: chipRow
@@ -229,20 +231,20 @@ ContentPage {
                     Layout.fillWidth: true
                     Layout.topMargin: 10
                     spacing: 8
-                    PillButton {
-                        symbol: "restart_alt"
-                        label: Translation.tr("Restart the shell")
+                    RippleButtonWithIcon {
+                        materialIcon: "restart_alt"
+                        mainText: Translation.tr("Restart the shell")
                         onClicked: Quickshell.execDetached([`${Quickshell.env("HOME")}/.config/hypr/hyprland/scripts/restart_shell.sh`])
                         StyledToolTip { text: Translation.tr("If something looks stuck. Same as Super+Ctrl+R") }
                     }
-                    PillButton {
-                        symbol: "waving_hand"
-                        label: Translation.tr("Run setup again")
+                    RippleButtonWithIcon {
+                        materialIcon: "waving_hand"
+                        mainText: Translation.tr("Run setup again")
                         onClicked: Quickshell.execDetached([Quickshell.shellPath("scripts/open-welcome.sh")])
                     }
-                    PillButton {
-                        symbol: "folder_open"
-                        label: Translation.tr("Open the dotfiles folder")
+                    RippleButtonWithIcon {
+                        materialIcon: "folder_open"
+                        mainText: Translation.tr("Open the dotfiles folder")
                         onClicked: Qt.openUrlExternally(`file://${Directories.dotfiles}`)
                     }
                 }
@@ -268,19 +270,28 @@ ContentPage {
                 return yours;
             }
             descriptionColor: page.updateState === "failed" ? Appearance.colors.colError : undefined
-            PillButton {
+            RippleButtonWithIcon {
                 visible: page.updateState !== "behind"
                 enabled: page.updateState !== "checking"
-                symbol: "refresh"
-                label: Translation.tr("Check")
+                materialIcon: "refresh"
+                mainText: Translation.tr("Check")
                 onClicked: page.checkUpdates()
             }
-            PillButton {
+            RippleButton { // Behind: Update, in the accent (the one that does the thing)
                 visible: page.updateState === "behind"
-                solid: true
-                symbol: "download"
-                label: Translation.tr("Update")
+                implicitHeight: 38
+                horizontalPadding: 14
+                buttonRadius: height / 2
+                toggled: true
+                colBackgroundToggled: Appearance.colors.colPrimary
+                colBackgroundToggledHover: Appearance.colors.colPrimaryHover
+                colRippleToggled: Appearance.colors.colPrimaryActive
                 onClicked: page.update()
+                contentItem: Row {
+                    spacing: 6
+                    MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "download"; iconSize: Appearance.font.pixelSize.larger; color: Appearance.colors.colOnPrimary }
+                    StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Update"); font.pixelSize: Appearance.font.pixelSize.small; font.weight: Font.DemiBold; color: Appearance.colors.colOnPrimary }
+                }
             }
         }
     }
@@ -319,10 +330,10 @@ ContentPage {
                         Chip { icon: "shield"; text: Translation.tr("Privacy"); url: SystemInfo.privacyPolicyUrl }
                     }
                 }
-                PillButton {
+                RippleButtonWithIcon {
                     Layout.alignment: Qt.AlignTop
-                    symbol: page.copied ? "check" : "content_copy"
-                    label: page.copied ? Translation.tr("Copied") : Translation.tr("Copy system info")
+                    materialIcon: page.copied ? "check" : "content_copy"
+                    mainText: page.copied ? Translation.tr("Copied") : Translation.tr("Copy system info")
                     onClicked: page.copyInfo()
                     StyledToolTip { text: Translation.tr("The versions and this computer as text, for a bug report or a question") }
                 }

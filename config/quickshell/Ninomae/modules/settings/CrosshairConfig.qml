@@ -717,25 +717,28 @@ Item {
         contentItem: MaterialSymbol { anchors.centerIn: parent; text: iconAction.symbol; iconSize: 18; color: Appearance.colors.colOnLayer3 }
         StyledToolTip { text: iconAction.tip }
     }
-    // A capsule button: lit for the one to press
+    // A capsule button, as the settings' (glass, the icon in the accent); `lit` fills it for the one that does the
+    // thing (the accent, or red to delete)
     component CapsuleAction: RippleButton {
         id: capsule
         property string symbol
         property string label
         property bool lit: false
         property color tint: Appearance.colors.colPrimary
-        implicitHeight: 32
-        implicitWidth: capsuleRow.implicitWidth + 26
-        buttonRadius: 16
-        colBackground: lit ? "transparent" : page.glass ? page.soft : Appearance.colors.colLayer4
-        colBackgroundHover: lit ? ColorUtils.transparentize(tint, 0.85) : page.glass ? page.softer : Appearance.colors.colLayer4Hover
-        LitCapsule { anchors.fill: parent; visible: capsule.lit; colour: capsule.tint }
+        readonly property color onTint: tint === Appearance.colors.colError ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
+        implicitHeight: 34
+        implicitWidth: capsuleRow.implicitWidth + 28
+        buttonRadius: height / 2
+        colBackground: lit ? tint : Appearance.ink(0.04)
+        colBackgroundHover: lit ? ColorUtils.mix(tint, Appearance.colors.colOnLayer1, 0.88) : Appearance.ink(0.09)
+        colRipple: lit ? ColorUtils.mix(tint, Appearance.colors.colOnLayer1, 0.75) : Appearance.colors.colWellRowActive
+        GlassFinish { visible: !capsule.lit; radius: capsule.buttonRadius; hovered: capsule.hovered }
         contentItem: Row {
             id: capsuleRow
             anchors.centerIn: parent
             spacing: 6
-            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: capsule.symbol; iconSize: 16; fill: capsule.lit ? 1 : 0; color: capsule.lit ? capsule.tint : Appearance.colors.colOnLayer3 }
-            StyledText { anchors.verticalCenter: parent.verticalCenter; text: capsule.label; font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: capsule.lit ? Font.DemiBold : Font.Normal; color: capsule.lit ? capsule.tint : Appearance.colors.colOnLayer3 }
+            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: capsule.symbol; iconSize: 17; color: capsule.lit ? capsule.onTint : Appearance.colors.colPrimary }
+            StyledText { anchors.verticalCenter: parent.verticalCenter; text: capsule.label; font.pixelSize: Appearance.font.pixelSize.small; font.weight: capsule.lit ? Font.DemiBold : Font.Normal; color: capsule.lit ? capsule.onTint : Appearance.colors.colOnLayer1 }
         }
     }
     component NameField: TextField {
@@ -766,32 +769,20 @@ Item {
         readonly property bool changed: page.lastChanged && page.lastIndex === row
         readonly property bool bright: inUse || changed || rowButton.hovered || mode !== ""
         Layout.fillWidth: true
-        implicitHeight: 56 + (changed && mode === "" ? 42 : 0)
-        Rectangle { // A hairline from the row above
-            visible: savedRow.row > 0
-            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 6; rightMargin: 6 }
-            height: 1
-            color: Appearance.colors.colWellHairline
-        }
-        RippleButton {
+        implicitHeight: 64 + (changed && mode === "" ? 46 : 0)
+        RippleButton { // Flat on the card (its hairlines part the rows); in use or changed, the soft wash
             id: rowButton
-            anchors { fill: parent; margins: 3 }
-            buttonRadius: Appearance.rounding.small
-            colBackground: "transparent"
-            colBackgroundHover: savedRow.inUse || savedRow.changed ? "transparent" : page.glass ? page.soft : Appearance.colors.colLayer3Hover
-            colRipple: page.glass ? page.softer : Appearance.colors.colLayer3Active
+            anchors { fill: parent; topMargin: 2; bottomMargin: 2 }
+            buttonRadius: Appearance.rounding.inWell
+            colBackground: savedRow.inUse || savedRow.changed ? page.soft : "transparent"
+            colBackgroundHover: page.soft
+            colRipple: page.softer
             enabled: savedRow.mode === ""
             onClicked: page.useSaved(savedRow.row)
-            LitCapsule {
-                anchors.fill: parent
-                visible: savedRow.inUse || savedRow.changed
-                radius: Appearance.rounding.small
-                strength: savedRow.changed ? 0.55 : 0.75
-            }
         }
         RowLayout {
-            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 11; rightMargin: 11 }
-            height: 56
+            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 12; rightMargin: 12 }
+            height: 64
             spacing: 12
             LookSquircle { look: savedRow.preset.look }
             ColumnLayout { // Its name and what it is
@@ -858,18 +849,23 @@ Item {
         }
         Row { // Changed: keep it, as this one or a new one, or go back
             visible: savedRow.changed && savedRow.mode === ""
-            anchors { left: parent.left; bottom: parent.bottom; leftMargin: 11 + 40 + 12; bottomMargin: 12 }
-            spacing: 4
+            anchors { left: parent.left; bottom: parent.bottom; leftMargin: 12 + 40 + 12; bottomMargin: 14 }
+            spacing: 6
             CapsuleAction { symbol: "save"; label: Translation.tr("Save to %1").arg(savedRow.preset.name); lit: true; onClicked: page.saveTo(savedRow.row) }
             CapsuleAction { symbol: "bookmark_add"; label: Translation.tr("Save as new"); onClicked: saveNewRow.naming = true }
             CapsuleAction { symbol: "undo"; label: Translation.tr("Undo"); onClicked: page.useSaved(savedRow.row) }
         }
     }
-    component Chip: Item { // A lit chip, as the rest of Settings' (a check before In use)
+    component Chip: Item { // A small glass chip, as the rest of Settings' (a check before In use)
         property alias text: chipText.text
         property string symbol: ""
         implicitWidth: chipRowItems.implicitWidth + 20; implicitHeight: 26
-        LitCapsule { anchors.fill: parent; strength: 0.9 }
+        Rectangle {
+            anchors.fill: parent
+            radius: height / 2
+            color: Appearance.ink(0.05)
+            GlassFinish { radius: parent.radius }
+        }
         Row {
             id: chipRowItems
             anchors.centerIn: parent
@@ -882,50 +878,20 @@ Item {
     component SaveNewRow: Item {
         id: newRowItem
         Layout.fillWidth: true
-        implicitHeight: 52
+        implicitHeight: 60
         property bool naming: false
         onNamingChanged: if (naming) nameField.begin(Translation.tr("Crosshair %1").arg(page.saved.length + 1))
         function save() { page.saveNew(nameField.text); naming = false; }
-        Rectangle {
-            visible: page.saved.length > 0
-            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 6; rightMargin: 6 }
-            height: 1
-            color: Appearance.colors.colWellHairline
-        }
-        Item { // A lit button
+        RippleButtonWithIcon { // The settings' capsule
             visible: !newRowItem.naming
-            anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
-            implicitWidth: saveRow.implicitWidth + 28
-            implicitHeight: 36
-            LitCapsule {
-                anchors.fill: parent
-                strength: saveArea.containsMouse ? 1.3 : 0.75
-                Behavior on strength { NumberAnimation { duration: 120 } }
-            }
-            Row {
-                id: saveRow
-                anchors.centerIn: parent
-                spacing: 7
-                MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "bookmark_add"; iconSize: 17; color: Appearance.colors.colPrimary }
-                StyledText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: page.saved.length > 0 ? Translation.tr("Save as a new crosshair") : Translation.tr("Save this crosshair, to come back to")
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    font.weight: Font.DemiBold
-                    color: Appearance.colors.colOnLayer1
-                }
-            }
-            MouseArea {
-                id: saveArea
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: newRowItem.naming = true
-            }
+            anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
+            materialIcon: "bookmark_add"
+            mainText: page.saved.length > 0 ? Translation.tr("Save as a new crosshair") : Translation.tr("Save this crosshair, to come back to")
+            onClicked: newRowItem.naming = true
         }
         RowLayout {
             visible: newRowItem.naming
-            anchors { fill: parent; leftMargin: 11; rightMargin: 11 }
+            anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
             spacing: 8
             MaterialSymbol { text: "bookmark_add"; iconSize: 20; color: Appearance.colors.colPrimary }
             NameField {

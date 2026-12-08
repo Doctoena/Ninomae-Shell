@@ -49,10 +49,11 @@ ContentPage {
             font.weight: Font.Bold
             selectionColor: Appearance.colors.colSecondaryContainer
             background: Item {
-                LitCapsule {
+                Rectangle { // A glass disc, as the settings' buttons
                     anchors.fill: parent
-                    colour: prefixField.tint
-                    strength: prefixField.activeFocus ? 1.3 : 0.75
+                    radius: height / 2
+                    color: Appearance.ink(prefixField.activeFocus ? 0.09 : 0.04)
+                    GlassFinish { radius: parent.radius; hovered: prefixField.hovered }
                 }
                 Rectangle { // A rim: typing, or a clash
                     anchors.fill: parent
@@ -125,9 +126,9 @@ ContentPage {
                 text: Config.options.regionSelector.saveDir
                 onTextChanged: Config.options.regionSelector.saveDir = text
             }
-            PillButton {
-                symbol: "folder_open"
-                label: Translation.tr("Open")
+            RippleButtonWithIcon {
+                materialIcon: "folder_open"
+                mainText: Translation.tr("Open")
                 onClicked: Qt.openUrlExternally(`file://${Config.expandHome(Config.options.regionSelector.saveDir)}`)
             }
         }
@@ -149,17 +150,17 @@ ContentPage {
         SettingRow {
             text: Translation.tr("Shell config file")
             tooltip: Translation.tr("Every option, including ones not shown here")
-            PillButton { // Copied: says so for a moment
+            RippleButtonWithIcon { // Copied: says so for a moment
                 id: copyButton
                 property bool copied: false
-                symbol: copied ? "check" : "content_copy"
-                label: copied ? Translation.tr("Copied") : Translation.tr("Copy path")
+                materialIcon: copied ? "check" : "content_copy"
+                mainText: copied ? Translation.tr("Copied") : Translation.tr("Copy path")
                 onClicked: { Quickshell.clipboardText = Directories.shellConfigPath; copied = true; copiedTimer.restart(); }
                 Timer { id: copiedTimer; interval: 1500; onTriggered: copyButton.copied = false }
             }
-            PillButton {
-                symbol: "edit"
-                label: Translation.tr("Open")
+            RippleButtonWithIcon {
+                materialIcon: "edit"
+                mainText: Translation.tr("Open")
                 onClicked: Qt.openUrlExternally(Directories.shellConfigPath)
             }
         }
