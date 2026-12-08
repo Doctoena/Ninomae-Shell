@@ -7,11 +7,12 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.Notifications
 /**
- * A group of notifications from the same app, pop-ups and sidebar alike (P4): a card with the app's line on top (its
- * icon and name, how many, the time and ×), the newest notification in full, the older ones as one-line rows under
- * hairlines (pointed at, × dismisses just that one), and the newest's actions on a piece joined under the card. The newest group is lit: its card in a deep
- * accent tint, its icon in a solid accent disc, its time in a solid capsule and its actions solid accent. The others
- * are plain cards. Urgent ones light in the error colour.
+ * A group of notifications from the same app, pop-ups and sidebar alike (Q1): a glass card where the newest
+ * notification's picture leads (the app's icon as a badge on it, or the app's icon in a disc), the app's line (name,
+ * time, how many, copy and ×) over its title and text, the older ones as one-line rows under hairlines (pointed at, ×
+ * dismisses just that one), and the newest's actions on a glass piece joined under the card. The newest group is lit:
+ * the accent washes down its card, rims it and its actions piece, fills its disc and its first action. The others are
+ * plain cards. Urgent ones light in the error colour.
  */
 MouseArea { // Notification group area
     id: root
@@ -62,6 +63,7 @@ MouseArea { // Notification group area
     readonly property color accent: isUrgent ? Appearance.colors.colError : Appearance.colors.colPrimary
     readonly property color onAccent: isUrgent ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
     function tint(alpha) { return ColorUtils.transparentize(root.accent, alpha); }
+    readonly property color glass: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.45)
 
     function destroyWithAnimation(left = false) {
         root.qmlParent.resetDrag()
@@ -81,6 +83,7 @@ MouseArea { // Notification group area
         if (t === "play" || t === "launch") return "play_arrow";
         if (t === "dismiss" || t === "close") return "close";
         if (t.includes("folder")) return "folder_open";
+        if (t.includes("settings")) return "settings";
         return "";
     }
     hoverEnabled: true
@@ -165,109 +168,102 @@ MouseArea { // Notification group area
             id: card
             width: parent.width
             // Sized by its rows, animated both ways and clipped, so expanding reveals the extra rows as it grows
-            height: contentCol.implicitHeight + 32
+            height: contentCol.implicitHeight + 28
             Behavior on height {
                 animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
             }
             clip: true
-            topLeftRadius: 20
-            topRightRadius: 20
-            bottomLeftRadius: actionPiece.visible ? 6 : 20
+            topLeftRadius: 22
+            topRightRadius: 22
+            bottomLeftRadius: actionPiece.visible ? 8 : 22
             bottomRightRadius: bottomLeftRadius
-            color: ColorUtils.mix(root.tint(0.6), Appearance.ink(0.04), root.litness)
+            color: ColorUtils.mix(root.glass, Appearance.ink(0.04), root.litness)
+            border { width: 1; color: ColorUtils.mix(root.tint(0.65), Appearance.ink(0.08), root.litness) }
+            Rectangle { // The accent, washing down from the top (the newest)
+                anchors { fill: parent; margins: 1 }
+                visible: root.litness > 0
+                opacity: root.litness
+                topLeftRadius: 21
+                topRightRadius: 21
+                bottomLeftRadius: card.bottomLeftRadius - 1
+                bottomRightRadius: bottomLeftRadius
+                gradient: Gradient {
+                    GradientStop { position: 0; color: root.tint(0.7) }
+                    GradientStop { position: 1; color: root.tint(0.9) }
+                }
+            }
+            EdgeLight {
+                visible: root.litness > 0
+                anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 28; rightMargin: 28 }
+                strength: 0.3 * root.litness
+            }
 
             ColumnLayout {
                 id: contentCol
-                x: 16
-                y: 16
-                width: parent.width - 32
+                x: 14
+                y: 14
+                width: parent.width - 28
                 spacing: 10
-                // ── The app's line: its icon (in a lit disc on the newest), name, then copy, the time and × ──
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 7
-                    Rectangle {
-                        implicitWidth: 18 + 6 * root.litness
-                        implicitHeight: implicitWidth
-                        radius: width / 2
-                        color: root.tint(1 - root.litness)
-                        NotificationAppIcon {
-                            anchors.centerIn: parent
-                            implicitSize: 18
-                            materialIconScale: 0.9 - 0.1 * root.litness
-                            appIconScale: 1 - 0.2 * root.litness
-                            image: (root.newest?.image ?? "").startsWith("image://icon/") ? root.newest.image : ""
-                            appIcon: root.group?.appIcon || ""
-                            appName: root.group?.appName || ""
-                            summary: root.newest?.summary || ""
-                            body: root.newest?.body || ""
-                            urgency: root.isUrgent ? NotificationUrgency.Critical : NotificationUrgency.Normal
-                            symbolColour: ColorUtils.mix(root.onAccent, root.accent, root.litness)
-                            color: "transparent"
-                        }
-                    }
-                    StyledText {
-                        Layout.fillWidth: false
-                        Layout.maximumWidth: 220
-                        elide: Text.ElideRight
-                        text: root.group?.appName || ""
-                        textFormat: Text.PlainText
-                        color: Appearance.colors.colOnSurface
-                        font.pixelSize: Appearance.font.pixelSize.smaller
-                        font.weight: Font.DemiBold
-                    }
-                    NotificationGroupExpandButton { // How many, opening the older ones
-                        visible: root.multipleNotifications
-                        count: root.notificationCount
-                        expanded: root.expanded
-                        fontSize: Appearance.font.pixelSize.smallest
-                        onClicked: root.toggleExpanded()
-                        altAction: () => root.toggleExpanded()
-                    }
-                    Item { Layout.fillWidth: true }
-                    LineButton { // Copy, while the card is pointed at
-                        id: copyButton
-                        property bool copied: false
-                        visible: cardHover.hovered
-                        symbol: copied ? "check" : "content_copy"
-                        tip: Translation.tr("Copy")
-                        onClicked: {
-                            Quickshell.clipboardText = root.newest?.body ?? "";
-                            copied = true;
-                            copiedReset.restart();
-                        }
-                        Timer { id: copiedReset; interval: 1500; onTriggered: copyButton.copied = false }
-                    }
-                    Rectangle { // The time: a solid capsule on the newest
-                        readonly property string time: NotificationUtils.getFriendlyNotifTimeString(root.group?.time)
-                        visible: time !== ""
-                        implicitWidth: timeText.implicitWidth + 16 * root.litness
-                        implicitHeight: 20
-                        radius: 10
-                        color: root.tint(1 - root.litness)
-                        StyledText {
-                            id: timeText
-                            anchors.centerIn: parent
-                            text: parent.time
-                            font.pixelSize: Appearance.font.pixelSize.smallest
-                            font.weight: root.litness > 0.5 ? Font.DemiBold : Font.Normal
-                            font.family: Appearance.font.family.numbers
-                            font.variableAxes: ({}) // Not Roboto Flex's tuning (its light wght would win over font.weight)
-                            color: ColorUtils.mix(root.onAccent, Appearance.colors.colSubtext, root.litness)
-                        }
-                    }
-                    LineButton { // Dismiss the group: in a soft disc on the newest
-                        symbol: "close"
-                        tip: Translation.tr("Dismiss")
-                        disc: root.litness
-                        onClicked: root.destroyWithAnimation()
-                    }
-                }
-                // ── The newest, in full ──
+                // ── The newest, in full, its picture leading; the app's line over its title ──
                 NotificationItem {
                     Layout.fillWidth: true
                     notificationObject: root.newest
                     bodyLines: root.expanded ? 10 : root.popup ? 4 : 2
+                    litness: root.litness
+                    accent: root.accent
+                    onAccent: root.onAccent
+                    appIcon: root.group?.appIcon || ""
+                    appName: root.group?.appName || ""
+                    urgent: root.isUrgent
+                    RowLayout { // The app's name, the time, how many, then copy and ×
+                        width: parent.width
+                        spacing: 6
+                        StyledText {
+                            Layout.fillWidth: false
+                            Layout.maximumWidth: 200
+                            elide: Text.ElideRight
+                            text: root.group?.appName || ""
+                            textFormat: Text.PlainText
+                            color: ColorUtils.mix(ColorUtils.mix(Appearance.colors.colOnSurface, root.accent, 0.45), Appearance.colors.colOnSurfaceVariant, root.litness)
+                            font.pixelSize: Appearance.font.pixelSize.smallest
+                            font.weight: Font.DemiBold
+                        }
+                        StyledText {
+                            readonly property string time: NotificationUtils.getFriendlyNotifTimeString(root.group?.time)
+                            visible: time !== ""
+                            text: "·  " + time
+                            font.pixelSize: Appearance.font.pixelSize.smallest
+                            color: Appearance.colors.colSubtext
+                        }
+                        NotificationGroupExpandButton { // How many, opening the older ones
+                            visible: root.multipleNotifications
+                            count: root.notificationCount
+                            expanded: root.expanded
+                            fontSize: Appearance.font.pixelSize.smallest
+                            onClicked: root.toggleExpanded()
+                            altAction: () => root.toggleExpanded()
+                        }
+                        Item { Layout.fillWidth: true }
+                        LineButton { // Copy, while the card is pointed at
+                            id: copyButton
+                            property bool copied: false
+                            visible: cardHover.hovered
+                            symbol: copied ? "check" : "content_copy"
+                            tip: Translation.tr("Copy")
+                            onClicked: {
+                                Quickshell.clipboardText = root.newest?.body ?? "";
+                                copied = true;
+                                copiedReset.restart();
+                            }
+                            Timer { id: copiedReset; interval: 1500; onTriggered: copyButton.copied = false }
+                        }
+                        LineButton { // Dismiss the group
+                            symbol: "close"
+                            tip: Translation.tr("Dismiss")
+                            disc: 1
+                            onClicked: root.destroyWithAnimation()
+                        }
+                    }
                 }
                 // ── The older ones, one line each under a hairline ──
                 Repeater {
@@ -352,20 +348,22 @@ MouseArea { // Notification group area
             }
         }
 
-        Rectangle { // The newest's actions, on a piece joined under the card: solid accent on the newest group
+        Rectangle { // The newest's actions, on a glass piece joined under the card: the first tinted in the accent
             id: actionPiece
             visible: root.actionCount > 0
             y: card.height + 3
             width: parent.width
-            height: 36
-            topLeftRadius: 6
-            topRightRadius: 6
-            bottomLeftRadius: 20
-            bottomRightRadius: 20
-            color: root.tint(0.84 * (1 - root.litness))
+            height: 40
+            topLeftRadius: 8
+            topRightRadius: 8
+            bottomLeftRadius: 22
+            bottomRightRadius: 22
+            color: card.color
+            border { width: 1; color: card.border.color }
             Row {
                 id: segments
-                anchors { fill: parent; margins: 3 }
+                anchors { fill: parent; margins: 4 }
+                spacing: 3
                 Repeater {
                     model: root.newest?.actions ?? []
                     delegate: MouseArea {
@@ -373,19 +371,23 @@ MouseArea { // Notification group area
                         required property var modelData
                         required property int index
                         readonly property string symbol: root.actionSymbol(modelData.text)
-                        readonly property color ink: ColorUtils.mix(root.onAccent, root.accent, root.litness)
-                        width: segments.width / root.actionCount
+                        readonly property bool first: index === 0
+                        readonly property bool last: index === root.actionCount - 1
+                        readonly property color ink: first ? ColorUtils.mix(Appearance.colors.colOnSurface, root.accent, 0.4) : Appearance.colors.colOnSurface
+                        width: (segments.width - segments.spacing * (root.actionCount - 1)) / root.actionCount
                         height: segments.height
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: Notifications.attemptInvokeAction(root.newest?.notificationId, modelData.identifier)
-                        Rectangle { // Pointed at: a shade over the piece
+                        Rectangle {
                             anchors.fill: parent
-                            topLeftRadius: 4
-                            topRightRadius: 4
-                            bottomLeftRadius: segment.index === 0 ? 17 : 4
-                            bottomRightRadius: segment.index === root.actionCount - 1 ? 17 : 4
-                            color: segment.containsMouse ? ColorUtils.transparentize(segment.ink, 0.85) : "transparent"
+                            topLeftRadius: 5
+                            topRightRadius: 5
+                            bottomLeftRadius: segment.first ? 18 : 5
+                            bottomRightRadius: segment.last ? 18 : 5
+                            color: segment.first ? root.tint(segment.containsMouse ? 0.62 : 0.72 + 0.14 * (1 - root.litness))
+                                : Appearance.ink(segment.containsMouse ? 0.1 : 0.05)
+                            border { width: segment.first ? 1 : 0; color: root.tint(0.55) }
                             Behavior on color { ColorAnimation { duration: 120 } }
                         }
                         Row {
@@ -397,7 +399,7 @@ MouseArea { // Notification group area
                                 visible: segment.symbol !== ""
                                 text: segment.symbol
                                 iconSize: 16
-                                color: segment.ink
+                                color: segment.first ? segment.ink : Appearance.colors.colOnSurfaceVariant
                             }
                             StyledText {
                                 anchors.verticalCenter: parent.verticalCenter
@@ -425,7 +427,7 @@ MouseArea { // Notification group area
         implicitHeight: 22
         buttonRadius: 11
         padding: 0
-        colBackground: Appearance.ink(0.1 * disc)
+        colBackground: Appearance.ink(0.08 * disc)
         colBackgroundHover: Appearance.ink(0.16)
         colRipple: Appearance.ink(0.2)
         contentItem: Item {
