@@ -1494,193 +1494,218 @@ Item {
             }
         }
     }
-    SideDrawer { // Tags: chips for the game's tags, an input pill, suggestion chips
+    SideDrawer { // Tags (T4b): the game's tags in a lit field, typing at the end; your other tags as rows under it, the chosen one lit with Add
         id: tagMenuPopup
         paneW: 260
-        paneH: _tagPopupContent.implicitHeight + 24
+        paneH: _tagMenuCol.implicitHeight + 24
         anchorCenterY: topLeftButtons.y + tagIconBtn.y + tagIconBtn.height / 2
         exclusive: true // No opener: it has a text field, so it stays while the pointer is away (a click outside closes it)
-        MouseArea { anchors.fill: parent } // Keep clicks inside the card
-        Column { // What it is and its tags, adding one; suggestions apart
-            id: _tagPopupContent
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
-            spacing: 3
-            InfoPiece { // Header: the icon in an accent square, how many
-                implicitHeight: 52
-                Rectangle {
-                    x: 9; anchors.verticalCenter: parent.verticalCenter
-                    width: 34; height: 34; radius: 9
-                    color: Appearance.colors.colLayer3Accent
-                    MaterialSymbol { anchors.centerIn: parent; text: "sell"; iconSize: 18; fill: 1; color: Appearance.colors.colPrimary }
-                }
-                Column {
-                    x: 54; anchors.verticalCenter: parent.verticalCenter; spacing: 1
-                    StyledText {
-                        text: Translation.tr("Tags")
-                        font.pixelSize: Appearance.font.pixelSize.small
-                        color: Appearance.colors.colOnLayer3
-                    }
-                    StyledText {
-                        text: tagIconBtn.hasTags
-                            ? (tagIconBtn.gameTags.length === 1 ? Translation.tr("1 tag · click one to remove it")
-                                : Translation.tr("%1 tags · click one to remove it").arg(tagIconBtn.gameTags.length))
-                            : Translation.tr("No tags yet")
-                        font.pixelSize: Appearance.font.pixelSize.smallest
-                        color: Appearance.colors.colSubtext
-                    }
-                }
+        readonly property string typed: tagInputField.text.trim()
+        // How many games in the library have each tag
+        readonly property var counts: {
+            const _ = GameLauncherService.tagsRevision;
+            const counts = {}, data = GameLauncherService.tagsData ?? {};
+            const byId = GameLauncherService.gamesById, anyGames = GameLauncherService.games.length > 0;
+            for (const id of Object.keys(data)) {
+                if (anyGames && !byId[id]) continue;
+                if (Array.isArray(data[id])) for (const t of data[id]) counts[t] = (counts[t] ?? 0) + 1;
             }
-            InfoPiece { // The game's tags as chips; hovered, one turns red to remove it
-                visible: tagIconBtn.hasTags
-                implicitHeight: _tagFlow.implicitHeight + 20
+            return counts;
+        }
+        readonly property var matches: {
+            const q = typed.toLowerCase();
+            return GameLauncherService.allTags.filter(t => tagIconBtn.gameTags.indexOf(t) < 0 && (q === "" || t.toLowerCase().indexOf(q) >= 0));
+        }
+        // What's typed, when it isn't a tag yet (in any case: addTag joins "FPS" to "fps")
+        readonly property bool offerNew: typed !== "" && !GameLauncherService.allTags.some(t => GameLauncherService._tagOrder(t, typed) === 0)
+        readonly property var rows: (offerNew ? [{ name: typed, isNew: true }] : []).concat(matches.map(t => ({ name: t, isNew: false })))
+        property int chosen: -1 // The row Enter adds: the first match while typing, the hovered one, none otherwise
+        onRowsChanged: chosen = typed === "" ? -1 : (offerNew && matches.length > 0 ? 1 : 0) // (Also once the tags have loaded)
+        onChosenChanged: { // Arrowed past the well's edge: bring it into view
+            const top = chosen * 38, f = _tagRowsFlick;
+            if (chosen < 0) return;
+            if (top < f.contentY) f.contentY = top;
+            else if (top + 36 > f.contentY + f.height) f.contentY = top + 36 - f.height;
+        }
+        function add(i) {
+            const row = rows[i];
+            if (!row || !root.game) return;
+            const gameId = root.game.id, name = row.name; // Taken first: adding it takes its row out of the list
+            tagInputField.text = "";
+            GameLauncherService.addTag(gameId, name);
+        }
+        function marked(name) { // The typed letters lit in the accent
+            const q = typed.toLowerCase(), at = q === "" ? -1 : name.toLowerCase().indexOf(q);
+            if (at < 0) return StringUtils.escapeHtml(name);
+            return StringUtils.escapeHtml(name.slice(0, at)) + "<font color='" + Appearance.colors.colPrimary + "'>"
+                + StringUtils.escapeHtml(name.slice(at, at + q.length)) + "</font>" + StringUtils.escapeHtml(name.slice(at + q.length));
+        }
+        MouseArea { anchors.fill: parent } // Keep clicks inside the card
+        Column {
+            id: _tagMenuCol
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+            spacing: 8
+            Item { // The field: the game's tags as lit capsules, the typing at the end
+                width: parent.width; height: _tagFieldFlow.implicitHeight + 16
+                LitCapsule { anchors.fill: parent; radius: 20; strength: tagInputField.activeFocus ? 0.9 : 0.55 }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onClicked: tagInputField.forceActiveFocus() }
                 Flow {
-                    id: _tagFlow
-                    x: 10; y: 10; width: parent.width - 20; spacing: 6
+                    id: _tagFieldFlow
+                    x: 8; y: 8; width: parent.width - 16; spacing: 5
                     Repeater {
                         model: tagIconBtn.gameTags
-                        Rectangle {
+                        Item { // One of the game's tags: hovered it turns red, a click takes it off
                             id: _tagChip
                             required property string modelData
-                            readonly property bool hovered: _tagChipMa.containsMouse
-                            width: _tagChipRow.implicitWidth + 20; height: 28; radius: 9
-                            color: hovered ? Appearance.colors.colLayer3Error : Appearance.colors.colLayer3Accent
-                            Behavior on color { ColorAnimation { duration: 120 } }
+                            readonly property bool hot: _tagChipMa.containsMouse
+                            width: Math.min(_tagFieldFlow.width, _tagChipRow.implicitWidth + 24); height: 28
+                            LitCapsule { anchors.fill: parent; strength: 1; colour: _tagChip.hot ? Appearance.colors.colError : Appearance.colors.colPrimary }
                             Row {
                                 id: _tagChipRow
-                                anchors.centerIn: parent; spacing: 4
+                                anchors.centerIn: parent; spacing: 5
                                 StyledText {
                                     anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.min(implicitWidth, _tagFieldFlow.width - 43); elide: Text.ElideRight
                                     text: _tagChip.modelData
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
-                                    color: _tagChip.hovered ? Appearance.colors.colError : Appearance.colors.colPrimary
+                                    font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.DemiBold
+                                    color: _tagChip.hot ? Appearance.colors.colError : Appearance.colors.colOnLayer1
                                 }
                                 MaterialSymbol {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: "close"; iconSize: 14
-                                    color: _tagChip.hovered ? Appearance.colors.colError : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.4)
+                                    color: _tagChip.hot ? Appearance.colors.colError : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.3)
                                 }
                             }
                             MouseArea {
                                 id: _tagChipMa
                                 anchors.fill: parent; hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: { if (root.game) GameLauncherService.removeTag(root.game.id, _tagChip.modelData); }
+                                onClicked: if (root.game) GameLauncherService.removeTag(root.game.id, _tagChip.modelData)
                             }
+                            StyledToolTip { text: Translation.tr("Take it off"); visible: _tagChip.hot }
                         }
                     }
-                }
-            }
-            InfoPiece { // Adding one: a box inside the piece
-                implicitHeight: 54
-                Rectangle {
-                    anchors { fill: parent; margins: 8 }
-                    radius: 9
-                    color: tagInputField.activeFocus ? Appearance.colors.colLayer4Hover : Appearance.colors.colLayer4
-                    border.width: tagInputField.activeFocus ? 2 : 0
-                    border.color: Appearance.colors.colPrimary
-                    Behavior on color { ColorAnimation { duration: 120 } }
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.IBeamCursor
-                        onClicked: tagInputField.forceActiveFocus()
-                    }
-                    MaterialSymbol {
-                        id: _tagAddIcon
-                        anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
-                        text: "add"; iconSize: 18
-                        color: tagInputField.activeFocus ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
-                    }
+                    Item { // The typing: the whole line while there are no tags, after them when there are
+                        width: tagIconBtn.hasTags ? Math.min(_tagFieldFlow.width, Math.max(70, tagInputField.contentWidth + 16)) : _tagFieldFlow.width
+                        height: 28
+                        MaterialSymbol {
+                            id: _tagFieldIcon
+                            visible: !tagIconBtn.hasTags
+                            x: 6; anchors.verticalCenter: parent.verticalCenter
+                            text: "sell"; iconSize: 16; fill: 1
+                            color: Appearance.colors.colPrimary
+                        }
                         TextInput {
                             id: tagInputField
-                            anchors { left: _tagAddIcon.right; leftMargin: 8; right: parent.right; rightMargin: 14; top: parent.top; bottom: parent.bottom }
+                            anchors { left: tagIconBtn.hasTags ? parent.left : _tagFieldIcon.right; leftMargin: tagIconBtn.hasTags ? 6 : 8; right: parent.right; rightMargin: 6; top: parent.top; bottom: parent.bottom }
                             verticalAlignment: TextInput.AlignVCenter
                             font.pixelSize: Appearance.font.pixelSize.smallie
                             font.family: Appearance.font.family.main
-                            color: Appearance.colors.colOnLayer3
+                            color: Appearance.colors.colOnLayer1
                             clip: true; maximumLength: 30; selectByMouse: true
                             selectedTextColor: Appearance.colors.colOnPrimary
                             selectionColor: Appearance.colors.colPrimary
                             Keys.onPressed: event => {
+                                const pop = tagMenuPopup;
                                 if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                    const tag = text.trim();
-                                    if (tag.length > 0 && root.game) {
-                                        GameLauncherService.addTag(root.game.id, tag);
-                                        text = "";
-                                    }
-                                    event.accepted = true;
+                                    if (pop.chosen >= 0 && pop.chosen < pop.rows.length) pop.add(pop.chosen);
+                                    else if (pop.typed !== "" && root.game) { GameLauncherService.addTag(root.game.id, pop.typed); text = ""; }
+                                } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) {
+                                    pop.chosen = Math.min(pop.rows.length - 1, pop.chosen + 1);
+                                } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) {
+                                    pop.chosen = Math.max(0, pop.chosen - 1);
+                                } else if (event.key === Qt.Key_Backspace && text === "" && tagIconBtn.hasTags) { // Takes off the last tag
+                                    if (root.game) GameLauncherService.removeTag(root.game.id, tagIconBtn.gameTags[tagIconBtn.gameTags.length - 1]);
                                 } else if (event.key === Qt.Key_Escape) {
-                                    tagMenuPopup.open = false;
+                                    pop.open = false;
                                     text = "";
                                     root.forceActiveFocus();
-                                    event.accepted = true;
-                                }
+                                } else return;
+                                event.accepted = true;
                             }
                             StyledText {
                                 anchors.fill: parent
                                 verticalAlignment: Text.AlignVCenter
-                                text: Translation.tr("Add a tag and press Enter")
+                                visible: tagInputField.text.length === 0 && !tagIconBtn.hasTags
+                                text: Translation.tr("Add a tag")
                                 font.pixelSize: Appearance.font.pixelSize.smallie
                                 color: Appearance.colors.colSubtext
-                                visible: tagInputField.text.length === 0
                             }
                         }
+                    }
                 }
             }
-            Item { width: 1; height: 3; visible: _tagSuggest.visible } // A gap: suggestions are a group of their own
-            InfoPiece { // Suggestions: tags used on other games
-                id: _tagSuggest
-                property var _allTags: { const _ = GameLauncherService.tagsRevision; return GameLauncherService.allTags; }
-                property var _availableTags: {
-                    const input = tagInputField.text.trim().toLowerCase();
-                    return _allTags.filter(t => tagIconBtn.gameTags.indexOf(t) < 0 && (input.length === 0 || t.toLowerCase().indexOf(input) >= 0));
-                }
-                visible: _availableTags.length > 0
-                implicitHeight: _suggestCol.implicitHeight + 22
-                Column {
-                    id: _suggestCol
-                    x: 10; y: 11; width: parent.width - 20; spacing: 8
-                    StyledText {
-                        leftPadding: 2
-                        text: Translation.tr("Suggestions")
-                        font.pixelSize: Appearance.font.pixelSize.smallest
-                        color: Appearance.colors.colSubtext
-                    }
-                    Flow {
-                        width: parent.width; spacing: 6
+            MenuWell { // Your other tags, and a new one: the chosen row lit, with Add
+                visible: tagMenuPopup.rows.length > 0
+                width: parent.width
+                height: Math.min(_tagRowsCol.implicitHeight, 6 * 38 - 2) + 12 // Six rows, then it scrolls
+                Flickable {
+                    id: _tagRowsFlick
+                    anchors { fill: parent; margins: 6 }
+                    contentHeight: _tagRowsCol.implicitHeight
+                    clip: true; boundsBehavior: Flickable.StopAtBounds
+                    interactive: contentHeight > height
+                    Column {
+                        id: _tagRowsCol
+                        width: parent.width; spacing: 2
                         Repeater {
-                            model: _tagSuggest._availableTags
-                            Rectangle {
-                                id: _suggestChip
-                                required property string modelData
-                                width: _suggestRow.implicitWidth + 20; height: 28; radius: 9
-                                color: _suggestMa.containsMouse ? Appearance.colors.colLayer4Hover : Appearance.colors.colLayer4
-                                Behavior on color { ColorAnimation { duration: 120 } }
+                            model: tagMenuPopup.rows
+                            Item {
+                                id: _tagRow
+                                required property var modelData
+                                required property int index
+                                readonly property bool chosen: index === tagMenuPopup.chosen
+                                readonly property int count: tagMenuPopup.counts[modelData.name] ?? 0
+                                width: parent.width; height: 36
+                                LitCapsule {
+                                    anchors.fill: parent; radius: 12; strength: 0.9
+                                    opacity: _tagRow.chosen ? 1 : 0
+                                    Behavior on opacity { NumberAnimation { duration: 120 } }
+                                }
+                                MaterialSymbol {
+                                    id: _tagRowIcon
+                                    x: 10; anchors.verticalCenter: parent.verticalCenter
+                                    text: _tagRow.modelData.isNew ? "new_label" : "add"; iconSize: 16
+                                    color: Appearance.colors.colPrimary
+                                }
+                                StyledText {
+                                    anchors { left: _tagRowIcon.right; leftMargin: 8; right: _tagRowEnd.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                                    textFormat: Text.StyledText; elide: Text.ElideRight
+                                    text: _tagRow.modelData.isNew ? Translation.tr("New tag “%1”").arg("<b>" + StringUtils.escapeHtml(_tagRow.modelData.name) + "</b>")
+                                        : tagMenuPopup.marked(_tagRow.modelData.name)
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.weight: _tagRow.chosen ? Font.DemiBold : Font.Normal
+                                    color: Appearance.colors.colOnLayer1
+                                }
                                 Row {
-                                    id: _suggestRow
-                                    anchors.centerIn: parent; spacing: 4
-                                    MaterialSymbol {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: "add"; iconSize: 14
-                                        color: _suggestMa.containsMouse ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
-                                    }
+                                    id: _tagRowEnd
+                                    anchors { right: parent.right; rightMargin: _tagRow.chosen ? 5 : 10; verticalCenter: parent.verticalCenter }
+                                    spacing: 8
                                     StyledText {
                                         anchors.verticalCenter: parent.verticalCenter
-                                        text: _suggestChip.modelData
-                                        font.pixelSize: Appearance.font.pixelSize.smaller
-                                        color: Appearance.colors.colOnLayer3
+                                        visible: !_tagRow.modelData.isNew
+                                        text: _tagRow.count === 1 ? Translation.tr("1 game") : Translation.tr("%1 games").arg(_tagRow.count)
+                                        font.pixelSize: Appearance.font.pixelSize.smallest
+                                        color: Appearance.colors.colSubtext
+                                    }
+                                    Rectangle { // Add: what Enter does
+                                        visible: _tagRow.chosen
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: _tagAddRow.implicitWidth + 18; height: 26; radius: 13
+                                        color: Appearance.colors.colPrimary
+                                        Row {
+                                            id: _tagAddRow
+                                            anchors.centerIn: parent; spacing: 3
+                                            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "keyboard_return"; iconSize: 13; color: Appearance.colors.colOnPrimary }
+                                            StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Add"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold; color: Appearance.colors.colOnPrimary }
+                                        }
                                     }
                                 }
                                 MouseArea {
-                                    id: _suggestMa
                                     anchors.fill: parent; hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        if (!root.game) return;
-                                        // Text first: adding the tag takes this chip out of the list (destroyed mid-click)
-                                        const tag = _suggestChip.modelData, gameId = root.game.id;
-                                        tagInputField.text = "";
-                                        GameLauncherService.addTag(gameId, tag);
-                                    }
+                                    onEntered: tagMenuPopup.chosen = _tagRow.index
+                                    onClicked: tagMenuPopup.add(_tagRow.index)
                                 }
                             }
                         }
@@ -2755,20 +2780,5 @@ Item {
     component MenuWell: GlassWell {
         radius: 18
         opacity: bannerFrame.opacity
-    }
-    // A piece of the tags menu: joined to the ones beside it (rounded at the group's ends), as Settings' rows
-    component InfoPiece: Rectangle {
-        id: piece
-        default property alias content: pieceBody.data
-        width: parent?.width ?? 0
-        readonly property bool settingsRow: true
-        GroupCorners { id: pieceCorners; item: piece; outer: Appearance.rounding.small }
-        topLeftRadius: pieceCorners.top
-        topRightRadius: pieceCorners.top
-        bottomLeftRadius: pieceCorners.bottom
-        bottomRightRadius: pieceCorners.bottom
-        color: "transparent" // Glass: straight on the menu's well
-        height: implicitHeight
-        Item { id: pieceBody; anchors.fill: parent }
     }
 }
