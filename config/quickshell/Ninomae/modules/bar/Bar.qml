@@ -98,6 +98,7 @@ Scope {
                             bottom: undefined
                         }
                         height: Appearance.rounding.screenRounding
+                        opacity: Appearance.colors.glassOn ? 0.8 : 0.92 // As the strip (BarContent), or the curves show a shade darker
                         active: showBarBackground && Config.options.bar.cornerStyle === 0 // Hug
                         states: State {
                             name: "bottom"
