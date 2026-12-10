@@ -14,21 +14,18 @@ import Quickshell.Widgets
  *    minute's speed drawn along its foot over what's done, its state as a lit chip (S3a). On the right the
  *    percentage over the speed, and pause or resume in a ring that fills as it goes; off the queue and Steam's own
  *    page small in the corner. Nothing going: one line says so (and what waits), with the drive and Steam's page.
- *  - Under it, the queue in Steam's order as stops on one bar: a piece per download as long as its size, a round
- *    cover where each starts with its name, when (now, the time it starts at today's speed, or Steam's schedule) and
- *    size; pointed at, Download now (Steam's "Move to top") and ✕. At the end, when it'll all be done.
- *  - Then one well in two halves: Not in turn (stopped ones, in the theme's second colour with their progress,
- *    and updates that wait for the game to be played) | Done today (with Play; ✕ or Clear all takes them off the
+ *  - Under it one well in two halves: Waiting (the queue in Steam's order with Download now, Steam's "Move to top";
+ *    then stopped ones, in the theme's second colour with their progress, and unscheduled updates) | Done today (with Play; ✕ or Clear all takes them off the
  *    panel, GameLauncherService.clearFinishedDownloads, until they finish again). The drive in its header.
- *  - The ✕ beside an update takes it off the queue, as Steam's: it updates later, or when it's played. A row or a
- *    stop's cover opens its game's page.
+ *  - The ✕ beside an update takes it off the queue, as Steam's: it updates later, or when it's played. A row
+ *    opens its game's page.
  * The buttons go through the shell's Millennium plugin in Steam (GameLauncherService.controlDownload), else
  * they open Steam's Downloads page, and a notice says how to get it. From GameLauncherService.steamDownloads
  * (scripts/game-launcher/steam_downloads.py --watch). Esc closes.
  */
 LauncherTopPanel {
     id: root
-    // The banner on the glass edge, the stops, then the two halves in one well (D8e)
+    // The banner on the glass edge, then the two halves in one well
     panelWidth: 1100
     // As tall as what it holds, up to 440 (then it scrolls); empty, just its one line
     panelHeight: empty ? 200 : Math.min(440, column.height + 28)
@@ -50,7 +47,7 @@ LauncherTopPanel {
         ?? items.find(i => ["error", "suspended", "paused"].includes(i.state)) ?? items.find(i => i.state === "queued") ?? null
     // The sections' rows. Set only when what they show changes: the feed sends a new speed every second while
     // something downloads, and a new list each time would rebuild every row (and reload its cover) with it
-    property var upNext: [] // In turn, after the banner's: the stops on the bar
+    property var upNext: [] // In turn, after the banner's, in Steam's order
     property var notInTurn: [] // Stopped, or waiting (Steam's Unscheduled: games until they're played, its runtimes too)
     property var finished: []
     function _sections() {
@@ -61,29 +58,6 @@ LauncherTopPanel {
             && ["paused", "error", "suspended", "stopped", "waiting"].includes(i.state)));
         set("finished", GameLauncherService.finishedDownloads.filter(f => root.gameFor(f.appid))); // Not Steam's runtimes
     }
-    // The bar's stops: the banner's download, then the queue in order, each with when it starts. Times only while
-    // something downloads at a known speed: each starts once the ones before it are done
-    readonly property var stops: {
-        if (!featured) return [];
-        const rate = data.rate ?? 0;
-        const timed = featured.state === "downloading" && featured.eta >= 0 && rate > 0;
-        let t = root.now + (timed ? featured.eta : 0);
-        const out = [{ row: featured, when: featured.state === "downloading" ? Translation.tr("now") : root.stateWord(featured).toLowerCase() }];
-        for (const r of upNext) {
-            const when = r.state === "scheduled" ? Translation.tr("in %1").arg(duration(Math.max(0, r.delayUntil - root.now)))
-                : timed ? Translation.tr("at %1").arg(clock(t)) : "";
-            out.push({ row: r, when: when });
-            if (timed) t += (r.toDownload || 0) / rate;
-        }
-        return out;
-    }
-    // When the queue will be done (0: not known), for the bar's end
-    readonly property real allDoneAt: {
-        const rate = data.rate ?? 0;
-        if (!featured || featured.state !== "downloading" || !(featured.eta >= 0) || rate <= 0) return 0;
-        return root.now + featured.eta + upNext.reduce((s, r) => s + (r.toDownload || 0), 0) / rate;
-    }
-    function clock(secs) { return Qt.formatTime(new Date(secs * 1000), Qt.locale().timeFormat(Locale.ShortFormat)); }
     // The idle line's end: what still waits, in words
     readonly property string waitingLine: {
         const waits = notInTurn.filter(r => r.state === "waiting").length;
@@ -414,15 +388,12 @@ LauncherTopPanel {
                 }
             }
 
-            // ── The queue in Steam's order as stops on one bar: the banner's download first, then each in line ──
-            Stops { visible: root.upNext.length > 0 } // Just the banner's: the banner says it all
-
-            // ── One well, two halves: Not in turn (stopped, or waiting to be played) | Done today ──
+            // ── One well, two halves: Waiting (the queue in Steam's order, then stopped and unscheduled ones) | Done
+            //    today. Always there, so the panel keeps its shape as rows come and go ──
             Item {
                 readonly property real pad: 8
                 width: parent.width
                 height: halves.height + pad * 2
-                visible: root.notInTurn.length + root.finished.length > 0
                 GlassWell { anchors.fill: parent }
                 Row {
                     id: halves
@@ -431,10 +402,10 @@ LauncherTopPanel {
                     readonly property real half: (parent.width - parent.pad * 2 - spacing * 2 - 1) / 2
                     Half {
                         width: halves.half
-                        title: Translation.tr("Not in turn")
+                        title: Translation.tr("Waiting")
                         icon: "schedule"
                         colour: Appearance.colors.colTertiary
-                        rows: root.notInTurn
+                        rows: root.upNext.concat(root.notInTurn)
                     }
                     Rectangle { // Hairline between the halves
                         anchors.bottom: parent.bottom
@@ -452,12 +423,6 @@ LauncherTopPanel {
                         showDrive: root.featured !== null // Idle, it's on the line at the top
                     }
                 }
-            }
-            Item { // Something downloads but nothing else waits: the drive on its own line
-                width: parent.width
-                height: 32
-                visible: root.featured !== null && root.notInTurn.length + root.finished.length === 0
-                DriveChip { anchors { right: parent.right; rightMargin: 2; verticalCenter: parent.verticalCenter } }
             }
         }
     }
@@ -506,139 +471,6 @@ LauncherTopPanel {
                 font.pixelSize: Appearance.font.pixelSize.smallest
                 font.family: Appearance.font.family.numbers
                 font.variableAxes: ({}) // Not Roboto Flex's tuning
-                color: Appearance.colors.colOnLayer0
-            }
-        }
-    }
-
-    // The queue as stops on one bar (D8e): a piece per download in Steam's order, as long as its size (at least
-    // minPiece), what's done filled; on each, where it starts, a round cover with its name, when (now, a time, or
-    // what Steam says) and its size on one line. Pointed at: Download now and ✕. At the end, when it'll all be done
-    component Stops: Item {
-        id: stops
-        readonly property real endWidth: allDone.visible ? allDone.implicitWidth + 16 : 0
-        readonly property real minPiece: 170
-        readonly property real inset: 4 // The first cover starts at the panel's edge (the panel clips what's past it)
-        readonly property var widths: {
-            const n = root.stops.length;
-            const avail = width - inset - endWidth - 4 * Math.max(0, n - 1);
-            const sizes = root.stops.map(s => Math.max(1, s.row.toDownload || 0));
-            const total = sizes.reduce((a, b) => a + b, 0);
-            const spare = Math.max(0, avail - minPiece * n);
-            return sizes.map(s => minPiece + spare * s / total);
-        }
-        width: parent.width
-        height: 58
-        Row {
-            x: stops.inset
-            y: 40
-            spacing: 4
-            Repeater {
-                model: root.stops
-                Item {
-                    id: stop
-                    required property var modelData
-                    required property int index
-                    readonly property var row: modelData.row
-                    readonly property var game: root.gameFor(row.appid)
-                    readonly property string cover: GameLauncherService.localArt(game, "boxArt")
-                    readonly property bool first: index === 0
-                    readonly property color tint: root.stateColour(row)
-                    readonly property bool pointed: stopHover.hovered && !first // The banner's has its own buttons
-                    width: stops.widths[index] ?? stops.minPiece
-                    height: 18
-                    Item { // What points at it: its cover, its line and its piece, not its neighbours'
-                        x: -stops.inset; y: -36
-                        width: parent.width + stops.inset; height: 54
-                        HoverHandler { id: stopHover }
-                    }
-                    Rectangle { // Its piece of the bar
-                        width: parent.width; height: 6; radius: 3
-                        color: Appearance.ink(0.1)
-                        Rectangle {
-                            width: parent.width * Math.max(0, Math.min(1, stop.row.progress ?? 0))
-                            height: parent.height; radius: parent.radius
-                            color: stop.tint
-                        }
-                    }
-                    Item { // Its cover, round, where it starts
-                        id: stopCover
-                        x: -stops.inset; y: -34
-                        width: 28; height: 28
-                        Rectangle { anchors.fill: parent; radius: width / 2; color: Appearance.colors.colLayer2 }
-                        ClippingRectangle {
-                            anchors { fill: parent; margins: 2 }
-                            radius: width / 2
-                            color: "transparent"
-                            Image {
-                                anchors.fill: parent
-                                source: stop.cover
-                                sourceSize: Qt.size(60, 80)
-                                fillMode: Image.PreserveAspectCrop
-                                verticalAlignment: Image.AlignTop
-                                asynchronous: true
-                            }
-                        }
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: width / 2
-                            color: "transparent"
-                            border { width: 1.5; color: stop.first ? stop.tint : Appearance.ink(0.25) }
-                        }
-                        TapHandler { enabled: !!stop.game; onTapped: root.openGame(stop.game) }
-                        HoverHandler { cursorShape: stop.game ? Qt.PointingHandCursor : Qt.ArrowCursor }
-                    }
-                    Row { // Name · when · size, then (pointed at) its buttons
-                        x: 34
-                        anchors.verticalCenter: stopCover.verticalCenter
-                        spacing: 6
-                        StyledText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Math.min(implicitWidth, stop.width - 34 - whenText.implicitWidth - 12)
-                            elide: Text.ElideRight
-                            text: stop.game?.name ?? stop.row.name ?? ""
-                            font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.Medium
-                            color: Appearance.colors.colOnLayer0
-                        }
-                        StyledText {
-                            id: whenText
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: !stop.pointed
-                            text: [stop.modelData.when, stop.row.toDownload > 0 ? root.size(stop.row.toDownload) : ""].filter(t => t).join(" · ")
-                            font.pixelSize: Appearance.font.pixelSize.smallest
-                            font.family: Appearance.font.family.numbers
-                            font.variableAxes: ({})
-                            color: stop.first ? stop.tint : Appearance.colors.colSubtextGlass
-                        }
-                        Row {
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: stop.pointed
-                            spacing: 4
-                            ActionButton { row: stop.row; worded: false; size: 24 }
-                            RemoveButton { row: stop.row; size: 24 }
-                        }
-                    }
-                }
-            }
-        }
-        Row { // When it'll all be done
-            id: allDone
-            anchors { right: parent.right; rightMargin: 2 }
-            y: 22
-            visible: root.allDoneAt > 0
-            spacing: 5
-            StyledText {
-                anchors.baseline: allDoneTime.baseline
-                text: Translation.tr("all done")
-                font.pixelSize: Appearance.font.pixelSize.smallest
-                color: Appearance.colors.colSubtextGlass
-            }
-            StyledText {
-                id: allDoneTime
-                text: root.clock(root.allDoneAt)
-                font.pixelSize: 18; font.weight: Font.DemiBold
-                font.family: Appearance.font.family.numbers
-                font.variableAxes: ({})
                 color: Appearance.colors.colOnLayer0
             }
         }

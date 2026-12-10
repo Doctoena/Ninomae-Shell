@@ -186,6 +186,7 @@ class Downloads:
         self.last_run = None  # (appid, when) of the last one seen downloading, for HOLD
         self.unscheduled, self.listed_at = {}, 0  # Steam's own list: appid → bytes to download, and when it was asked
         self.deferred = {}  # appid → when Steam starts it, from the same list (its log doesn't say after a restart)
+        self.queue = {}  # appid → (its place in Steam's queue, paused), from the same list
 
     def _load_speed(self):
         """The last run's speed and samples, if they're recent: the download they were for picks them up"""
@@ -287,14 +288,22 @@ class Downloads:
         # doesn't always write those to the log or the manifest, so they come from the plugin
         self._steam_list(now)
         from_log = {i["appid"] for i in items}
+        # Steam's list is the word on the queue: its log keeps old lines (a "Suspended" from hours ago) and a
+        # manifest's flags lag, so where they disagree the list decides, or the state flips with each
         for i in items:
-            if i["state"] == "waiting" and i["appid"] in self.deferred:  # Scheduled, though the log hasn't said so
-                i["state"], i["delayUntil"] = "scheduled", self.deferred[i["appid"]]
-            elif i["state"] == "paused" and i["appid"] in self.unscheduled:  # Paused with no place in the queue:
-                i["state"], i["progress"] = "waiting", -1  # Steam's Unscheduled
+            appid, state = i["appid"], i["state"]
+            i["queue"] = self.queue.get(appid, (999, False))[0]
+            if state in ("downloading", "error", "stopped"):
+                continue
+            if appid in self.deferred:  # Scheduled, though the log hasn't said so
+                i["state"], i["delayUntil"] = "scheduled", self.deferred[appid]
+            elif appid in self.unscheduled:  # No place in the queue: Steam's Unscheduled
+                i["state"], i["progress"] = "waiting", -1
+            elif appid in self.queue and not (state == "suspended" and self.game):  # In line: paused or queued
+                i["state"] = "paused" if self.queue[appid][1] else "queued"
         for appid, to_download in self.unscheduled.items():
             if appid not in from_log and appid in names:
-                items.append({"appid": appid, "name": names[appid], "state": "waiting", "since": 0, "progress": -1,
+                items.append({"appid": appid, "name": names[appid], "state": "waiting", "since": 0, "progress": -1, "queue": 999,
                               "toDownload": to_download, "installing": False, "delayUntil": 0, "error": "", "eta": -1})
         running_now = [i for i in items if i["state"] == "downloading"]
         held = self.last_run and now - self.last_run[1] < HOLD and not running_now
@@ -310,7 +319,7 @@ class Downloads:
             current["current"] = True
             if not held:
                 self.last_run = (current["appid"], now)
-        items.sort(key=lambda i: (ORDER.index(i["state"]), not i.get("current"), i["delayUntil"], i["name"].lower()))
+        items.sort(key=lambda i: (ORDER.index(i["state"]), not i.get("current"), i["delayUntil"], i["queue"], i["name"].lower()))
         listed = {i["appid"] for i in items}
         self.progress = {a: p for a, p in self.progress.items() if a in listed}  # Forget the ones that left
         self._measure(current, now)
@@ -332,7 +341,7 @@ class Downloads:
     def _steam_list(self, now):
         """Steam's unscheduled updates, asked of the plugin every few seconds (kept from the last ask between)"""
         if not self.control:
-            self.unscheduled, self.deferred = {}, {}
+            self.unscheduled, self.deferred, self.queue = {}, {}, {}
             return
         if now - self.listed_at < STEAM_LIST_EVERY:
             return
@@ -344,6 +353,8 @@ class Downloads:
                                 and not t.get("deferred_time")}
             self.deferred = {str(t["appid"]): int(t["deferred_time"]) for t in value
                              if not t.get("completed") and t.get("deferred_time")}
+            self.queue = {str(t["appid"]): (t["queue_index"], bool(t.get("paused"))) for t in value
+                          if not t.get("active") and not t.get("completed") and t.get("queue_index", -1) >= 0}
 
     def _measure(self, current, now):
         """The live rate: how fast the download's progress moves, as network bytes (the folder fills with
