@@ -29,7 +29,7 @@ import functools, glob, json, os, re, subprocess, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # Run with -I, which leaves its own folder out
 from launch_watch import manifest_progress  # noqa: E402
-from steam_control import available as plugin_available, want as plugin_wanted  # noqa: E402
+from steam_control import available as plugin_available, request as plugin_request, want as plugin_wanted  # noqa: E402
 
 STEAM = os.path.expanduser("~/.local/share/Steam")
 LOG = os.path.join(STEAM, "logs", "content_log.txt")
@@ -49,6 +49,10 @@ SPEED_FILE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser
                           "quickshell", "game-launcher", "download_speed.json")
 SPEED_KEPT = 600  # Seconds a saved speed is still worth showing
 WALK_MAX = 10  # Most seconds between measures of a download's folder, however slow the walk (under _measure's gap)
+# Between chunks Steam lists the download as only queued for a moment (mostly 0–10 s): for this long, with nothing
+# else downloading, it still counts as the one downloading, so the panel doesn't drop its banner and come back
+HOLD = 20
+STEAM_LIST_EVERY = 3  # Seconds between asks for Steam's own download list (the plugin), for the unscheduled ones
 ORDER = ["downloading", "queued", "error", "suspended", "paused", "scheduled", "waiting", "stopped"]
 
 
@@ -179,6 +183,9 @@ class Downloads:
         self.manifests = {}  # path → (mtime, name, StateFlags, BytesToDownload): read again when it changes
         self.checked = 0  # When Steam's processes were last looked at
         self.steam = self.control = self.game = False
+        self.last_run = None  # (appid, when) of the last one seen downloading, for HOLD
+        self.unscheduled, self.listed_at = {}, 0  # Steam's own list: appid → bytes to download, and when it was asked
+        self.deferred = {}  # appid → when Steam starts it, from the same list (its log doesn't say after a restart)
 
     def _load_speed(self):
         """The last run's speed and samples, if they're recent: the download they were for picks them up"""
@@ -261,7 +268,8 @@ class Downloads:
                     else: state = "waiting"
                     delay_until = at + int(delay[1]) if delay else 0
                     since = at
-                elif not entry and flags & (2 | 512):  # Not in the log since Steam started: the manifest's word
+                elif flags & (2 | 512) and (not entry or mtime > entry[0] + 1):  # Not in the log since Steam started,
+                    # or the manifest's newer than what it last said there: the manifest's word
                     state = "stopped" if not self.steam else "paused" if flags & 512 else "waiting"
                     delay_until = 0
                 else:
@@ -275,12 +283,33 @@ class Downloads:
                     "error": error if state == "error" else "", "eta": -1,
                 }
                 items.append(item)
-        # The one being downloaded, for the speed: Steam can list two as running (a game and its redistributables,
-        # which show no progress): the one that has some, then the latest to start
+        # Updates in Steam's own list that it hasn't queued or scheduled (its Downloads page's "Unscheduled"): Steam
+        # doesn't always write those to the log or the manifest, so they come from the plugin
+        self._steam_list(now)
+        from_log = {i["appid"] for i in items}
+        for i in items:
+            if i["state"] == "waiting" and i["appid"] in self.deferred:  # Scheduled, though the log hasn't said so
+                i["state"], i["delayUntil"] = "scheduled", self.deferred[i["appid"]]
+            elif i["state"] == "paused" and i["appid"] in self.unscheduled:  # Paused with no place in the queue:
+                i["state"], i["progress"] = "waiting", -1  # Steam's Unscheduled
+        for appid, to_download in self.unscheduled.items():
+            if appid not in from_log and appid in names:
+                items.append({"appid": appid, "name": names[appid], "state": "waiting", "since": 0, "progress": -1,
+                              "toDownload": to_download, "installing": False, "delayUntil": 0, "error": "", "eta": -1})
         running_now = [i for i in items if i["state"] == "downloading"]
-        current = max(running_now, key=lambda i: (i["progress"] >= 0 and i["toDownload"] > 0, i["since"]), default=None)
+        held = self.last_run and now - self.last_run[1] < HOLD and not running_now
+        if held:  # Between chunks: still the one downloading
+            running_now = [i for i in items if i["appid"] == self.last_run[0] and i["state"] == "queued"]
+            for i in running_now:
+                i["state"] = "downloading"
+        # The one being downloaded, for the speed: Steam can list two as running (a game and its redistributables,
+        # which show no progress): the one it was already, else the one that has some, then the latest to start
+        last = self.last_run[0] if self.last_run else None
+        current = max(running_now, key=lambda i: (i["appid"] == last, i["progress"] >= 0 and i["toDownload"] > 0, i["since"]), default=None)
         if current:
             current["current"] = True
+            if not held:
+                self.last_run = (current["appid"], now)
         items.sort(key=lambda i: (ORDER.index(i["state"]), not i.get("current"), i["delayUntil"], i["name"].lower()))
         listed = {i["appid"] for i in items}
         self.progress = {a: p for a, p in self.progress.items() if a in listed}  # Forget the ones that left
@@ -299,6 +328,22 @@ class Downloads:
             "items": items,
             "finished": [{"appid": a, "name": names[a], "at": t} for a, t in done],
         }
+
+    def _steam_list(self, now):
+        """Steam's unscheduled updates, asked of the plugin every few seconds (kept from the last ask between)"""
+        if not self.control:
+            self.unscheduled, self.deferred = {}, {}
+            return
+        if now - self.listed_at < STEAM_LIST_EVERY:
+            return
+        self.listed_at = now
+        value, error = plugin_request("downloads", timeout=2)
+        if error is None and isinstance(value, list):
+            self.unscheduled = {str(t["appid"]): int(t.get("total") or 0) for t in value
+                                if not t.get("active") and not t.get("completed") and t.get("queue_index", -1) == -1
+                                and not t.get("deferred_time")}
+            self.deferred = {str(t["appid"]): int(t["deferred_time"]) for t in value
+                             if not t.get("completed") and t.get("deferred_time")}
 
     def _measure(self, current, now):
         """The live rate: how fast the download's progress moves, as network bytes (the folder fills with

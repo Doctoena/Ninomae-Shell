@@ -45,20 +45,20 @@ LauncherTopPanel {
     readonly property var data: GameLauncherService.steamDownloads
     readonly property var items: GameLauncherService.downloadItems // The feed's, with what was removed here as waiting
     // The banner's: the one downloading (the feed's current: a game's redistributables can run beside it), else the
-    // first Steam stopped or holds
+    // first Steam stopped or holds, else the queue's head (queued with nothing running before it)
     readonly property var featured: items.find(i => i.current) ?? items.find(i => i.state === "downloading")
-        ?? items.find(i => ["error", "suspended", "paused"].includes(i.state)) ?? null
+        ?? items.find(i => ["error", "suspended", "paused"].includes(i.state)) ?? items.find(i => i.state === "queued") ?? null
     // The sections' rows. Set only when what they show changes: the feed sends a new speed every second while
     // something downloads, and a new list each time would rebuild every row (and reload its cover) with it
     property var upNext: [] // In turn, after the banner's: the stops on the bar
-    property var notInTurn: [] // Stopped, or waiting to be played (not Steam's runtimes: those wait out of sight)
+    property var notInTurn: [] // Stopped, or waiting (Steam's Unscheduled: games until they're played, its runtimes too)
     property var finished: []
     function _sections() {
         const set = (key, rows) => { if (JSON.stringify(rows) !== JSON.stringify(root[key])) root[key] = rows; };
         const featuredId = root.featured?.appid;
         set("upNext", items.filter(i => i.appid !== featuredId && ["queued", "scheduled"].includes(i.state)));
         set("notInTurn", items.filter(i => i.appid !== featuredId
-            && (["paused", "error", "suspended", "stopped"].includes(i.state) || (i.state === "waiting" && root.gameFor(i.appid)))));
+            && ["paused", "error", "suspended", "stopped", "waiting"].includes(i.state)));
         set("finished", GameLauncherService.finishedDownloads.filter(f => root.gameFor(f.appid))); // Not Steam's runtimes
     }
     // The bar's stops: the banner's download, then the queue in order, each with when it starts. Times only while
@@ -89,7 +89,7 @@ LauncherTopPanel {
         const waits = notInTurn.filter(r => r.state === "waiting").length;
         const held = notInTurn.length - waits;
         const bits = [];
-        if (waits) bits.push(waits === 1 ? Translation.tr("1 update waits until you play it") : Translation.tr("%1 updates wait until you play them").arg(waits));
+        if (waits) bits.push(Translation.tr("%1 unscheduled").arg(waits));
         if (held) bits.push(held === 1 ? Translation.tr("1 stopped") : Translation.tr("%1 stopped").arg(held));
         return bits.length ? "· " + bits.join(", ") : "";
     }
@@ -156,7 +156,7 @@ LauncherTopPanel {
         case "downloading": return [amount(row), row.eta >= 0 ? Translation.tr("%1 left").arg(duration(row.eta)) : ""].filter(s => s).join("  ·  ");
         case "error": return row.error || Translation.tr("An error");
         case "scheduled": return Translation.tr("Steam starts it in %1").arg(duration(Math.max(0, row.delayUntil - root.now)));
-        case "waiting": return Translation.tr("Updates when you play it");
+        case "waiting": return gameFor(row.appid) ? Translation.tr("Updates when you play it") : Translation.tr("Unscheduled");
         }
         return amount(row);
     }

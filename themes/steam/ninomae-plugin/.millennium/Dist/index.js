@@ -29,8 +29,23 @@ SteamClient.Apps.RegisterForGameActionUserRequest((action, gameid, name, request
 SteamClient.Apps.RegisterForGameActionEnd(action => {
     for (const [gameid, a] of shaderActions) if (a === action) shaderActions.delete(gameid);
 });
+// Steam's own download list for this PC, as its Downloads page gets it: the whole list when what's in it changes,
+// otherwise just what changed in each. The feed reads it for the updates Steam hasn't queued ("Unscheduled")
+let transfers = [];
+SteamClient.Downloads.RegisterForDownloadItems((whole, clients) => {
+    const mine = (clients ?? []).find(c => String(c.remote_client_id) === LOCAL);
+    if (!mine) return;
+    const known = new Map(transfers.map(t => [t.appid, t]));
+    const same = mine.item_data.length === known.size && mine.item_data.every(t => known.has(t.appid));
+    transfers = whole || !same ? mine.item_data.map(t => ({ ...t })) : transfers.map(t => Object.assign(t, mine.item_data.find(n => n.appid === t.appid)));
+});
+// What the shell needs of a transfer, with its size: the bytes of every part of the update
+const DOWNLOAD = 2; // k_EAppUpdateProgress_Download, the step of an update that comes over the network
+const total = t => (t.update_type_info ?? []).reduce((s, u) => s + (u.progress?.[DOWNLOAD]?.bytes_total ?? 0), 0);
 const commands = {
     ping: async () => true,
+    downloads: async () => transfers.map(t => ({ appid: t.appid, active: !!t.active, paused: !!t.paused, completed: !!t.completed,
+        queue_index: t.queue_index ?? -1, deferred_time: t.deferred_time ?? 0, total: total(t) })),
     // Steam's "Move to top": starts it now, the rest after it (also the retry after an error)
     resume: async a => { await D().ResumeAppUpdate(appid(a), LOCAL); return true; },
     // Steam's ✕, and for the paused one at the queue's head, the rest going again
