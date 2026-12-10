@@ -222,7 +222,7 @@ hl.define_submap("global", function()
     bind("SUPER + C",      exec(launch .. [["code" "codium" "cursor" "zed" "zedit" "zeditor" "kate" "gnome-text-editor" "emacs" "command -v nvim && kitty -1 nvim" "command -v micro && kitty -1 micro"]]), { description = "Apps: Code editor" })
     bind("CTRL + SUPER + SHIFT + ALT + W", exec(launch .. [["wps" "onlyoffice-desktopeditors" "libreoffice"]]), { description = "Apps: Office software" })
     bind("SUPER + X",      exec(launch .. [["kate" "gnome-text-editor" "emacs"]]), { description = "Apps: Text editor" })
-    bind("CTRL + SUPER + V", exec(launch .. [["pavucontrol-qt" "pavucontrol"]]), { description = "Apps: Volume mixer" })
+    bind("CTRL + SUPER + V", exec("qs -c " .. qs .. " ipc call controlCenter toggleSection sound || " .. launch .. [["pavucontrol-qt" "pavucontrol"]]), { description = "Shell: Volume mixer" })
     -- open-settings.sh brings an already open Settings window forward instead of doing nothing
     local openSettings = "~/.config/quickshell/" .. qs .. "/scripts/open-settings.sh"
     bind("SUPER + Slash",  exec(openSettings .. " keybinds"), { description = "Shell: Keybinds" })

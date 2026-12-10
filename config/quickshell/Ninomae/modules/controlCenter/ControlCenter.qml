@@ -50,6 +50,11 @@ Scope {
         target: "controlCenter"
         function open(section: string): void { GlobalStates.openControlCenter(section); } // sound, wifi, bluetooth, display, power
         function toggle(): void { GlobalStates.controlCenterOpen = !GlobalStates.controlCenterOpen; }
+        // Opens on this page, or closes when it's already showing it (Ctrl+Super+V → sound)
+        function toggleSection(section: string): void {
+            if (GlobalStates.controlCenterOpen && GlobalStates.controlCenterSection === section) GlobalStates.controlCenterOpen = false;
+            else GlobalStates.openControlCenter(section);
+        }
         function close(): void { GlobalStates.controlCenterOpen = false; }
     }
 }

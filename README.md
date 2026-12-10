@@ -269,7 +269,7 @@ drivers, which clips need on AMD. **Steam** gets themed once you've signed in: a
 | `Super+Q` | Close window |
 | `Super+F` / `Super+D` | Fullscreen / maximise |
 | `Super+Shift+Space` | Float or tile |
-| `Ctrl+Super+V` | Volume mixer |
+| `Ctrl+Super+V` | Sound in the control centre |
 | `Ctrl+Shift+Escape` | Task manager |
 
 </td><td>
