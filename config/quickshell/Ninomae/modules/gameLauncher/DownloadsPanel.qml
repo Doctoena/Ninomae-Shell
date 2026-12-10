@@ -12,11 +12,13 @@ import Quickshell.Widgets
  * from the toolbar's download button or a game's Play button while it downloads (D8e).
  *  - On top, the download that's going (or the one Steam stopped or holds): a banner of its art, the last
  *    minute's speed drawn along its foot over what's done, its state as a lit chip (S3a). On the right the
- *    percentage over the speed, and pause or resume in a ring that fills as it goes; off the queue and Steam's own
- *    page small in the corner. Nothing going: one line says so (and what waits), with the drive and Steam's page.
- *  - Under it one well in two halves: Waiting (the queue in Steam's order with Download now, Steam's "Move to top";
- *    then stopped ones, in the theme's second colour with their progress, and unscheduled updates) | Done today (with Play; ✕ or Clear all takes them off the
- *    panel, GameLauncherService.clearFinishedDownloads, until they finish again). The drive in its header.
+ *    percentage over the speed, pause or resume in a ring that fills as it goes, and beside it, one over the other,
+ *    off the queue and Steam's own page. Nothing going: one line says so (and what waits), with the drive and
+ *    Steam's page.
+ *  - Under it, always, one well in two halves: Waiting (the queue in Steam's order with Download now, Steam's
+ *    "Move to top"; then stopped ones, in the theme's second colour with their progress, and unscheduled updates) |
+ *    Done today (with Play; ✕ or Clear all takes them off the panel, GameLauncherService.clearFinishedDownloads,
+ *    until they finish again). The drive in its header.
  *  - The ✕ beside an update takes it off the queue, as Steam's: it updates later, or when it's played. A row
  *    opens its game's page.
  * The buttons go through the shell's Millennium plugin in Steam (GameLauncherService.controlDownload), else
@@ -268,7 +270,7 @@ LauncherTopPanel {
 
                     Row { // How far, big, over the speed; then pause or resume in a ring that fills as it goes
                         id: bannerSide
-                        anchors { right: parent.right; rightMargin: 44; verticalCenter: parent.verticalCenter }
+                        anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
                         spacing: 16
                         Column {
                             anchors.verticalCenter: parent.verticalCenter
@@ -338,16 +340,16 @@ LauncherTopPanel {
                             }
                             ActionButton { id: bannerAction; anchors.centerIn: parent; row: banner.row; size: 48; worded: false }
                         }
-                    }
-                    Row { // Small in the corner: off the queue, Steam's own page
-                        anchors { right: parent.right; top: parent.top; margins: 10 }
-                        spacing: 4
-                        RemoveButton { row: banner.row; headOfQueue: true; size: 26 }
-                        CapsuleButton {
-                            size: 26
-                            symbol: "open_in_new"
-                            tip: Translation.tr("Open Steam's Downloads page")
-                            onClicked: GameLauncherService.openDownloads()
+                        Column { // Beside the ring, one over the other: off the queue, Steam's own page
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 6
+                            RemoveButton { anchors.verticalCenter: undefined; row: banner.row; headOfQueue: true } // (Its own centring is for rows)
+                            CapsuleButton {
+                                anchors.verticalCenter: undefined
+                                symbol: "open_in_new"
+                                tip: Translation.tr("Open Steam's Downloads page")
+                                onClicked: GameLauncherService.openDownloads()
+                            }
                         }
                     }
                 }
