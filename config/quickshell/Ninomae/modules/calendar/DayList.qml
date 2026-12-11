@@ -10,8 +10,10 @@ import Quickshell
  * Beside the month: the chosen day's events (times, its calendar's colour, name and where; today those over dimmed,
  * the next lit with how long until), then Coming up: the next fortnight, day by day, a week's break named, each day
  * on a timeline, with how far off it is and + to add to it, its name clicked to show it in the month. An event clicked opens to its
- * dates, how long, where, its calendar and notes. Before a server is set, Connect your calendar; when it can't be
- * reached, why.
+ * dates, how long, where, its calendar and notes, with Edit | Delete (Delete twice: once to arm it, then for one that
+ * repeats Just this one | Every repeat) where you can
+ * change it. One not on the server yet says it's waiting, its colour bar hollow. Before a server is set, Connect
+ * your calendar; when it can't be reached, why.
  */
 Item {
     id: root
@@ -25,11 +27,15 @@ Item {
     signal addClicked()
     signal addOn(var day)
     signal dayPicked(var day)
+    signal editClicked(var event)
 
     function time(ms) { return Qt.formatTime(new Date(ms), Config.options.time.format); } // As the bar's clock
     readonly property real dayStart: day.getTime()
     readonly property real todayStart: CalendarService.dateOf(CalendarService.key(new Date(now))).getTime()
     function keyOf(e) { return e ? `${e.calendar}|${e.uid}|${e.start}` : ""; }
+    property string armed: "" // The event whose Delete was clicked once (keyOf): a second click deletes it
+    onOpenedChanged: armed = ""
+    Timer { interval: 4000; running: root.armed !== ""; onTriggered: root.armed = "" }
     function same(a, b) { return a !== null && b !== null && keyOf(a) === keyOf(b); }
     function daysFromToday(ms) { return Math.round((ms - todayStart) / 86400000); }
     function relative(ms) { // "Today", "Tomorrow", "In 3 days", "Yesterday", "4 days ago"
@@ -397,14 +403,15 @@ Item {
                     color: Appearance.colors.colSubtextGlass
                 }
             }
-            Rectangle { // Its calendar's colour
+            Rectangle { // Its calendar's colour; hollow while it waits to be sent
                 id: colourBar
                 x: row.compact ? 12 : 96
                 anchors.verticalCenter: parent.verticalCenter
                 width: 4
                 height: row.compact ? 28 : 32
                 radius: 2
-                color: row.event.colour
+                color: row.event.waiting ? "transparent" : row.event.colour
+                border { width: row.event.waiting ? 1 : 0; color: row.event.colour }
             }
             Column {
                 x: colourBar.x + 16
@@ -422,7 +429,7 @@ Item {
                     width: parent.width
                     visible: text !== ""
                     elide: Text.ElideRight
-                    text: [row.compact ? (row.event.allDay ? (row.event.last > row.event.first ? Translation.tr("%1 days").arg(Math.round((row.event.last - row.event.first) / 86400000) + 1) : Translation.tr("All day"))
+                    text: [row.event.waiting ? Translation.tr("Waiting to send") : "", row.compact ? (row.event.allDay ? (row.event.last > row.event.first ? Translation.tr("%1 days").arg(Math.round((row.event.last - row.event.first) / 86400000) + 1) : Translation.tr("All day"))
                                                            : root.time(row.event.start) + " – " + root.time(row.event.end)) : "",
                         CalendarService.calendars.length > 1 ? CalendarService.nameOf(row.event.calendar) : "", row.event.place].filter(s => s).join(" · ")
                     font.pixelSize: Appearance.font.pixelSize.smaller
@@ -458,11 +465,83 @@ Item {
             Detail { symbol: "location_on"; text: row.event.place ?? "" }
             Detail { symbol: "calendar_today"; text: CalendarService.nameOf(row.event.calendar) + (CalendarService.calendars.find(c => c.href === row.event.calendar)?.readOnly ? " · " + Translation.tr("read only") : "") }
             Detail { symbol: "notes"; text: row.event.notes ?? ""; maxLines: 6 }
-            RippleButtonWithIcon {
-                visible: row.rowDay !== root.dayStart
-                materialIcon: "calendar_month"
-                mainText: Translation.tr("Show in month")
-                onClicked: root.dayPicked(new Date(row.rowDay))
+            Item { width: 1; height: 2 }
+            Flow { // Edit | Delete, joined; Show in month on its own
+                width: parent.width
+                spacing: 8
+                Row {
+                    visible: CalendarService.calendars.some(c => c.href === row.event.calendar && !c.readOnly)
+                    spacing: 3
+                    ActionButton {
+                        visible: !deleteButton.both // Delete's two choices on their own
+                        buttonRadiusRight: 4
+                        symbol: "edit"
+                        label: Translation.tr("Edit")
+                        onClicked: root.editClicked(row.event)
+                    }
+                    ActionButton { // Delete; clicked, armed: Delete it, or for one that repeats Just this one | Every repeat
+                        id: deleteButton
+                        readonly property bool sure: root.armed === root.keyOf(row.event)
+                        readonly property bool both: sure && (row.event.repeats ?? false)
+                        buttonRadiusLeft: both ? -1 : 4
+                        buttonRadiusRight: both ? 4 : -1
+                        danger: sure
+                        symbol: "delete"
+                        label: !sure ? Translation.tr("Delete") : both ? Translation.tr("Just this one") : Translation.tr("Delete it")
+                        onClicked: {
+                            if (!sure) { root.armed = root.keyOf(row.event); return; }
+                            root.armed = "";
+                            root.opened = "";
+                            CalendarService.remove(row.event, "one");
+                        }
+                    }
+                    ActionButton {
+                        visible: deleteButton.both
+                        buttonRadiusLeft: 4
+                        danger: true
+                        symbol: "event_repeat"
+                        label: Translation.tr("Every repeat")
+                        onClicked: {
+                            root.armed = "";
+                            root.opened = "";
+                            CalendarService.remove(row.event, "all");
+                        }
+                    }
+                }
+                ActionButton {
+                    visible: row.rowDay !== root.dayStart
+                    symbol: "calendar_month"
+                    label: Translation.tr("Show in month")
+                    onClicked: root.dayPicked(new Date(row.rowDay))
+                }
+            }
+            Item { width: 1; height: 2 }
+        }
+    }
+    component ActionButton: RippleButtonWithIcon { // A glass capsule; `danger`, red (Delete, armed)
+        id: action
+        property string symbol
+        property string label
+        property bool danger: false
+        implicitHeight: 32
+        toggled: danger
+        colBackgroundToggled: Appearance.colors.colError
+        colBackgroundToggledHover: Appearance.colors.colError
+        colRippleToggled: Appearance.colors.colErrorContainer
+        contentItem: Row {
+            spacing: 6
+            MaterialSymbol {
+                anchors.verticalCenter: parent.verticalCenter
+                text: action.symbol
+                iconSize: 16
+                color: action.danger ? Appearance.colors.colOnError : Appearance.colors.colPrimary
+            }
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                text: action.label
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                font.weight: action.danger ? Font.DemiBold : Font.Normal
+                color: action.danger ? Appearance.colors.colOnError : Appearance.colors.colOnLayer1
             }
         }
     }

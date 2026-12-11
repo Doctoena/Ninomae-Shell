@@ -110,7 +110,14 @@ Item {
                                                          : Translation.tr("next: %1 %2").arg(nextEvent.title).arg(until(nextEvent))) : "";
         return [when, count, next].filter(s => s !== "").join(" · ");
     }
-    readonly property string syncLine: CalendarService.syncing ? Translation.tr("Syncing")
+    // Changes not on the server yet: how many, while it can't be reached
+    readonly property int waitingCount: CalendarService.outbox.length
+    readonly property bool waiting: CalendarService.offline && waitingCount > 0
+    readonly property bool problem: CalendarService.sendError !== "" || (!waiting && CalendarService.error !== "")
+    readonly property string syncLine: CalendarService.sendError !== "" ? CalendarService.sendError
+        : waiting ? (waitingCount === 1 ? Translation.tr("1 change waiting to send") : Translation.tr("%1 changes waiting to send").arg(waitingCount))
+        : CalendarService.sending ? Translation.tr("Sending")
+        : CalendarService.syncing ? Translation.tr("Syncing")
         : CalendarService.error !== "" ? CalendarService.error
         : CalendarService.lastSync === 0 ? ""
         : now - CalendarService.lastSync < 60000 ? Translation.tr("Synced just now")
@@ -187,8 +194,8 @@ Item {
                 colBackground: "transparent"
                 colBackgroundHover: Appearance.ink(0.06)
                 colRipple: Appearance.ink(0.12)
-                enabled: !CalendarService.syncing
-                onClicked: CalendarService.sync()
+                enabled: !CalendarService.syncing && !CalendarService.sending
+                onClicked: { CalendarService.sendError = ""; CalendarService.sync(); }
                 contentItem: Item {
                     Row {
                         id: syncRow
@@ -196,9 +203,10 @@ Item {
                         spacing: 6
                         MaterialSymbol {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: CalendarService.syncing ? "sync" : CalendarService.error !== "" ? "cloud_off" : "cloud_done"
+                            text: root.problem ? "cloud_off" : root.waiting || CalendarService.sending ? "cloud_upload"
+                                : CalendarService.syncing ? "sync" : "cloud_done"
                             iconSize: 17
-                            color: CalendarService.error !== "" ? Appearance.colors.colError : Appearance.colors.colSubtextGlass
+                            color: root.problem ? Appearance.colors.colError : root.waiting ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass
                         }
                         StyledText {
                             anchors.verticalCenter: parent.verticalCenter
@@ -206,7 +214,7 @@ Item {
                             elide: Text.ElideRight
                             text: root.syncLine
                             font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: CalendarService.error !== "" ? Appearance.colors.colError : Appearance.colors.colSubtextGlass
+                            color: root.problem ? Appearance.colors.colError : Appearance.colors.colSubtextGlass
                         }
                     }
                 }
@@ -275,6 +283,7 @@ Item {
             untilText: root.nextEvent ? root.until(root.nextEvent) : ""
             onAddClicked: newEvent.open(root.picked)
             onAddOn: day => newEvent.open(day)
+            onEditClicked: event => newEvent.edit(event)
             onDayPicked: day => root.pick(day)
         }
     }
@@ -284,13 +293,20 @@ Item {
         anchors.fill: parent
         active: false
         property var day: root.picked // The day it starts on: the chosen one, or one from Coming up
+        property var editing: null // An event to edit, else a new one
         function open(on) {
             if (CalendarService.writable.length === 0) return;
             day = on ?? root.picked;
+            editing = null;
+            active = true;
+        }
+        function edit(event) {
+            editing = event;
             active = true;
         }
         sourceComponent: NewEventCard {
             day: newEvent.day
+            editing: newEvent.editing
             today: root.today
             now: root.now
             onDone: {

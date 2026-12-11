@@ -169,7 +169,8 @@ Item {
                 height: 20
                 opacity: outside ? 0.5 : 1
                 // One day and a time: a dot, its time and name, no fill. Else a glass capsule in its calendar's colour (a rim, a
-                // glint along its top, a lit dot at its start), its ends square where it goes on into the week before or after
+                // glint along its top, a lit dot at its start), its ends square where it goes on into the week before or after.
+                // Waiting to be sent: its dot hollow, its fill fainter
                 readonly property bool timed: !event.allDay && modelData.a === modelData.b
                 readonly property color colour: event.colour
                 clip: modelData.before || modelData.after
@@ -181,7 +182,7 @@ Item {
                     anchors.leftMargin: bar.modelData.before ? -12 : 0
                     anchors.rightMargin: bar.modelData.after ? -12 : 0
                     radius: height / 2
-                    color: ColorUtils.transparentize(bar.colour, 0.62)
+                    color: ColorUtils.transparentize(bar.colour, bar.event.waiting ? 0.84 : 0.62)
                     border { width: 1; color: ColorUtils.transparentize(bar.colour, 0.35) }
                     Rectangle { // A glint along its top, as the glass pieces'
                         anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: parent.radius; rightMargin: parent.radius; topMargin: 1 }
@@ -197,8 +198,8 @@ Item {
                     width: 8
                     height: 8
                     radius: 4
-                    color: bar.timed ? bar.colour : Qt.lighter(bar.colour, 1.35)
-                    border { width: bar.timed ? 0 : 1; color: Appearance.ink(0.35) }
+                    color: bar.event.waiting ? "transparent" : bar.timed ? bar.colour : Qt.lighter(bar.colour, 1.35)
+                    border { width: bar.timed && !bar.event.waiting ? 0 : 1.5; color: bar.event.waiting ? Qt.lighter(bar.colour, 1.35) : Appearance.ink(0.35) }
                 }
                 StyledText {
                     x: dot.visible ? (bar.timed ? 16 : 18) : 8

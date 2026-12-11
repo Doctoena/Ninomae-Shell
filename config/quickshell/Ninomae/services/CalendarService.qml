@@ -10,15 +10,20 @@ import qs.modules.common.functions
  * Your CalDAV calendars (Radicale, Nextcloud, iCloud…) for the calendar window and Settings → Calendar, through
  * scripts/calendar/caldav.py. The server's address, username and password are in the keyring (Settings → Calendar),
  * read by the script, never here. load(from, to) has the days on show (and the month either side) fetched, unless
- * they're here already (with `refresh`, then fetched again); sync() fetches again, add() adds one. What came last is kept on disk
+ * they're here already (with `refresh`, then fetched again); sync() fetches again. What came last is kept on disk
  * (calendar.json in the cache), so the window has it at once, even just after the shell starts, while it syncs.
+ *
+ * add(), edit() and remove() go in an outbox (calendar-outbox.json in the state folder), sent one by one. When the
+ * server can't be reached they wait there, shown in the calendar as waiting, and go when it answers again (tried
+ * every minute, and at each sync). saved(job, ok, error) says how the first try went, for the card that sent it.
  */
 Singleton {
     id: root
     readonly property string script: Quickshell.shellPath("scripts/calendar/caldav.py")
 
     property var calendars: [] // { href, name, colour, readOnly }, as the server has them
-    property var events: [] // { calendar, title, place, allDay, start, end, uid }: all day, dates; else ms
+    property var events: [] // { calendar, title, place, notes, allDay, start, end, uid, href, etag, repeats, recurrence }:
+                            // all day, dates; else ms. `recurrence`: which of a repeating event's days it is
     property string error: "" // What went wrong last time, "" when it went well
     readonly property bool setUp: error !== "not set up" // No address in Settings yet
     readonly property bool syncing: fetch.running
@@ -52,10 +57,24 @@ Singleton {
     function sameDay(a, b) { return key(a) === key(b); }
     function dateOf(text) { const [y, m, d] = text.split("-").map(Number); return new Date(y, m - 1, d); }
 
-    // The shown calendars' events, each with its colour and its first and last day (midnight, ms)
+    // The shown calendars' events, each with its colour and its first and last day (midnight, ms). Changes still in
+    // the outbox as they'll be: added and edited ones with `waiting` (and their `job`), deleted ones gone
     readonly property var shown: {
-        const list = [];
+        const jobs = {}; // By the event file they change
+        for (const j of outbox) {
+            if (j.kind === "add") continue;
+            if (!jobs[j.event.href]) jobs[j.event.href] = [];
+            jobs[j.event.href].push(j);
+        }
+        const all = [];
         for (const e of events) {
+            let x = e;
+            for (const j of jobs[e.href] ?? []) if (x) x = patch(x, j, true);
+            if (x) all.push(x);
+        }
+        for (const j of outbox) if (j.kind === "add") all.push(Object.assign({}, j.event, { waiting: true, job: j.id }));
+        const list = [];
+        for (const e of all) {
             if (hidden.includes(e.calendar)) continue;
             let first, last;
             if (e.allDay) {
@@ -101,7 +120,10 @@ Singleton {
                      key(new Date(toDay.getFullYear(), toDay.getMonth(), toDay.getDate() + 42))]);
     }
     property var pending: null // Asked for while a fetch was on its way: fetched after it
-    function sync() { if (from !== "") request([from, to]); }
+    function sync() {
+        if (outbox.length > 0 && !writer.running) { flush(); return; } // Changes first, then a fetch once they're sent
+        if (from !== "") request([from, to]);
+    }
     function request(range) {
         if (fetch.running) { pending = range; return; }
         asking = range;
@@ -158,27 +180,153 @@ Singleton {
         }
     }
 
-    // Adds an event to a calendar: { title, place, allDay, start, end } as caldav.py takes it. added(ok, error) says how it went
-    signal added(bool ok, string error)
+    // An event as a change leaves it: gone (null), changed, or as it was (one of a repeating event's other days, when
+    // the change is to one day). `mark`: shown waiting. Every repeat moves as far as the day that was changed did, but
+    // a day changed on its own keeps its times and name (`own`), as the server keeps them
+    function patch(x, j, mark) {
+        const ev = j.event;
+        const one = x.repeats && ev.scope === "one";
+        if (one && x.recurrence !== ev.recurrence) return x;
+        if (j.kind === "delete") return null;
+        const tag = mark ? { waiting: true, job: j.id } : {};
+        if (!x.repeats || one) return Object.assign({}, x, ev, { etag: x.etag, own: one }, tag);
+        if (x.own) return Object.assign({}, x, tag);
+        let times;
+        if (x.allDay) {
+            const days = Math.round((dateOf(ev.start) - dateOf(ev.origStart)) / 86400000);
+            const length = Math.round((dateOf(ev.end) - dateOf(ev.start)) / 86400000);
+            const s = dateOf(x.start);
+            s.setDate(s.getDate() + days);
+            times = { start: key(s), end: key(new Date(s.getFullYear(), s.getMonth(), s.getDate() + length)) };
+        } else {
+            const start = x.start + ev.start - ev.origStart;
+            times = { start: start, end: start + ev.end - ev.start };
+        }
+        return Object.assign({}, x, { title: ev.title, place: ev.place }, times, tag);
+    }
+
+    // ── Changes: the outbox ──
+    property var outbox: [] // { id, kind: add | update | delete, calendar, event (as caldav.py takes it, with its href) }, oldest first
+    property bool offline: false // The last try couldn't reach the server: the outbox waits
+    property string sendError: "" // A change that waited and then was refused: what it was and why
+    readonly property bool sending: writer.running
+    signal saved(string job, bool ok, string error) // ok and error "offline": kept, to go later
+    function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+    function setOutbox(list) {
+        outbox = list;
+        outboxFile.setText(JSON.stringify(list));
+    }
+    function queue(job) {
+        setOutbox(outbox.concat([job]));
+        flush();
+        return job.id;
+    }
+    // A change to one still waiting, rather than another after it: the one being sent can't be changed now
+    function waitingJob(e) {
+        if (!e.job || (writer.running && writer.job?.id === e.job)) return null;
+        return outbox.find(j => j.id === e.job) ?? null;
+    }
+
+    // { title, place, allDay, start, end } (as caldav.py takes them) to a calendar. Returns the job, for saved()
     function add(calendarHref, event) {
-        if (adder.running) return;
-        adder.event = event;
-        adder.command = ["python3", root.script, "add", calendarHref];
-        adder.stdinEnabled = true;
-        adder.running = true;
+        const uid = newId() + "-ninomae";
+        return queue({ id: newId(), kind: "add", calendar: calendarHref,
+                       event: Object.assign({ calendar: calendarHref, uid: uid, href: (calendarHref.endsWith("/") ? calendarHref : calendarHref + "/") + uid + ".ics",
+                                              etag: "", notes: "", repeats: false, recurrence: "" }, event) });
+    }
+    // An event from `shown` with { title, place, allDay, start, end } changed. One that repeats, `scope`: "one" (that
+    // day only) or "all" (every repeat, moved as far as that day was)
+    function edit(e, changes, scope) {
+        const j = waitingJob(e);
+        if (e.job && !j) return "";
+        // A change to one still waiting, of the same kind: put together with it
+        if (j && (j.kind === "add" || (j.event.scope ?? "") === (scope ?? "") && (scope !== "one" || j.event.recurrence === e.recurrence))) {
+            const merged = Object.assign({}, j.event, changes);
+            setOutbox(outbox.map(x => x.id === j.id ? Object.assign({}, x, { event: merged, fresh: true }) : x));
+            flush();
+            return j.id;
+        }
+        const event = Object.assign({}, e, changes, { origStart: e.start, scope: e.repeats ? scope : "" });
+        for (const k of ["colour", "first", "last", "waiting", "job"]) delete event[k];
+        return queue({ id: newId(), kind: "update", calendar: e.calendar, event: event });
+    }
+    // One that repeats, `scope`: "one" (that day skipped) or "all"
+    function remove(e, scope) {
+        const j = waitingJob(e);
+        if (e.job && !j) return "";
+        if (j?.kind === "add") { setOutbox(outbox.filter(x => x.id !== j.id)); return ""; } // Never sent: nothing to delete
+        return queue({ id: newId(), kind: "delete", calendar: e.calendar,
+                       event: { href: e.href, etag: e.etag, title: e.title, repeats: e.repeats, recurrence: e.recurrence ?? "", scope: e.repeats ? scope : "" } });
+    }
+
+    function flush() {
+        if (writer.running || outbox.length === 0) return;
+        const job = outbox[0];
+        writer.job = job;
+        writer.command = job.kind === "add" ? ["python3", root.script, "add", job.calendar] : ["python3", root.script, job.kind];
+        writer.stdinEnabled = true;
+        writer.running = true;
     }
     Process {
-        id: adder
-        property var event
-        onRunningChanged: if (running) { write(JSON.stringify(event)); stdinEnabled = false; }
+        id: writer
+        property var job
+        onRunningChanged: if (running) { write(JSON.stringify(job.event)); stdinEnabled = false; }
         stdout: StdioCollector {
             onStreamFinished: {
                 let result;
                 try { result = JSON.parse(text); } catch (e) { result = { ok: false, error: Translation.tr("The calendar script failed") }; }
-                root.added(result.ok, result.error ?? "");
-                if (result.ok) root.sync();
+                const job = writer.job;
+                const tried = root.outbox.find(j => j.id === job.id);
+                if (result.offline) {
+                    root.offline = true;
+                    if (tried?.fresh !== false) { // Its first try: the card closes, it waits
+                        root.setOutbox(root.outbox.map(j => j.id === job.id ? Object.assign({}, j, { fresh: false }) : j));
+                        root.saved(job.id, true, "offline");
+                    }
+                    return;
+                }
+                root.offline = false;
+                root.setOutbox(root.outbox.filter(j => j.id !== job.id));
+                if (result.ok) {
+                    root.apply(job, result.etag ?? "");
+                    root.saved(job.id, true, "");
+                } else if (tried?.fresh === false) { // It waited, and now it's refused: said in the header
+                    root.sendError = Translation.tr("Couldn't send “%1”: %2").arg(job.event.title ?? Translation.tr("a deleted event")).arg(result.error);
+                } else {
+                    root.saved(job.id, false, result.error ?? "");
+                }
+                if (root.outbox.length > 0) root.flush();
+                else root.sync(); // All sent: what the server has now
             }
         }
     }
-    readonly property bool adding: adder.running
+    // A change the server took, put in what's here at once (the sync after it brings the server's own copy), with the
+    // file's new ETag, here and on the changes still waiting to change it after
+    function apply(job, etag) {
+        const href = job.event.href;
+        const tagged = x => x.href === href ? Object.assign({}, x, { etag: etag }) : x;
+        if (job.kind === "add") events = events.concat([Object.assign({}, job.event, { etag: etag })]);
+        else events = events.map(x => x.href === href ? patch(x, job, false) : x).filter(x => x).map(tagged);
+        setOutbox(outbox.map(j => j.event.href === href ? Object.assign({}, j, { event: tagged(j.event) }) : j));
+    }
+    Timer { // While something waits for the server: another try every minute
+        interval: 60000
+        repeat: true
+        running: root.offline && root.outbox.length > 0 && !writer.running
+        onTriggered: root.flush()
+    }
+    FileView { // The outbox, kept: changes made offline survive a restart
+        id: outboxFile
+        printErrors: false // None yet: nothing waiting
+        path: `${FileUtils.trimFileProtocol(Directories.state)}/calendar-outbox.json`
+        onLoaded: {
+            try {
+                const list = JSON.parse(text());
+                if (Array.isArray(list) && list.length > 0 && root.outbox.length === 0) {
+                    root.outbox = list.map(j => Object.assign({}, j, { fresh: false }));
+                    root.flush();
+                }
+            } catch (e) {}
+        }
+    }
 }

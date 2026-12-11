@@ -6,10 +6,21 @@ The address, username and password are read from the keyring (Settings → Calen
 
     caldav.py events START END   your calendars, and their events from START to END (YYYY-MM-DD, END not included)
     caldav.py add HREF           adds the event read from stdin as JSON to the calendar at HREF:
-                                 {"title", "place", "allDay", "start", "end"}: all day, dates (YYYY-MM-DD, end not
-                                 included), else times in ms since 1970
+                                 {"title", "place", "allDay", "start", "end", "uid"}: all day, dates (YYYY-MM-DD, end
+                                 not included), else times in ms since 1970. A uid already there: it's been added
+    caldav.py update             changes the event read from stdin ({"href", "etag", "repeats", "recurrence"} as
+                                 `events` gave them, the fields as for add, and "origStart", its start as it was): its
+                                 name, where and when. One that repeats, "scope": "one" (that day's, an exception kept
+                                 in the event) or "all" (the whole series moved by as much as that one moved)
+    caldav.py delete             deletes the event read from stdin ({"href", "etag"}): every repeat, or with
+                                 "scope": "one" and its "recurrence", that day's only (a date skipped)
 
-Prints one line of JSON: {"ok": true, …} or {"ok": false, "error": "what went wrong, for the window"}.
+Each event from `events` has "recurrence" when it repeats: the day it was meant to be (YYYYMMDD, or a UTC time
+YYYYMMDDTHHMMSSZ), as RECURRENCE-ID names it. Changes print the event file's new "etag" (when the server gives one).
+
+Prints one line of JSON: {"ok": true, …} or {"ok": false, "error": "what went wrong, for the window"}, with
+"offline": true when the server couldn't be reached (the window keeps the change, to send it later). An ETag that
+no longer matches (changed on the server since) is refused, not written over.
 """
 import base64
 import calendar as cal
@@ -31,7 +42,13 @@ KEYRING = Path(__file__).resolve().parent.parent / "keyring" / "try_lookup.sh"
 
 
 class Problem(Exception):
-    """Something to tell the user, as it's worded."""
+    """Something to tell the user, as it's worded. `offline`: the server couldn't be reached, worth trying later.
+    `status`: the server's answer that it was (412: the file isn't as you last saw it)."""
+
+    def __init__(self, text, offline=False, status=0):
+        super().__init__(text)
+        self.offline = offline
+        self.status = status
 
 
 def credentials():
@@ -57,6 +74,7 @@ class Server:
         self.url = url
         self.auth = "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode() if user else None
         self.conn, self.origin = None, None
+        self.etag = ""  # The last answer's ETag: a file's new one, after it's written
 
     def connect(self, parts):
         """One connection to the server, kept for every request: each new one through a tunnel cost ~0.5 s"""
@@ -88,12 +106,12 @@ class Server:
             except (http.client.RemoteDisconnected, BrokenPipeError, ConnectionResetError) as e:
                 self.conn = None
                 if attempt == 2:
-                    raise Problem(f"{parts.hostname} closed the connection ({e})") from None
+                    raise Problem(f"{parts.hostname} closed the connection ({e})", offline=True) from None
             except TimeoutError:
-                raise Problem(f"{parts.hostname} didn't answer in time") from None
+                raise Problem(f"{parts.hostname} didn't answer in time", offline=True) from None
             except OSError as e:  # Not found, refused, no network, a certificate it can't trust…
                 self.conn = None
-                raise Problem(f"Can't reach {parts.netloc}: {getattr(e, 'strerror', None) or e}") from None
+                raise Problem(f"Can't reach {parts.netloc}: {getattr(e, 'strerror', None) or e}", offline=True) from None
         if res.status in (301, 302, 307, 308) and redirects > 0 and res.getheader("Location"):
             return self.request(method, urllib.parse.urljoin(url, res.getheader("Location")), body, headers, redirects - 1)
         if res.status == 401:
@@ -103,10 +121,15 @@ class Server:
             if "error code: 10" in text:  # Cloudflare's own refusals (1010, 1020…): its firewall, not the server
                 raise Problem(f"Cloudflare blocked it ({text.strip()})")
             raise Problem("The server didn't allow that")
-        if res.status == 404:
+        if res.status == 404 and method != "DELETE":
             raise Problem("Nothing at that address. Check the path")
-        if res.status >= 400:
+        if res.status == 412:
+            raise Problem("It was changed somewhere else since. Sync and try again", status=412)
+        if res.status in (502, 503, 504) or 520 <= res.status <= 530:  # Down, or Cloudflare's tunnel without it
+            raise Problem(f"{parts.hostname} is down for now ({res.status})", offline=True)
+        if res.status >= 400 and res.status != 404:
             raise Problem(f"The server said {res.status} {res.reason}")
+        self.etag = res.getheader("ETag") or ""
         return res.status, content
 
     def xml(self, method, url, body, depth):
@@ -163,14 +186,26 @@ class Server:
         utc = lambda day: datetime.combine(day, datetime.min.time()).astimezone().astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
         s, e = utc(start), utc(end)  # Your days, from your midnight
         query = f"""<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
-            <d:prop><c:calendar-data><c:expand start="{s}" end="{e}"/></c:calendar-data></d:prop>
+            <d:prop><d:getetag/><c:calendar-data><c:expand start="{s}" end="{e}"/></c:calendar-data></d:prop>
             <c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT">
             <c:time-range start="{s}" end="{e}"/></c:comp-filter></c:comp-filter></c:filter></c:calendar-query>"""
         root = self.xml("REPORT", href, query, 1)
         out = []
-        for data in root.iter("{urn:ietf:params:xml:ns:caldav}calendar-data"):
-            for event in parse_events(data.text or ""):
-                out.extend(occurrences(event, start, end))
+        for response in root.findall("d:response", NS):
+            data = response.find(".//c:calendar-data", NS)
+            if data is None:
+                continue
+            where = {"href": urllib.parse.urljoin(href, response.findtext("d:href", "", NS).strip()),
+                     "etag": (response.findtext(".//d:getetag", "", NS) or "").strip()}
+            events = parse_events(data.text or "")
+            repeats = any(e.get("rrule") or "recurrence" in e for e in events)
+            # Days changed on their own, sent beside the series (a server that didn't expand it): not twice
+            changed = {canon(e["recurrence"]) for e in events if "recurrence" in e}
+            for event in events:
+                for o in occurrences(event, start, end):
+                    if "recurrence" not in event and o["recurrence"] in changed:
+                        continue
+                    out.append({**o, **where, "repeats": repeats})
         return out
 
 
@@ -242,6 +277,8 @@ def parse_events(text):
             current["notes"] = unescape(value).strip()
         elif name == "UID":
             current["uid"] = value
+        elif name == "RECURRENCE-ID":
+            current["recurrence"] = parse_time(value, params)[0]  # One of a repeating event's, sent on its own
         elif name == "DTSTART":
             current["start"], current["allDay"] = parse_time(value, params)
         elif name == "DTEND":
@@ -319,6 +356,7 @@ def occurrences(event, start, end):
     for t in times:
         if t in event["exdates"]:
             continue
+        recurrence = canon(event["recurrence"]) if "recurrence" in event else canon(t) if rule else ""
         finish = t + length
         if event["allDay"]:
             if finish <= start or t >= end:
@@ -328,9 +366,37 @@ def occurrences(event, start, end):
             if finish.date() < start or t.date() >= end:
                 continue
             out.append({"allDay": False, "start": int(t.timestamp() * 1000), "end": int(finish.timestamp() * 1000)})
-        out[-1].update(title=event.get("title", "(No title)"), place=event.get("place", ""), notes=event.get("notes", "")[:2000],
+        out[-1].update(recurrence=recurrence, title=event.get("title", "(No title)"), place=event.get("place", ""), notes=event.get("notes", "")[:2000],
                        uid=event.get("uid", ""))
     return out
+
+
+def canon(moment):
+    """A day or time as one string, to compare and to name a repeat by: YYYYMMDD, else YYYYMMDDTHHMMSSZ."""
+    if isinstance(moment, datetime):
+        return moment.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
+    return moment.strftime("%Y%m%d")
+
+
+def from_canon(text):
+    if len(text) == 8:
+        return datetime.strptime(text, "%Y%m%d").date()
+    return datetime.strptime(text, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC)
+
+
+def time_line(name, moment, params, value):
+    """NAME:moment, written as the line it's like was (a day; a time in its zone; UTC; your local time)."""
+    if not isinstance(moment, datetime):
+        return f"{name};VALUE=DATE:{moment:%Y%m%d}"
+    if "TZID" in params:
+        tzid = params["TZID"].strip('"')
+        try:
+            return f"{name};TZID={params['TZID']}:{moment.astimezone(ZoneInfo(tzid)):%Y%m%dT%H%M%S}"
+        except (ZoneInfoNotFoundError, ValueError):
+            pass
+    if value.endswith("Z") or not value:
+        return f"{name}:{moment.astimezone(UTC):%Y%m%dT%H%M%SZ}"
+    return f"{name}:{moment.astimezone():%Y%m%dT%H%M%S}"  # Floating: your local time
 
 
 def escape(text):
@@ -350,8 +416,8 @@ def fold(line):
     return "\r\n ".join(out)
 
 
-def build_event(event, uid):
-    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+def time_lines(event):
+    """DTSTART and DTEND for the event as the window sends it."""
     if event.get("allDay"):
         s = date.fromisoformat(event["start"])
         e = date.fromisoformat(event.get("end") or "") if event.get("end") else s + timedelta(days=1)
@@ -359,12 +425,193 @@ def build_event(event, uid):
     else:
         utc = lambda ms: datetime.fromtimestamp(ms / 1000, UTC).strftime("%Y%m%dT%H%M%SZ")
         times = [f"DTSTART:{utc(event['start'])}", f"DTEND:{utc(max(event['end'], event['start']))}"]
+    return times
+
+
+def stamp():
+    return datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+
+
+def build_event(event, uid):
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Ninomae//Calendar//EN", "BEGIN:VEVENT",
-             f"UID:{uid}", f"DTSTAMP:{stamp}", *times, f"SUMMARY:{escape(event['title'].strip())}"]
+             f"UID:{uid}", f"DTSTAMP:{stamp()}", *time_lines(event), f"SUMMARY:{escape(event['title'].strip())}"]
     if event.get("place", "").strip():
         lines.append(f"LOCATION:{escape(event['place'].strip())}")
     lines += ["END:VEVENT", "END:VCALENDAR"]
     return "\r\n".join(fold(line) for line in lines) + "\r\n"
+
+
+# ── Changing an event file ──
+
+def split_events(text):
+    """The file's lines, each event (a VEVENT at the top) as a list of its own lines, where it was."""
+    out, block, depth = [], None, 0
+    for line in unfold(text):
+        name, _, value = parse_line(line)
+        if block is None:
+            if name == "BEGIN" and value.upper() == "VEVENT":
+                block, depth = [line], 0
+            else:
+                out.append(line)
+            continue
+        block.append(line)
+        if name == "BEGIN":
+            depth += 1
+        elif name == "END":
+            if depth == 0:
+                out.append(block)
+                block = None
+            else:
+                depth -= 1
+    return out
+
+
+def join_events(items):
+    lines = [line for item in items for line in (item if isinstance(item, list) else [item])]
+    return "\r\n".join(fold(line) for line in lines) + "\r\n"
+
+
+def own_lines(block):
+    """The event's own lines (not its alarms'): (index, name, params, value)."""
+    found, depth = [], 0
+    for i, line in enumerate(block[1:-1], 1):
+        name, params, value = parse_line(line)
+        if name == "BEGIN":
+            depth += 1
+        elif name == "END":
+            depth -= 1
+        elif depth == 0:
+            found.append((i, name, params, value))
+    return found
+
+
+def get(block, name):
+    return next(((p, v) for _, n, p, v in own_lines(block) if n == name), None)
+
+
+def replace(block, drop, add):
+    """The event with its own lines named in `drop` taken out, `add` put in at its end."""
+    gone = {i for i, n, _, _ in own_lines(block) if n in drop}
+    kept = [line for i, line in enumerate(block) if i not in gone]
+    return kept[:-1] + add + kept[-1:]
+
+
+NAMING = {"SUMMARY", "LOCATION", "DTSTAMP", "LAST-MODIFIED", "SEQUENCE"}
+TIMES = {"DTSTART", "DTEND", "DURATION"}
+
+
+def naming(block, event):
+    """Its new name and where, and the stamps that say it's changed."""
+    sequence = get(block, "SEQUENCE")
+    lines = [f"SUMMARY:{escape(event['title'].strip())}", f"DTSTAMP:{stamp()}", f"LAST-MODIFIED:{stamp()}",
+             f"SEQUENCE:{int(sequence[1]) + 1 if sequence and sequence[1].strip().isdigit() else 1}"]
+    if event.get("place", "").strip():
+        lines.append(f"LOCATION:{escape(event['place'].strip())}")
+    return lines
+
+
+def recurrence_of(block):
+    found = get(block, "RECURRENCE-ID")
+    return canon(parse_time(found[1], found[0])[0]) if found else None
+
+
+def master_of(items):
+    master = next((b for b in items if isinstance(b, list) and recurrence_of(b) is None), None)
+    if master is None or get(master, "DTSTART") is None:
+        raise Problem("Only some days of this event are in your calendar. Change it where it was made")
+    return master
+
+
+def new_times(event):
+    """The event's new start and end, as dates (all day) or times."""
+    if event.get("allDay"):
+        s = date.fromisoformat(event["start"])
+        return s, max(date.fromisoformat(event["end"]), s + timedelta(days=1))
+    to = lambda ms: datetime.fromtimestamp(ms / 1000, UTC).astimezone()
+    return to(event["start"]), to(max(event["end"], event["start"]))
+
+
+def shift_rule(value, days, new_start):
+    """A repeat rule for a series moved by `days`: its weekdays, and its day of the month, moved with it."""
+    rule = [p.split("=", 1) for p in value.split(";") if "=" in p]
+    for part in rule:
+        if part[0] == "BYDAY" and days % 7:
+            part[1] = ",".join(re.sub(r"(MO|TU|WE|TH|FR|SA|SU)$", lambda m: WEEKDAYS[(WEEKDAYS.index(m.group(1)) + days) % 7], d)
+                               for d in part[1].split(","))
+        elif part[0] == "BYMONTHDAY" and days and part[1].isdigit():
+            part[1] = str(new_start.day)
+        elif part[0] == "BYMONTH" and days and part[1].isdigit() and any(p[0] == "BYMONTHDAY" for p in rule):
+            part[1] = str(new_start.month)
+    return ";".join(f"{k}={v}" for k, v in rule)
+
+
+def update_event(text, event):
+    """The calendar file with its event changed (see `update` above). The rest (notes, alarms, who's invited…) stays."""
+    items = split_events(text)
+    blocks = [b for b in items if isinstance(b, list)]
+    start, end = new_times(event)
+    if not event.get("repeats"):
+        return join_events([replace(b, NAMING | TIMES, naming(b, event) + time_lines(event)) if isinstance(b, list) else b for b in items])
+    master = master_of(items)
+    if event.get("scope") == "one":
+        rid = event.get("recurrence") or ""
+        if not rid:
+            raise Problem("Couldn't tell which day this is. Sync and try again")
+        mine = next((b for b in blocks if recurrence_of(b) == rid), None)
+        if mine is not None:  # Changed on its own before: changed again
+            new = replace(mine, NAMING | TIMES, naming(mine, event) + time_lines(event))
+        else:  # A copy of the series, for that day: its own times, the day it was meant to be named
+            first = get(master, "DTSTART")
+            new = replace(master, NAMING | TIMES | {"RRULE", "RDATE", "EXDATE", "EXRULE"},
+                          naming(master, event) + time_lines(event) + [time_line("RECURRENCE-ID", from_canon(rid), *first)])
+            return join_events(items[:items.index(master) + 1] + [new] + items[items.index(master) + 1:])
+        return join_events([new if b is mine else b for b in items])
+    # Every repeat: the series moved by as much as the one you changed, and as long as it now is
+    orig = event.get("origStart")
+    if orig is None:
+        raise Problem("Couldn't tell which day this is. Sync and try again")
+    was = date.fromisoformat(orig) if isinstance(orig, str) else datetime.fromtimestamp(orig / 1000, UTC).astimezone()
+    if isinstance(was, datetime) != isinstance(start, datetime):
+        raise Problem("A repeating event can't change between all day and times")
+    delta, length = start - was, end - start
+    first = get(master, "DTSTART")
+    old_start = parse_time(first[1], first[0])[0]
+    moved = old_start + delta
+    days = ((moved.date() if isinstance(moved, datetime) else moved) - (old_start.date() if isinstance(old_start, datetime) else old_start)).days
+    lines = naming(master, event) + [time_line("DTSTART", moved, *first), time_line("DTEND", moved + length, *first)]
+    for _, name, params, value in own_lines(master):
+        if name == "RRULE":
+            lines.append(f"RRULE:{shift_rule(value, days, moved)}")
+        elif name == "EXDATE":  # Days skipped: skipped where they've moved to
+            values = [time_line("EXDATE", parse_time(v, params)[0] + delta, params, v) for v in value.split(",")]
+            lines.extend(values)
+    new_master = replace(master, NAMING | TIMES | {"RRULE", "EXDATE"}, lines)
+    # A day changed on its own: the day it's meant to be, moved; its own name and where kept, unless the series' changed
+    renamed = event["title"].strip() != unescape((get(master, "SUMMARY") or ({}, ""))[1])
+    replaced = event.get("place", "").strip() != unescape((get(master, "LOCATION") or ({}, ""))[1])
+    out = []
+    for b in items:
+        if b is master:
+            b = new_master
+        elif isinstance(b, list):
+            rid = get(b, "RECURRENCE-ID")
+            own = {"title": event["title"] if renamed else unescape((get(b, "SUMMARY") or ({}, ""))[1]),
+                   "place": event.get("place", "") if replaced else unescape((get(b, "LOCATION") or ({}, ""))[1])}
+            b = replace(b, NAMING | {"RECURRENCE-ID"}, naming(b, own) + [time_line("RECURRENCE-ID", parse_time(rid[1], rid[0])[0] + delta, *rid)])
+        out.append(b)
+    return join_events(out)
+
+
+def skip_day(text, event):
+    """The calendar file with one day of a repeating event skipped (and that day's own changes, if it had any, gone)."""
+    items = split_events(text)
+    master = master_of(items)
+    rid = event.get("recurrence") or ""
+    if not rid:
+        raise Problem("Couldn't tell which day this is. Sync and try again")
+    first = get(master, "DTSTART")
+    skipped = replace(master, {"DTSTAMP"}, [f"DTSTAMP:{stamp()}", time_line("EXDATE", from_canon(rid), *first)])
+    return join_events([skipped if b is master else b for b in items if not (isinstance(b, list) and recurrence_of(b) == rid)])
 
 
 def main(args):
@@ -385,19 +632,39 @@ def main(args):
         if not str(event.get("title", "")).strip():
             raise Problem("The event needs a name")
         server = Server(*credentials())
-        uid = f"{uuid.uuid4()}@ninomae"
+        uid = event.get("uid") or f"{uuid.uuid4()}@ninomae"
         href = args[1] if args[1].endswith("/") else args[1] + "/"
-        server.request("PUT", urllib.parse.urljoin(href, uid + ".ics"), build_event(event, uid),
-                       {"Content-Type": "text/calendar; charset=utf-8", "If-None-Match": "*"})
-        return {"ok": True, "uid": uid}
-    raise Problem("Usage: caldav.py events START END | add HREF")
+        try:
+            server.request("PUT", urllib.parse.urljoin(href, uid + ".ics"), build_event(event, uid),
+                           {"Content-Type": "text/calendar; charset=utf-8", "If-None-Match": "*"})
+        except Problem as p:
+            if p.status != 412:
+                raise  # Already there: sent before, its answer lost on the way back
+        return {"ok": True, "uid": uid, "etag": server.etag}
+    if len(args) == 1 and args[0] in ("update", "delete"):
+        event = json.loads(sys.stdin.read())
+        server = Server(*credentials())
+        etag = {"If-Match": event["etag"]} if event.get("etag") else {}
+        if args[0] == "delete" and not (event.get("repeats") and event.get("scope") == "one"):
+            server.request("DELETE", event["href"], headers=etag)  # Gone already (404): what was asked
+            return {"ok": True, "etag": ""}
+        if args[0] == "update" and not str(event.get("title", "")).strip():
+            raise Problem("The event needs a name")
+        status, text = server.request("GET", event["href"])
+        if status != 200:
+            raise Problem("Nothing at that address. Check the path")
+        change = update_event if args[0] == "update" else skip_day
+        server.request("PUT", event["href"], change(text.decode("utf-8", "replace"), event),
+                       {"Content-Type": "text/calendar; charset=utf-8", **etag})
+        return {"ok": True, "etag": server.etag}
+    raise Problem("Usage: caldav.py events START END | add HREF | update | delete")
 
 
 if __name__ == "__main__":
     try:
         result = main(sys.argv[1:])
     except Problem as p:
-        result = {"ok": False, "error": str(p)}
+        result = {"ok": False, "error": str(p), **({"offline": True} if p.offline else {})}
     except Exception as e:  # noqa: BLE001  Anything unexpected: still one line the window can show
         result = {"ok": False, "error": f"{type(e).__name__}: {e}"}
     print(json.dumps(result))

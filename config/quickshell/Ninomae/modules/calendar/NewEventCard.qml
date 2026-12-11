@@ -8,23 +8,36 @@ import QtQuick.Controls.Basic
 /**
  * New event, over the calendar window (N1): its name, the day (‹ › a day at a time), from and to (typed: "7", "7pm",
  * "19:30"…), all day, which calendar (chips in their colours, those you can add to), where. Save in the accent;
- * Enter saves, Esc or a click beside the card cancels. Saved, the calendar syncs and shows it.
+ * Enter saves, Esc or a click beside the card cancels. Saved, the calendar syncs and shows it. When the server can't
+ * be reached it closes all the same: the event waits, and goes when it can.
+ *
+ * With `editing` (an event from the calendar), Edit event: the same, filled in, in the calendar it's in. One over
+ * several days keeps its length. One that repeats: Just this one | Every repeat at the top (this one, first), all
+ * day or not as it is: every repeat moves as far as this one does.
  */
 Item {
     id: root
     property var day // The day chosen in the month: where it starts
     property var today
     property real now
+    property var editing: null // The event being edited; null, a new one
     signal done()
 
-    property var when: new Date(day.getFullYear(), day.getMonth(), day.getDate())
-    property bool allDay: false
-    property string calendar: CalendarService.defaultCalendar
+    readonly property bool repeats: editing?.repeats ?? false
+    property string scope: "one" // One that repeats: "one" (this day) or "all" (every repeat)
+    property var when: editing ? new Date(editing.first) : new Date(day.getFullYear(), day.getMonth(), day.getDate())
+    property bool allDay: editing?.allDay ?? false
+    property string calendar: editing ? editing.calendar : CalendarService.defaultCalendar
     property string error: ""
+    property string job: "" // The change sent, until saved() says how it went
+    // Days after its first it goes on to (one over several days keeps its length)
+    readonly property int spanDays: editing ? Math.round((editing.last - editing.first) / 86400000) : 0
 
     // Times in minutes from midnight. Today it starts at the next hour, other days at 9
-    property int startMinutes: root.today && when.getTime() === today.getTime() ? Math.min(23, new Date(now).getHours() + 1) * 60 : 9 * 60
-    property int endMinutes: startMinutes + 60
+    function minutesOf(ms) { const d = new Date(ms); return d.getHours() * 60 + d.getMinutes(); }
+    property int startMinutes: editing && !editing.allDay ? minutesOf(editing.start)
+        : root.today && when.getTime() === today.getTime() ? Math.min(23, new Date(now).getHours() + 1) * 60 : 9 * 60
+    property int endMinutes: editing && !editing.allDay ? minutesOf(editing.end) : startMinutes + 60
     function parseTime(text) { // "7", "7pm", "7:30 pm", "19:30", "1930" → minutes, else -1
         const m = text.trim().toLowerCase().replace(/\./g, "").match(/^(\d{1,2})(?::?(\d{2}))?\s*(am|pm|a|p)?$/);
         if (!m) return -1;
@@ -41,26 +54,29 @@ Item {
         && (allDay || (parseTime(startField.text) >= 0 && parseTime(endField.text) >= 0))
 
     function save() {
-        if (!valid || CalendarService.adding) return;
+        if (!valid || job !== "") return;
         error = "";
         const y = when.getFullYear(), mo = when.getMonth(), d = when.getDate();
         let event;
         if (allDay) {
-            event = { allDay: true, start: CalendarService.key(when), end: CalendarService.key(new Date(y, mo, d + 1)) };
+            event = { allDay: true, start: CalendarService.key(when), end: CalendarService.key(new Date(y, mo, d + spanDays + 1)) };
         } else {
             const s = parseTime(startField.text), e = parseTime(endField.text);
             const start = new Date(y, mo, d, Math.floor(s / 60), s % 60).getTime();
-            let end = new Date(y, mo, d, Math.floor(e / 60), e % 60).getTime();
+            let end = new Date(y, mo, d + spanDays, Math.floor(e / 60), e % 60).getTime();
             if (end <= start) end += 86400000; // Ends after midnight
             event = { allDay: false, start: start, end: end };
         }
         event.title = nameField.text.trim();
         event.place = placeField.text.trim();
-        CalendarService.add(calendar, event);
+        job = editing ? CalendarService.edit(editing, event, scope) : CalendarService.add(calendar, event);
+        if (job === "") error = Translation.tr("It's being sent right now. Try again in a moment");
     }
     Connections {
         target: CalendarService
-        function onAdded(ok, error) {
+        function onSaved(job, ok, error) {
+            if (job !== root.job) return;
+            root.job = "";
             if (ok) root.done();
             else root.error = error;
         }
@@ -107,11 +123,11 @@ Item {
                         anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 8; rightMargin: 8; topMargin: 1 }
                         strength: 0.6
                     }
-                    MaterialSymbol { anchors.centerIn: parent; text: "event"; iconSize: 21; fill: 1; color: Appearance.colors.colOnPrimary }
+                    MaterialSymbol { anchors.centerIn: parent; text: root.editing ? "edit_calendar" : "event"; iconSize: 21; fill: 1; color: Appearance.colors.colOnPrimary }
                 }
                 StyledText {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: Translation.tr("New event")
+                    text: root.editing ? Translation.tr("Edit event") : Translation.tr("New event")
                     font.pixelSize: 20
                     font.weight: Font.Bold
                     color: Appearance.colors.colOnLayer0
@@ -123,7 +139,34 @@ Item {
                 width: parent.width
                 height: 48
                 placeholderText: Translation.tr("Name")
+                text: root.editing?.title ?? ""
                 font.pixelSize: Appearance.font.pixelSize.normal
+            }
+
+            Row { // One that repeats: this day, or every repeat
+                visible: root.repeats
+                spacing: 10
+                MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "repeat"; iconSize: 18; color: Appearance.colors.colPrimary }
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Translation.tr("It repeats. Change")
+                    font.pixelSize: Appearance.font.pixelSize.small
+                    color: Appearance.colors.colOnLayer0
+                }
+                Rectangle { // Just this one | Every repeat, one glass piece, the chosen lit
+                    width: scopeRow.implicitWidth + 8
+                    height: 38
+                    radius: 19
+                    color: Appearance.ink(0.06)
+                    border { width: 1; color: Appearance.ink(0.1) }
+                    Row {
+                        id: scopeRow
+                        anchors.centerIn: parent
+                        spacing: 2
+                        ScopeButton { value: "one"; label: Translation.tr("Just this one") }
+                        ScopeButton { value: "all"; label: Translation.tr("Every repeat") }
+                    }
+                }
             }
 
             Row { // The day, from and to
@@ -186,7 +229,8 @@ Item {
                 }
             }
 
-            Row { // All day
+            Row { // All day (one that repeats stays as it is)
+                visible: !root.repeats
                 spacing: 10
                 StyledSwitch {
                     anchors.verticalCenter: parent.verticalCenter
@@ -201,7 +245,8 @@ Item {
                 }
             }
 
-            Flow { // Which calendar
+            Flow { // Which calendar (an event edited stays in its own)
+                visible: !root.editing
                 width: parent.width
                 spacing: 8
                 Repeater {
@@ -248,6 +293,7 @@ Item {
                 height: 42
                 icon: "location_on"
                 placeholderText: Translation.tr("Where (optional)")
+                text: root.editing?.place ?? ""
             }
 
             StyledText {
@@ -273,9 +319,9 @@ Item {
                     }
                     LitButton {
                         joinedLeft: true
-                        ready: root.valid && !CalendarService.adding
+                        ready: root.valid && root.job === ""
                         symbol: "check"
-                        label: CalendarService.adding ? Translation.tr("Saving") : Translation.tr("Save")
+                        label: root.job !== "" ? Translation.tr("Saving") : Translation.tr("Save")
                         onClicked: root.save()
                     }
                 }
@@ -315,6 +361,33 @@ Item {
                 iconSize: 17
                 color: Appearance.colors.colSubtextGlass
             }
+        }
+    }
+
+    component ScopeButton: RippleButton { // A half of Just this one | Every repeat
+        id: scopeButton
+        property string value
+        property string label
+        readonly property bool chosen: root.scope === value
+        implicitHeight: 30
+        implicitWidth: scopeText.implicitWidth + 28
+        buttonRadius: 15
+        toggled: chosen
+        colBackground: "transparent"
+        colBackgroundHover: Appearance.ink(0.1)
+        colBackgroundToggled: Appearance.colors.colPrimary
+        colBackgroundToggledHover: Appearance.colors.colPrimaryHover
+        colRipple: Appearance.ink(0.2)
+        colRippleToggled: Appearance.colors.colPrimaryActive
+        onClicked: root.scope = value
+        contentItem: StyledText {
+            id: scopeText
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            text: scopeButton.label
+            font.pixelSize: Appearance.font.pixelSize.small
+            font.weight: scopeButton.chosen ? Font.DemiBold : Font.Normal
+            color: scopeButton.chosen ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
         }
     }
 
