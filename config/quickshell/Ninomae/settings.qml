@@ -39,6 +39,8 @@ ApplicationWindow {
             description: Translation.tr("The overlay, clips and backing them up to Immich") },
         { name: Translation.tr("Crosshair"), group: Translation.tr("Gaming"), icon: "my_location", component: "modules/settings/CrosshairConfig.qml",
             description: Translation.tr("Its look, part by part, with a live preview") },
+        { name: Translation.tr("Calendar"), group: Translation.tr("Apps"), icon: "calendar_month", component: "modules/settings/CalendarConfig.qml",
+            description: Translation.tr("Your CalDAV server and which calendars show") },
         { name: Translation.tr("Keybinds"), group: Translation.tr("System"), icon: "keyboard", component: "modules/settings/KeybindsConfig.qml",
             description: Translation.tr("Every shortcut, read live from Hyprland. Change them here") },
         { name: Translation.tr("Window rules"), group: Translation.tr("System"), icon: "select_window", component: "modules/settings/WindowRulesConfig.qml",

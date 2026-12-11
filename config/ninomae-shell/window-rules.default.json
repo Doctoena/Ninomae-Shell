@@ -52,6 +52,21 @@
     "builtin": true
   },
   {
+    "name": "calendar",
+    "note": "The shell's calendar window: floats in the middle, see-through like the control centre",
+    "enabled": true,
+    "match": {
+      "title": "^(Ninomae Calendar)$"
+    },
+    "effects": {
+      "float": true,
+      "size": "1081 634",
+      "center": true,
+      "opacity": "0.94 override 0.94 override"
+    },
+    "builtin": true
+  },
+  {
     "name": "xwayland-no-blur",
     "note": "Disable blur for xwayland context menus",
     "enabled": true,

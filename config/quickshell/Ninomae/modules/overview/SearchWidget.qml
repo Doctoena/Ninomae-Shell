@@ -44,6 +44,8 @@ Item { // Wrapper
             ["Power mode", "Power profile", "Battery", "Keep awake"], () => GlobalStates.openControlCenter("power")),
         shellEntry(Translation.tr("Display"), Translation.tr("Control centre · Display"), "brightness_6",
             ["Display", "Brightness", "Night light", "Screen"], () => GlobalStates.openControlCenter("display")),
+        shellEntry(Translation.tr("Calendar"), Translation.tr("Your CalDAV calendars"), "calendar_month",
+            ["Calendar", "Events", "Agenda"], () => { GlobalStates.calendarOpen = true; }),
         shellEntry(Translation.tr("Ninomae Settings"), Translation.tr("Everything else"), "settings",
             ["Ninomae Settings"], () => Quickshell.execDetached([Quickshell.shellPath("scripts/open-settings.sh")])),
     ]

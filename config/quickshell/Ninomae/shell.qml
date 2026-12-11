@@ -20,6 +20,7 @@ import qs.modules.background
 import qs.modules.dock
 import qs.modules.sidebarRight
 import qs.modules.controlCenter
+import qs.modules.calendar
 
 // Overlays & Popups
 import qs.modules.notificationPopup
@@ -53,6 +54,7 @@ ShellRoot {
     property bool enableDock: true
     property bool enableSidebarRight: true
     property bool enableControlCenter: true
+    property bool enableCalendar: true
 
     // Overlays & Popups
     property bool enableNotificationPopup: true
@@ -100,6 +102,7 @@ ShellRoot {
     LazyLoader { active: enableDock && Config.options.dock.enable; component: Dock {} }
     LazyLoader { active: enableSidebarRight; component: SidebarRight {} }
     LazyLoader { active: enableControlCenter; component: ControlCenter {} }
+    LazyLoader { active: enableCalendar; component: CalendarWindow {} }
 
     // ------------------------------------------------------------------------
     // Overlays & Popups

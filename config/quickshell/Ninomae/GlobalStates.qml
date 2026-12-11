@@ -47,6 +47,7 @@ Singleton {
         if (controlCenterOpen) controlCenterRaiseRequested();
         controlCenterOpen = true;
     }
+    property bool calendarOpen: false // The calendar window (modules/calendar)
     property bool sysTrayOpen: false
     property bool mediaControlsOpen: false
     property bool osdBrightnessOpen: false

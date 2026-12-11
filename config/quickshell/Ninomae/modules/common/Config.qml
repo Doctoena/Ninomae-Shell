@@ -157,6 +157,12 @@ Singleton {
                 property bool automaticSuspend: true
                 property int suspend: 3
             }
+            property JsonObject calendar: JsonObject { // The calendar window (modules/calendar), Settings → Calendar
+                property list<string> hidden: [] // Calendars not shown, by address (their chips under the month)
+                property string defaultCalendar: "" // Where new events go first, by address; "": the first you can add to
+                property int weekStart: 1 // 1 Monday, 0 Sunday
+                property int syncMinutes: 15 // While the window's open; opening it syncs too
+            }
             property JsonObject conflictKiller: JsonObject {
                 property bool autoKillNotificationDaemons: false
                 property bool autoKillTrays: false

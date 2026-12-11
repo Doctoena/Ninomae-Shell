@@ -84,6 +84,12 @@
     "low": 20,
     "suspend": 3
   },
+  "calendar": {
+    "hidden": [],
+    "defaultCalendar": "",
+    "weekStart": 1,
+    "syncMinutes": 15
+  },
   "conflictKiller": {
     "autoKillNotificationDaemons": false,
     "autoKillTrays": false
