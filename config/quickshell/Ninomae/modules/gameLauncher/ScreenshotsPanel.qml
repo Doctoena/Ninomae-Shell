@@ -440,13 +440,16 @@ LauncherTopPanel {
             : danger ? ColorUtils.transparentize(Appearance.colors.colError, 0.85) : Appearance.ink(0.08)
     }
 
-    SheetEmptyState {
-        anchors.centerIn: parent
-        anchors.verticalCenterOffset: (banner.height + 14) / 2 // In the room under the banner
+    CaptureEmptyState { // None yet: the page as it will be, waiting
+        anchors.fill: stage
         visible: root.onShots && root.paths.length === 0
-        icon: root.loading ? "hourglass_empty" : "add_a_photo"
-        text: root.loading ? Translation.tr("Looking for screenshots…") : Translation.tr("No screenshots yet")
-        hint: root.loading ? "" : Translation.tr("Press F12 while playing to take one") // Any game's
+        game: root.game
+        loading: root.loading
+        icon: "add_a_photo"
+        title: root.loading ? Translation.tr("Looking for screenshots…") : Translation.tr("Your first screenshot goes here")
+        before: Translation.tr("Press")
+        key: "F12" // Steam's, in any game
+        after: Translation.tr("while playing. Steam saves it, and it shows up here")
     }
 
     // ── Clips page ──

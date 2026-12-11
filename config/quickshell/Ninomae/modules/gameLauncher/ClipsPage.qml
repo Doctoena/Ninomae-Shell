@@ -46,12 +46,12 @@ Item {
     readonly property bool viewing: playerIndex >= 0 && playerIndex < clips.length
     readonly property var current: viewing ? clips[playerIndex] : null
     readonly property string folder: GameClips.folderFor(game?.name ?? "")
-    // How to get clips (or what's missing for them): the empty page's hint and the grid's last tile
-    readonly property string howTo: !GameClips.available ? Translation.tr("Install gpu-screen-recorder to record clips")
-        : !(Config.options.gameLauncher.clipsEnabled ?? false) ? Translation.tr("Turn on clips in Settings → In game")
-        : Translation.tr("Press %1 while playing to save the last %2").arg(GameClips.keyLabel).arg(GameClips.seconds >= 60
-            ? (GameClips.seconds === 60 ? Translation.tr("minute") : Translation.tr("%1 minutes").arg(GameClips.seconds / 60))
-            : Translation.tr("%1 seconds").arg(GameClips.seconds))
+    // How to get clips, for the empty page: what's missing for them, else the key and how much it keeps
+    readonly property string missing: !GameClips.available ? Translation.tr("Install gpu-screen-recorder to record clips")
+        : !(Config.options.gameLauncher.clipsEnabled ?? false) ? Translation.tr("Turn on clips in Settings → In game") : ""
+    readonly property string keeps: GameClips.seconds >= 60
+        ? (GameClips.seconds === 60 ? Translation.tr("minute") : Translation.tr("%1 minutes").arg(GameClips.seconds / 60))
+        : Translation.tr("%1 seconds").arg(GameClips.seconds)
     // The player (videoLoader), or a stopped stand-in while none is loaded, so everything can use it as is
     readonly property var video: videoLoader.item ?? idleVideo
     QtObject {
@@ -227,13 +227,16 @@ Item {
     }
     function sizeLabel(bytes) { return bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + " GB" : Math.round(bytes / 1e6) + " MB"; }
 
-    SheetEmptyState {
-        anchors.centerIn: parent
-        anchors.verticalCenterOffset: -8
+    CaptureEmptyState { // None yet: the page as it will be, waiting
+        anchors { fill: parent; topMargin: 12; bottomMargin: 16; leftMargin: 20; rightMargin: 20 }
         visible: root.clips.length === 0
-        icon: root.loading ? "hourglass_empty" : "movie"
-        text: root.loading ? Translation.tr("Looking for clips…") : Translation.tr("No clips yet")
-        hint: root.loading ? "" : root.howTo
+        game: root.game
+        loading: root.loading
+        icon: "movie"
+        title: root.loading ? Translation.tr("Looking for clips…") : Translation.tr("Your first clip goes here")
+        before: root.missing || Translation.tr("Press")
+        key: root.missing ? "" : GameClips.keyLabel
+        after: Translation.tr("while playing to save the last %1").arg(root.keeps)
     }
 
     // ── Player: the video as tall as the room, play and the seek capsule under it, the other clips two across in a
