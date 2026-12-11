@@ -10,10 +10,10 @@ import qs.modules.common.functions
 
 /**
  * Settings → Appearance: the wallpapers in ~/Pictures/Wallpapers as a carousel that goes round: the one in the
- * middle large, its neighbours smaller and dimmed either side. Scroll, drag, ←/→ or the arrows to look through
- * them. A click on a side one brings it to the middle, a click on the middle one (Enter, or Use this) applies it
- * through switchwall.sh, which also makes the colours from it. The current wallpaper is in the list even when it
- * lives somewhere else. Browse… is the file dialog.
+ * middle large, its neighbours smaller and dimmed either side. Scroll, drag, ←/→ or the arrows (under it, either
+ * end of the dots, in one glass piece) to look through them. A click on a side one brings it to the middle, a click
+ * on the middle one (Enter, or Use this) applies it through switchwall.sh, which also makes the colours from it.
+ * The current wallpaper is in the list even when it lives somewhere else. Browse… is the file dialog.
  */
 ColumnLayout {
     id: root
@@ -217,40 +217,58 @@ ColumnLayout {
                 }
             }
         }
-        // Arrows either side, over the dimmed neighbours
-        ArrowButton {
-            anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
-            symbol: "chevron_left"
-            onClicked: carousel.decrementCurrentIndex()
-        }
-        ArrowButton {
-            anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
-            symbol: "chevron_right"
-            onClicked: carousel.incrementCurrentIndex()
-        }
     }
 
-    // Where you are in the list: a dot each, the middle one a longer accent pill
-    Row {
-        visible: carousel.count > 1 && carousel.count <= 20
+    // Moving on and where you are, in one glass piece under it (nothing over the pictures): a round arrow at each end,
+    // a dot each between them, the middle one a longer accent pill (no dots past 20: the arrows alone)
+    Rectangle {
+        visible: carousel.count > 1
         Layout.alignment: Qt.AlignHCenter
-        spacing: 6
-        Repeater {
-            model: carousel.count
-            delegate: Rectangle {
-                required property int index
-                readonly property bool active: index === carousel.currentIndex
-                width: active ? 20 : 6
-                height: 6
-                radius: 3
-                color: active ? Appearance.colors.colPrimary : Appearance.colors.colOutlineVariant
-                Behavior on width { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
-                Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
-                MouseArea {
-                    anchors { fill: parent; margins: -4 }
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: carousel.stepTo(parent.index)
+        implicitWidth: dotsRow.implicitWidth + 10
+        implicitHeight: 38
+        radius: height / 2
+        color: Appearance.colors.colGlassOverArt
+        border { width: 1; color: Appearance.ink(0.14) }
+        EdgeLight {
+            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 14; rightMargin: 14; topMargin: 1 }
+            strength: 0.45
+        }
+        Row {
+            id: dotsRow
+            anchors.centerIn: parent
+            spacing: 12
+            ArrowButton {
+                anchors.verticalCenter: parent.verticalCenter
+                symbol: "chevron_left"
+                onClicked: carousel.decrementCurrentIndex()
+            }
+            Row {
+                visible: carousel.count <= 20
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
+                Repeater {
+                    model: carousel.count
+                    delegate: Rectangle {
+                        required property int index
+                        readonly property bool active: index === carousel.currentIndex
+                        width: active ? 20 : 6
+                        height: 6
+                        radius: 3
+                        color: active ? Appearance.colors.colPrimary : Appearance.colors.colOutlineVariant
+                        Behavior on width { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
+                        Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
+                        MouseArea {
+                            anchors { fill: parent; margins: -4 }
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: carousel.stepTo(parent.index)
+                        }
+                    }
                 }
+            }
+            ArrowButton {
+                anchors.verticalCenter: parent.verticalCenter
+                symbol: "chevron_right"
+                onClicked: carousel.incrementCurrentIndex()
             }
         }
     }
@@ -329,21 +347,29 @@ ColumnLayout {
         }
     }
 
-    component ArrowButton: RippleButton {
+    component ArrowButton: RippleButton { // A round arrow at an end of the glass piece
+        id: arrow
         property string symbol
-        visible: carousel.count > 1
-        implicitWidth: 40
-        implicitHeight: 40
-        buttonRadius: 20
-        colBackground: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHigh, 0.1)
-        colBackgroundHover: Appearance.m3colors.m3surfaceContainerHighest
-        z: 20
-        contentItem: MaterialSymbol {
-            anchors.centerIn: parent
-            horizontalAlignment: Text.AlignHCenter
-            text: parent.symbol
-            iconSize: 24
-            color: Appearance.colors.colOnSurfaceVariant
+        implicitWidth: 28
+        implicitHeight: 28
+        buttonRadius: 14
+        colBackground: Appearance.ink(0.1)
+        colBackgroundHover: Appearance.ink(0.18)
+        colRipple: Appearance.ink(0.24)
+        padding: 0
+        contentItem: Item {
+            id: arrowBox
+            // Across, its ink centred, not its box: the chevrons are drawn off the middle of their glyphs (by
+            // different amounts), so centring the text left them a pixel or two out. Up and down it's even as it is
+            TextMetrics { id: ink; font: glyph.font; text: glyph.text }
+            MaterialSymbol {
+                id: glyph
+                x: Math.round((arrowBox.width - ink.tightBoundingRect.width) / 2 - ink.tightBoundingRect.x)
+                anchors.verticalCenter: parent.verticalCenter
+                text: arrow.symbol
+                iconSize: 20
+                color: Appearance.colors.colOnLayer0
+            }
         }
     }
 }
