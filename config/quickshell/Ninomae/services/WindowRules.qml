@@ -114,7 +114,6 @@ Singleton {
     }
 
     FileView {
-        id: defaultsFile
         path: root.defaultsPath
         watchChanges: true // An update (git pull) changes them
         onFileChanged: reload()

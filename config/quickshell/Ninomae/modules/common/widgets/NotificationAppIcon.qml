@@ -48,7 +48,6 @@ Rectangle {
     color: isUrgent ? ColorUtils.transparentize(Appearance.colors.colError, 0.85)
                     : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.88)
     Loader {
-        id: materialSymbolLoader
         active: root.picture === "" && root.iconSource === ""
         anchors.fill: parent
         sourceComponent: MaterialSymbol {
@@ -64,7 +63,6 @@ Rectangle {
         }
     }
     Loader {
-        id: appIconLoader
         active: root.picture === "" && root.iconSource !== ""
         anchors.centerIn: parent
         sourceComponent: IconImage {
@@ -74,7 +72,6 @@ Rectangle {
         }
     }
     Loader {
-        id: notifImageLoader
         active: root.picture !== ""
         anchors.fill: parent
         sourceComponent: Item {
@@ -84,7 +81,6 @@ Rectangle {
                 radius: root.imageRadius
                 color: "transparent"
                 Image {
-                    id: notifImage
                     anchors.fill: parent
                     readonly property int size: parent.width
                     source: root.picture
@@ -98,7 +94,6 @@ Rectangle {
                 }
             }
             Loader {
-                id: notifImageAppIconLoader
                 active: root.iconSource !== ""
                 anchors.bottom: parent.bottom
                 anchors.right: parent.right

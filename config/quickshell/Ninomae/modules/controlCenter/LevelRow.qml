@@ -23,7 +23,6 @@ SettingsCard {
     property bool muted: false
     property string tip: ""
     property real level: 0
-    property real meter: -1 // The sound coming through, inside the slider's fill (a mic's level): 0–1, −1 for none
     default property alias trailing: trailingRow.data
     signal moved(real value)
     signal muteClicked()
@@ -102,8 +101,6 @@ SettingsCard {
             figureScale: 100
             unit: "%"
             dimmed: root.muted
-            meter: root.meter
-            meterInFill: true
             onMoved: value => {
                 root.dragLevel = value;
                 root.moved(value);

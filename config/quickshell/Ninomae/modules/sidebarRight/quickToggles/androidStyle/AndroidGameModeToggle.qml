@@ -1,7 +1,6 @@
 import qs.modules.common.widgets
 import qs.services
 import QtQuick
-import Quickshell
 AndroidQuickToggleButton {
     id: root
     name: Translation.tr("Game mode")

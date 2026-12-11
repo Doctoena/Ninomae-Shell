@@ -33,7 +33,6 @@ MouseArea {
         if (Config.options.bar.tray.showItemId) tooltip.text += "\n[" + item.id + "]";
     }
     Rectangle {
-        id: itemBg
         anchors.fill: parent
         radius: Appearance.rounding.small
         color: root.containsPress ? Appearance.colors.colLayer1Active

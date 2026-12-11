@@ -9,7 +9,6 @@ MaterialSymbol {
     text: Notifications.silent ? "notifications_paused" : "notifications"
     iconSize: Appearance.font.pixelSize.larger
     Rectangle {
-        id: notifPing
         visible: !Notifications.silent && Notifications.unread > 0
         anchors {
             right: parent.right

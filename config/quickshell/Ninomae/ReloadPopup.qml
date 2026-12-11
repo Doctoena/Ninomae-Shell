@@ -210,7 +210,6 @@ Scope {
             }
 
             Item {
-                id: contentFrame
                 x: drawer.sideMargin
                 y: drawer.drawerY
                 width: drawer.panelWidth

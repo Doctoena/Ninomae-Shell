@@ -89,7 +89,6 @@ Item {
                 }
             }
             BarDrawerPopup { // Drops out of the bar like the other bar drawers; opened by clicking the button
-                id: overflowPopup
                 hoverTarget: trayOverflowButton
                 openOnHover: false
                 wanted: root.trayOverflowOpen && root.unpinnedItems.length > 0

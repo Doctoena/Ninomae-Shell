@@ -44,7 +44,6 @@ Scope {
     property real popupRounding: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
     property bool hasPlasmaIntegration: false
     Process {
-        id: plasmaIntegrationAvailabilityCheckProc
         running: true
         command: ["bash", "-c", "command -v plasma-browser-integration-host"]
         onExited: (exitCode, exitStatus) => {

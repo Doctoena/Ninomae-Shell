@@ -247,7 +247,6 @@ Item {
 
             // ── One line: the title, a dot, the artist (they slide across on a track change, see trackSwap) ──
             RowLayout {
-                id: textLine
                 opacity: root.swapOpacity * root.wordsOpacity
                 Layout.alignment: Qt.AlignVCenter
                 Layout.fillWidth: true

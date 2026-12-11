@@ -239,7 +239,6 @@ Scope {
             implicitWidth: root.focusedScreen?.width ?? 0
             implicitHeight: root.focusedScreen?.height ?? 0
             MouseArea {
-                id: sessionMouseArea
                 anchors.fill: parent
                 onClicked: {
                     sessionRoot.hide()
@@ -497,7 +496,6 @@ Scope {
                             }
                         }
                         ColumnLayout { // Notes under the strip: warnings, then the countdown
-                            id: notes
                             Layout.fillWidth: true
                             // Empty, it would still take the group's spacing
                             visible: unsavedNote.wanted || packageNote.wanted || downloadNote.wanted || countdownNote.wanted

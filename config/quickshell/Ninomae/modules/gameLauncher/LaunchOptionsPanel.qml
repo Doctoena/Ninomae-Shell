@@ -595,13 +595,11 @@ LauncherTopPanel {
                         }
                     }
                     FooterButton {
-                        id: undoButton
                         visible: root.live ? root.canUndo : root.changed && !root.busy
                         symbol: "undo"; label: root.live ? Translation.tr("Undo") : Translation.tr("Revert")
                         onClicked: root.live ? root.undo() : root.revert()
                     }
                     FooterButton {
-                        id: saveButton
                         visible: !root.live
                         dim: !primary
                         primary: root.changed && !root.busy // Lit once there's something to save (save() ignores it otherwise)

@@ -13,7 +13,6 @@ Item {
     implicitWidth: tooltipTextObject.implicitWidth + 2 * root.horizontalPadding
     implicitHeight: tooltipTextObject.implicitHeight + 2 * root.verticalPadding
     Rectangle {
-        id: backgroundRectangle
         anchors {
             bottom: root.bottom
             horizontalCenter: root.horizontalCenter

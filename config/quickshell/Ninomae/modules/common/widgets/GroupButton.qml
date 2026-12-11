@@ -107,7 +107,6 @@ Button {
         };
     }
     background: Rectangle {
-        id: buttonBackground
         topLeftRadius: root.leftRadius
         topRightRadius: root.rightRadius
         bottomLeftRadius: root.leftRadius

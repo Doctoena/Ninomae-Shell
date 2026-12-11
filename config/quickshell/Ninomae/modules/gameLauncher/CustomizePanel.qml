@@ -327,7 +327,6 @@ LauncherTopPanel {
         readonly property string art: key === "hero" ? root.shownHero : key === "grid" ? root.shownCover
             : key === "logo" ? root.shownLogo : root.shownHero
         ClippingRectangle {
-            id: bandClip
             anchors.fill: parent
             radius: 16
             color: "#0d0b11"

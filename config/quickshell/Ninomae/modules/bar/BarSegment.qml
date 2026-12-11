@@ -7,7 +7,6 @@ import QtQuick
 // round (roundStart, roundEnd), the sides it shares with a neighbour 4 px. Lit: a tint and rim of `tone` (the accent,
 // or red for a low battery), lighter on a light theme, whose accent is far stronger (as LitCapsule)
 Rectangle {
-    id: seg
     property bool roundStart: false
     property bool roundEnd: false
     property bool lit: false

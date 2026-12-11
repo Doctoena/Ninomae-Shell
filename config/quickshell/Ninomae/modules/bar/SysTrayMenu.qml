@@ -515,7 +515,6 @@ PanelWindow {
             Behavior on color { ColorAnimation { duration: 120 } }
         }
         Row {
-            id: pieceRow
             anchors.centerIn: parent
             spacing: 7
             MaterialSymbol {

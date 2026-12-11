@@ -202,7 +202,6 @@ Item {
                                         }
                                     }
                                     GroupButton {
-                                        id: closeButton
                                         colBackground: ColorUtils.transparentize(Appearance.colors.colSurfaceContainer)
                                         baseWidth: windowControlsHeight
                                         baseHeight: windowControlsHeight

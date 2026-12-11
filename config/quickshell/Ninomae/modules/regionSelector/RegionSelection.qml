@@ -128,7 +128,6 @@ PanelWindow {
     // The frame for snip.sh to crop, uncompressed: it's a scratch file in the runtime dir, and grim writes it
     // ~8x faster that way, which is how long the selector takes to show
     Process {
-        id: screenshotProc
         running: true
         command: ["sh", "-c", 'mkdir -p -- "$1" && grim -l 0 -o "$2" -- "$3"', "grab", root.screenshotDir, root.screen.name, root.screenshotPath]
         onExited: (exitCode, exitStatus) => {

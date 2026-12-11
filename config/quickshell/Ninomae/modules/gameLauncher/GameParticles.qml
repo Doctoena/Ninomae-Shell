@@ -548,7 +548,6 @@ Item {
     readonly property int _frameInterval: _fastPreset ? _fint : Math.max(_fint, 33)
 
     Timer {
-        id: _timer
         interval: root._frameInterval; repeat: true
         running: !root._gpuOn && root.active && root._ready && root.visible && root.width > 0
         onTriggered: {

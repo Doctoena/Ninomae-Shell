@@ -19,7 +19,6 @@ Item {
     property bool isRight: isTopRight || isBottomRight
     Shape {
         visible: root.drawCorner
-        id: shape
         anchors {
             top: root.isTop ? parent.top : undefined
             bottom: root.isBottom ? parent.bottom : undefined

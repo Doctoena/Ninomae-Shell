@@ -93,7 +93,6 @@ Scope {
                 }
 
                 Item {
-                    id: contentFrame
                     x: win.drawerX
                     y: win.drawerY
                     width: win.panelWidth

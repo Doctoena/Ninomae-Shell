@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls.Basic
 import Quickshell
 import Quickshell.Widgets
 import qs.services
@@ -533,7 +532,6 @@ ContentPage {
             Repeater { // Opacity, focused and not
                 model: [{ label: Translation.tr("Opacity when focused"), part: 0 }, { label: Translation.tr("Opacity when not focused"), part: 1 }]
                 delegate: ConfigSpinBox { // The settings' slider row, in percent
-                    id: opacityRow
                     required property var modelData
                     text: modelData.label
                     description: modelData.part === 0 ? Translation.tr("How see-through it is while you use it") : Translation.tr("While another window has the focus")
@@ -683,7 +681,6 @@ ContentPage {
                     onClicked: page.editing = -2
                 }
                 RippleButtonWithIcon {
-                    id: saveButton
                     buttonRadiusLeft: 4
                     enabled: page.formValid
                     opacity: enabled ? 1 : 0.45
@@ -734,7 +731,6 @@ ContentPage {
             delegate: RuleRow {}
         }
         RippleButton { // The built-in fixes, folded
-            id: builtinButton
             visible: page.shownBuiltin.length > 0
             Layout.fillWidth: true
             implicitHeight: builtinHeader.implicitHeight + 24

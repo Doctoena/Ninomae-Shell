@@ -116,11 +116,9 @@ Item {
         readonly property bool showWeather: Weather.enabled && (Weather.data.temp ?? "") !== ""
         implicitHeight: 56
         RowLayout {
-            id: headerRow
             anchors { fill: parent; leftMargin: 6; rightMargin: 4 }
             spacing: 12
             Avatar {
-                id: avatar
                 implicitWidth: 44
                 implicitHeight: 44
             }

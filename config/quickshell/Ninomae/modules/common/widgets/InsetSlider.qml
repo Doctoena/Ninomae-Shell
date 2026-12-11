@@ -6,7 +6,6 @@ import QtQuick.Layouts
  * at the fill's end, a little bigger while it's held. Drag or click anywhere on it; every step comes out in moved(),
  * and `pressed` says when a drag ends. `meter` (0–1 of the track, −1 for none) puts a live level on it, a gate's
  * threshold being the knob: the fill to it goes faint (what's cut), the level is lit past it (let through), grey short of it.
- * With `meterInFill` the level is a darker patch inside the fill instead (a volume with the sound coming through it).
  */
 Item {
     id: root
@@ -16,7 +15,6 @@ Item {
     property real stepSize: 0 // Snaps to it (0: smooth)
     property bool dimmed: false // Muted
     property real meter: -1
-    property bool meterInFill: false
     readonly property bool metered: meter >= 0
     readonly property alias pressed: dragArea.pressed
     signal moved(real value)
@@ -45,19 +43,17 @@ Item {
         height: 6
         radius: 3
         color: Appearance.colors.colPrimary
-        opacity: root.dimmed ? 0.4 : root.metered && !root.meterInFill ? 0.3 : 1
+        opacity: root.dimmed ? 0.4 : root.metered ? 0.3 : 1
     }
     Rectangle { // The live level, over the fill
         visible: root.metered
         anchors.verticalCenter: parent.verticalCenter
-        readonly property real reach: Math.max(0, Math.min(root.meterInFill ? root.fraction : 1, root.meter))
+        readonly property real reach: Math.max(0, Math.min(1, root.meter))
         width: root.travel * reach + (reach > 0 ? 9 : 0)
         height: 6
         radius: 3
-        color: root.meterInFill ? Appearance.colors.colOnPrimary
-            : root.meter > root.fraction ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
-        opacity: root.meterInFill ? 0.35 : 1
-        Behavior on width { NumberAnimation { duration: 70 } }
+        color: root.meter > root.fraction ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+        // No glide: the level moves 30 times a second, a glide would never rest
     }
     Rectangle { // The knob
         x: 9 + root.travel * root.fraction - width / 2

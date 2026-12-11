@@ -65,16 +65,10 @@ ColumnLayout {
                 visible: root.busy && root.title !== ""
                 anchors { right: parent.right; rightMargin: 16; verticalCenter: insetTitle.verticalCenter }
                 spacing: 5
-                MaterialSymbol {
+                Spinner {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "progress_activity"
                     iconSize: 13
-                    color: Appearance.colors.colPrimary
-                    RotationAnimation on rotation {
-                        running: root.busy && root.inset
-                        from: 0; to: 360; duration: 1000
-                        loops: Animation.Infinite
-                    }
+                    spinning: root.busy && root.inset
                 }
                 StyledText {
                     anchors.verticalCenter: parent.verticalCenter
@@ -104,6 +98,21 @@ ColumnLayout {
         }
     }
 
+    // Busy: a turning ring, in steps 30 times a second. A smooth turn redraws the whole window at the screen's rate
+    // (240 Hz: ~16 % CPU for as long as Bluetooth searched)
+    component Spinner: MaterialSymbol {
+        id: spinner
+        property bool spinning: false
+        text: "progress_activity"
+        color: Appearance.colors.colPrimary
+        Timer {
+            interval: 33
+            repeat: true
+            running: spinner.spinning
+            onTriggered: spinner.rotation = (spinner.rotation + 12) % 360
+        }
+    }
+
     // The name with the busy spinner at its end
     component TitleRow: RowLayout {
         id: titleRow
@@ -120,15 +129,9 @@ ColumnLayout {
         RowLayout {
             visible: root.busy
             spacing: 5
-            MaterialSymbol {
-                text: "progress_activity"
+            Spinner {
                 iconSize: 15
-                color: Appearance.colors.colPrimary
-                RotationAnimation on rotation {
-                    running: root.busy && titleRow.visible
-                    from: 0; to: 360; duration: 1000
-                    loops: Animation.Infinite
-                }
+                spinning: root.busy && titleRow.visible
             }
             StyledText {
                 text: root.busyText

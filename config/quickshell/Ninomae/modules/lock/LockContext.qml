@@ -57,7 +57,6 @@ Scope {
         fingerPam.abort();
     }
     Process {
-        id: fingerprintCheckProc
         running: true
         command: ["sh", "-c", 'command -v fprintd-list >/dev/null || exit 127; exec fprintd-list "$1"', "fprint-check", Quickshell.env("USER")]
         stdout: StdioCollector {

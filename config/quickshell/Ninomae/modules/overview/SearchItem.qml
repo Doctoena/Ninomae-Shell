@@ -432,7 +432,6 @@ RippleButton {
                         }
                     }
                     RippleButton { // The main action, a soft pill on the accent
-                        id: mainButton
                         Layout.alignment: Qt.AlignVCenter
                         implicitHeight: 32
                         implicitWidth: mainRow.implicitWidth + 26

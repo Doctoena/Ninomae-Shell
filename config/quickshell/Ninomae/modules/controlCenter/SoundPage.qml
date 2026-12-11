@@ -261,19 +261,29 @@ ColumnLayout {
             }
         }
     }
-    // The mic's level while the page is open: in its volume slider, and the gate's. Its peak in dB, falling back
-    // slowly (a meter that jumps with every word can't be read); `active` while there's a level to show
+    // The mic's level on the gate's slider, while the page is open and the gate on. Its peak in dB, falling back
+    // slowly (a meter that jumps with every word can't be read); `active` while there's a level to show.
+    // It moves 30 times a second, the loudest peak since: each move redraws the window, and at the peaks' own rate
+    // (and a glide on each) it was redrawn at the screen's 240 Hz, ~18 % CPU while the page was open
     PwNodePeakMonitor {
         id: micLevel
-        enabled: GlobalStates.controlCenterOpen && page.visible && !(Audio.source?.audio?.muted ?? true)
+        enabled: GlobalStates.controlCenterOpen && page.visible && EasyEffects.micReady && EasyEffects.gate
+            && !(Audio.source?.audio?.muted ?? true)
         readonly property bool active: enabled && node !== null
         node: Audio.source
         property real db: -100
-        onPeakChanged: {
-            const now = peak > 0 ? 20 * Math.log10(peak) : -100;
-            db = Math.max(now, db - 2);
+        property real loudest: -100
+        onPeakChanged: loudest = Math.max(loudest, peak > 0 ? 20 * Math.log10(peak) : -100)
+        onEnabledChanged: { db = -100; loudest = -100; }
+    }
+    Timer {
+        interval: 33
+        repeat: true
+        running: micLevel.enabled
+        onTriggered: {
+            micLevel.db = Math.max(micLevel.loudest, micLevel.db - 3);
+            micLevel.loudest = -100;
         }
-        onEnabledChanged: db = -100
     }
 
     // The end of a row: a device menu, or the room for one, so the rows' controls line up (the output's rows while
@@ -403,7 +413,6 @@ ColumnLayout {
         tip: muted ? Translation.tr("Unmute") : Translation.tr("Mute")
         onMoved: value => { if (volumeRow.node?.audio) volumeRow.node.audio.volume = value; }
         onMuteClicked: if (volumeRow.node?.audio) volumeRow.node.audio.muted = !volumeRow.node.audio.muted
-        meter: !isOutput && micLevel.active ? Math.max(0, Math.min(1, (micLevel.db + 60) / 60)) : -1
         DeviceMenu {
             shown: volumeRow.picks
             isOutput: volumeRow.isOutput

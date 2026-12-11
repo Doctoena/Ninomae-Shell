@@ -64,7 +64,6 @@ Item {
             Layout.fillWidth: true
             implicitHeight: 62
             Rectangle {
-                id: badge
                 visible: nav.badgeIcon !== ""
                 x: nav.expanded ? 12 : (parent.width - width) / 2
                 anchors.verticalCenter: parent.verticalCenter

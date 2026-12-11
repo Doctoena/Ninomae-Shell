@@ -32,7 +32,6 @@ DockButton {
         anchors.fill: parent
         active: appToplevel.toplevels.length > 0
         sourceComponent: MouseArea {
-            id: mouseArea
             anchors.fill: parent
             hoverEnabled: true
             acceptedButtons: Qt.NoButton

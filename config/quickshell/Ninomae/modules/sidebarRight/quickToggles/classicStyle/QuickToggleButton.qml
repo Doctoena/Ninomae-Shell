@@ -2,7 +2,6 @@ import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
 GroupButton {
-    id: button
     property string buttonIcon
     baseWidth: 40
     baseHeight: 40

@@ -26,7 +26,6 @@ RadioButton {
         Layout.fillWidth: true
         spacing: 12
         Rectangle {
-            id: radio
             Layout.fillWidth: false
             Layout.alignment: Qt.AlignVCenter
             width: 18

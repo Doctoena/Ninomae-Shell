@@ -2238,7 +2238,6 @@ Item {
                                 // (the bar just under the middle, the figure just over it), both 2 px away from the
                                 // round end, which makes the pill look heavier on its square side
                                 StyledText {
-                                    id: pillFigure
                                     anchors { horizontalCenter: parent.horizontalCenter; horizontalCenterOffset: -2; verticalCenter: parent.verticalCenter
                                               verticalCenterOffset: pillBar.visible ? -5 : 0 }
                                     width: Math.min(implicitWidth, valuePill.width - 12)

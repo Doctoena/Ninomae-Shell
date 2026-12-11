@@ -203,7 +203,6 @@ Item {
                 // Two covers crossfade on a new track: the new one fades in over the old, which then lets its
                 // picture go. A cover fills the banner; a logo sits whole between the tabs and the titles
                 Item {
-                    id: coverArea
                     anchors.fill: parent
                     anchors.leftMargin: root.artIsLogo ? 40 : 0
                     anchors.rightMargin: root.artIsLogo ? 40 : 0

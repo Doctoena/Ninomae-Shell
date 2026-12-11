@@ -18,8 +18,8 @@ PACKAGES=(
     # Gaming tools the game launcher's per-game "Launch options" can switch on
     gamemode mangohud gamescope
     # Gameplay clips (services/GameClips.qml): the replay recorder, from Terra; Qt Multimedia plays them in the
-    # launcher's Clips page (ffmpeg-free, below, makes their thumbnails)
-    gpu-screen-recorder qt6-qtmultimedia
+    # launcher's Clips page (ffmpeg-free, below, makes their thumbnails), and News videos, whose streams yt-dlp finds
+    gpu-screen-recorder qt6-qtmultimedia yt-dlp
     # Clipboard, screenshots, input
     wl-clipboard cliphist grim slurp swappy tesseract wtype
     # Audio, media, hardware (mpvpaper: video wallpapers, it brings mpv's library; nm-connection-editor and

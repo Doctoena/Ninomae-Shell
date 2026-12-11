@@ -4,7 +4,6 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import QtQuick
-import Quickshell
 import Quickshell.Widgets
 
 /**

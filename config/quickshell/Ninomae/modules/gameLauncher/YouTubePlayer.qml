@@ -103,7 +103,6 @@ Item {
     }
 
     Process {
-        id: finder
         running: true
         // The sharpest up to 1080p first, then 30 fps over 60 at that size (half the frames to draw), H.264 (the GPU
         // decodes it), over plain https. (A filter like [fps<=30] fell back to 480p on trailers made only in 60)

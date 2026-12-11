@@ -118,7 +118,6 @@ OverlayPanel {
         }
 
         GlassWell { // None yet: what the keys do
-            id: none
             Layout.fillWidth: true
             visible: root.newest === null
             implicitHeight: 104

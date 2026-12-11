@@ -53,7 +53,6 @@ ContentPage {
                 }
             }
             RippleButtonWithIcon {
-                id: clipKeyButton
                 materialIcon: clipKeyRow.recording ? "close" : "edit"
                 mainText: clipKeyRow.recording ? Translation.tr("Cancel") : Translation.tr("Change")
                 // On release, and the button never takes the keyboard: otherwise the click's release moved focus

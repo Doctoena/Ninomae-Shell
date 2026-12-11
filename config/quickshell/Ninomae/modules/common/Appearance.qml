@@ -145,8 +145,6 @@ Singleton {
         readonly property bool glassOn: Config.options.appearance.glass
         // The sidebar's pieces (G2): the card colours partly see-through, over the drawer
         property color colGlass: Qt.rgba(colLayer3.r, colLayer3.g, colLayer3.b, 0.55)
-        property color colGlassHover: Qt.rgba(colLayer3Hover.r, colLayer3Hover.g, colLayer3Hover.b, 0.66)
-        property color colGlassActive: Qt.rgba(colLayer3Active.r, colLayer3Active.g, colLayer3Active.b, 0.76)
         // Secondary text on glass: brighter than colSubtext, which gets lost on a see-through card
         property color colSubtextGlass: m3colors.m3onSurfaceVariant
         // A glass window (the control centre, Settings, `glass: true`): the bar's 80 %, its rows straight on wells.
@@ -171,8 +169,6 @@ Singleton {
         property color colPrimaryActive: ColorUtils.mix(colors.colPrimary, colLayer1Active, 0.7)
         property color colSecondary: m3colors.m3secondary
         property color colSecondaryContainer: m3colors.m3secondaryContainer
-        property color colSecondaryContainerHover: ColorUtils.mix(m3colors.m3secondaryContainer, m3colors.m3onSecondaryContainer, 0.90)
-        property color colSecondaryContainerActive: ColorUtils.mix(m3colors.m3secondaryContainer, m3colors.m3onSecondaryContainer, 0.54)
         property color colTertiary: m3colors.m3tertiary
         property color colOnSecondaryContainer: m3colors.m3onSecondaryContainer
         property color colSurfaceContainer: m3colors.m3surfaceContainer

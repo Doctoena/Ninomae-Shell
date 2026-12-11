@@ -4,7 +4,6 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 import QtQuick
 import QtQuick.Effects
-import Quickshell
 import Quickshell.Widgets
 
 /**
@@ -447,7 +446,6 @@ LauncherTopPanel {
                     Behavior on opacity { NumberAnimation { duration: 150 } }
                 }
                 Item { // Its picture at the right end, fading in from the left (a kind icon without one)
-                    id: endArt
                     visible: !postRow.current
                     anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
                     width: 154

@@ -19,7 +19,6 @@ Item {
         return { x: x, y: y, w: Math.max(...xs) + pad - x, h: Math.max(...ys) + pad - y };
     }
     Rectangle {
-        id: darkenOverlay
         z: 1
         anchors.fill: parent
         color: root.overlayColor
@@ -32,7 +31,6 @@ Item {
         // with the blob drawers. The curve renderer antialiases the stroke by itself
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
-            id: shapePath
             strokeWidth: root.strokeWidth
             pathHints: ShapePath.PathLinear
             fillColor: "transparent"

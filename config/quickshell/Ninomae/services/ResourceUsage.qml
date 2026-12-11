@@ -43,7 +43,6 @@ Singleton {
     property bool hwmonResolved: false
     // Detect CPU model name from /proc/cpuinfo at startup
     Process {
-        id: cpuNameProcess
         running: true
         command: ["sh", "-c", "grep -m1 'model name' /proc/cpuinfo | sed -e 's/.*: //' -e 's/(R)//g' -e 's/(TM)//g' -e 's/^.*Gen //' -e 's/ CPU//' -e 's/ [0-9]*-Core Processor//' -e 's/ @.*$//' -e 's/  */ /g'"]
         stdout: StdioCollector {
@@ -56,7 +55,6 @@ Singleton {
     // Auto-detect hwmon paths by reading the 'name' file in each hwmon directory
     // This avoids breakage when kernel enumeration order changes (e.g., after kernel updates)
     Process {
-        id: hwmonDetectProcess
         running: true
         command: ["bash", "-c", `
             cpu_path=""; ram_path=""
@@ -163,7 +161,6 @@ Singleton {
     }
     // GPU detection process - runs once at startup
     Process {
-        id: gpuDetectionProcess
         // Output: type, name, then for NVIDIA: sysfs device path, hybrid (1 = another GPU exists and the
         // dGPU can runtime-suspend); for AMD: sysfs device path, temperature file
         command: ["bash", "-c", `

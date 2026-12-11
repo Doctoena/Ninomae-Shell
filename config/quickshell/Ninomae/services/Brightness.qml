@@ -47,7 +47,6 @@ Singleton {
         if (ddcAvailable) ddcProc.running = true;
     }
     Process {
-        id: ddcCheckProc
         command: ["sh", "-c", "command -v ddcutil >/dev/null 2>&1 && echo yes || echo no"]
         running: true
         stdout: StdioCollector {
