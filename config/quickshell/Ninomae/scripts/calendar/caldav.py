@@ -6,16 +6,19 @@ The address, username and password are read from the keyring (Settings → Calen
 
     caldav.py events START END   your calendars, and their events from START to END (YYYY-MM-DD, END not included)
     caldav.py add HREF           adds the event read from stdin as JSON to the calendar at HREF:
-                                 {"title", "place", "allDay", "start", "end", "uid"}: all day, dates (YYYY-MM-DD, end
-                                 not included), else times in ms since 1970. A uid already there: it's been added
+                                 {"title", "place", "notes", "alarm", "allDay", "start", "end", "uid", "repeat"}:
+                                 "alarm": a reminder that many minutes before it starts (-1 or left out: none). All day, dates
+                                 (YYYY-MM-DD, end not included), else times in ms since 1970. "repeat" (optional):
+                                 {"freq": DAILY | WEEKLY | MONTHLY | YEARLY, "interval": every N, "count": N times, 0
+                                 for ever}, on the start's weekday / day of the month. A uid already there: it's added
     caldav.py update             changes the event read from stdin ({"href", "etag", "repeats", "recurrence"} as
                                  `events` gave them, the fields as for add, and "origStart", its start as it was): its
-                                 name, where and when. One that repeats, "scope": "one" (that day's, an exception kept
+                                 name, where, when, and "notes" and "alarm" when given. One that repeats, "scope": "one" (that day's, an exception kept
                                  in the event) or "all" (the whole series moved by as much as that one moved)
     caldav.py delete             deletes the event read from stdin ({"href", "etag"}): every repeat, or with
                                  "scope": "one" and its "recurrence", that day's only (a date skipped)
 
-Each event from `events` has "recurrence" when it repeats: the day it was meant to be (YYYYMMDD, or a UTC time
+Each event from `events` has "alarm" (its first reminder, minutes before it starts; -1: none) and "recurrence" when it repeats: the day it was meant to be (YYYYMMDD, or a UTC time
 YYYYMMDDTHHMMSSZ), as RECURRENCE-ID names it. Changes print the event file's new "etag" (when the server gives one).
 
 Prints one line of JSON: {"ok": true, …} or {"ok": false, "error": "what went wrong, for the window"}, with
@@ -257,7 +260,7 @@ def parse_events(text):
             if value.upper() == "VEVENT":
                 current, depth = {"exdates": set()}, 0
             elif current is not None:
-                depth += 1  # An alarm inside the event: its lines aren't the event's
+                depth += 1  # An alarm inside the event: its lines aren't the event's (but its first trigger is kept)
             continue
         if name == "END":
             if value.upper() == "VEVENT" and current is not None:
@@ -266,6 +269,10 @@ def parse_events(text):
                 current = None
             elif current is not None:
                 depth -= 1
+            continue
+        if current is not None and depth == 1 and name == "TRIGGER" and "alarm" not in current:
+            if params.get("VALUE", "").upper() != "DATE-TIME" and params.get("RELATED", "START").upper() == "START":
+                current["alarm"] = max(0, round(-parse_duration(value).total_seconds() / 60))
             continue
         if current is None or depth > 0:
             continue
@@ -367,7 +374,7 @@ def occurrences(event, start, end):
                 continue
             out.append({"allDay": False, "start": int(t.timestamp() * 1000), "end": int(finish.timestamp() * 1000)})
         out[-1].update(recurrence=recurrence, title=event.get("title", "(No title)"), place=event.get("place", ""), notes=event.get("notes", "")[:2000],
-                       uid=event.get("uid", ""))
+                       alarm=event.get("alarm", -1), uid=event.get("uid", ""))
     return out
 
 
@@ -432,12 +439,31 @@ def stamp():
     return datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
 
 
+def alarm_lines(event):
+    """A reminder `alarm` minutes before it starts, shown as a notification (none for -1)."""
+    minutes = int(event.get("alarm", -1) if event.get("alarm") is not None else -1)
+    if minutes < 0:
+        return []
+    return ["BEGIN:VALARM", "ACTION:DISPLAY", f"DESCRIPTION:{escape(event.get('title', '').strip() or 'Reminder')}",
+            f"TRIGGER:-PT{minutes}M", "END:VALARM"]
+
+
 def build_event(event, uid):
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Ninomae//Calendar//EN", "BEGIN:VEVENT",
              f"UID:{uid}", f"DTSTAMP:{stamp()}", *time_lines(event), f"SUMMARY:{escape(event['title'].strip())}"]
     if event.get("place", "").strip():
         lines.append(f"LOCATION:{escape(event['place'].strip())}")
-    lines += ["END:VEVENT", "END:VCALENDAR"]
+    if event.get("notes", "").strip():
+        lines.append(f"DESCRIPTION:{escape(event['notes'].strip())}")
+    repeat = event.get("repeat") or {}
+    if repeat.get("freq") in ("DAILY", "WEEKLY", "MONTHLY", "YEARLY"):
+        rule = [f"FREQ={repeat['freq']}"]
+        if int(repeat.get("interval") or 1) > 1:
+            rule.append(f"INTERVAL={int(repeat['interval'])}")
+        if int(repeat.get("count") or 0) > 0:
+            rule.append(f"COUNT={int(repeat['count'])}")
+        lines.append("RRULE:" + ";".join(rule))
+    lines += alarm_lines(event) + ["END:VEVENT", "END:VCALENDAR"]
     return "\r\n".join(fold(line) for line in lines) + "\r\n"
 
 
@@ -500,13 +526,36 @@ NAMING = {"SUMMARY", "LOCATION", "DTSTAMP", "LAST-MODIFIED", "SEQUENCE"}
 TIMES = {"DTSTART", "DTEND", "DURATION"}
 
 
+def dropped(event):
+    """The lines a change writes again: notes only when they're part of it."""
+    return NAMING | ({"DESCRIPTION"} if "notes" in event else set())
+
+
+def with_alarm(block, event):
+    """The event with its reminders replaced by the one asked for, when `alarm` is part of the change."""
+    if "alarm" not in event:
+        return block
+    out, skip = [], False
+    for line in block:
+        name, _, value = parse_line(line)
+        if name == "BEGIN" and value.upper() == "VALARM":
+            skip = True
+        elif skip and name == "END" and value.upper() == "VALARM":
+            skip = False
+        elif not skip:
+            out.append(line)
+    return out[:-1] + alarm_lines(event) + out[-1:]
+
+
 def naming(block, event):
-    """Its new name and where, and the stamps that say it's changed."""
+    """Its new name, where and notes, and the stamps that say it's changed."""
     sequence = get(block, "SEQUENCE")
     lines = [f"SUMMARY:{escape(event['title'].strip())}", f"DTSTAMP:{stamp()}", f"LAST-MODIFIED:{stamp()}",
              f"SEQUENCE:{int(sequence[1]) + 1 if sequence and sequence[1].strip().isdigit() else 1}"]
     if event.get("place", "").strip():
         lines.append(f"LOCATION:{escape(event['place'].strip())}")
+    if event.get("notes", "").strip():
+        lines.append(f"DESCRIPTION:{escape(event['notes'].strip())}")
     return lines
 
 
@@ -551,7 +600,7 @@ def update_event(text, event):
     blocks = [b for b in items if isinstance(b, list)]
     start, end = new_times(event)
     if not event.get("repeats"):
-        return join_events([replace(b, NAMING | TIMES, naming(b, event) + time_lines(event)) if isinstance(b, list) else b for b in items])
+        return join_events([with_alarm(replace(b, dropped(event) | TIMES, naming(b, event) + time_lines(event)), event) if isinstance(b, list) else b for b in items])
     master = master_of(items)
     if event.get("scope") == "one":
         rid = event.get("recurrence") or ""
@@ -559,11 +608,11 @@ def update_event(text, event):
             raise Problem("Couldn't tell which day this is. Sync and try again")
         mine = next((b for b in blocks if recurrence_of(b) == rid), None)
         if mine is not None:  # Changed on its own before: changed again
-            new = replace(mine, NAMING | TIMES, naming(mine, event) + time_lines(event))
+            new = with_alarm(replace(mine, dropped(event) | TIMES, naming(mine, event) + time_lines(event)), event)
         else:  # A copy of the series, for that day: its own times, the day it was meant to be named
             first = get(master, "DTSTART")
-            new = replace(master, NAMING | TIMES | {"RRULE", "RDATE", "EXDATE", "EXRULE"},
-                          naming(master, event) + time_lines(event) + [time_line("RECURRENCE-ID", from_canon(rid), *first)])
+            new = with_alarm(replace(master, dropped(event) | TIMES | {"RRULE", "RDATE", "EXDATE", "EXRULE"},
+                          naming(master, event) + time_lines(event) + [time_line("RECURRENCE-ID", from_canon(rid), *first)]), event)
             return join_events(items[:items.index(master) + 1] + [new] + items[items.index(master) + 1:])
         return join_events([new if b is mine else b for b in items])
     # Every repeat: the series moved by as much as the one you changed, and as long as it now is
@@ -585,7 +634,7 @@ def update_event(text, event):
         elif name == "EXDATE":  # Days skipped: skipped where they've moved to
             values = [time_line("EXDATE", parse_time(v, params)[0] + delta, params, v) for v in value.split(",")]
             lines.extend(values)
-    new_master = replace(master, NAMING | TIMES | {"RRULE", "EXDATE"}, lines)
+    new_master = with_alarm(replace(master, dropped(event) | TIMES | {"RRULE", "EXDATE"}, lines), event)
     # A day changed on its own: the day it's meant to be, moved; its own name and where kept, unless the series' changed
     renamed = event["title"].strip() != unescape((get(master, "SUMMARY") or ({}, ""))[1])
     replaced = event.get("place", "").strip() != unescape((get(master, "LOCATION") or ({}, ""))[1])
@@ -597,7 +646,7 @@ def update_event(text, event):
             rid = get(b, "RECURRENCE-ID")
             own = {"title": event["title"] if renamed else unescape((get(b, "SUMMARY") or ({}, ""))[1]),
                    "place": event.get("place", "") if replaced else unescape((get(b, "LOCATION") or ({}, ""))[1])}
-            b = replace(b, NAMING | {"RECURRENCE-ID"}, naming(b, own) + [time_line("RECURRENCE-ID", parse_time(rid[1], rid[0])[0] + delta, *rid)])
+            b = with_alarm(replace(b, NAMING | {"RECURRENCE-ID"}, naming(b, own) + [time_line("RECURRENCE-ID", parse_time(rid[1], rid[0])[0] + delta, *rid)]), event)
         out.append(b)
     return join_events(out)
 

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs
 import qs.modules.common
 import qs.modules.common.functions
 
@@ -16,14 +17,19 @@ import qs.modules.common.functions
  * add(), edit() and remove() go in an outbox (calendar-outbox.json in the state folder), sent one by one. When the
  * server can't be reached they wait there, shown in the calendar as waiting, and go when it answers again (tried
  * every minute, and at each sync). saved(job, ok, error) says how the first try went, for the card that sent it.
+ *
+ * Reminders: startReminders() (from shell.qml) has an event's reminder (its `alarm`, minutes before it starts) come
+ * as a notification when it's due, the window open or not. The next days are fetched every syncMinutes for it while
+ * the window's closed (it keeps its own month while it's open).
  */
 Singleton {
     id: root
     readonly property string script: Quickshell.shellPath("scripts/calendar/caldav.py")
 
     property var calendars: [] // { href, name, colour, readOnly }, as the server has them
-    property var events: [] // { calendar, title, place, notes, allDay, start, end, uid, href, etag, repeats, recurrence }:
-                            // all day, dates; else ms. `recurrence`: which of a repeating event's days it is
+    property var events: [] // { calendar, title, place, notes, alarm, allDay, start, end, uid, href, etag, repeats, recurrence }:
+                            // all day, dates; else ms. `alarm`: a reminder, minutes before (-1: none). `recurrence`:
+                            // which of a repeating event's days it is
     property string error: "" // What went wrong last time, "" when it went well
     readonly property bool setUp: error !== "not set up" // No address in Settings yet
     readonly property bool syncing: fetch.running
@@ -202,7 +208,10 @@ Singleton {
             const start = x.start + ev.start - ev.origStart;
             times = { start: start, end: start + ev.end - ev.start };
         }
-        return Object.assign({}, x, { title: ev.title, place: ev.place }, times, tag);
+        const extra = {}; // Notes and the reminder, when the change has them
+        if ("notes" in ev) extra.notes = ev.notes;
+        if ("alarm" in ev) extra.alarm = ev.alarm;
+        return Object.assign({}, x, { title: ev.title, place: ev.place }, extra, times, tag);
     }
 
     // ── Changes: the outbox ──
@@ -227,14 +236,14 @@ Singleton {
         return outbox.find(j => j.id === e.job) ?? null;
     }
 
-    // { title, place, allDay, start, end } (as caldav.py takes them) to a calendar. Returns the job, for saved()
+    // { title, place, notes, alarm, allDay, start, end } (as caldav.py takes them) to a calendar. Returns the job, for saved()
     function add(calendarHref, event) {
         const uid = newId() + "-ninomae";
         return queue({ id: newId(), kind: "add", calendar: calendarHref,
                        event: Object.assign({ calendar: calendarHref, uid: uid, href: (calendarHref.endsWith("/") ? calendarHref : calendarHref + "/") + uid + ".ics",
-                                              etag: "", notes: "", repeats: false, recurrence: "" }, event) });
+                                              etag: "", notes: "", alarm: -1, repeats: false, recurrence: "" }, event) });
     }
-    // An event from `shown` with { title, place, allDay, start, end } changed. One that repeats, `scope`: "one" (that
+    // An event from `shown` with { title, place, allDay, start, end } changed, and `notes` and `alarm` when they are. One that repeats, `scope`: "one" (that
     // day only) or "all" (every repeat, moved as far as that day was)
     function edit(e, changes, scope) {
         const j = waitingJob(e);
@@ -248,6 +257,7 @@ Singleton {
         }
         const event = Object.assign({}, e, changes, { origStart: e.start, scope: e.repeats ? scope : "" });
         for (const k of ["colour", "first", "last", "waiting", "job"]) delete event[k];
+        for (const k of ["notes", "alarm"]) if (!(k in changes)) delete event[k]; // Left as the server has them
         return queue({ id: newId(), kind: "update", calendar: e.calendar, event: event });
     }
     // One that repeats, `scope`: "one" (that day skipped) or "all"
@@ -326,6 +336,76 @@ Singleton {
                     root.outbox = list.map(j => Object.assign({}, j, { fresh: false }));
                     root.flush();
                 }
+            } catch (e) {}
+        }
+    }
+
+    // ── Reminders ──
+    property bool remindersOn: false
+    property var reminded: ({}) // "uid|start" → when its notification came (ms), kept a couple of days
+    function startReminders() { remindersOn = true; }
+    property bool booting: true // The first fetch for them fetches again: what's changed since the shell last ran
+    function reminderKey(e, start) { return `${e.uid}|${start}`; }
+    function checkReminders() {
+        const now = Date.now();
+        let changed = false;
+        for (const e of shown) {
+            if (!(e.alarm >= 0)) continue;
+            const start = e.allDay ? dateOf(e.start).getTime() : e.start;
+            const at = start - e.alarm * 60000;
+            if (now < at || now > at + 10 * 60000) continue; // Not yet, or long gone (the shell wasn't running)
+            const k = reminderKey(e, start);
+            if (reminded[k]) continue;
+            reminded[k] = now;
+            changed = true;
+            const when = e.allDay ? (e.alarm === 0 ? Translation.tr("Today") : Translation.tr("All day, %1").arg(Qt.formatDate(new Date(start), "ddd d MMM")))
+                : e.alarm === 0 ? Translation.tr("Starts now, %1").arg(Qt.formatTime(new Date(start), Config.options.time.format))
+                : Translation.tr("Starts at %1, in %2").arg(Qt.formatTime(new Date(start), Config.options.time.format)).arg(soon(start - now));
+            const body = [when, e.place ?? ""].filter(x => x !== "").join(" · ");
+            Quickshell.execDetached(["notify-send", "-a", "Calendar", "-i", "x-office-calendar", e.title, body]);
+        }
+        if (changed) {
+            const keep = {};
+            for (const k in reminded) if (now - reminded[k] < 2 * 86400000) keep[k] = reminded[k];
+            reminded = keep;
+            remindedFile.setText(JSON.stringify(keep));
+        }
+    }
+    function soon(ms) { // How long until, in words
+        const m = Math.max(1, Math.round(ms / 60000));
+        if (m < 60) return Translation.tr("%1 min").arg(m);
+        if (m < 1440) return m % 60 === 0 ? Translation.tr("%1 h").arg(m / 60) : Translation.tr("%1 h %2 min").arg(Math.floor(m / 60)).arg(m % 60);
+        return Math.round(m / 1440) === 1 ? Translation.tr("a day") : Translation.tr("%1 days").arg(Math.round(m / 1440));
+    }
+    Timer { // Every half minute: anything due
+        interval: 30000
+        repeat: true
+        running: root.remindersOn && root.loadedOnce
+        triggeredOnStart: true
+        onTriggered: root.checkReminders()
+    }
+    // The next days, for what's due: fetched when they aren't here (the window left on another month), with `refresh`
+    // fetched again anyway
+    function keepUp(refresh) {
+        const t = new Date();
+        t.setHours(0, 0, 0, 0);
+        load(t, new Date(t.getFullYear(), t.getMonth(), t.getDate() + 3), refresh);
+    }
+    Timer { // Fresh every syncMinutes while the window's closed (its own sync runs while it's open)
+        interval: Math.max(5, Config.options.calendar.syncMinutes) * 60000
+        repeat: true
+        running: root.remindersOn && root.setUp && root.loadedOnce && !GlobalStates.calendarOpen
+        onRunningChanged: if (running) { root.keepUp(root.booting); root.booting = false; }
+        onTriggered: root.keepUp(true)
+    }
+    FileView { // Reminders already shown: not again after a restart
+        id: remindedFile
+        printErrors: false
+        path: `${FileUtils.trimFileProtocol(Directories.state)}/calendar-reminded.json`
+        onLoaded: {
+            try {
+                const data = JSON.parse(text());
+                if (data && typeof data === "object") root.reminded = Object.assign({}, data, root.reminded);
             } catch (e) {}
         }
     }

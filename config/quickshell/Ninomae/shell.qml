@@ -91,6 +91,7 @@ ShellRoot {
         KeybindOverrides.load()
         EasyEffects.load()
         HyprlandData.load()
+        CalendarService.startReminders()
     }
 
     // ------------------------------------------------------------------------
