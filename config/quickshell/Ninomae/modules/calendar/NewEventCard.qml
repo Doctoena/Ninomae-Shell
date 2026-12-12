@@ -329,6 +329,7 @@ Item {
                                 TimeField {
                                     id: startField
                                     x: 0
+                                    next: endField
                                     text: root.timeText(root.startMinutes)
                                     onEditingFinished: { // The end moves with it, keeping its length
                                         const s = root.parseTime(text);
@@ -920,6 +921,7 @@ Item {
 
     component TimeField: TextField { // A half of the time capsule
         readonly property bool bad: root.parseTime(text) < 0
+        property TextField next: null // Enter goes on to it (the start to the end), its time ready to type over
         width: 88
         height: 32
         padding: 0
@@ -932,7 +934,12 @@ Item {
         font.pixelSize: Appearance.font.pixelSize.small
         renderType: Text.QtRendering
         background: null
-        onAccepted: root.save()
+        // Enter finishes the time (editingFinished tidies it, "9pm" → 21:00), never saves: the event is saved with
+        // its button, so a time typed and entered doesn't close the card
+        onAccepted: {
+            if (next) { next.forceActiveFocus(); next.selectAll(); }
+            else root.forceActiveFocus();
+        }
         Keys.onEscapePressed: root.back()
     }
 
