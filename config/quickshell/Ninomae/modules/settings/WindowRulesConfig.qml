@@ -304,6 +304,7 @@ ContentPage {
             Layout.fillWidth: true
             icon: "search"
             pencil: false
+            well: true // The page's search: a well, as the header's
             placeholderText: Translation.tr("Search rules")
             onTextChanged: page.query = text
             Keys.onEscapePressed: text = ""
