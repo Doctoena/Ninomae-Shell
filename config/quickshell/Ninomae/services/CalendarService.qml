@@ -45,12 +45,13 @@ Singleton {
     readonly property string defaultCalendar: writable.some(c => c.href === Config.options.calendar.defaultCalendar)
         ? Config.options.calendar.defaultCalendar : (writable[0]?.href ?? "")
 
-    // A calendar's colour: the server's, else one of these in turn
-    readonly property var spareColours: ["#7fb4f0", "#5ec4b6", "#e8a95b", "#ef8fb4", "#a3d977", "#c3a6ff"]
+    // A calendar's colour, from the theme (so it follows the wallpaper), not the server's: the first in the accent,
+    // the next in the theme's other colours, then these in turn
+    readonly property var colours: [Appearance.colors.colPrimary, Appearance.colors.colTertiary, Appearance.colors.colSecondary,
+        "#7fb4f0", "#5ec4b6", "#e8a95b", "#ef8fb4", "#a3d977"]
     function colourOf(href) {
         const i = calendars.findIndex(c => c.href === href);
-        if (i < 0) return Appearance.colors.colSubtext;
-        return calendars[i].colour || spareColours[i % spareColours.length];
+        return i < 0 ? Appearance.colors.colSubtext : colours[i % colours.length];
     }
     function nameOf(href) { return calendars.find(c => c.href === href)?.name ?? ""; }
     function setShown(href, shown) {

@@ -6,9 +6,10 @@ import QtQuick
 import Quickshell
 
 /**
- * The calendar window's content (K1b): the chosen day in the header (a lit date tile, how many events and what's
- * next), sync, Today, New event and Close on the right. Under it the month, each day with its events' names, your
- * calendars as chips at its foot to show or hide, and the chosen day's events beside it. New event opens a card over it.
+ * The calendar window's content (W1d): ‹ the month › in the header, and on the right a quiet sync button (words only
+ * while it syncs, sends, waits or something's wrong), Today, New event and Close. Under it the month, each day with
+ * its events' names, and beside it the chosen day's events, what comes after it and your calendars as chips. The next
+ * event is lit in both. New event opens a card over it.
  */
 Item {
     id: root
@@ -92,110 +93,78 @@ Item {
 
     // What the header says about the chosen day
     readonly property var dayEvents: { CalendarService.byDay; return CalendarService.eventsOn(picked); }
-    // Today's next event, or the one on now: lit in the list, named in the header
-    readonly property var nextEvent: isToday ? (dayEvents.find(e => !e.allDay && e.end > now && e.start >= today.getTime()) ?? null) : null
-    function until(e) { // "in 1 h 40 min", "in 5 min", "now"
-        const minutes = Math.ceil((e.start - now) / 60000);
-        if (minutes <= 0) return Translation.tr("now");
-        const h = Math.floor(minutes / 60), m = minutes % 60;
-        return h === 0 ? Translation.tr("in %1 min").arg(m) : m === 0 ? Translation.tr("in %1 h").arg(h) : Translation.tr("in %1 h %2 min").arg(h).arg(m);
+    // The next event (or the one on now) from here on, today's all day ones aside: lit in the month and the list
+    readonly property var nextEvent: {
+        const t = today.getTime();
+        let best = null, at = Infinity;
+        for (const e of CalendarService.shown) {
+            if (e.allDay ? e.first <= t : e.end <= now) continue;
+            const start = e.allDay ? e.first : e.start;
+            if (start < at) { best = e; at = start; }
+        }
+        return best;
     }
-    readonly property string dayLine: {
-        if (!CalendarService.setUp) return Translation.tr("Connect your calendar in Settings");
-        const n = dayEvents.length;
-        const count = n === 0 ? Translation.tr("Nothing planned") : n === 1 ? Translation.tr("1 event") : Translation.tr("%1 events").arg(n);
-        const diff = Math.round((picked - today) / 86400000);
-        const when = diff === 0 ? "" : diff === 1 ? Translation.tr("Tomorrow") : diff === -1 ? Translation.tr("Yesterday") : "";
-        const next = nextEvent ? (nextEvent.start <= now ? Translation.tr("on now: %1").arg(nextEvent.title)
-                                                         : Translation.tr("next: %1 %2").arg(nextEvent.title).arg(until(nextEvent))) : "";
-        return [when, count, next].filter(s => s !== "").join(" · ");
+    function until(e) { // "In 1 h 40 min", "In 5 min", "Now"; another day, "Tomorrow", "In 6 days"
+        const days = Math.round((e.first - today.getTime()) / 86400000);
+        if (e.allDay || days > 0 && e.start - now > 12 * 3600000)
+            return days === 1 ? Translation.tr("Tomorrow") : Translation.tr("In %1 days").arg(days);
+        const minutes = Math.ceil((e.start - now) / 60000);
+        if (minutes <= 0) return Translation.tr("Now");
+        const h = Math.floor(minutes / 60), m = minutes % 60;
+        return h === 0 ? Translation.tr("In %1 min").arg(m) : m === 0 ? Translation.tr("In %1 h").arg(h) : Translation.tr("In %1 h %2 min").arg(h).arg(m);
     }
     // Changes not on the server yet: how many, while it can't be reached
     readonly property int waitingCount: CalendarService.outbox.length
     readonly property bool waiting: CalendarService.offline && waitingCount > 0
     readonly property bool problem: CalendarService.sendError !== "" || (!waiting && CalendarService.error !== "")
+    // Worth words beside the cloud: syncing, sending, waiting or something wrong. Synced, the cloud alone (its tooltip says when)
+    readonly property bool syncNews: problem || waiting || CalendarService.sending || CalendarService.syncing
     readonly property string syncLine: CalendarService.sendError !== "" ? CalendarService.sendError
         : waiting ? (waitingCount === 1 ? Translation.tr("1 change waiting to send") : Translation.tr("%1 changes waiting to send").arg(waitingCount))
         : CalendarService.sending ? Translation.tr("Sending")
         : CalendarService.syncing ? Translation.tr("Syncing")
         : CalendarService.error !== "" ? CalendarService.error
-        : CalendarService.lastSync === 0 ? ""
+        : CalendarService.lastSync === 0 ? Translation.tr("Not synced yet")
         : now - CalendarService.lastSync < 60000 ? Translation.tr("Synced just now")
         : Translation.tr("Synced %1 min ago").arg(Math.round((now - CalendarService.lastSync) / 60000))
 
-    Item { // The header
+    Item { // The header: ‹ the month ›, then sync, Today, New event, Close
         id: header
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
-        height: 64
+        height: 56
         Row {
-            x: 10
+            x: 6
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 14
-            Rectangle { // The chosen day's tile, lit
+            spacing: 6
+            RoundButton { symbol: "chevron_left"; onClicked: root.goMonth(-1) }
+            StyledText {
                 anchors.verticalCenter: parent.verticalCenter
-                width: 46
-                height: 46
-                radius: 14
-                color: Appearance.colors.colPrimary
-                EdgeLight {
-                    anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 8; rightMargin: 8; topMargin: 1 }
-                    strength: 0.6
-                }
-                Column {
-                    anchors.centerIn: parent
-                    spacing: -3
-                    StyledText {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: Qt.formatDate(root.picked, "ddd").toUpperCase()
-                        font.pixelSize: 9
-                        font.weight: Font.Bold
-                        font.letterSpacing: 1
-                        color: Appearance.colors.colOnPrimary
-                    }
-                    StyledText {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        text: root.picked.getDate()
-                        font.pixelSize: 20
-                        font.weight: Font.Bold
-                        color: Appearance.colors.colOnPrimary
-                    }
-                }
+                width: 210
+                horizontalAlignment: Text.AlignHCenter
+                text: Qt.formatDate(root.month, "MMMM yyyy")
+                font.pixelSize: 22
+                font.weight: Font.Bold
+                color: Appearance.colors.colOnLayer0
             }
-            Column {
-                anchors.verticalCenter: parent.verticalCenter
-                width: header.width - headerButtons.width - 100
-                StyledText {
-                    width: parent.width
-                    elide: Text.ElideRight
-                    text: Qt.formatDate(root.picked, root.picked.getFullYear() === root.today.getFullYear() ? "dddd d MMMM" : "dddd d MMMM yyyy")
-                    font.pixelSize: 24
-                    font.weight: Font.Bold
-                    color: Appearance.colors.colOnLayer0
-                }
-                StyledText {
-                    width: parent.width
-                    elide: Text.ElideRight
-                    text: root.dayLine
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    color: Appearance.colors.colSubtextGlass
-                }
-            }
+            RoundButton { symbol: "chevron_right"; onClicked: root.goMonth(1) }
         }
         Row {
             id: headerButtons
-            anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+            anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
             spacing: 10
-            RippleButton { // Where the sync stands; clicked, syncs
-                visible: CalendarService.setUp && root.syncLine !== ""
+            RippleButton { // Where the sync stands: a quiet cloud, with words when there's news; clicked, syncs
+                id: syncButton
+                visible: CalendarService.setUp
                 anchors.verticalCenter: parent.verticalCenter
-                implicitHeight: 32
-                implicitWidth: syncRow.implicitWidth + 20
-                buttonRadius: 16
-                colBackground: "transparent"
-                colBackgroundHover: Appearance.ink(0.06)
-                colRipple: Appearance.ink(0.12)
+                implicitHeight: 36
+                implicitWidth: root.syncNews ? syncRow.implicitWidth + 24 : 36
+                buttonRadius: 18
+                colBackground: Appearance.colors.colWellRowHover
+                colBackgroundHover: Appearance.colors.colWellRowActive
+                colRipple: Appearance.colors.colWellRowActive
                 enabled: !CalendarService.syncing && !CalendarService.sending
                 onClicked: { CalendarService.sendError = ""; CalendarService.sync(); }
+                StyledToolTip { text: root.syncLine; extraVisibleCondition: !root.syncNews && syncButton.hovered }
                 contentItem: Item {
                     Row {
                         id: syncRow
@@ -205,10 +174,11 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             text: root.problem ? "cloud_off" : root.waiting || CalendarService.sending ? "cloud_upload"
                                 : CalendarService.syncing ? "sync" : "cloud_done"
-                            iconSize: 17
-                            color: root.problem ? Appearance.colors.colError : root.waiting ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass
+                            iconSize: 18
+                            color: root.problem ? Appearance.colors.colError : root.waiting ? Appearance.colors.colPrimary : Appearance.colors.colOnSurfaceVariant
                         }
                         StyledText {
+                            visible: root.syncNews
                             anchors.verticalCenter: parent.verticalCenter
                             width: Math.min(implicitWidth, 280)
                             elide: Text.ElideRight
@@ -234,22 +204,31 @@ Item {
                 label: Translation.tr("New event")
                 onClicked: newEvent.open()
             }
-            RippleButton { // Close, round as the control centre's
+            RoundButton { symbol: "close"; onClicked: root.close() }
+        }
+    }
+
+    component RoundButton: RippleButton { // Round, as the control centre's close: ‹ › and ×, the glyph's ink centred
+        id: roundButton
+        property string symbol
+        anchors.verticalCenter: parent?.verticalCenter
+        implicitWidth: 36
+        implicitHeight: 36
+        buttonRadius: 18
+        colBackground: Appearance.colors.colWellRowHover
+        colBackgroundHover: Appearance.colors.colWellRowActive
+        colRipple: Appearance.colors.colWellRowActive
+        padding: 0
+        contentItem: Item {
+            id: roundBox
+            TextMetrics { id: ink; font: glyph.font; text: glyph.text }
+            MaterialSymbol {
+                id: glyph
+                x: Math.round((roundBox.width - ink.tightBoundingRect.width) / 2 - ink.tightBoundingRect.x)
                 anchors.verticalCenter: parent.verticalCenter
-                implicitWidth: 36
-                implicitHeight: 36
-                buttonRadius: 18
-                colBackground: Appearance.colors.colWellRowHover
-                colBackgroundHover: Appearance.colors.colWellRowActive
-                colRipple: Appearance.colors.colWellRowActive
-                onClicked: root.close()
-                contentItem: MaterialSymbol {
-                    anchors.centerIn: parent
-                    horizontalAlignment: Text.AlignHCenter
-                    text: "close"
-                    iconSize: 18
-                    color: Appearance.colors.colOnSurfaceVariant
-                }
+                text: roundButton.symbol
+                iconSize: roundButton.symbol === "close" ? 18 : 20
+                color: Appearance.colors.colOnSurfaceVariant
             }
         }
     }
@@ -257,7 +236,7 @@ Item {
     CalendarCard {
         id: monthCard
         anchors { left: parent.left; top: header.bottom; bottom: parent.bottom; leftMargin: 10; topMargin: 8; bottomMargin: 10 }
-        width: Math.round((root.width - 30) * 0.64)
+        width: Math.round((root.width - 30) * 0.71)
         MonthView {
             anchors.fill: parent
             month: root.month
@@ -266,8 +245,8 @@ Item {
             gridStart: root.gridStart
             rows: root.rows
             weekStart: root.weekStart
+            nextEvent: root.nextEvent
             onDayChosen: day => root.pick(day)
-            onMonthStepped: step => root.goMonth(step)
         }
     }
 
@@ -276,13 +255,12 @@ Item {
         DayList {
             anchors.fill: parent
             day: root.picked
-            isToday: root.isToday
+            today: root.today
             now: root.now
             events: root.dayEvents
             nextEvent: root.nextEvent
             untilText: root.nextEvent ? root.until(root.nextEvent) : ""
             onAddClicked: newEvent.open(root.picked)
-            onAddOn: day => newEvent.open(day)
             onEditClicked: event => newEvent.edit(event)
             onDayPicked: day => root.pick(day)
         }
