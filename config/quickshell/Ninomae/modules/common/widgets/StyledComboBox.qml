@@ -136,7 +136,7 @@ ComboBox {
             const h = Math.min(root.options.length * (root.rowHeight + 2), 300) + 2 * padding;
             y = below < h + 12 ? -h - 4 : root.height + 4;
         }
-        padding: 5
+        padding: 10 // The well's 6 and 4 round the rows
         enter: Transition {
             NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 120 }
             NumberAnimation { property: "scale"; from: 0.96; to: 1; duration: 120; easing.type: Easing.OutCubic }
@@ -144,11 +144,20 @@ ComboBox {
         exit: Transition {
             NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 90 }
         }
-        background: Rectangle { // A step up from what it opens over, with a hairline edge
-            color: Appearance.m3colors.m3surfaceContainer
-            radius: Appearance.rounding.normal
-            border.width: 1
-            border.color: ColorUtils.transparentize(Appearance.colors.colOutlineVariant, 0.4)
+        // As Settings' search menu (S1): glass, the options in a well, the chosen one lit. Near solid: Hyprland's blur is
+        // behind the window, so what the menu opens over would show through sharp
+        background: Rectangle {
+            color: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.04)
+            radius: Appearance.rounding.large
+            border { width: 1; color: Appearance.ink(0.12) }
+            EdgeLight {
+                anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: 24; rightMargin: 24 }
+                strength: 0.3
+            }
+            GlassWell {
+                anchors { fill: parent; margins: 6 }
+                radius: Appearance.rounding.large - 6
+            }
         }
         contentItem: ListView {
             clip: true
@@ -162,9 +171,10 @@ ComboBox {
                 readonly property bool current: root.currentIndex === index
                 width: ListView.view.width
                 height: root.rowHeight
-                radius: Appearance.rounding.segment
-                // Neutral; hovered a step up. The current one is the accent's: its name and its check
-                color: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainerHighest, popupMouseArea.containsMouse ? 0 : 1) // Fades its own tint, not black
+                radius: Appearance.rounding.inWell
+                // The current one lit in the accent with its check; the rest soft when pointed at
+                color: current ? (popupMouseArea.containsMouse ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary)
+                    : popupMouseArea.containsMouse ? Appearance.colors.colWellRowHover : ColorUtils.transparentize(Appearance.colors.colWellRowHover, 1)
                 Behavior on color { ColorAnimation { duration: 120 } }
                 RowLayout {
                     anchors.fill: parent
@@ -175,21 +185,16 @@ ComboBox {
                         Layout.fillWidth: true
                         text: popupItem.modelData.displayName
                         elide: Text.ElideRight
-                        color: popupItem.current ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer2
+                        color: popupItem.current ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
                         font.pixelSize: Appearance.font.pixelSize.small
                         font.weight: popupItem.current ? Font.DemiBold : Font.Normal
                     }
-                    Rectangle { // The accent squircle, as an active item's
+                    MaterialSymbol { // Its check
                         visible: popupItem.current
-                        implicitWidth: 22; implicitHeight: 22
-                        radius: Appearance.rounding.chip
-                        color: Appearance.colors.colPrimary
-                        MaterialSymbol {
-                            anchors.centerIn: parent
-                            text: "check"
-                            color: Appearance.colors.colOnPrimary
-                            iconSize: 15
-                        }
+                        Layout.rightMargin: 3
+                        text: "check"
+                        color: Appearance.colors.colOnPrimary
+                        iconSize: 17
                     }
                 }
                 MouseArea {

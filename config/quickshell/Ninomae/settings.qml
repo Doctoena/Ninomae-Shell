@@ -126,6 +126,14 @@ ApplicationWindow {
     readonly property var shownResults: search.results(shownQuery)
     readonly property var results: query !== "" ? shownResults : [] // What Up, Down and Enter act on
     property int selectedResult: 0
+    // A result's name with what you typed in bold (its first place, any case), as rich text
+    function marked(label, query) {
+        const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const q = query.trim();
+        const at = q ? label.toLowerCase().indexOf(q.toLowerCase()) : -1;
+        if (at < 0) return esc(label);
+        return esc(label.slice(0, at)) + "<b>" + esc(label.slice(at, at + q.length)) + "</b>" + esc(label.slice(at + q.length));
+    }
     onQueryChanged: {
         if (query === "") return; // Folding away: the panel keeps its rows and highlight
         shownQuery = query;
@@ -348,7 +356,7 @@ ApplicationWindow {
                     target: resultsPanel
                     visible: resultsPanel.visible
                 }
-                Rectangle { // Search results, under the search box: each setting with its page's icon and where it is
+                Rectangle { // Search results, under the search box (S1, as app search): glass, the results in a well, the chosen one lit
                     id: resultsPanel
                     readonly property bool open: root.query !== ""
                     // Unfolds down out of the search box on the drawers' curves (as the tray menu and bar drawers)
@@ -360,18 +368,31 @@ ApplicationWindow {
                             easing.bezierCurve: resultsPanel.open ? Appearance.animationCurves.drawerOpen : Appearance.animationCurves.drawerClose
                         }
                     }
-                    readonly property real fullHeight: Math.min(resultColumn.implicitHeight + 16, parent.height - pageHeader.height - 20)
+                    readonly property real fullHeight: Math.min(resultColumn.implicitHeight + 24, parent.height - pageHeader.height - 20)
                     visible: reveal > 0
                     clip: true
                     anchors { top: pageHeader.top; topMargin: headerBar.searchBox.y + headerBar.searchBox.height + 8; right: pageHeader.right; rightMargin: headerBar.x }
                     width: Math.min(420, parent.width - 40)
                     height: fullHeight * reveal
                     radius: Math.min(Appearance.rounding.large, height / 2)
-                    color: Appearance.m3colors.m3surfaceContainer
+                    // Near solid: Hyprland's blur is behind the window, so the page under the panel would show through sharp
+                    color: CF.ColorUtils.transparentize(Appearance.colors.colLayer0, 0.04)
+                    border { width: 1; color: Appearance.ink(0.12) }
+                    EdgeLight {
+                        anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: 40; rightMargin: 40 }
+                        strength: 0.3
+                    }
+                    GlassWell { // The results' well, its corners concentric with the panel's
+                        x: 6
+                        y: 6
+                        width: parent.width - 12
+                        height: resultsPanel.fullHeight - 12 // Full size from the start, as the list: the panel uncovers it
+                        radius: Math.max(0, Appearance.rounding.large - 6)
+                    }
                     StyledFlickable {
                         id: resultsList
-                        anchors { top: parent.top; left: parent.left; right: parent.right; margins: 8 }
-                        height: resultsPanel.fullHeight - 16 // Full size from the start: the panel uncovers it
+                        anchors { top: parent.top; left: parent.left; right: parent.right; margins: 12 }
+                        height: resultsPanel.fullHeight - 24 // Full size from the start: the panel uncovers it
                         opacity: Math.min(1, resultsPanel.reveal * 1.4)
                         contentHeight: resultColumn.implicitHeight
                         clip: true
@@ -386,7 +407,7 @@ ApplicationWindow {
                                 wrapMode: Text.Wrap
                                 text: Translation.tr("Nothing matches \"%1\"").arg(root.shownQuery)
                                 font.pixelSize: Appearance.font.pixelSize.small
-                                color: Appearance.colors.colSubtext
+                                color: Appearance.colors.colSubtextGlass
                             }
                             Repeater {
                                 model: root.shownResults
@@ -394,63 +415,83 @@ ApplicationWindow {
                                     id: resultButton
                                     required property int index
                                     required property var modelData
+                                    readonly property bool lit: root.selectedResult === index
                                     Layout.fillWidth: true
-                                    implicitHeight: 52
-                                    buttonRadius: Appearance.rounding.normal
-                                    toggled: root.selectedResult === index
+                                    implicitHeight: 46
+                                    buttonRadius: Appearance.rounding.inWell
+                                    toggled: lit
                                     onToggledChanged: if (toggled) { // Up / Down past the edge: scroll it into view
                                         const top = y, bottom = y + height;
                                         if (top < resultsList.contentY) resultsList.contentY = top;
                                         else if (bottom > resultsList.contentY + resultsList.height) resultsList.contentY = bottom - resultsList.height;
                                     }
                                     colBackground: "transparent"
-                                    colBackgroundHover: Appearance.m3colors.m3surfaceContainerHigh
-                                    colBackgroundToggled: Appearance.m3colors.m3surfaceContainerHigh
-                                    colBackgroundToggledHover: Appearance.m3colors.m3surfaceContainerHighest
-                                    colRippleToggled: Appearance.m3colors.m3surfaceContainerHighest
+                                    colBackgroundHover: Appearance.colors.colWellRowHover
+                                    colRipple: Appearance.colors.colWellRowActive
+                                    colBackgroundToggled: Appearance.colors.colPrimary
+                                    colBackgroundToggledHover: Appearance.colors.colPrimaryHover
+                                    colRippleToggled: Appearance.colors.colPrimaryActive
                                     onClicked: root.openResult(modelData)
                                     contentItem: RowLayout {
-                                        spacing: 12
-                                        Rectangle { // The page's icon (a keyboard for a keybind), accent on the selected one
+                                        spacing: 10
+                                        Rectangle { // The page's icon (a keyboard for a keybind) on a disc
                                             Layout.leftMargin: 4
-                                            implicitWidth: 32
-                                            implicitHeight: 32
-                                            radius: Appearance.rounding.segment
-                                            color: resultButton.toggled ? Appearance.colors.colPrimary : Appearance.m3colors.m3surfaceContainerHighest
+                                            implicitWidth: 30
+                                            implicitHeight: 30
+                                            radius: 15
+                                            color: resultButton.lit ? CF.ColorUtils.transparentize(Appearance.colors.colOnPrimary, 0.85) : Appearance.ink(0.06)
                                             MaterialSymbol {
                                                 anchors.centerIn: parent
                                                 text: resultButton.modelData.keybind ? "keyboard" : root.pages[resultButton.modelData.page].icon
                                                 rotation: resultButton.modelData.keybind ? 0 : (root.pages[resultButton.modelData.page].iconRotation || 0)
-                                                iconSize: Appearance.font.pixelSize.larger
-                                                fill: resultButton.toggled ? 1 : 0
-                                                color: resultButton.toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSurfaceVariant
+                                                iconSize: Appearance.font.pixelSize.normal
+                                                color: resultButton.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
                                             }
                                         }
                                         ColumnLayout {
                                             Layout.fillWidth: true
-                                            spacing: 1
-                                            StyledText {
+                                            spacing: 0
+                                            StyledText { // What you typed in bold
                                                 Layout.fillWidth: true
-                                                text: resultButton.modelData.label
+                                                textFormat: Text.StyledText
+                                                text: root.marked(resultButton.modelData.label, root.shownQuery)
                                                 elide: Text.ElideRight
                                                 font.pixelSize: Appearance.font.pixelSize.small
-                                                font.weight: Font.Medium
-                                                color: resultButton.toggled ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
+                                                color: resultButton.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
                                             }
                                             StyledText {
                                                 Layout.fillWidth: true
                                                 text: resultButton.modelData.where
                                                 elide: Text.ElideRight
                                                 font.pixelSize: Appearance.font.pixelSize.smaller
-                                                color: Appearance.colors.colSubtext
+                                                color: resultButton.lit ? CF.ColorUtils.transparentize(Appearance.colors.colOnPrimary, 0.25) : Appearance.colors.colSubtextGlass
                                             }
                                         }
-                                        MaterialSymbol { // Enter opens the selected one
-                                            visible: resultButton.toggled
+                                        Rectangle { // Enter opens the chosen one
+                                            visible: resultButton.lit
                                             Layout.rightMargin: 6
-                                            text: "keyboard_return"
-                                            iconSize: Appearance.font.pixelSize.normal
-                                            color: Appearance.colors.colSubtext
+                                            implicitWidth: openRow.implicitWidth + 20
+                                            implicitHeight: 24
+                                            radius: 12
+                                            color: Appearance.colors.colOnPrimary
+                                            Row {
+                                                id: openRow
+                                                anchors.centerIn: parent
+                                                spacing: 4
+                                                StyledText {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    text: Translation.tr("Open")
+                                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                                    font.weight: Font.DemiBold
+                                                    color: Appearance.colors.colPrimary
+                                                }
+                                                MaterialSymbol {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    text: "keyboard_return"
+                                                    iconSize: Appearance.font.pixelSize.small
+                                                    color: Appearance.colors.colPrimary
+                                                }
+                                            }
                                         }
                                     }
                                 }

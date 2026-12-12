@@ -45,7 +45,7 @@ Item {
             const m = line.match(/^\s*([A-Z]\w*)\s*\{/);
             const file = m ? `${m[1]}.qml` : "";
             if (!files[file] || seen.includes(file)) return line;
-            return root.withParts(files[file], files, [...seen, file]) + "\n" + line.slice(line.indexOf("{") + 1);
+            return root.withParts(files[file], files, [...seen, file]) + "\n" + line.slice(line.indexOf("{")); // Its braces kept in pairs
         }).join("\n");
     }
 
@@ -53,12 +53,14 @@ Item {
         const found = [];
         let section = "";
         let sectionNext = false; // Just inside a ContentSection: its title is the section's name
+        let depth = 0; // How many blocks deep the line is, so a section ends where its block does
+        let sectionDepth = -1; // The depth its block opened at (-1: none open)
         let tooltipNext = false; // Just inside a StyledToolTip: its text describes the entry before
         let owner = ""; // The type of the last block opened: whose `text:` a line sets
         const settingTypes = /^(ConfigSwitch|ConfigSpinBox|ConfigComboBox|ConfigChoiceRow|SettingRow|PrefixRow|RowText|ContentSection|ContentSubsection|StyledSecretField|StyledTextField|PartRow|Num)$/
         const tr = /(\w+)\s*:\s*Translation\.tr\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')\s*\)/g;
         for (const line of source.split("\n")) {
-            if (/\b(ContentSection|PartRow)\s*\{/.test(line)) sectionNext = true; // PartRow: the crosshair's parts
+            if (/\b(ContentSection|PartRow)\s*\{/.test(line)) { sectionNext = true; sectionDepth = depth; } // PartRow: the crosshair's parts
             if (/\bStyledToolTip\s*\{/.test(line)) tooltipNext = true;
             const opened = line.match(/\b([A-Z]\w*)\s*\{/);
             if (opened) owner = opened[1];
@@ -84,6 +86,10 @@ Item {
                     found.push({ page, label: value, section, words: "" });
                 }
             }
+            // Braces outside strings and comments: past the section's closing one, rows after it aren't in it
+            const code = line.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`/g, "\"\"").replace(/\/\/.*$/, "");
+            depth += (code.match(/\{/g) ?? []).length - (code.match(/\}/g) ?? []).length;
+            if (sectionDepth >= 0 && depth <= sectionDepth) { section = ""; sectionDepth = -1; }
         }
         return found;
     }
