@@ -14,51 +14,6 @@ ContentPage {
             WallpaperSelector {
                 Layout.fillWidth: true
             }
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.topMargin: 4
-                spacing: 12
-                StyledText {
-                    text: Translation.tr("Colour scheme")
-                    color: Appearance.colors.colOnLayer2
-                    font.pixelSize: Appearance.font.pixelSize.small
-                }
-                Timer {
-                    id: colorSchemeApplyTimer
-                    interval: 150
-                    repeat: false
-                    onTriggered: Quickshell.execDetached(["bash", Directories.wallpaperSwitchScriptPath, "--noswitch"])
-                }
-                StyledComboBox {
-                    value: Config.options.appearance.palette.type
-                    fallbackText: Translation.tr("Auto")
-                    options: [
-                        { value: "auto", displayName: Translation.tr("Auto") },
-                        { value: "scheme-content", displayName: Translation.tr("Content") },
-                        { value: "scheme-expressive", displayName: Translation.tr("Expressive") },
-                        { value: "scheme-fidelity", displayName: Translation.tr("Fidelity") },
-                        { value: "scheme-fruit-salad", displayName: Translation.tr("Fruit Salad") },
-                        { value: "scheme-monochrome", displayName: Translation.tr("Monochrome") },
-                        { value: "scheme-neutral", displayName: Translation.tr("Neutral") },
-                        { value: "scheme-rainbow", displayName: Translation.tr("Rainbow") },
-                        { value: "scheme-tonal-spot", displayName: Translation.tr("Tonal Spot") }
-                    ]
-                    onSelected: newValue => {
-                        Config.options.appearance.palette.type = newValue;
-                        colorSchemeApplyTimer.restart();
-                    }
-                }
-                Item { Layout.fillWidth: true }
-                ConfigSelectionArray { // Light or dark: makes the colours again from the same wallpaper
-                    Layout.fillWidth: false
-                    currentValue: Appearance.m3colors.darkmode
-                    onSelected: dark => Quickshell.execDetached(["bash", Directories.wallpaperSwitchScriptPath, "--mode", dark ? "dark" : "light", "--noswitch"])
-                    options: [
-                        { displayName: Translation.tr("Light"), icon: "light_mode", value: false },
-                        { displayName: Translation.tr("Dark"), icon: "dark_mode", value: true }
-                    ]
-                }
-            }
         }
     }
     ContentSection {
@@ -115,14 +70,13 @@ ContentPage {
                 option: "appearance.extraBackgroundTint"
             }
         }
-        RippleButtonWithIcon {
-            Layout.alignment: Qt.AlignRight
-            Layout.topMargin: 2
-            materialIcon: "refresh"
-            mainText: Translation.tr("Apply theming changes")
-            onClicked: Quickshell.execDetached(["bash", Directories.wallpaperSwitchScriptPath, "--noswitch"])
-            StyledToolTip {
-                text: Translation.tr("Makes the colours again from the current wallpaper")
+        SettingRow { // A row as the others, its button where their switches are
+            text: Translation.tr("Apply theming changes")
+            description: Translation.tr("Makes the colours again from the current wallpaper, apps included")
+            RippleButtonWithIcon {
+                materialIcon: "refresh"
+                mainText: Translation.tr("Apply")
+                onClicked: Quickshell.execDetached(["bash", Directories.wallpaperSwitchScriptPath, "--noswitch"])
             }
         }
     }

@@ -219,60 +219,6 @@ ColumnLayout {
         }
     }
 
-    // Moving on and where you are, in one glass piece under it (nothing over the pictures): a round arrow at each end,
-    // a dot each between them, the middle one a longer accent pill (no dots past 20: the arrows alone)
-    Rectangle {
-        visible: carousel.count > 1
-        Layout.alignment: Qt.AlignHCenter
-        implicitWidth: dotsRow.implicitWidth + 10
-        implicitHeight: 38
-        radius: height / 2
-        color: Appearance.colors.colGlassOverArt
-        border { width: 1; color: Appearance.ink(0.14) }
-        EdgeLight {
-            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 14; rightMargin: 14; topMargin: 1 }
-            strength: 0.45
-        }
-        Row {
-            id: dotsRow
-            anchors.centerIn: parent
-            spacing: 12
-            ArrowButton {
-                anchors.verticalCenter: parent.verticalCenter
-                symbol: "chevron_left"
-                onClicked: carousel.decrementCurrentIndex()
-            }
-            Row {
-                visible: carousel.count <= 20
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 6
-                Repeater {
-                    model: carousel.count
-                    delegate: Rectangle {
-                        required property int index
-                        readonly property bool active: index === carousel.currentIndex
-                        width: active ? 20 : 6
-                        height: 6
-                        radius: 3
-                        color: active ? Appearance.colors.colPrimary : Appearance.colors.colOutlineVariant
-                        Behavior on width { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
-                        Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
-                        MouseArea {
-                            anchors { fill: parent; margins: -4 }
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: carousel.stepTo(parent.index)
-                        }
-                    }
-                }
-            }
-            ArrowButton {
-                anchors.verticalCenter: parent.verticalCenter
-                symbol: "chevron_right"
-                onClicked: carousel.incrementCurrentIndex()
-            }
-        }
-    }
-
     // Nothing to show yet: say where they come from
     StyledText {
         visible: root.wallpapers.length === 0 && !lister.running
@@ -281,68 +227,156 @@ ColumnLayout {
         color: Appearance.colors.colSubtext
     }
 
-    // ── The middle one's name, and the buttons ──
-    RowLayout {
+    Item {
+        id: footer
         Layout.fillWidth: true
-        spacing: 8
-        ColumnLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: 2
-            spacing: 1
-            StyledText {
-                Layout.fillWidth: true
-                elide: Text.ElideMiddle
-                text: root.centred.replace(/^.*\//, "").replace(/\.[^.]+$/, "")
-                font.pixelSize: Appearance.font.pixelSize.normal
-                font.weight: Font.Medium
-                color: Appearance.colors.colOnLayer1
+        // One row when each side of the arrows has room for what can be on it, measured from what doesn't change as the
+        // carousel turns (not the name, and Use this counted even while it's hidden): else the row flipped while
+        // scrolling and the whole page jumped
+        readonly property real leftWidth: 160 + modeChoice.implicitWidth // Room for a name, then Light and Dark
+        readonly property real rightWidth: useThisButton.implicitWidth + folderButton.implicitWidth + browseButton.implicitWidth + 16
+        readonly property bool oneRow: !stepper.visible || width >= 2 * Math.max(leftWidth, rightWidth) + stepper.width + 32
+        implicitHeight: oneRow ? Math.max(buttonsRow.implicitHeight, stepper.visible ? stepper.height : 0)
+            : stepper.height + 8 + buttonsRow.implicitHeight
+        // Moving on and where you are, in one glass piece under it (nothing over the pictures): a round arrow at each end,
+        // a dot each between them, the middle one a longer accent pill (no dots past 20: the arrows alone)
+        Rectangle {
+            id: stepper
+            visible: carousel.count > 1
+            x: (parent.width - width) / 2 // Centred under the middle picture
+            y: footer.oneRow ? (parent.height - height) / 2 : 0
+            implicitWidth: dotsRow.implicitWidth + 10
+            implicitHeight: 38
+            radius: height / 2
+            color: Appearance.colors.colGlassOverArt
+            border { width: 1; color: Appearance.ink(0.14) }
+            EdgeLight {
+                anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 14; rightMargin: 14; topMargin: 1 }
+                strength: 0.45
             }
-            StyledText {
-                Layout.fillWidth: true
-                text: root.applying !== "" ? Translation.tr("Making the colours…")
-                    : root.centredInUse ? Translation.tr("In use") : Translation.tr("Not in use")
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                color: root.centredInUse ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+            Row {
+                id: dotsRow
+                anchors.centerIn: parent
+                spacing: 12
+                ArrowButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    symbol: "chevron_left"
+                    onClicked: carousel.decrementCurrentIndex()
+                }
+                Row {
+                    visible: carousel.count <= 20
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 6
+                    Repeater {
+                        model: carousel.count
+                        delegate: Rectangle {
+                            required property int index
+                            readonly property bool active: index === carousel.currentIndex
+                            width: active ? 20 : 6
+                            height: 6
+                            radius: 3
+                            color: active ? Appearance.colors.colPrimary : Appearance.colors.colOutlineVariant
+                            Behavior on width { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
+                            Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
+                            MouseArea {
+                                anchors { fill: parent; margins: -4 }
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: carousel.stepTo(parent.index)
+                            }
+                        }
+                    }
+                }
+                ArrowButton {
+                    anchors.verticalCenter: parent.verticalCenter
+                    symbol: "chevron_right"
+                    onClicked: carousel.incrementCurrentIndex()
+                }
             }
         }
-        RippleButton { // The accent button: the one thing to do here
-            visible: !root.centredInUse && root.centred !== ""
-            implicitHeight: 35
-            horizontalPadding: 12
-            buttonRadius: Appearance.rounding.container
-            colBackground: Appearance.colors.colPrimary
-            colBackgroundHover: Appearance.colors.colPrimaryHover
-            colRipple: Appearance.colors.colPrimaryActive
-            onClicked: root.apply(root.centred)
-            contentItem: RowLayout {
-                spacing: 6
-                MaterialSymbol {
-                    text: "check"
-                    iconSize: Appearance.font.pixelSize.larger
-                    color: Appearance.colors.colOnPrimary
+        // ── The middle one's name, the arrows and the buttons: one row when it's wide enough for the arrows to sit in the
+        // middle between them, else the arrows above
+        RowLayout {
+            id: buttonsRow
+            width: parent.width
+            y: footer.oneRow ? (parent.height - height) / 2 : stepper.height + 8
+            spacing: 8
+            ColumnLayout {
+                id: nameColumn
+                Layout.fillWidth: false // As wide as the name (a layout fills by default), Light and Dark right after it
+                Layout.rightMargin: 8 // A little more room before Light and Dark
+                // In one row, it and Light/Dark kept clear of the arrows (a long name elides first)
+                Layout.maximumWidth: footer.oneRow && stepper.visible ? (footer.width - stepper.width) / 2 - 32 - modeChoice.implicitWidth : -1
+                Layout.leftMargin: 2
+                spacing: 1
+                StyledText {
+                    Layout.fillWidth: true
+                    elide: Text.ElideMiddle
+                    text: root.centred.replace(/^.*\//, "").replace(/\.[^.]+$/, "")
+                    font.pixelSize: Appearance.font.pixelSize.normal
+                    font.weight: Font.Medium
+                    color: Appearance.colors.colOnLayer1
                 }
                 StyledText {
-                    text: Translation.tr("Use this")
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    font.weight: Font.Medium
-                    color: Appearance.colors.colOnPrimary
+                    Layout.fillWidth: true
+                    text: root.applying !== "" ? Translation.tr("Making the colours…")
+                        : root.centredInUse ? Translation.tr("In use") : Translation.tr("Not in use")
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    color: root.centredInUse ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
                 }
             }
-        }
-        RippleButtonWithIcon {
-            materialIcon: "folder_open"
-            mainText: Translation.tr("Folder")
-            onClicked: Qt.openUrlExternally(`file://${root.folder}`)
-            StyledToolTip {
-                text: Translation.tr("Put images in here to see them in the list")
+            ConfigSelectionArray { // Light or dark, beside the name (the file buttons at the far end): makes the colours again
+                id: modeChoice
+                Layout.fillWidth: false
+                currentValue: Appearance.m3colors.darkmode
+                onSelected: dark => Quickshell.execDetached(["bash", Directories.wallpaperSwitchScriptPath, "--mode", dark ? "dark" : "light", "--noswitch"])
+                options: [
+                    { displayName: Translation.tr("Light"), icon: "light_mode", value: false },
+                    { displayName: Translation.tr("Dark"), icon: "dark_mode", value: true }
+                ]
             }
-        }
-        RippleButtonWithIcon {
-            materialIcon: "image_search"
-            mainText: Translation.tr("Browse…")
-            onClicked: Quickshell.execDetached(["bash", Directories.wallpaperSwitchScriptPath])
-            StyledToolTip {
-                text: Translation.tr("Any image or video from your files")
+            Item { Layout.fillWidth: true } // The file buttons at the right end, past the arrows
+            RippleButton { // The accent button: the one thing to do here
+                id: useThisButton
+                visible: !root.centredInUse && root.centred !== ""
+                implicitHeight: 35
+                horizontalPadding: 12
+                buttonRadius: Appearance.rounding.container
+                colBackground: Appearance.colors.colPrimary
+                colBackgroundHover: Appearance.colors.colPrimaryHover
+                colRipple: Appearance.colors.colPrimaryActive
+                onClicked: root.apply(root.centred)
+                contentItem: RowLayout {
+                    spacing: 6
+                    MaterialSymbol {
+                        text: "check"
+                        iconSize: Appearance.font.pixelSize.larger
+                        color: Appearance.colors.colOnPrimary
+                    }
+                    StyledText {
+                        text: Translation.tr("Use this")
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.weight: Font.Medium
+                        color: Appearance.colors.colOnPrimary
+                    }
+                }
+            }
+            RippleButtonWithIcon {
+                id: folderButton
+                materialIcon: "folder_open"
+                mainText: Translation.tr("Folder")
+                onClicked: Qt.openUrlExternally(`file://${root.folder}`)
+                StyledToolTip {
+                    text: Translation.tr("Put images in here to see them in the list")
+                }
+            }
+            RippleButtonWithIcon {
+                id: browseButton
+                materialIcon: "image_search"
+                mainText: Translation.tr("Browse…")
+                onClicked: Quickshell.execDetached(["bash", Directories.wallpaperSwitchScriptPath])
+                StyledToolTip {
+                    text: Translation.tr("Any image or video from your files")
+                }
             }
         }
     }
