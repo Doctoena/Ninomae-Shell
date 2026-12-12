@@ -9,12 +9,12 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 
 /**
- * The crosshair overlay (services/Crosshair.qml in the shell). On the left, fixed: a big live preview (on dark,
- * light or the wallpaper, at 1×, 3× or 6×), five styles to start from (a click sets the parts, keeping the
- * colour), the colour as swatches (the accent, six usual crosshair colours, Custom for the full picker) and
- * Show on screen. On the right, scrolling: the full picker while Custom is open, then the parts (outline,
- * inner lines, outer lines, centre dot, circle) as joined rows, each with its switch and what it's set to; the
- * open one shows its settings, two to a row. Under them, saved crosshairs: a click on one uses it, the one in use
+ * The crosshair overlay (services/Crosshair.qml in the shell). On the left, fixed, in one well (C1): a big live
+ * preview (on dark, light or the wallpaper, at 1×, 3× or 6×), five styles to start from (a click sets the parts,
+ * keeping the colour), the colour as swatches (the accent, six usual crosshair colours, Custom for the full picker)
+ * and Show on screen; under it, the games it shows in. On the right, scrolling (R1): the full picker while Custom is
+ * open, then the parts (outline, inner lines, outer lines, centre dot, circle) as rows, each with what it's set to
+ * in chips and its switch; the open one shows its settings two to a row, names above the sliders. Under them, saved crosshairs: a click on one uses it, the one in use
  * is lit, and after a change to it, it says so with Save to it, Save as new and Undo. Which games it shows in is set
  * per game, with the crosshair button under Play on a game's page in the launcher.
  */
@@ -25,24 +25,6 @@ Item {
     readonly property color soft: Appearance.colors.colWellRowHover
     readonly property color softer: Appearance.colors.colWellRowActive
     readonly property var opts: Config.options.crosshair
-
-    // A number setting: `key` in the crosshair config, in pixels as drawn in games. Two to a row in a part
-    component Num: ConfigSpinBox {
-        required property string key
-        option: "crosshair." + key
-        suffix: "px"
-        stepSize: 1
-        verticalPadding: 10
-        Layout.fillWidth: true
-        Layout.preferredWidth: 1 // Even columns
-        Layout.minimumWidth: 0 // The grid shares the room out: the name and slider fit what they get
-        controlWidth: Math.min(260, Math.round(width / 2)) // The name keeps at least half, so it wraps at words
-    }
-    component OpacityNum: Num {
-        text: Translation.tr("Opacity")
-        suffix: "%"
-        from: 10; to: 100; stepSize: 10
-    }
 
     // ── The games it's on for: names and covers from the launcher's list of games (its cache, not a scan) ──
     property var gameInfo: ({}) // id: { name, boxArt }
@@ -174,223 +156,220 @@ Item {
 
         // ── Left: the preview, styles, colour, show on screen ──
         ColumnLayout {
-            Layout.fillWidth: false // A layout fills by default: the parts get the room
-            // 440, down to 300 in a narrow (tiled) window, so the parts keep 440 for their labels
+            Layout.fillWidth: false
             Layout.preferredWidth: Math.max(300, Math.min(440, columns.width - columns.spacing - 440))
             Layout.fillHeight: true
-            spacing: 8
-
-            Rectangle { // The preview, drawn as in games and scaled up
+            spacing: 12
+            GlassWell { // Everything about how it looks, in one well: the preview, styles, colour, show on screen
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(width * 0.8, 360)
-                radius: Appearance.rounding.normal
-                color: page.backdrop === "light" ? "#d9d6de" : "#0e0d12"
-                border.width: page.backdrop === "dark" ? 1 : 0 // An edge: the dark one is near the page's colour
-                border.color: Appearance.colors.colLayer4
-                clip: true
-                Image {
-                    anchors.fill: parent
-                    visible: page.backdrop === "wallpaper"
-                    source: page.backdrop === "wallpaper" && Config.wallpaperPath ? "file://" + Config.wallpaperPath : ""
-                    fillMode: Image.PreserveAspectCrop
-                    sourceSize.width: 900
-                    asynchronous: true
-                }
-                CrosshairShape {
-                    anchors.centerIn: parent
-                    width: implicitWidth; height: implicitHeight
-                    scale: page.zoom
-                    smooth: false // Whole pixels, scaled up: sharp, as in games
-                }
-                ConfigSelectionArray { // Its backdrop
-                    anchors { left: parent.left; bottom: parent.bottom; margins: 10 }
-                    Layout.fillWidth: false
-                    currentValue: page.backdrop
-                    options: [{ displayName: Translation.tr("Dark"), value: "dark" }, { displayName: Translation.tr("Light"), value: "light" },
-                              { displayName: Translation.tr("Wallpaper"), value: "wallpaper" }]
-                    onSelected: v => page.backdrop = v
-                }
-                ConfigSelectionArray { // How big
-                    anchors { right: parent.right; bottom: parent.bottom; margins: 10 }
-                    Layout.fillWidth: false
-                    currentValue: page.zoom
-                    options: [{ displayName: "1×", value: 1 }, { displayName: "3×", value: 3 }, { displayName: "6×", value: 6 }]
-                    onSelected: v => page.zoom = v
-                }
-            }
-
-            RowLayout { // Styles: a tile each, its own preview and name
-                Layout.fillWidth: true
-                spacing: 3
-                Repeater {
-                    model: page.styles
-                    RippleButton {
-                        id: styleTile
-                        required property var modelData
-                        required property int index
-                        readonly property bool active: page.styleMatches(modelData.set)
+                implicitHeight: lookCol.implicitHeight + 20
+                ColumnLayout {
+                    id: lookCol
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
+                    spacing: 10
+                    Rectangle { // The preview, drawn as in games and scaled up
                         Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        implicitHeight: 84
-                        padding: 0
-                        buttonRadiusTopLeft: index === 0 ? Appearance.rounding.small : Appearance.rounding.joined
-                        buttonRadiusBottomLeft: buttonRadiusTopLeft
-                        buttonRadiusTopRight: index === page.styles.length - 1 ? Appearance.rounding.small : Appearance.rounding.joined
-                        buttonRadiusBottomRight: buttonRadiusTopRight
-                        colBackground: active ? Appearance.colors.colLayer3Accent : page.glass ? page.soft : Appearance.colors.colLayer3
-                        colBackgroundHover: active ? Appearance.colors.colLayer3AccentHover : page.glass ? page.softer : Appearance.colors.colLayer3Hover
-                        colRipple: page.glass ? page.softer : Appearance.colors.colLayer3Active
-                        onClicked: page.applyStyle(modelData.set)
-                        Rectangle { // The one in use: an accent rim, as a chosen choice's
-                            anchors { fill: parent; margins: 2 }
-                            visible: styleTile.active
-                            radius: Appearance.rounding.small - 2
-                            color: "transparent"
-                            border { width: 1.5; color: Appearance.colors.colPrimary }
-                        }
-                        contentItem: Item {
-                            Item { // Its look at 2×, in the space over the name
-                                anchors { left: parent.left; right: parent.right; top: parent.top; bottom: styleName.top }
-                                clip: true
-                                CrosshairShape {
-                                    anchors.centerIn: parent
-                                    width: implicitWidth; height: implicitHeight
-                                    opts: page.withStyle(styleTile.modelData.set)
-                                    scale: 2
-                                    smooth: false
-                                }
-                            }
-                            StyledText {
-                                id: styleName
-                                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 8 }
-                                text: styleTile.modelData.name
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                font.weight: styleTile.active ? Font.DemiBold : Font.Normal
-                                color: styleTile.active ? Appearance.colors.colPrimary : page.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
-                            }
-                        }
-                    }
-                }
-            }
-
-            Rectangle { // Colour: swatches, then Custom
-                Layout.fillWidth: true
-                implicitHeight: 54
-                radius: Appearance.rounding.small
-                color: page.glass ? page.soft : Appearance.colors.colLayer3
-                RowLayout {
-                    anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
-                    spacing: 5
-                    Swatch { // The accent: follows the wallpaper
-                        fill: Appearance.colors.colPrimary
-                        picked: page.opts.color === "accent"
-                        glyph: "wallpaper"
-                        tip: Translation.tr("Accent colour · follows the wallpaper")
-                        onClicked: { page.opts.color = "accent"; page.pickerOpen = false; }
-                    }
-                    Repeater {
-                        model: page.swatches
-                        Swatch {
-                            required property string modelData
-                            fill: modelData
-                            picked: String(page.opts.color).toLowerCase() === modelData
-                            onClicked: { page.opts.color = modelData; page.pickerOpen = false; }
-                        }
-                    }
-                    Item { Layout.fillWidth: true }
-                    Item { // Any colour: the picker, over the parts. A lit chip, brighter while it's open or in use
-                        readonly property bool on: page.pickerOpen || page.customColour
-                        implicitWidth: customRow.implicitWidth + 22
-                        implicitHeight: 30
-                        LitCapsule {
+                        Layout.preferredHeight: Math.min(width * 0.8, 360)
+                        radius: Appearance.rounding.normal - 7
+                        color: page.backdrop === "light" ? "#d9d6de" : "#0e0d12"
+                        border.width: page.backdrop === "dark" ? 1 : 0 // An edge: the dark one is near the page's colour
+                        border.color: Appearance.colors.colLayer4
+                        clip: true
+                        Image {
                             anchors.fill: parent
-                            strength: parent.on ? 1.3 : customHover.hovered ? 1.05 : 0.75
-                            Behavior on strength { NumberAnimation { duration: 120 } }
+                            visible: page.backdrop === "wallpaper"
+                            source: page.backdrop === "wallpaper" && Config.wallpaperPath ? "file://" + Config.wallpaperPath : ""
+                            fillMode: Image.PreserveAspectCrop
+                            sourceSize.width: 900
+                            asynchronous: true
                         }
-                        Row {
-                            id: customRow
+                        CrosshairShape {
                             anchors.centerIn: parent
-                            spacing: 6
-                            Rectangle { // The custom colour, or every colour while there's none
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 14; height: 14; radius: 7
-                                color: page.shownColour
-                                gradient: page.customColour ? null : rainbow
-                                Gradient {
-                                    id: rainbow
-                                    orientation: Gradient.Horizontal
-                                    GradientStop { position: 0; color: "#ff4b5c" }
-                                    GradientStop { position: 0.5; color: "#ffe14b" }
-                                    GradientStop { position: 1; color: "#3fe0ff" }
+                            width: implicitWidth; height: implicitHeight
+                            scale: page.zoom
+                            smooth: false // Whole pixels, scaled up: sharp, as in games
+                        }
+                        ConfigSelectionArray { // Its backdrop
+                            anchors { left: parent.left; bottom: parent.bottom; margins: 10 }
+                            Layout.fillWidth: false
+                            currentValue: page.backdrop
+                            options: [{ displayName: Translation.tr("Dark"), value: "dark" }, { displayName: Translation.tr("Light"), value: "light" },
+                                { displayName: Translation.tr("Wallpaper"), value: "wallpaper" }]
+                            onSelected: v => page.backdrop = v
+                        }
+                        ConfigSelectionArray { // How big
+                            anchors { right: parent.right; bottom: parent.bottom; margins: 10 }
+                            Layout.fillWidth: false
+                            currentValue: page.zoom
+                            options: [{ displayName: "1×", value: 1 }, { displayName: "3×", value: 3 }, { displayName: "6×", value: 6 }]
+                            onSelected: v => page.zoom = v
+                        }
+                    }
+                    RowLayout { // Styles: a tile each, its own preview and name
+                        Layout.fillWidth: true
+                        spacing: 4
+                        Repeater {
+                            model: page.styles
+                            RippleButton {
+                                id: styleTile
+                                required property var modelData
+                                required property int index
+                                readonly property bool active: page.styleMatches(modelData.set)
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                implicitHeight: 84
+                                padding: 0
+                                buttonRadius: Appearance.rounding.inWell
+                                colBackground: active ? Appearance.colors.colLayer3Accent : ColorUtils.transparentize(page.soft, 1)
+                                colBackgroundHover: active ? Appearance.colors.colLayer3AccentHover : page.glass ? page.softer : Appearance.colors.colLayer3Hover
+                                colRipple: page.glass ? page.softer : Appearance.colors.colLayer3Active
+                                onClicked: page.applyStyle(modelData.set)
+                                Rectangle { // The one in use: an accent rim, as a chosen choice's
+                                    anchors { fill: parent; margins: 2 }
+                                    visible: styleTile.active
+                                    radius: Appearance.rounding.inWell - 2
+                                    color: "transparent"
+                                    border { width: 1.5; color: Appearance.colors.colPrimary }
+                                }
+                                contentItem: Item {
+                                    Item { // Its look at 2×, in the space over the name
+                                        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: styleName.top }
+                                        clip: true
+                                        CrosshairShape {
+                                            anchors.centerIn: parent
+                                            width: implicitWidth; height: implicitHeight
+                                            opts: page.withStyle(styleTile.modelData.set)
+                                            scale: 2
+                                            smooth: false
+                                        }
+                                    }
+                                    StyledText {
+                                        id: styleName
+                                        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 8 }
+                                        text: styleTile.modelData.name
+                                        font.pixelSize: Appearance.font.pixelSize.smaller
+                                        font.weight: styleTile.active ? Font.DemiBold : Font.Normal
+                                        color: styleTile.active ? Appearance.colors.colPrimary : page.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
+                                    }
                                 }
                             }
-                            StyledText {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: Translation.tr("Custom")
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                font.weight: Font.DemiBold
-                                color: parent.parent.on ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
+                        }
+                    }
+                    Rectangle { Layout.fillWidth: true; Layout.leftMargin: 4; Layout.rightMargin: 4; implicitHeight: 1; color: Appearance.colors.colWellHairline }
+                    RowLayout { // Colour: swatches, then Custom
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 4; Layout.rightMargin: 2
+                        spacing: 5
+                        Swatch { // The accent: follows the wallpaper
+                            fill: Appearance.colors.colPrimary
+                            picked: page.opts.color === "accent"
+                            glyph: "wallpaper"
+                            tip: Translation.tr("Accent colour · follows the wallpaper")
+                            onClicked: { page.opts.color = "accent"; page.pickerOpen = false; }
+                        }
+                        Repeater {
+                            model: page.swatches
+                            Swatch {
+                                required property string modelData
+                                fill: modelData
+                                picked: String(page.opts.color).toLowerCase() === modelData
+                                onClicked: { page.opts.color = modelData; page.pickerOpen = false; }
                             }
                         }
-                        HoverHandler { id: customHover; cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: page.pickerOpen = !page.pickerOpen }
+                        Item { Layout.fillWidth: true }
+                        Item { // Any colour: the picker, over the parts. A lit chip, brighter while it's open or in use
+                            readonly property bool on: page.pickerOpen || page.customColour
+                            implicitWidth: customRow.implicitWidth + 22
+                            implicitHeight: 30
+                            LitCapsule {
+                                anchors.fill: parent
+                                strength: parent.on ? 1.3 : customHover.hovered ? 1.05 : 0.75
+                                Behavior on strength { NumberAnimation { duration: 120 } }
+                            }
+                            Row {
+                                id: customRow
+                                anchors.centerIn: parent
+                                spacing: 6
+                                Rectangle { // The custom colour, or every colour while there's none
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 14; height: 14; radius: 7
+                                    color: page.shownColour
+                                    gradient: page.customColour ? null : rainbow
+                                    Gradient {
+                                        id: rainbow
+                                        orientation: Gradient.Horizontal
+                                        GradientStop { position: 0; color: "#ff4b5c" }
+                                        GradientStop { position: 0.5; color: "#ffe14b" }
+                                        GradientStop { position: 1; color: "#3fe0ff" }
+                                    }
+                                }
+                                StyledText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: Translation.tr("Custom")
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.weight: Font.DemiBold
+                                    color: parent.parent.on ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
+                                }
+                            }
+                            HoverHandler { id: customHover; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: page.pickerOpen = !page.pickerOpen }
+                        }
+                    }
+                    Rectangle { Layout.fillWidth: true; Layout.leftMargin: 4; Layout.rightMargin: 4; implicitHeight: 1; color: Appearance.colors.colWellHairline }
+                    RowLayout { // Show it on screen; the key that shows it in games
+                        Layout.fillWidth: true
+                        spacing: 8
+                        CapsuleAction {
+                            implicitHeight: 38
+                            symbol: "visibility"; label: Translation.tr("Show on screen"); lit: true
+                            onClicked: Quickshell.execDetached(["qs", "-c", "Ninomae", "ipc", "call", "crosshair", "test"])
+                        }
+                        Item { Layout.fillWidth: true }
+                        Row { // When it shows in games, said on hover
+                            spacing: 6
+                            HoverHandler { id: gamesHover }
+                            Rectangle { // A key cap
+                                anchors.verticalCenter: parent.verticalCenter
+                                implicitWidth: keyText.implicitWidth + 12
+                                implicitHeight: 22
+                                radius: 6
+                                color: Appearance.ink(0.08)
+                                border { width: 1; color: Appearance.ink(0.12) }
+                                StyledText { id: keyText; anchors.centerIn: parent; text: "Super+G"; font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold; color: Appearance.colors.colOnLayer1 }
+                            }
+                            StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("in games"); font.pixelSize: Appearance.font.pixelSize.smaller; color: page.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext }
+                            StyledToolTip {
+                                extraVisibleCondition: gamesHover.hovered
+                                text: Translation.tr("Shows or hides it in a game it's on for")
+                            }
+                        }
                     }
                 }
             }
-
-            RowLayout { // Show it on screen (solid, as a chosen choice); the key that shows it in games
-                Layout.fillWidth: true
-                Layout.topMargin: 2
-                spacing: 8
-                Item {
-                    implicitWidth: showRow.implicitWidth + 30
-                    implicitHeight: 36
-                    Rectangle { // The switch's glow
-                        anchors { fill: parent; margins: -3 }
-                        radius: height / 2
-                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
-                    }
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: height / 2
-                        color: showArea.containsPress ? Appearance.colors.colPrimaryActive : showArea.containsMouse ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary
-                        EdgeLight {
-                            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: parent.radius; rightMargin: parent.radius }
-                            strength: 0.6
+            ContentSection { // The games it's on for (the crosshair button under Play turns it on), each with ✕ to turn it off
+                Layout.fillHeight: false // Its own height (a section fills by default): the spare room stays under it
+                title: Translation.tr("Shows in")
+                icon: "sports_esports"
+                Flow {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 10; Layout.rightMargin: 10 // In from the well's edge, as the name above
+                    spacing: 8
+                    Repeater {
+                        model: page.opts.games ?? []
+                        GameChip {
+                            required property string modelData
+                            gameId: modelData
                         }
                     }
-                    Row {
-                        id: showRow
-                        anchors.centerIn: parent
-                        spacing: 7
-                        MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "visibility"; fill: 1; iconSize: 17; color: Appearance.colors.colOnPrimary }
-                        StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Show on screen"); font.pixelSize: Appearance.font.pixelSize.small; font.weight: Font.DemiBold; color: Appearance.colors.colOnPrimary }
-                    }
-                    MouseArea {
-                        id: showArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onPressed: Quickshell.execDetached(["qs", "-c", "Ninomae", "ipc", "call", "crosshair", "test"])
-                    }
-                }
-                Item { Layout.fillWidth: true }
-                Row { // When it shows in games, said on hover
-                    spacing: 6
-                    HoverHandler { id: gamesHover }
-                    Rectangle { // A key cap
-                        anchors.verticalCenter: parent.verticalCenter
-                        implicitWidth: keyText.implicitWidth + 12
-                        implicitHeight: 22
-                        radius: 6
-                        color: Appearance.ink(0.08)
-                        border { width: 1; color: Appearance.ink(0.12) }
-                        StyledText { id: keyText; anchors.centerIn: parent; text: "Super+G"; font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold; color: Appearance.colors.colOnLayer1 }
-                    }
-                    StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("in games"); font.pixelSize: Appearance.font.pixelSize.smaller; color: page.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext }
-                    StyledToolTip {
-                        extraVisibleCondition: gamesHover.hovered
-                        text: Translation.tr("Shows or hides it in a game it's on for")
+                    StyledText {
+                        width: Math.min(implicitWidth, parent.width)
+                        height: 44
+                        verticalAlignment: Text.AlignVCenter
+                        wrapMode: Text.Wrap
+                        text: (page.opts.games ?? []).length > 0 ? Translation.tr("Add a game with the crosshair button under Play on its page")
+                        : Translation.tr("Not on for any game yet. Turn it on with the crosshair button under Play on a game's page")
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        color: page.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
                     }
                 }
             }
@@ -423,17 +402,11 @@ Item {
                 PartRow {
                     part: "lines"; iconName: "add"; title: Translation.tr("Inner lines")
                     Num { key: "length"; text: Translation.tr("Length"); from: 1; to: 30 }
-                    Num { key: "verticalLength"; text: Translation.tr("Vertical length"); tooltip: Translation.tr("0 uses the same length"); from: 0; to: 30 }
+                    Num { key: "verticalLength"; text: Translation.tr("Vertical length"); note: Translation.tr("0 = the same"); from: 0; to: 30 }
                     Num { key: "thickness"; text: Translation.tr("Thickness"); from: 1; to: 10 }
                     Num { key: "gap"; text: Translation.tr("Gap from the centre"); from: 0; to: 30 }
                     OpacityNum { key: "lineOpacity" }
-                    ConfigSwitch {
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        text: Translation.tr("Top line")
-                        tooltip: Translation.tr("Off makes a T shape, for the outer lines too")
-                        option: "crosshair.topLine"
-                    }
+                    PartSwitch { key: "topLine"; text: Translation.tr("Top line"); note: Translation.tr("Off makes a T shape") }
                 }
                 PartRow {
                     part: "outerLines"; iconName: "open_with"; title: Translation.tr("Outer lines")
@@ -441,13 +414,9 @@ Item {
                     Num { key: "outerThickness"; text: Translation.tr("Thickness"); from: 1; to: 10 }
                     Num { key: "outerGap"; text: Translation.tr("Gap from the centre"); from: 0; to: 40 }
                     OpacityNum { key: "outerOpacity" }
-                    ConfigSwitch { // Also here when the inner lines are off: it shapes these too
+                    PartSwitch { // Also here when the inner lines are off: it shapes these too
                         visible: !page.opts.lines
-                        Layout.fillWidth: true
-                        Layout.preferredWidth: 1
-                        text: Translation.tr("Top line")
-                        tooltip: Translation.tr("Off makes a T shape")
-                        option: "crosshair.topLine"
+                        key: "topLine"; text: Translation.tr("Top line"); note: Translation.tr("Off makes a T shape")
                     }
                 }
                 PartRow {
@@ -476,32 +445,52 @@ Item {
                 }
                 SaveNewRow { id: saveNewRow }
             }
-            ContentSection { // The games it's on for (the crosshair button under Play turns it on), each with ✕ to turn it off
-                title: Translation.tr("Shows in")
-                icon: "sports_esports"
-                Flow {
-                    Layout.fillWidth: true
-                    spacing: 8
-                    Repeater {
-                        model: page.opts.games ?? []
-                        GameChip {
-                            required property string modelData
-                            gameId: modelData
-                        }
-                    }
-                    StyledText {
-                        width: Math.min(implicitWidth, parent.width)
-                        height: 44
-                        verticalAlignment: Text.AlignVCenter
-                        wrapMode: Text.Wrap
-                        text: (page.opts.games ?? []).length > 0 ? Translation.tr("Add a game with the crosshair button under Play on its page")
-                            : Translation.tr("Not on for any game yet. Turn it on with the crosshair button under Play on a game's page")
-                        font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: page.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
-                    }
-                }
-            }
         }
+    }
+
+
+    // A number in an open part: its name above (a short note beside it), the joined capsule slider and figure under
+    // it, so names never wrap. Two to a row
+    component Num: ColumnLayout {
+        id: sn
+        required property string key
+        property string text
+        property string note: ""
+        property string suffix: "px"
+        property real from: 0
+        property real to: 10
+        property real stepSize: 1
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        Layout.minimumWidth: 0
+        spacing: 7
+        Row {
+            Layout.leftMargin: 4
+            spacing: 6
+            StyledText { text: sn.text; font.pixelSize: Appearance.font.pixelSize.small; color: Appearance.colors.colOnLayer1 }
+            StyledText { visible: sn.note !== ""; text: sn.note; font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colSubtextGlass; anchors.baseline: parent.children[0].baseline }
+        }
+        CapsuleSlider {
+            level: page.opts[sn.key]
+            from: sn.from; to: sn.to; stepSize: sn.stepSize; unit: sn.suffix
+            onMoved: v => page.opts[sn.key] = v
+            onAccepted: f => page.opts[sn.key] = f
+        }
+    }
+    component OpacityNum: Num { text: Translation.tr("Opacity"); suffix: "%"; from: 10; to: 100; stepSize: 10 }
+    // A switch in an open part: its name and note, the switch at the end, level with the sliders
+    component PartSwitch: RowLayout {
+        property string text; property string note; property string key
+        Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0
+        Layout.alignment: Qt.AlignBottom
+        spacing: 10
+        ColumnLayout {
+            Layout.fillWidth: true; Layout.leftMargin: 4
+            spacing: 1
+            StyledText { text: parent.parent.text; font.pixelSize: Appearance.font.pixelSize.small; color: Appearance.colors.colOnLayer1 }
+            StyledText { Layout.fillWidth: true; elide: Text.ElideRight; text: parent.parent.note; font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colSubtextGlass }
+        }
+        StyledSwitch { checked: page.opts[parent.key]; onClicked: page.opts[parent.key] = !page.opts[parent.key] }
     }
 
     // A part as a joined row: its icon (the accent while it's on), name, what it's set to, and its switch. A click
@@ -513,14 +502,14 @@ Item {
         property string title
         property bool first: false
         property bool last: false
-        default property alias settings: grid.data
+        default property alias settings: grid.data // Num, OpacityNum, PartSwitch
         readonly property bool isOn: page.opts[part] ?? false
         readonly property bool open: page.openPart === part
         Layout.fillWidth: true
-        implicitHeight: 52 + (open ? grid.implicitHeight + 6 : 0)
+        implicitHeight: 52 + (open ? grid.implicitHeight + 24 : 0)
         Behavior on implicitHeight { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         clip: true
-        // Glass: straight on the well, a hairline from the part above, the open one lit (soft card, accent bar)
+        // Glass: straight on the well, a hairline from the part above, the open one lit (soft card)
         color: page.glass ? (open ? page.soft : "transparent") : Appearance.colors.colLayer3
         topLeftRadius: page.glass ? Appearance.rounding.inWell : first ? Appearance.rounding.normal : Appearance.rounding.joined
         topRightRadius: topLeftRadius
@@ -532,15 +521,6 @@ Item {
             height: 1
             z: 2
             color: Appearance.colors.colWellHairline
-        }
-        LitBar {
-            visible: page.glass
-            shown: partRow.open || head.hovered
-            length: 20
-            anchors.verticalCenter: undefined
-            y: 16
-            z: 2
-            color: Appearance.colors.colPrimary
         }
         RippleButton { // The row's head: opens it
             id: head
@@ -571,17 +551,14 @@ Item {
                     }
                 }
                 StyledText {
-                    Layout.preferredWidth: 130
+                    Layout.fillWidth: true
                     text: partRow.title
                     font.weight: Font.DemiBold
                     color: partRow.open || (page.glass && head.hovered) ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
                 }
-                StyledText {
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    text: page.partLine(partRow.part)
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: page.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
+                Repeater { // What it's set to, a chip each; nothing while it's off (its switch says so)
+                    model: partRow.isOn ? page.partLine(partRow.part).split("·").map(s => s.trim()) : []
+                    Chip { required property string modelData; text: modelData }
                 }
                 MaterialSymbol {
                     text: partRow.open ? "expand_less" : "expand_more"
@@ -596,16 +573,14 @@ Item {
         }
         GridLayout {
             id: grid
-            anchors { left: parent.left; right: parent.right; top: head.bottom; margins: 3; topMargin: 3 }
+            anchors { left: parent.left; right: parent.right; top: head.bottom; leftMargin: 16; rightMargin: 16; topMargin: 6 }
             visible: partRow.open
-            // Two to a row while each name gets about 150 px ("Gap from the centre (px)" on two lines), else one
-            columns: width >= 680 ? 2 : 1
-            columnSpacing: 3
-            rowSpacing: 3
+            columns: width >= 440 ? 2 : 1
+            columnSpacing: 28
+            rowSpacing: 16
         }
     }
 
-    // Choices as joined chips over the preview: the picked one tinted
     // A game the crosshair's on for: its cover, name and ✕ (turns it off). Names and covers from the launcher's list
     component GameChip: Item {
         id: gameChip

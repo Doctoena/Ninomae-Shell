@@ -57,7 +57,7 @@ Item {
         let sectionDepth = -1; // The depth its block opened at (-1: none open)
         let tooltipNext = false; // Just inside a StyledToolTip: its text describes the entry before
         let owner = ""; // The type of the last block opened: whose `text:` a line sets
-        const settingTypes = /^(ConfigSwitch|ConfigSpinBox|ConfigComboBox|ConfigChoiceRow|SettingRow|PrefixRow|RowText|ContentSection|ContentSubsection|StyledSecretField|StyledTextField|PartRow|Num)$/
+        const settingTypes = /^(ConfigSwitch|ConfigSpinBox|ConfigComboBox|ConfigChoiceRow|SettingRow|PrefixRow|RowText|ContentSection|ContentSubsection|StyledSecretField|StyledTextField|PartRow|Num|PartSwitch)$/
         const tr = /(\w+)\s*:\s*Translation\.tr\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')\s*\)/g;
         for (const line of source.split("\n")) {
             if (/\b(ContentSection|PartRow)\s*\{/.test(line)) { sectionNext = true; sectionDepth = depth; } // PartRow: the crosshair's parts
