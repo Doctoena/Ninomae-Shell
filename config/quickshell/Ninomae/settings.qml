@@ -282,13 +282,13 @@ ApplicationWindow {
                         id: headerBar
                         width: Math.min(parent.width - 40, 1260)
                         x: (parent.width - width) / 2
-                        page: root.pages[root.currentPage]
+                        page: pageLoader.shownPage // The page on screen: it changes as that one swaps in, not before
                         onCloseClicked: root.close()
                         onSearchMoved: step => root.selectedResult = Math.max(0, Math.min(root.selectedResult + step, root.results.length - 1))
                         onSearchAccepted: root.openResult(root.results[root.selectedResult])
                     }
                 }
-                Loader {
+                Item { // The page: two loaders, the one shown and a spare that builds the next page while this one stays
                     id: pageLoader
                     anchors {
                         top: pageHeader.bottom
@@ -296,54 +296,97 @@ ApplicationWindow {
                         right: parent.right
                         bottom: parent.bottom
                     }
-                    active: Config.ready
-                    Component.onCompleted: {
-                        source = root.pages[root.currentPage].component
+                    property PageLoader shown: loaderA
+                    readonly property PageLoader spare: shown === loaderA ? loaderB : loaderA
+                    readonly property var item: shown.item
+                    readonly property var shownPage: root.pages.find(p => shown.source.toString().endsWith(p.component)) ?? root.pages[root.currentPage]
+                    function wanted(loader) { return loader.source.toString().endsWith(root.pages[root.currentPage].component); }
+                    // Built: the first page just shows; a page changed to swaps in (unless it's no longer the one wanted)
+                    function built(loader) {
+                        if (loader === shown) {
+                            compileTimer.start(); // The first page: the others get compiled while you look at it
+                        } else {
+                            if (!wanted(loader)) return;
+                            swapAnim.from = shown;
+                            swapAnim.to = loader;
+                            shown = loader;
+                            swapAnim.start();
+                        }
+                        if (root.pendingJump) jumpTimer.restart();
                     }
-                    onLoaded: if (root.pendingJump) jumpTimer.restart()
                     Connections {
                         target: root
                         function onCurrentPageChanged() {
-                            switchAnim.complete();
-                            switchAnim.start();
+                            if (swapAnim.running) { // Mid-swap: finish it at once
+                                swapAnim.stop();
+                                swapAnim.from.source = "";
+                                swapAnim.to.opacity = 1;
+                                swapAnim.to.anchors.topMargin = 0;
+                            }
+                            if (pageLoader.wanted(pageLoader.shown)) { pageLoader.spare.source = ""; return; } // Back before it swapped
+                            const next = pageLoader.spare;
+                            next.opacity = 0;
+                            next.source = root.pages[root.currentPage].component;
+                            if (next.status === Loader.Ready && pageLoader.wanted(next)) pageLoader.built(next); // Already there
                         }
                     }
+                    // Built off the main thread, a few items a frame, so the window keeps drawing; the old page stays up
+                    // meanwhile. A blocking build froze it, faded out, for 100–300 ms before the new page popped in
+                    component PageLoader: Loader {
+                        anchors.fill: parent
+                        asynchronous: true
+                        active: Config.ready
+                        onLoaded: pageLoader.built(this)
+                    }
+                    PageLoader {
+                        id: loaderA
+                        Component.onCompleted: source = root.pages[root.currentPage].component
+                    }
+                    PageLoader { id: loaderB; opacity: 0 }
+                    // The other pages compiled ahead, one at a time once the first is up: a page's first build compiles
+                    // it too, about half its time. Held so the engine keeps them
+                    property var compiled: []
+                    Timer {
+                        id: compileTimer
+                        interval: 300
+                        repeat: true
+                        onTriggered: {
+                            const page = root.pages.find(p => !pageLoader.compiled.some(c => c.url.toString().endsWith(p.component)));
+                            if (!page) { stop(); return; }
+                            pageLoader.compiled = [...pageLoader.compiled, Qt.createComponent(page.component, Component.Asynchronous)];
+                        }
+                    }
+                    // The swap, once the new page is built: the old one fades out, then the new one fades in from a little lower
                     SequentialAnimation {
-                        id: switchAnim
+                        id: swapAnim
+                        property PageLoader from
+                        property PageLoader to
                         NumberAnimation {
-                            target: pageLoader
-                            properties: "opacity"
-                            from: 1
+                            target: swapAnim.from
+                            property: "opacity"
                             to: 0
                             duration: 100
                             easing.type: Appearance.animation.elementMoveExit.type
                             easing.bezierCurve: Appearance.animationCurves.emphasizedFirstHalf
                         }
-                        ParallelAnimation {
-                            PropertyAction {
-                                target: pageLoader
-                                property: "source"
-                                value: root.pages[root.currentPage].component
-                            }
-                            PropertyAction {
-                                target: pageLoader
-                                property: "anchors.topMargin"
-                                value: 20
+                        ScriptAction {
+                            script: {
+                                swapAnim.from.source = ""; // Gone: the spare for the next change
+                                swapAnim.to.anchors.topMargin = 20;
                             }
                         }
                         ParallelAnimation {
                             NumberAnimation {
-                                target: pageLoader
-                                properties: "opacity"
-                                from: 0
+                                target: swapAnim.to
+                                property: "opacity"
                                 to: 1
                                 duration: 200
                                 easing.type: Appearance.animation.elementMoveEnter.type
                                 easing.bezierCurve: Appearance.animationCurves.emphasizedLastHalf
                             }
                             NumberAnimation {
-                                target: pageLoader
-                                properties: "anchors.topMargin"
+                                target: swapAnim.to
+                                property: "anchors.topMargin"
                                 to: 0
                                 duration: 200
                                 easing.type: Appearance.animation.elementMoveEnter.type
