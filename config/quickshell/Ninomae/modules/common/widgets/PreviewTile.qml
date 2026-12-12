@@ -18,8 +18,9 @@ Item {
     default property alias drawing: drawingLayer.data
     signal clicked()
     Layout.fillWidth: true
+    Layout.fillHeight: true // As tall as the row: its name at the foot lines up with the others'
     implicitWidth: 196
-    implicitHeight: screenFrame.height + nameRow.implicitHeight + 8
+    implicitHeight: screenFrame.height + nameText.implicitHeight + 8
 
     Rectangle { // Accent ring around the chosen one, a quiet one on hover
         anchors.centerIn: screenFrame
@@ -52,15 +53,22 @@ Item {
     }
     RowLayout {
         id: nameRow
-        anchors { top: screenFrame.bottom; topMargin: 8; horizontalCenter: parent.horizontalCenter }
+        anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter } // At the foot: names in a row line up, whatever their screens round to
         spacing: 4
-        MaterialSymbol {
+        Item { // The chosen one's check: its width in the row, no height, so its name sits as low as the others'
             visible: root.chosen
-            text: "check"
-            iconSize: 16
-            color: Appearance.colors.colPrimary
+            implicitWidth: check.implicitWidth
+            implicitHeight: 0
+            MaterialSymbol {
+                id: check
+                anchors.centerIn: parent
+                text: "check"
+                iconSize: 16
+                color: Appearance.colors.colPrimary
+            }
         }
         StyledText {
+            id: nameText
             text: root.name
             font.pixelSize: Appearance.font.pixelSize.small
             font.weight: root.chosen ? Font.DemiBold : Font.Normal
