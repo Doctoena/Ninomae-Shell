@@ -35,6 +35,16 @@ Item {
     // A new one repeating: "" (never), DAILY, WEEKLY, FORTNIGHTLY, MONTHLY or YEARLY; how many times (0: forever)
     property string repeat: ""
     property int times: 0
+    // Daily: the weekdays left out (getDay numbers). The day it starts on can't be: a repeat's first day always counts
+    property var skipDays: []
+    readonly property var skipped: repeat === "DAILY" ? skipDays.filter(d => d !== when.getDay()) : []
+    function toggleDay(d) { skipDays = skipDays.includes(d) ? skipDays.filter(x => x !== d) : [...skipDays, d]; }
+    function dayList(days) { // In the week's order: one in full ("Wednesday"), more short ("Mon, Wed and Fri") to fit the row
+        const start = Config.options.calendar.weekStart;
+        const format = days.length > 1 ? Locale.ShortFormat : Locale.LongFormat;
+        const names = days.slice().sort((a, b) => (a - start + 7) % 7 - (b - start + 7) % 7).map(d => Qt.locale().dayName(d, format));
+        return names.length < 2 ? names.join("") : Translation.tr("%1 and %2").arg(names.slice(0, -1).join(", ")).arg(names[names.length - 1]);
+    }
     readonly property var repeats_: [
         { value: "", label: Translation.tr("Never") }, { value: "DAILY", label: Translation.tr("Daily") },
         { value: "WEEKLY", label: Translation.tr("Weekly") }, { value: "FORTNIGHTLY", label: Translation.tr("2 weeks") },
@@ -43,7 +53,12 @@ Item {
     readonly property string repeatLine: { // What it means, from the day it starts
         const day = Qt.formatDate(when, "dddd");
         switch (repeat) {
-        case "DAILY": return Translation.tr("Every day");
+        case "DAILY": {
+            const off = skipped, kept = [0, 1, 2, 3, 4, 5, 6].filter(d => !off.includes(d));
+            if (off.length === 0) return Translation.tr("Every day");
+            if (off.length === 2 && off.includes(0) && off.includes(6)) return Translation.tr("Every weekday");
+            return kept.length <= 3 ? Translation.tr("Every %1").arg(dayList(kept)) : Translation.tr("Every day but %1").arg(dayList(off));
+        }
         case "WEEKLY": return Translation.tr("Every %1").arg(day);
         case "FORTNIGHTLY": return Translation.tr("Every second %1").arg(day);
         case "MONTHLY": return Translation.tr("Every month on the %1").arg(ordinal(when.getDate()));
@@ -57,7 +72,11 @@ Item {
         const diff = Math.round((d - when) / 86400000);
         let n = -1;
         switch (repeat) {
-        case "DAILY": n = diff; break;
+        case "DAILY": // Counted over the days it's on
+            if (skipped.includes(d.getDay())) return false;
+            n = 0;
+            for (let i = 1; i <= diff; i++) if (!skipped.includes((when.getDay() + i) % 7)) n++;
+            break;
         case "WEEKLY": if (diff % 7 === 0) n = diff / 7; break;
         case "FORTNIGHTLY": if (diff % 14 === 0) n = diff / 14; break;
         case "MONTHLY": if (d.getDate() === when.getDate()) n = (d.getFullYear() - when.getFullYear()) * 12 + d.getMonth() - when.getMonth(); break;
@@ -188,7 +207,8 @@ Item {
         if (!editing || notes !== (editing.notes ?? "")) event.notes = notes;
         if (!editing || alarm !== (editing.alarm ?? -1)) event.alarm = alarm;
         if (!editing && repeat !== "")
-            event.repeat = { freq: repeat === "FORTNIGHTLY" ? "WEEKLY" : repeat, interval: repeat === "FORTNIGHTLY" ? 2 : 1, count: times };
+            event.repeat = { freq: repeat === "FORTNIGHTLY" ? "WEEKLY" : repeat, interval: repeat === "FORTNIGHTLY" ? 2 : 1, count: times,
+                             byday: skipped.length ? [0, 1, 2, 3, 4, 5, 6].filter(d => !skipped.includes(d)).map(d => ["SU", "MO", "TU", "WE", "TH", "FR", "SA"][d]) : [] };
         job = editing ? CalendarService.edit(editing, event, scope) : CalendarService.add(calendar, event);
         if (job === "") error = Translation.tr("It's being sent right now. Try again in a moment");
     }
@@ -413,10 +433,10 @@ Item {
                             }
                             Fold { open: root.repeatOpen }
                         }
-                        Item { // Opened: how often, and how many times
+                        Item { // Opened: how often, the days (daily), and how many times
                             visible: !root.editing && root.repeatOpen
                             width: parent.width
-                            height: root.repeat !== "" ? 90 : 46
+                            height: root.repeat === "" ? 46 : root.repeat === "DAILY" ? 130 : 90
                             SegmentBar {
                                 x: 12
                                 y: 4
@@ -426,10 +446,29 @@ Item {
                                 value: root.repeat
                                 onPicked: v => root.repeat = v
                             }
+                            Item { // Daily: the weekdays it's on, a lit disc each; a click leaves one out
+                                visible: root.repeat === "DAILY"
+                                x: 52
+                                y: 50
+                                width: parent.width - 64
+                                height: 32
+                                Value { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("On"); color: Appearance.colors.colSubtextGlass }
+                                Row {
+                                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                    spacing: 4
+                                    Repeater {
+                                        model: 7
+                                        DayToggle {
+                                            required property int index
+                                            day: (Config.options.calendar.weekStart + index) % 7
+                                        }
+                                    }
+                                }
+                            }
                             Item {
                                 visible: root.repeat !== ""
                                 x: 52
-                                y: 50
+                                y: root.repeat === "DAILY" ? 90 : 50
                                 width: parent.width - 64
                                 height: 32
                                 Value { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("How many times"); color: Appearance.colors.colSubtextGlass }
@@ -993,6 +1032,33 @@ Item {
             font.pixelSize: Appearance.font.pixelSize.small
             font.weight: segment.chosen ? Font.DemiBold : Font.Normal
             color: segment.chosen ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
+        }
+    }
+
+    component DayToggle: RippleButton { // A weekday a daily repeat is on (lit) or left out. The day it starts on stays lit
+        id: dayToggle
+        property int day
+        readonly property bool first: day === root.when.getDay()
+        readonly property bool on: !root.skipped.includes(day)
+        implicitWidth: 32
+        implicitHeight: 32
+        buttonRadius: 16
+        padding: 0
+        colBackground: on ? Appearance.colors.colPrimary : Appearance.ink(0.06)
+        colBackgroundHover: first ? colBackground : on ? Appearance.colors.colPrimaryHover : Appearance.ink(0.12)
+        colRipple: first ? colBackground : on ? Appearance.colors.colPrimaryActive : Appearance.ink(0.2)
+        onClicked: if (!first) root.toggleDay(day)
+        contentItem: StyledText {
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            text: Qt.locale().dayName(dayToggle.day, Locale.ShortFormat).charAt(0)
+            font.pixelSize: Appearance.font.pixelSize.small
+            font.weight: dayToggle.on ? Font.DemiBold : Font.Normal
+            color: dayToggle.on ? Appearance.colors.colOnPrimary : Appearance.colors.colSubtextGlass
+        }
+        StyledToolTip {
+            text: dayToggle.first ? Translation.tr("It starts on a %1").arg(Qt.locale().dayName(dayToggle.day, Locale.LongFormat))
+                : Qt.locale().dayName(dayToggle.day, Locale.LongFormat)
         }
     }
 

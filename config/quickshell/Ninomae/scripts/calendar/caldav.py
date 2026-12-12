@@ -10,7 +10,8 @@ The address, username and password are read from the keyring (Settings → Calen
                                  "alarm": a reminder that many minutes before it starts (-1 or left out: none). All day, dates
                                  (YYYY-MM-DD, end not included), else times in ms since 1970. "repeat" (optional):
                                  {"freq": DAILY | WEEKLY | MONTHLY | YEARLY, "interval": every N, "count": N times, 0
-                                 for ever}, on the start's weekday / day of the month. A uid already there: it's added
+                                 for ever, "byday": daily only on these weekdays ["MO", "TU", ...]}, on the start's
+                                 weekday / day of the month. A uid already there: it's added
     caldav.py update             changes the event read from stdin ({"href", "etag", "repeats", "recurrence"} as
                                  `events` gave them, the fields as for add, and "origStart", its start as it was): its
                                  name, where, when, and "notes" and "alarm" when given. One that repeats, "scope": "one" (that day's, an exception kept
@@ -334,8 +335,9 @@ def occurrences(event, start, end):
         if isinstance(first, datetime):
             last = last.astimezone()
         while step < 20000:
-            if freq == "DAILY":
-                batch = [first + timedelta(days=step * every)]
+            if freq == "DAILY":  # Only on its BYDAY weekdays, if it has them (the first always counts)
+                t = first + timedelta(days=step * every)
+                batch = [t] if step == 0 or not days or t.weekday() in days else []
             elif freq == "WEEKLY":
                 week = first + timedelta(weeks=step * every)
                 monday = week - timedelta(days=week.weekday())
@@ -347,7 +349,7 @@ def occurrences(event, start, end):
                 batch = [add_months(first, 12 * step * every)]
             else:
                 batch = [first] if step == 0 else []
-            if not batch and step > 0:
+            if not batch and step > 0 and freq != "DAILY":  # A daily one with days left out has empty days
                 break
             done = False
             for t in batch:
@@ -460,6 +462,9 @@ def build_event(event, uid):
         rule = [f"FREQ={repeat['freq']}"]
         if int(repeat.get("interval") or 1) > 1:
             rule.append(f"INTERVAL={int(repeat['interval'])}")
+        days = [d for d in repeat.get("byday") or [] if d in WEEKDAYS]
+        if repeat["freq"] == "DAILY" and 0 < len(days) < 7:
+            rule.append("BYDAY=" + ",".join(days))
         if int(repeat.get("count") or 0) > 0:
             rule.append(f"COUNT={int(repeat['count'])}")
         lines.append("RRULE:" + ";".join(rule))
@@ -583,8 +588,9 @@ def new_times(event):
 def shift_rule(value, days, new_start):
     """A repeat rule for a series moved by `days`: its weekdays, and its day of the month, moved with it."""
     rule = [p.split("=", 1) for p in value.split(";") if "=" in p]
+    daily = dict(rule).get("FREQ") == "DAILY"  # Its weekdays are which days it's on, not its own: they stay
     for part in rule:
-        if part[0] == "BYDAY" and days % 7:
+        if part[0] == "BYDAY" and days % 7 and not daily:
             part[1] = ",".join(re.sub(r"(MO|TU|WE|TH|FR|SA|SU)$", lambda m: WEEKDAYS[(WEEKDAYS.index(m.group(1)) + days) % 7], d)
                                for d in part[1].split(","))
         elif part[0] == "BYMONTHDAY" and days and part[1].isdigit():
