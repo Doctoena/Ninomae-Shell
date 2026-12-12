@@ -8,7 +8,7 @@ import qs.modules.common.widgets
 /**
  * A group of settings: its name small above, then its rows, each a card of its own (ConfigSwitch, SettingRow…,
  * or SettingsCard for anything else). In a glass window the rows sit straight on one well instead. `busy` puts a spinning "Searching" at the
- * name's end. In an `insetLists` window (Settings, the control centre: L2, O2) the section is one glass card: its name
+ * name's end. In an `insetLists` window (Settings, the control centre: L2, O2) the section is one well (GlassWell, as the sidebar's): its name
  * inside at the top in small accent capitals, the rows flat on it with hairlines between them.
  */
 ColumnLayout {
@@ -40,16 +40,9 @@ ColumnLayout {
             visible: root.glass && !root.inset
             anchors.fill: parent
         }
-        Rectangle { // The control centre's card, its name inside
+        GlassWell { // The shell's well (the sidebar's, the launcher's), its name inside
             visible: root.inset
             anchors.fill: parent
-            radius: 18
-            color: Appearance.ink(0.045)
-            border { width: 1; color: Appearance.ink(0.08) }
-            EdgeLight {
-                anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: 20; rightMargin: 20 }
-                strength: 0.25
-            }
             StyledText {
                 id: insetTitle
                 visible: root.title !== ""

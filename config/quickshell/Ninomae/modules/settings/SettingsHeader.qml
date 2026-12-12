@@ -98,15 +98,16 @@ Item {
             Layout.preferredWidth: Math.min(300, header.width * 0.36)
             implicitHeight: header.inset ? 36 : 42
             radius: height / 2
-            // Inset: the controls' capsule
+            // Inset: on the glass, so the shell's well (as the groups'), its rim lit while you type
             color: header.inset ? "transparent" : Appearance.m3colors.m3surfaceContainerHigh
             border.width: header.inset ? 0 : field.activeFocus ? 2 : 0
             border.color: field.activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) : Appearance.colors.colGlassFieldRim
-            InsetCapsule {
+            GlassWell {
                 visible: header.inset
                 anchors.fill: parent
-                hovered: searchHover.hovered
-                active: field.activeFocus
+                radius: height / 2
+                border.color: field.activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45)
+                    : ColorUtils.transparentize(Appearance.colors.colInk, searchHover.hovered ? 0.8 : 0.9)
             }
             HoverHandler { id: searchHover; cursorShape: Qt.IBeamCursor }
             MaterialSymbol {
@@ -176,16 +177,24 @@ Item {
                 }
             }
         }
-        RippleButton { // Close: a compact squircle in the cards' shade (on glass, the soft card); round in the control centre
+        RippleButton { // Close: a compact squircle in the cards' shade; inset (Settings, the control centre), a round well as the search
+            id: closeButton
             Layout.alignment: header.inset ? Qt.AlignVCenter : Qt.AlignTop
             Layout.topMargin: header.inset ? 0 : 6
             implicitWidth: header.inset ? 36 : 30
             implicitHeight: implicitWidth
             buttonRadius: header.inset ? implicitWidth / 2 : 9
-            colBackground: header.glass ? Appearance.colors.colWellRowHover : Appearance.m3colors.m3surfaceContainer
-            colBackgroundHover: header.glass ? Appearance.colors.colWellRowActive : Appearance.m3colors.m3surfaceContainerHigh
-            colRipple: header.glass ? Appearance.colors.colWellRowActive : Appearance.m3colors.m3surfaceContainerHighest
+            colBackground: header.inset ? "transparent" : header.glass ? Appearance.colors.colWellRowHover : Appearance.m3colors.m3surfaceContainer
+            colBackgroundHover: header.inset ? "transparent" : header.glass ? Appearance.colors.colWellRowActive : Appearance.m3colors.m3surfaceContainerHigh
+            colRipple: header.inset ? "transparent" : header.glass ? Appearance.colors.colWellRowActive : Appearance.m3colors.m3surfaceContainerHighest
             onClicked: header.closeClicked()
+            GlassWell { // Under the cross: its rim brightens when pointed at, more when pressed
+                visible: header.inset
+                z: -0.5
+                anchors.fill: parent
+                radius: width / 2
+                border.color: ColorUtils.transparentize(Appearance.colors.colInk, closeButton.down ? 0.65 : closeButton.hovered ? 0.8 : 0.9)
+            }
             contentItem: MaterialSymbol {
                 anchors.centerIn: parent
                 horizontalAlignment: Text.AlignHCenter

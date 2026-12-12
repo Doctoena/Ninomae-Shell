@@ -45,15 +45,8 @@ Item {
     }
     function startsGroup(index) { return index > 0 && (pages[index].group ?? "") !== (pages[index - 1].group ?? ""); }
 
-    Rectangle { // The card
+    GlassWell { // The shell's well, as the pages' groups
         anchors.fill: parent
-        radius: 18
-        color: Appearance.ink(0.045)
-        border { width: 1; color: Appearance.ink(0.08) }
-        EdgeLight {
-            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: 16; rightMargin: 16 }
-            strength: 0.25
-        }
     }
     ColumnLayout {
         anchors { fill: parent; topMargin: 5; bottomMargin: 5 }
