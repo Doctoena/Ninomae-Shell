@@ -6,7 +6,7 @@ import qs.services
 import qs.modules.common
 
 /**
- * The tiling layouts, for the pickers and previews (Settings → Appearance, the welcome window): what each is
+ * The tiling layouts, for the pickers and previews (Settings → Windows, the welcome window): what each is
  * called, what it does, and its windows as it tiles them.
  */
 Singleton {

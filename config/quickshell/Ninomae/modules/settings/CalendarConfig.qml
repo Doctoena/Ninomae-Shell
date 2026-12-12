@@ -6,7 +6,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 
 /**
- * Settings → Calendar: your CalDAV server (its address, your username and password, all in the keyring), whether it's
+ * Settings → Calendar & weather: the weather's options (WeatherSection) at the foot, and above them your CalDAV server (its address, your username and password, all in the keyring), whether it's
  * connected, which of its calendars show in the calendar window, and where new events go, the week's first day and
  * how often it syncs.
  */
@@ -163,4 +163,5 @@ ContentPage {
             ]
         }
     }
+    WeatherSection {}
 }

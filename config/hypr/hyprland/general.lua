@@ -16,7 +16,8 @@ local keyboard = require("hyprland/keymap").load()
 hl.config({
     -- General settings
     general = {
-        -- Gaps
+        -- Gaps, border, rounding and the snap gaps: Settings → Windows → Look sets them once the shell starts
+        -- (services/WindowLayout.qml). These are the defaults until then
         gaps_in         = 4,
         gaps_out        = 5,
         gaps_workspaces = 50,

@@ -48,7 +48,7 @@ Item {
     readonly property string folder: GameClips.folderFor(game?.name ?? "")
     // How to get clips, for the empty page: what's missing for them, else the key and how much it keeps
     readonly property string missing: !GameClips.available ? Translation.tr("Install gpu-screen-recorder to record clips")
-        : !(Config.options.gameLauncher.clipsEnabled ?? false) ? Translation.tr("Turn on clips in Settings → In game") : ""
+        : !(Config.options.gameLauncher.clipsEnabled ?? false) ? Translation.tr("Turn on clips in Settings → Captures") : ""
     readonly property string keeps: GameClips.seconds >= 60
         ? (GameClips.seconds === 60 ? Translation.tr("minute") : Translation.tr("%1 minutes").arg(GameClips.seconds / 60))
         : Translation.tr("%1 seconds").arg(GameClips.seconds)

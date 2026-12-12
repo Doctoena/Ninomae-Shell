@@ -9,7 +9,7 @@
 -- │                                                                    │
 -- └────────────────────────────────────────────────────────────────────┘
 
--- Window rules live in Settings → Window rules: the shipped ones in ~/.config/ninomae-shell/window-rules.default.json,
+-- Window rules live in Settings → Windows: the shipped ones in ~/.config/ninomae-shell/window-rules.default.json,
 -- your changes to them and your own rules in window-rules.json beside it (not in git). The shell writes them to the
 -- Lua file loaded at the end of this one. Workspace and layer rules stay here
 

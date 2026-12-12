@@ -5,17 +5,33 @@ import Quickshell.Io
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-// Settings → In game: what happens while a game runs. The overlay, clips and backing your captures up to
-// Immich. The crosshair has its own page (CrosshairConfig.qml)
+// Settings → Captures: screenshots (where they're saved), clips while a game runs and backing both up to Immich
 ContentPage {
     Component.onCompleted: KeyringStorage.fetchKeyringData() // Immich's address and key are in the keyring
-    ContentSection { // The in-game overlay (modules/gameOverlay)
-        title: Translation.tr("Overlay")
-        icon: "layers"
+    ContentSection {
+        title: Translation.tr("Screenshots")
+        icon: "screenshot_region"
+        spacing: 10
         ConfigSwitch {
-            text: Translation.tr("In-game overlay")
-            option: "gameLauncher.overlayEnabled"
-            description: Translation.tr("Super+Shift+G while a game runs: save a clip or screenshot, the crosshair, do not disturb, game mode, performance and each app's volume")
+            text: Translation.tr("Also save them to a folder")
+            option: "regionSelector.save"
+            tooltip: Translation.tr("They're always copied to the clipboard")
+        }
+        SettingRow {
+            visible: Config.options.regionSelector.save
+            text: Translation.tr("Folder")
+            description: Translation.tr("Where screenshots are saved")
+            ChipField {
+                icon: "folder"
+                Layout.preferredWidth: 320
+                text: Config.options.regionSelector.saveDir
+                onTextChanged: Config.options.regionSelector.saveDir = text
+            }
+            RippleButtonWithIcon {
+                materialIcon: "folder_open"
+                mainText: Translation.tr("Open")
+                onClicked: Qt.openUrlExternally(`file://${Config.expandHome(Config.options.regionSelector.saveDir)}`)
+            }
         }
     }
     ContentSection {

@@ -38,7 +38,7 @@ OverlayPanel {
     }
     function timeText(c) { return Qt.formatTime(new Date(c.time), Config.options?.time?.format ?? "h:mm ap").replace(/\s*[ap]m$/i, ""); }
     readonly property string replayText: GameClips.recording ? Translation.tr("saves the last %1 s").arg(GameClips.seconds)
-        : GameClips.enabled ? Translation.tr("records once a game is running") : Translation.tr("clips are off in Settings → In game")
+        : GameClips.enabled ? Translation.tr("records once a game is running") : Translation.tr("clips are off in Settings → Captures")
     function agoText(c) {
         const minutes = Math.floor((Date.now() - c.time) / 60000);
         return minutes < 1 ? Translation.tr("just now") : minutes < 60 ? Translation.tr("%1 min ago").arg(minutes)

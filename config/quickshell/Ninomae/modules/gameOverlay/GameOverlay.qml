@@ -32,7 +32,7 @@ import Quickshell.Hyprland
  * leaves a sleeping NVIDIA GPU asleep). So is scripts/clips/game_perf.py, for the GPU the game draws on (on a
  * laptop's integrated one, that one's graph, and a warning when there's a faster one) and its frame rate, from
  * MangoHud's log when it runs with MangoHud.
- * It only opens while a game runs (GameClips' watcher), and closes if the game does. Settings → In game turns it
+ * It only opens while a game runs (GameClips' watcher), and closes if the game does. Settings → Games turns it
  * off (gameLauncher.overlayEnabled): the key then does nothing.
  */
 Scope {
@@ -339,7 +339,7 @@ Scope {
                                         icon: "movie"; key: "C"
                                         text: Translation.tr("Save clip")
                                         tip: GameClips.recording ? Translation.tr("The last %1 s").arg(GameClips.seconds)
-                                            : GameClips.enabled ? Translation.tr("Records once a game is running") : Translation.tr("Clips are off in Settings → In game")
+                                            : GameClips.enabled ? Translation.tr("Records once a game is running") : Translation.tr("Clips are off in Settings → Captures")
                                         available: GameClips.recording
                                         onTriggered: root.capture("clip")
                                     }

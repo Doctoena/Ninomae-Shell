@@ -5,7 +5,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 
 /**
- * The tiling layouts as little screens to pick from (Settings → Appearance): each one's windows
+ * The tiling layouts as little screens to pick from (Settings → Windows): each one's windows
  * drawn as it tiles them, the focused one in accent, and a line on what the chosen one does under them.
  */
 SettingsCard {

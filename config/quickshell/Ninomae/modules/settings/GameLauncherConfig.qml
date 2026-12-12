@@ -6,7 +6,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 // Settings → Games: the library. The launcher (with the Steam Web API key that fills the library in), its art
-// (with the SteamGridDB key it's picked from) and GE-Proton. What happens while a game runs is in InGameConfig.qml
+// (with the SteamGridDB key it's picked from) and GE-Proton. Clips and backing them up are in CapturesConfig.qml
 ContentPage {
     Component.onCompleted: KeyringStorage.fetchKeyringData() // This Settings window is its own process
     ContentSection {
@@ -37,6 +37,11 @@ ContentPage {
             text: Translation.tr("Show launch progress")
             option: "gameLauncher.launchAnimation"
             tooltip: Translation.tr("A drawer under the bar while the game starts: what Steam is doing (updating, shaders…)\nwith progress, until the game's window opens. Says so if the game quits before then")
+        }
+        ConfigSwitch { // The in-game overlay (modules/gameOverlay)
+            text: Translation.tr("In-game overlay")
+            option: "gameLauncher.overlayEnabled"
+            description: Translation.tr("Super+Shift+G while a game runs: save a clip or screenshot, the crosshair, do not disturb, game mode, performance and each app's volume")
         }
         ConfigSwitch {
             text: Translation.tr("Start Steam at login")

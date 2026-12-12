@@ -141,7 +141,7 @@ ContentPage {
         return !/^(code:|mouse)/.test(key) && key !== "1–0";
     }
     function isCustom(description) { return (description ?? "").startsWith("Custom: "); }
-    // Set somewhere else, so no edit buttons here: the clip key is in Settings → In game
+    // Set somewhere else, so no edit buttons here: the clip key is in Settings → Captures
     function fixed(description) { return description === "Shell: Save gameplay clip (while a game runs)"; }
     function customIndex(description) {
         const name = description.substring("Custom: ".length);
@@ -556,7 +556,7 @@ ContentPage {
                                         }
                                     }
                                 }
-                                Item { // The clip key is set on the In game page: a chip there, where the pencil would be
+                                Item { // The clip key is set on the Captures page: a chip there, where the pencil would be
                                     visible: page.fixed(bindRow.modelData.description)
                                     implicitWidth: inGameRow.implicitWidth + 18
                                     implicitHeight: 26
@@ -565,7 +565,7 @@ ContentPage {
                                         id: inGameRow
                                         anchors.centerIn: parent
                                         spacing: 4
-                                        StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("In game"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold; color: Appearance.colors.colOnLayer1 }
+                                        StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Captures"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold; color: Appearance.colors.colOnLayer1 }
                                         MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "arrow_forward"; iconSize: 13; color: Appearance.colors.colPrimary }
                                     }
                                     MouseArea {
@@ -573,9 +573,9 @@ ContentPage {
                                         anchors.fill: parent
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: Quickshell.execDetached(["qs", "-p", Quickshell.shellPath("settings.qml"), "ipc", "call", "settings", "open", "In game"])
+                                        onClicked: Quickshell.execDetached(["qs", "-p", Quickshell.shellPath("settings.qml"), "ipc", "call", "settings", "open", "Captures"])
                                     }
-                                    StyledToolTip { text: Translation.tr("The clip key is set on the In game page"); extraVisibleCondition: inGameArea.containsMouse }
+                                    StyledToolTip { text: Translation.tr("The clip key is set on the Captures page"); extraVisibleCondition: inGameArea.containsMouse }
                                 }
                                 IconAction { // Edit, or Close while open. Dim till the row's pointed at (a page of them was busy)
                                     visible: !page.fixed(bindRow.modelData.description)

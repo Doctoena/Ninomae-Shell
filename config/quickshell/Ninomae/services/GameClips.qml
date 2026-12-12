@@ -9,7 +9,7 @@ import Quickshell.Hyprland
 
 /**
  * Gameplay clips: while a game runs, gpu-screen-recorder keeps the last N seconds in RAM (encoded on
- * the GPU, a few % of it), and the clip key (` by default, set in Settings → In game; bound below) saves them to
+ * the GPU, a few % of it), and the clip key (` by default, set in Settings → Captures; bound below) saves them to
  * ~/Videos/Clips/<game>/. Nothing runs outside games. scripts/clips/game_watch.py says which game is
  * running (however it was started: Steam, Lutris, or one added in the launcher) and its window, which is all that's
  * recorded (through the screen-sharing portal, its picker scripts/clips/share_picker.py choosing it), or the screen

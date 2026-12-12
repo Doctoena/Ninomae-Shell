@@ -6,131 +6,53 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+// Settings → Advanced: the apps the shell's buttons open, and expert switches
 ContentPage {
     id: page
-    // A search prefix as a settings row: its name on the left, its character in a small lit chip on the right (the
-    // key-cap font). One the same as another's turns red and says whose
-    readonly property var prefixNames: ({ app: Translation.tr("Apps"), action: Translation.tr("Actions"), clipboard: Translation.tr("Clipboard"),
-        emojis: Translation.tr("Emoji"), math: Translation.tr("Calculator"), shellCommand: Translation.tr("Run a command"), webSearch: Translation.tr("Web search") })
-    function clashWith(key) {
-        const mine = Config.options.search.prefix[key];
-        if (!mine) return "";
-        const other = Object.keys(page.prefixNames).find(k => k !== key && Config.options.search.prefix[k] === mine);
-        return other ? page.prefixNames[other] : "";
-    }
-    component PrefixRow: SettingRow {
-        id: row
-        required property string key // In search.prefix
-        required property string about
-        readonly property string clash: page.clashWith(key)
+    // An app the shell opens, as the command it runs. A shipped "launch_first_available.sh a b" (the first of
+    // those that's installed) shows as its first app: typing another command replaces the whole thing
+    component AppRow: SettingRow {
+        id: appRow
+        required property string key // In apps
+        property string alsoKey: "" // Set to the same command too
+        readonly property string command: Config.options.apps[key] ?? ""
+        readonly property string shown: command.includes("launch_first_available.sh")
+            ? (command.match(/"([^"]+)"/)?.[1] ?? command) : command
         Layout.fillWidth: true
-        Layout.preferredWidth: 1 // Two to a row, the same width
-        text: page.prefixNames[key]
-        description: clash !== "" ? Translation.tr("Clashes with %1").arg(clash) : about
-        descriptionColor: clash !== "" ? Appearance.colors.colError : undefined
-        TextField {
-            id: prefixField
-            readonly property color tint: row.clash !== "" ? Appearance.colors.colError : Appearance.colors.colPrimary
-            implicitWidth: 44
-            implicitHeight: 36
-            padding: 0 // The field's own padding sat the character off the chip's middle
-            leftPadding: 0
-            rightPadding: 0
-            topPadding: 0
-            bottomPadding: 0
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            maximumLength: 3
-            text: Config.options.search.prefix[row.key]
-            onTextEdited: Config.options.search.prefix[row.key] = text
-            color: row.clash !== "" ? Appearance.colors.colError : Appearance.colors.colOnLayer1
-            font.family: Appearance.font.family.monospace
-            font.pixelSize: Appearance.font.pixelSize.normal
-            font.weight: Font.Bold
-            selectionColor: Appearance.colors.colSecondaryContainer
-            background: Item {
-                Rectangle { // A glass disc, as the settings' buttons
-                    anchors.fill: parent
-                    radius: height / 2
-                    color: Appearance.ink(prefixField.activeFocus ? 0.09 : 0.04)
-                    GlassFinish { radius: parent.radius; hovered: prefixField.hovered }
+        ChipField {
+            icon: "terminal"
+            Layout.preferredWidth: 320
+            text: appRow.shown
+            onEditingFinished: {
+                const typed = text.trim();
+                if (typed !== "" && typed !== appRow.shown) {
+                    Config.options.apps[appRow.key] = typed;
+                    if (appRow.alsoKey) Config.options.apps[appRow.alsoKey] = typed;
                 }
-                Rectangle { // A rim: typing, or a clash
-                    anchors.fill: parent
-                    radius: height / 2
-                    color: "transparent"
-                    visible: prefixField.activeFocus || row.clash !== ""
-                    border { width: 1; color: ColorUtils.transparentize(prefixField.tint, 0.3) }
-                }
+                cursorPosition = 0;
             }
-        }
-    }
-
-    ContentSection {
-        title: Translation.tr("Search")
-        icon: "search"
-        spacing: 10
-        ConfigSwitch {
-            text: Translation.tr("Always offer to run, calculate and search the web")
-            option: "search.prefix.showDefaultActionsWithoutPrefix"
-            tooltip: Translation.tr("At the end of the results, without typing their prefix")
-        }
-        ConfigSwitch {
-            text: Translation.tr("Forgiving matching")
-            option: "search.sloppy"
-            tooltip: Translation.tr("Finds results even with typos, but ranks them less tidily")
-        }
-        ConfigSpinBox {
-            text: Translation.tr("Wait before results other than apps")
-            tooltip: Translation.tr("Keeps typing smooth")
-            option: "search.nonAppResultDelay"
-            suffix: "ms"
-            from: 0
-            to: 500
-            stepSize: 5
-        }
-        ContentSubsection {
-            title: Translation.tr("Prefixes")
-            tooltip: Translation.tr("Start a search with one of these to search only that kind of thing")
-            GridLayout { // Two to a row: seven rows of one character each were long
-                Layout.fillWidth: true
-                columns: width >= 700 ? 2 : 1
-                columnSpacing: 6
-                rowSpacing: 6
-                PrefixRow { key: "app"; about: Translation.tr("Only apps") }
-                PrefixRow { key: "action"; about: Translation.tr("Commands such as /dark or /light") }
-                PrefixRow { key: "clipboard"; about: Translation.tr("What you copied lately") }
-                PrefixRow { key: "emojis"; about: Translation.tr("Find an emoji by name") }
-                PrefixRow { key: "math"; about: Translation.tr("Work something out") }
-                PrefixRow { key: "shellCommand"; about: Translation.tr("Run what you type in a shell") }
-                PrefixRow { key: "webSearch"; about: Translation.tr("Search the web for what you type") }
-            }
+            Component.onCompleted: cursorPosition = 0
         }
     }
     ContentSection {
-        title: Translation.tr("Screenshots")
-        icon: "screenshot_region"
+        title: Translation.tr("Default apps")
+        icon: "apps"
         spacing: 10
-        ConfigSwitch {
-            text: Translation.tr("Also save them to a folder")
-            option: "regionSelector.save"
-            tooltip: Translation.tr("They're always copied to the clipboard")
+        AppRow {
+            key: "network"
+            alsoKey: "networkEthernet" // The same button on a wired connection
+            text: Translation.tr("Network settings")
+            description: Translation.tr("What the control centre's Wi-Fi Settings button opens")
         }
-        SettingRow {
-            visible: Config.options.regionSelector.save
-            text: Translation.tr("Folder")
-            description: Translation.tr("Where screenshots are saved")
-            ChipField {
-                icon: "folder"
-                Layout.preferredWidth: 320
-                text: Config.options.regionSelector.saveDir
-                onTextChanged: Config.options.regionSelector.saveDir = text
-            }
-            RippleButtonWithIcon {
-                materialIcon: "folder_open"
-                mainText: Translation.tr("Open")
-                onClicked: Qt.openUrlExternally(`file://${Config.expandHome(Config.options.regionSelector.saveDir)}`)
-            }
+        AppRow {
+            key: "bluetooth"
+            text: Translation.tr("Bluetooth settings")
+            description: Translation.tr("What the control centre's Bluetooth Settings button opens")
+        }
+        AppRow {
+            key: "taskManager"
+            text: Translation.tr("Task manager")
+            description: Translation.tr("What the session screen's Tasks opens")
         }
     }
     ContentSection {
@@ -146,6 +68,16 @@ ContentPage {
             text: Translation.tr("Stop other system trays")
             option: "conflictKiller.autoKillTrays"
             tooltip: Translation.tr("Other tray apps would take the tray icons away from the bar")
+        }
+        ConfigSwitch {
+            text: Translation.tr("Keep the sidebar loaded")
+            option: "sidebar.keepRightSidebarLoaded"
+            tooltip: Translation.tr("Opens faster, uses a little more memory")
+        }
+        ConfigSwitch {
+            text: Translation.tr("Show tray item IDs in tooltips")
+            description: Translation.tr("Each icon's ID when you point at it, for writing tray rules")
+            option: "bar.tray.showItemId"
         }
         SettingRow {
             text: Translation.tr("Shell config file")

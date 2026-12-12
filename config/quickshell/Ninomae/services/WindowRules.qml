@@ -6,7 +6,7 @@ import qs.modules.common
 import qs.modules.common.functions
 
 /**
- * Every window rule (Settings → Window rules). The shipped ones are always read from window-rules.default.json, so
+ * Every window rule (Settings → Windows). The shipped ones are always read from window-rules.default.json, so
  * an update brings new and fixed ones in. ~/.config/ninomae-shell/window-rules.json (git ignores it, like
  * config.json) only keeps what you changed, like keybinds.json:
  *   changed: { "<shipped rule's name>": the rule as you edited it }
@@ -168,7 +168,7 @@ Singleton {
         if (luaWriter.running) { root.luaPending = true; return; }
         const lines = root.rules.map(root.ruleLua).filter(l => l !== "");
         // No trailing newline: the compare below reads the file back through $(…), which drops one
-        const lua = lines.length === 0 ? "" : ["-- Written by the shell from window-rules.default.json and your changes in window-rules.json. Change them in Settings → Window rules"].concat(lines).join("\n");
+        const lua = lines.length === 0 ? "" : ["-- Written by the shell from window-rules.default.json and your changes in window-rules.json. Change them in Settings → Windows"].concat(lines).join("\n");
         luaWriter.command = ["bash", "-c", '[ "$(cat -- "$1" 2>/dev/null)" = "$2" ] && exit 0; mkdir -p -- "$(dirname -- "$1")" && printf "%s" "$2" > "$1" && hyprctl reload >/dev/null',
             "window-rules", root.luaPath, lua];
         luaWriter.running = true;

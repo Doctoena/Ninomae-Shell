@@ -280,11 +280,6 @@ ContentPage {
             description: Translation.tr("The mic in use, under the quick toggles")
             option: "sidebar.quickSliders.showMic"
         }
-        ConfigSwitch {
-            text: Translation.tr("Keep the sidebar loaded")
-            option: "sidebar.keepRightSidebarLoaded"
-            tooltip: Translation.tr("Opens faster, uses a little more memory")
-        }
     }
     ContentSection {
         title: Translation.tr("Notifications")

@@ -320,6 +320,10 @@
     "showAmPm": false
   },
   "windows": {
-    "layoutPreset": "auto"
+    "layoutPreset": "auto",
+    "gapsIn": 4,
+    "gapsOut": 5,
+    "borderSize": 2,
+    "rounding": 8
   }
 }

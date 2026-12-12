@@ -388,6 +388,11 @@ Singleton {
             }
             property JsonObject windows: JsonObject {
                 property string layoutPreset: "auto" // auto | centred | sideBySide | columns | normal (services/WindowLayout.qml)
+                // How windows look (Settings → Windows → Look), in px: services/WindowLayout.qml hands them to Hyprland
+                property int gapsIn: 4 // Between windows
+                property int gapsOut: 5 // At the screen edge
+                property int borderSize: 2
+                property int rounding: 8
             }
             property JsonObject hacks: JsonObject {
                 property int arbitraryRaceConditionDelay: 20 // milliseconds

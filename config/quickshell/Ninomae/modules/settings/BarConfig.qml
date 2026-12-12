@@ -97,13 +97,7 @@ ContentPage {
             description: Translation.tr("In one colour, to match the rest of the shell")
             option: "bar.tray.monochromeIcons"
         }
-        ConfigSwitch {
-            text: Translation.tr("Show item IDs in tooltips")
-            description: Translation.tr("Each icon's ID when you point at it, for writing tray rules")
-            option: "bar.tray.showItemId"
-        }
     }
-    WeatherSection {}
     ContentSection {
         title: Translation.tr("Dock")
         icon: "dock_to_bottom"

@@ -126,13 +126,4 @@ ContentPage {
             }
         }
     }
-    ContentSection {
-        title: Translation.tr("Windows")
-        icon: "select_window"
-        spacing: 10
-        ContentSubsection {
-            title: Translation.tr("Tiling layout")
-            TilingLayoutPicker {}
-        }
-    }
 }

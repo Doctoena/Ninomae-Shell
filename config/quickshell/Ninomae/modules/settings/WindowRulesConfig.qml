@@ -7,9 +7,10 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
-// Window rules: every rule Hyprland applies to windows, shipped ones included (services/WindowRules.qml saves
-// them and hands them to Hyprland). A rule matches apps (or titles, or other window states) and sets how their
-// windows open and look. Fields Settings has no control for are kept as they are.
+// Settings → Windows: how windows look (WindowLookSection) and tile, then the window rules: every rule Hyprland
+// applies to windows, shipped ones included (services/WindowRules.qml saves them and hands them to Hyprland). A rule
+// matches apps (or titles, or other window states) and sets how their windows open and look. Fields Settings has no
+// control for are kept as they are.
 ContentPage {
     id: page
     Component.onCompleted: HyprlandData.updateAll() // The open apps, for the app search
@@ -288,6 +289,13 @@ ContentPage {
         StyledToolTip { text: ruleAction.tip; extraVisibleCondition: actionArea.containsMouse }
     }
 
+    WindowLookSection {}
+    ContentSection {
+        title: Translation.tr("Tiling layout")
+        icon: "dashboard"
+        TilingLayoutPicker {}
+    }
+
     // ── Search and add ──
     RowLayout {
         Layout.fillWidth: true
@@ -299,7 +307,6 @@ ContentPage {
             placeholderText: Translation.tr("Search rules")
             onTextChanged: page.query = text
             Keys.onEscapePressed: text = ""
-            Component.onCompleted: forceActiveFocus()
         }
         RippleButtonWithIcon { // A new rule open: Cancel
             materialIcon: page.editing === -1 ? "close" : "add"

@@ -5,9 +5,9 @@ import Quickshell
 import Quickshell.Hyprland
 
 /**
- * Hyprland tiling layout preset, from Settings → Interface → Windows.
- * Applied when the shell starts, when the setting changes, and after Hyprland reloads its config
- * (a reload would otherwise put the layout back to the default).
+ * Hyprland's tiling layout preset and how windows look (gaps, border, corners), from Settings → Windows.
+ * Applied when the shell starts, when a setting changes, and after Hyprland reloads its config
+ * (a reload would otherwise put them back to hypr/hyprland/general.lua's).
  */
 Singleton {
     id: root
@@ -32,9 +32,28 @@ Singleton {
         "normal": `hl.config({ general = { layout = "dwindle" } })`
     })
 
+    // The look: snapping keeps the same gaps as tiling
+    readonly property var look: Config.options.windows
+    readonly property string lookLua: {
+        const n = (v, max) => Math.max(0, Math.min(max, Math.round(v ?? 0)));
+        const gapsIn = n(look.gapsIn, 40), gapsOut = n(look.gapsOut, 60);
+        return `hl.config({ general = { gaps_in = ${gapsIn}, gaps_out = ${gapsOut}, border_size = ${n(look.borderSize, 10)}, `
+            + `snap = { window_gap = ${gapsIn}, monitor_gap = ${gapsOut} } }, decoration = { rounding = ${n(look.rounding, 40)} } })`;
+    }
+
     function apply() {
         if (!Config.ready) return;
         Quickshell.execDetached(["hyprctl", "eval", root.presets[root.preset] ?? root.presets["normal"]]);
+        applyLook();
+    }
+    function applyLook() {
+        if (Config.ready) Quickshell.execDetached(["hyprctl", "eval", root.lookLua]);
+    }
+    onLookLuaChanged: lookTimer.restart()
+    Timer { // A slider sends every step: once they settle a moment
+        id: lookTimer
+        interval: 40
+        onTriggered: root.applyLook()
     }
     function load() { apply(); }
 

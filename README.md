@@ -346,7 +346,7 @@ GE-Proton and removes versions no game uses.
   [Material-Theme](https://github.com/kuska1/Material-Theme). A small Ninomae plugin lets the launcher
   control downloads and launch options without restarting Steam. If a Steam update breaks it, the launcher
   opens Steam's own pages instead.
-- **Immich.** Set an [Immich](https://immich.app) server in **Settings → In game** and the cloud button
+- **Immich.** Set an [Immich](https://immich.app) server in **Settings → Captures** and the cloud button
   backs captures up to an album per game.
 - **API keys** for Steam and SteamGridDB are optional and fetch better art. They're kept in your keyring.
 
