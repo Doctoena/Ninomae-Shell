@@ -6,21 +6,20 @@ import QtQuick
 import QtQuick.Controls.Basic
 
 /**
- * New event, over the calendar window (C1 + T3): its name, then two sections of flat rows, each an icon squircle,
- * what it is and its value on the right, hairlines between.
+ * New event, over the calendar window (P2 + P2cd): picked, not typed. The name, then When in one well: two weeks of
+ * days to click (‹ › for others; all day, the first day then the last, the days between tinted; else a click moves
+ * it), the time with its length and an All day switch, and an hour ruler under it to drag (its ends, or the middle to
+ * move it; 15 minutes a step, 5 with Shift). Then two tiles, Remind me and Repeats (a new one): lit when set, ‹ › to
+ * step through the choices, a click drops the list of them under it with what each means (1 h before · 7:00 AM).
+ * Where and Notes typed in one well. The calendar is a chip by the title (a list when there are more). What it clashes
+ * with is named by Save.
  *
- * When: the day (and how far off), a click opens a month to pick it in (Today, Tomorrow, Next week under it, the
- * repeats ringed); the time, from | to in one capsule split by a hairline (typed: "7", "7pm", "19:30"…), and its
- * length in a lit chip beside it that opens a short list and moves the end; all day; whether it repeats, folded to
- * what that means ("Every Thursday"), opened in place: Never | Daily | Weekly | 2 weeks | Monthly | Yearly and how
- * many times. Details: a reminder (folded, opened in place), which calendar (chips in their colours, those you can
- * add to), where and notes, typed right in their rows. Save in the accent; Enter saves (but in the notes), Esc closes
- * what's open, then the card; a click beside the card cancels. Saved, the calendar syncs and shows it. When the
- * server can't be reached it closes all the same: the event waits, and goes when it can.
+ * Enter saves (but in the notes), Esc closes what's open, then the card; a click beside the card cancels. Saved, the
+ * calendar syncs and shows it; with the server out of reach it waits, and goes when it can.
  *
- * With `editing` (an event from the calendar), Edit event: the same, filled in, in the calendar it's in. One over
- * several days keeps its length. One that repeats: Just this one | Every repeat at the top (this one, first), all
- * day or not as it is: every repeat moves as far as this one does. Its repeat itself isn't changed here.
+ * With `editing` (an event from the calendar), Edit event: the same, filled in, in the calendar it's in. One that
+ * repeats: Just this one | Every repeat at the top (this one, first), all day or not as it is: every repeat moves as
+ * far as this one does. Its repeat itself isn't changed here.
  */
 Item {
     id: root
@@ -32,118 +31,47 @@ Item {
 
     readonly property bool repeats: editing?.repeats ?? false
     property string scope: "one" // One that repeats: "one" (this day) or "all" (every repeat)
-    // A new one repeating: "" (never), DAILY, WEEKLY, FORTNIGHTLY, MONTHLY or YEARLY; how many times (0: forever)
-    property string repeat: ""
-    property int times: 0
-    // Daily: the weekdays left out (getDay numbers). The day it starts on can't be: a repeat's first day always counts
-    property var skipDays: []
-    readonly property var skipped: repeat === "DAILY" ? skipDays.filter(d => d !== when.getDay()) : []
-    function toggleDay(d) { skipDays = skipDays.includes(d) ? skipDays.filter(x => x !== d) : [...skipDays, d]; }
-    function dayList(days) { // In the week's order: one in full ("Wednesday"), more short ("Mon, Wed and Fri") to fit the row
-        const start = Config.options.calendar.weekStart;
-        const format = days.length > 1 ? Locale.ShortFormat : Locale.LongFormat;
-        const names = days.slice().sort((a, b) => (a - start + 7) % 7 - (b - start + 7) % 7).map(d => Qt.locale().dayName(d, format));
-        return names.length < 2 ? names.join("") : Translation.tr("%1 and %2").arg(names.slice(0, -1).join(", ")).arg(names[names.length - 1]);
-    }
-    readonly property var repeats_: [
-        { value: "", label: Translation.tr("Never") }, { value: "DAILY", label: Translation.tr("Daily") },
-        { value: "WEEKLY", label: Translation.tr("Weekly") }, { value: "FORTNIGHTLY", label: Translation.tr("2 weeks") },
-        { value: "MONTHLY", label: Translation.tr("Monthly") }, { value: "YEARLY", label: Translation.tr("Yearly") }]
-    function ordinal(n) { return n + ([11, 12, 13].includes(n % 100) ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"); }
-    readonly property string repeatLine: { // What it means, from the day it starts
-        const day = Qt.formatDate(when, "dddd");
-        switch (repeat) {
-        case "DAILY": {
-            const off = skipped, kept = [0, 1, 2, 3, 4, 5, 6].filter(d => !off.includes(d));
-            if (off.length === 0) return Translation.tr("Every day");
-            if (off.length === 2 && off.includes(0) && off.includes(6)) return Translation.tr("Every weekday");
-            return kept.length <= 3 ? Translation.tr("Every %1").arg(dayList(kept)) : Translation.tr("Every day but %1").arg(dayList(off));
-        }
-        case "WEEKLY": return Translation.tr("Every %1").arg(day);
-        case "FORTNIGHTLY": return Translation.tr("Every second %1").arg(day);
-        case "MONTHLY": return Translation.tr("Every month on the %1").arg(ordinal(when.getDate()));
-        case "YEARLY": return Translation.tr("Every year on %1").arg(Qt.formatDate(when, "d MMMM"));
-        }
-        return Translation.tr("Never");
-    }
-    // A day the repeat lands on, after the first (ringed in the month)
-    function repeatsOn(d) {
-        if (repeat === "" || d <= when) return false;
-        const diff = Math.round((d - when) / 86400000);
-        let n = -1;
-        switch (repeat) {
-        case "DAILY": // Counted over the days it's on
-            if (skipped.includes(d.getDay())) return false;
-            n = 0;
-            for (let i = 1; i <= diff; i++) if (!skipped.includes((when.getDay() + i) % 7)) n++;
-            break;
-        case "WEEKLY": if (diff % 7 === 0) n = diff / 7; break;
-        case "FORTNIGHTLY": if (diff % 14 === 0) n = diff / 14; break;
-        case "MONTHLY": if (d.getDate() === when.getDate()) n = (d.getFullYear() - when.getFullYear()) * 12 + d.getMonth() - when.getMonth(); break;
-        case "YEARLY": if (d.getDate() === when.getDate() && d.getMonth() === when.getMonth()) n = d.getFullYear() - when.getFullYear(); break;
-        }
-        return n > 0 && (times === 0 || n < times);
-    }
-
-    // A reminder, minutes before it starts (-1: none)
-    property int alarm: editing?.alarm ?? -1
-    readonly property var alarms_: [
-        { value: -1, label: Translation.tr("No") }, { value: 10, label: Translation.tr("10 m") }, { value: 30, label: Translation.tr("30 m") },
-        { value: 60, label: Translation.tr("1 h") }, { value: 1440, label: Translation.tr("1 day") }]
-
-    property var when: editing ? new Date(editing.first) : new Date(day.getFullYear(), day.getMonth(), day.getDate())
-    property bool allDay: editing?.allDay ?? false
     property string calendar: editing ? editing.calendar : CalendarService.defaultCalendar
     property string error: ""
     property string job: "" // The change sent, until saved() says how it went
-    // Days after its first it goes on to (one over several days keeps its length)
-    readonly property int spanDays: editing ? Math.round((editing.last - editing.first) / 86400000) : 0
 
-    // What's open: a row opened in place, or the month / the lengths over the card
-    property bool repeatOpen: false
-    property bool remindOpen: false
-    property bool pickerOpen: false
-    property bool lengthOpen: false
-    property var pickerMonth: new Date(when.getFullYear(), when.getMonth(), 1)
-    function back() {
-        if (pickerOpen || lengthOpen) pickerOpen = lengthOpen = false;
-        else root.done();
-    }
-    function openPicker() {
-        lengthOpen = false;
-        if (pickerOpen) { pickerOpen = false; return; }
-        pickerMonth = new Date(when.getFullYear(), when.getMonth(), 1);
-        pickerOpen = true; // Built now, so it has its size: under the row, or over it when there's no room below
-        const p = dayRow.mapToItem(root, dayRow.width, dayRow.height);
-        picker.x = p.x - picker.width - 6;
-        picker.y = p.y + picker.height + 4 > root.height ? p.y - dayRow.height - picker.height - 4 : p.y + 4;
-    }
-    function openLengths() {
-        pickerOpen = false;
-        if (lengthOpen) { lengthOpen = false; return; }
-        lengthOpen = true;
-        const p = lengthChip.mapToItem(root, lengthChip.width, lengthChip.height);
-        lengths.x = p.x - lengths.width;
-        lengths.y = p.y + lengths.height + 6 > root.height ? p.y - lengthChip.height - lengths.height - 6 : p.y + 6;
-    }
+    // ── When ──
+    function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
+    property var when: editing ? new Date(editing.first) : new Date(day.getFullYear(), day.getMonth(), day.getDate())
+    property bool allDay: editing?.allDay ?? false
+    // Days after its first it goes on to (one over several days keeps its length when its first day moves)
+    property int spanDays: editing ? Math.round((editing.last - editing.first) / 86400000) : 0
+    readonly property var lastDay: addDays(when, spanDays)
+    property bool pickingLast: false // All day: the next day clicked is its last
+    readonly property int weekStart: Config.options.calendar.weekStart
+    function weekOf(d) { return addDays(d, -((d.getDay() - weekStart + 7) % 7)); }
+    property var stripStart: null // The first of the two weeks shown: its week, then as ‹ › move it
     function pickDay(d) {
-        when = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-        pickerOpen = false;
+        if (allDay && pickingLast && d >= when) { // Its last day
+            spanDays = Math.round((d - when) / 86400000);
+            pickingLast = false;
+        } else if (allDay) { // Its first day; the next click, its last
+            when = d;
+            spanDays = 0;
+            pickingLast = true;
+        } else when = d; // Timed: moved, keeping its length
     }
     function relative(d) { // How far off the day is
         const n = Math.round((d - today) / 86400000);
-        if (n === 0) return Translation.tr("Today");
-        if (n === 1) return Translation.tr("Tomorrow");
-        if (n === -1) return Translation.tr("Yesterday");
+        if (n === 0) return Translation.tr("today");
+        if (n === 1) return Translation.tr("tomorrow");
+        if (n === -1) return Translation.tr("yesterday");
         if (n < 0) return n > -14 ? Translation.tr("%1 days ago").arg(-n) : Translation.tr("%1 weeks ago").arg(Math.round(-n / 7));
         return n < 14 ? Translation.tr("in %1 days").arg(n) : Translation.tr("in %1 weeks").arg(Math.round(n / 7));
     }
+    function dayText(d) { return Qt.formatDate(d, d.getFullYear() === today.getFullYear() ? "ddd d MMM" : "ddd d MMM yyyy"); }
 
-    // Times in minutes from midnight. Today it starts at the next hour, other days at 9
+    // Times in minutes from midnight (the end up to 1440, midnight after). Today it starts at the next hour, other days at 9
     function minutesOf(ms) { const d = new Date(ms); return d.getHours() * 60 + d.getMinutes(); }
     property int startMinutes: editing && !editing.allDay ? minutesOf(editing.start)
         : root.today && when.getTime() === today.getTime() ? Math.min(23, new Date(now).getHours() + 1) * 60 : 9 * 60
-    property int endMinutes: editing && !editing.allDay ? minutesOf(editing.end) : startMinutes + 60
+    property int endMinutes: editing && !editing.allDay ? (minutesOf(editing.end) || 1440) : Math.min(1440, startMinutes + 60)
+    readonly property int length: (endMinutes - startMinutes + 1440) % 1440 || 1440
     function parseTime(text) { // "7", "7pm", "7:30 pm", "19:30", "1930" → minutes, else -1
         const m = text.trim().toLowerCase().replace(/\./g, "").match(/^(\d{1,2})(?::?(\d{2}))?\s*(am|pm|a|p)?$/);
         if (!m) return -1;
@@ -155,37 +83,121 @@ Item {
         }
         return h > 23 || min > 59 ? -1 : h * 60 + min;
     }
-    function timeText(minutes) { return Qt.formatTime(new Date(2000, 0, 1, Math.floor(minutes / 60) % 24, minutes % 60), Config.options.time.format); }
-    // How long it is, as typed (-1: a time that isn't one)
-    readonly property int length: {
-        const s = parseTime(startField.text), e = parseTime(endField.text);
-        return s < 0 || e < 0 ? -1 : (e - s + 1440) % 1440;
+    function setStart(m) { // Typed: the end moves with it, keeping its length
+        const len = length;
+        startMinutes = m;
+        endMinutes = m + len > 1440 ? (m + len) % 1440 : m + len;
     }
+    function setEnd(m) { endMinutes = m === 0 ? 1440 : m; } // Before the start: it ends the next day
+    function timeText(minutes) { return Qt.formatTime(new Date(2000, 0, 1, Math.floor(minutes / 60) % 24, minutes % 60), Config.options.time.format); }
     function lengthText(m) {
-        if (m < 0) return "–";
-        if (m < 60) return Translation.tr("%1 m").arg(m);
+        if (m < 60) return Translation.tr("%1 min").arg(m);
         const h = Math.floor(m / 60), rest = m % 60;
         if (rest === 0) return Translation.tr("%1 h").arg(h);
         if (rest === 30) return Translation.tr("%1½ h").arg(h);
-        return Translation.tr("%1 h %2 m").arg(h).arg(rest);
+        return Translation.tr("%1 h %2 min").arg(h).arg(rest);
     }
-    function setLength(m) {
-        const s = parseTime(startField.text);
-        if (s >= 0) endField.text = timeText((s + m) % 1440);
-        lengthOpen = false;
+    function setAllDay(on) {
+        allDay = on;
+        pickingLast = false;
+    }
+
+    // ── Remind me: minutes before it starts (-1: none) ──
+    property int alarm: editing?.alarm ?? -1
+    readonly property var alarmChoices: {
+        const base = allDay ? [-1, 0, 420, 1440, 10080] : [-1, 0, 10, 30, 60, 1440];
+        return base.includes(alarm) ? base : [...base, alarm].sort((a, b) => a - b);
     }
     function alarmText(m) {
-        if (m < 0) return Translation.tr("None");
-        if (m === 0) return Translation.tr("When it starts");
+        if (m < 0) return Translation.tr("No reminder");
+        if (allDay && m === 0) return Translation.tr("On the day");
+        if (allDay && m === 420) return Translation.tr("The evening before");
+        if (m === 0) return Translation.tr("At the start");
         if (m < 60) return Translation.tr("%1 min before").arg(m);
-        if (m % 1440 === 0) return m === 1440 ? Translation.tr("1 day before") : Translation.tr("%1 days before").arg(m / 1440);
+        if (m === 10080) return Translation.tr("A week before");
+        if (m % 1440 === 0) return m === 1440 ? Translation.tr("A day before") : Translation.tr("%1 days before").arg(m / 1440);
         if (m % 60 === 0) return Translation.tr("%1 h before").arg(m / 60);
         return Translation.tr("%1 h %2 min before").arg(Math.floor(m / 60)).arg(m % 60);
     }
+    function alarmWhen(m) { // When it'd come: "7:00 AM", or "Mon 5:00 PM" on another day
+        if (m < 0) return "";
+        const at = new Date(when.getFullYear(), when.getMonth(), when.getDate(), 0, (allDay ? 0 : startMinutes) - m);
+        const time = timeText(at.getHours() * 60 + at.getMinutes());
+        return CalendarService.sameDay(at, when) ? time : `${Qt.formatDate(at, "ddd")} ${time}`;
+    }
 
+    // ── Repeats (a new one): "" (never), DAILY, WEEKLY, FORTNIGHTLY, MONTHLY or YEARLY; how many times (0: forever) ──
+    property string repeat: ""
+    property int times: 0
+    // Daily: the weekdays left out (getDay numbers). The day it starts on can't be: a repeat's first day always counts
+    property var skipDays: []
+    readonly property var skipped: repeat === "DAILY" ? skipDays.filter(d => d !== when.getDay()) : []
+    readonly property string repeatKind: repeat === "DAILY" && skipped.length === 2 && skipped.includes(0) && skipped.includes(6) ? "WEEKDAYS" : repeat
+    readonly property var repeatChoices: ["", "DAILY", "WEEKDAYS", "WEEKLY", "FORTNIGHTLY", "MONTHLY", "YEARLY"]
+    function repeatName(k) {
+        return { "": Translation.tr("Never"), DAILY: Translation.tr("Daily"), WEEKDAYS: Translation.tr("Weekdays"), WEEKLY: Translation.tr("Weekly"),
+                 FORTNIGHTLY: Translation.tr("Every 2 weeks"), MONTHLY: Translation.tr("Monthly"), YEARLY: Translation.tr("Yearly") }[k] ?? "";
+    }
+    function pickRepeat(k) {
+        if (k === "WEEKDAYS") {
+            repeat = "DAILY";
+            skipDays = [0, 6];
+            if (when.getDay() === 0 || when.getDay() === 6) when = addDays(when, when.getDay() === 0 ? 1 : 2); // From the next weekday
+        } else {
+            repeat = k;
+            skipDays = [];
+        }
+    }
+    function toggleDay(d) { skipDays = skipDays.includes(d) ? skipDays.filter(x => x !== d) : [...skipDays, d]; }
+    function ordinal(n) { return n + ([11, 12, 13].includes(n % 100) ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"); }
+    function dayList(days) { // In the week's order: one in full ("Wednesday"), more short ("Mon, Wed and Fri")
+        const format = days.length > 1 ? Locale.ShortFormat : Locale.LongFormat;
+        const names = days.slice().sort((a, b) => (a - weekStart + 7) % 7 - (b - weekStart + 7) % 7).map(d => Qt.locale().dayName(d, format));
+        return names.length < 2 ? names.join("") : Translation.tr("%1 and %2").arg(names.slice(0, -1).join(", ")).arg(names[names.length - 1]);
+    }
+    function repeatMeaning(k, skip) { // What a choice means, from the day it starts
+        const day = Qt.formatDate(when, "dddd");
+        switch (k) {
+        case "DAILY": {
+            const off = (skip ?? []).filter(d => d !== when.getDay()), kept = [0, 1, 2, 3, 4, 5, 6].filter(d => !off.includes(d));
+            if (off.length === 0) return Translation.tr("Every day");
+            if (off.length === 2 && off.includes(0) && off.includes(6)) return Translation.tr("Monday to Friday");
+            return kept.length <= 3 ? Translation.tr("Every %1").arg(dayList(kept)) : Translation.tr("Every day but %1").arg(dayList(off));
+        }
+        case "WEEKDAYS": return Translation.tr("Monday to Friday");
+        case "WEEKLY": return Translation.tr("Every %1").arg(day);
+        case "FORTNIGHTLY": return Translation.tr("Every second %1").arg(day);
+        case "MONTHLY": return Translation.tr("Every month on the %1").arg(ordinal(when.getDate()));
+        case "YEARLY": return Translation.tr("Every year on %1").arg(Qt.formatDate(when, "d MMMM"));
+        }
+        return Translation.tr("Just this once");
+    }
+    readonly property string repeatLine: {
+        const words = repeatMeaning(repeat, skipDays);
+        return repeat !== "" && times > 0 ? Translation.tr("%1, %2 times").arg(words).arg(times) : words;
+    }
+
+    // ── What it clashes with ──
+    readonly property string clashText: {
+        const others = CalendarService.shown.filter(e => !editing || e.href !== editing.href || e.recurrence !== editing.recurrence);
+        let hit;
+        if (allDay) {
+            hit = others.filter(e => e.allDay && e.first <= lastDay.getTime() && e.last >= when.getTime());
+            if (hit.length === 0) return "";
+            const on = new Date(Math.max(hit[0].first, when.getTime()));
+            return hit.length === 1 ? Translation.tr("%1 is on %2").arg(hit[0].title).arg(Qt.formatDate(on, "ddd d"))
+                : Translation.tr("%1 and %2 more on those days").arg(hit[0].title).arg(hit.length - 1);
+        }
+        const s = new Date(when.getFullYear(), when.getMonth(), when.getDate(), 0, startMinutes).getTime();
+        const e = new Date(when.getFullYear(), when.getMonth(), when.getDate() + spanDays, 0, endMinutes > startMinutes ? endMinutes : endMinutes + 1440).getTime();
+        hit = others.filter(x => !x.allDay && x.start < e && x.end > s);
+        if (hit.length === 0) return "";
+        return hit.length === 1 ? Translation.tr("Clashes with %1 at %2").arg(hit[0].title).arg(timeText(minutesOf(hit[0].start)))
+            : Translation.tr("Clashes with %1 and %2 more").arg(hit[0].title).arg(hit.length - 1);
+    }
+
+    // ── Saving ──
     readonly property bool valid: nameField.text.trim() !== "" && calendar !== ""
-        && (allDay || (parseTime(startField.text) >= 0 && parseTime(endField.text) >= 0))
-
     function save() {
         if (!valid || job !== "") return;
         error = "";
@@ -194,9 +206,8 @@ Item {
         if (allDay) {
             event = { allDay: true, start: CalendarService.key(when), end: CalendarService.key(new Date(y, mo, d + spanDays + 1)) };
         } else {
-            const s = parseTime(startField.text), e = parseTime(endField.text);
-            const start = new Date(y, mo, d, Math.floor(s / 60), s % 60).getTime();
-            let end = new Date(y, mo, d + spanDays, Math.floor(e / 60), e % 60).getTime();
+            const start = new Date(y, mo, d, 0, startMinutes).getTime();
+            let end = new Date(y, mo, d + spanDays, 0, endMinutes).getTime();
             if (end <= start) end += 86400000; // Ends after midnight
             event = { allDay: false, start: start, end: end };
         }
@@ -208,7 +219,7 @@ Item {
         if (!editing || alarm !== (editing.alarm ?? -1)) event.alarm = alarm;
         if (!editing && repeat !== "")
             event.repeat = { freq: repeat === "FORTNIGHTLY" ? "WEEKLY" : repeat, interval: repeat === "FORTNIGHTLY" ? 2 : 1, count: times,
-                             byday: skipped.length ? [0, 1, 2, 3, 4, 5, 6].filter(d => !skipped.includes(d)).map(d => ["SU", "MO", "TU", "WE", "TH", "FR", "SA"][d]) : [] };
+                             byday: skipped.length ? [0, 1, 2, 3, 4, 5, 6].filter(x => !skipped.includes(x)).map(x => ["SU", "MO", "TU", "WE", "TH", "FR", "SA"][x]) : [] };
         job = editing ? CalendarService.edit(editing, event, scope) : CalendarService.add(calendar, event);
         if (job === "") error = Translation.tr("It's being sent right now. Try again in a moment");
     }
@@ -222,8 +233,32 @@ Item {
         }
     }
 
+    // ── A list open over the card: "remind", "repeat" or "calendar" ──
+    property string listOpen: ""
+    function openList(which, under) {
+        if (listOpen === which) { listOpen = ""; return; }
+        listOpen = which;
+        listAnchor = under;
+        placeList();
+    }
+    property Item listAnchor: null
+    function placeList() { // Under what opened it, or over it when there's no room below
+        if (!listAnchor || !list.item) return;
+        const p = listAnchor.mapToItem(root, 0, listAnchor.height);
+        list.x = Math.max(8, Math.min(p.x, root.width - list.width - 8));
+        list.y = p.y + list.item.height + 6 > root.height - 8 ? Math.max(8, p.y - listAnchor.height - list.item.height - 6) : p.y + 6;
+    }
+    function back() {
+        if (listOpen !== "") listOpen = "";
+        else if (pickingLast) pickingLast = false;
+        else root.done();
+    }
+
     Keys.onEscapePressed: root.back()
-    Component.onCompleted: nameField.forceActiveFocus()
+    Component.onCompleted: {
+        stripStart = weekOf(when);
+        nameField.forceActiveFocus();
+    }
 
     Rectangle { // The window dimmed; a click on it cancels
         anchors.fill: parent
@@ -237,7 +272,7 @@ Item {
     Rectangle {
         id: card
         anchors.centerIn: parent
-        width: 500
+        width: 560
         height: Math.min(form.implicitHeight + 44, root.height - 32)
         radius: 24
         color: Appearance.colors.colLayer1
@@ -253,44 +288,104 @@ Item {
             contentHeight: form.implicitHeight + 42
             boundsBehavior: Flickable.StopAtBounds
             interactive: contentHeight > height
-            onContentYChanged: root.pickerOpen = root.lengthOpen = false
+            onContentYChanged: root.listOpen = ""
             Column {
                 id: form
                 x: 21
                 y: 21
                 width: card.width - 44
-                spacing: 14
+                spacing: 12
 
-                Row {
-                    spacing: 12
-                    Rectangle {
+                Item { // The title, the calendar by it
+                    width: parent.width
+                    height: 40
+                    Row {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 40
-                        height: 40
-                        radius: 20
-                        color: Appearance.colors.colPrimary
-                        EdgeLight {
-                            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 8; rightMargin: 8; topMargin: 1 }
-                            strength: 0.6
+                        spacing: 12
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 40
+                            height: 40
+                            radius: 20
+                            color: Appearance.colors.colPrimary
+                            EdgeLight {
+                                anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 8; rightMargin: 8; topMargin: 1 }
+                                strength: 0.6
+                            }
+                            MaterialSymbol { anchors.centerIn: parent; text: root.editing ? "edit_calendar" : "event"; iconSize: 21; fill: 1; color: Appearance.colors.colOnPrimary }
                         }
-                        MaterialSymbol { anchors.centerIn: parent; text: root.editing ? "edit_calendar" : "event"; iconSize: 21; fill: 1; color: Appearance.colors.colOnPrimary }
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.editing ? Translation.tr("Edit event") : Translation.tr("New event")
+                            font.pixelSize: 20
+                            font.weight: Font.Bold
+                            color: Appearance.colors.colOnLayer0
+                        }
                     }
-                    StyledText {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: root.editing ? Translation.tr("Edit event") : Translation.tr("New event")
-                        font.pixelSize: 20
-                        font.weight: Font.Bold
-                        color: Appearance.colors.colOnLayer0
+                    RippleButton { // Its calendar: a list of them when there's a choice
+                        id: calendarChip
+                        readonly property bool choice: !root.editing && CalendarService.writable.length > 1
+                        readonly property color colour: CalendarService.colourOf(root.calendar)
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        implicitHeight: 30
+                        implicitWidth: calRow.implicitWidth + 22
+                        buttonRadius: 15
+                        padding: 0
+                        colBackground: ColorUtils.transparentize(colour, root.listOpen === "calendar" ? 0.66 : 0.8)
+                        colBackgroundHover: choice ? ColorUtils.transparentize(colour, 0.7) : colBackground
+                        colRipple: choice ? ColorUtils.transparentize(colour, 0.6) : "transparent"
+                        rippleEnabled: choice
+                        pointingHandCursor: choice
+                        onClicked: if (choice) root.openList("calendar", calendarChip)
+                        Rectangle { anchors.fill: parent; radius: 15; color: "transparent"; border { width: 1; color: ColorUtils.transparentize(calendarChip.colour, 0.45) } }
+                        contentItem: Item {
+                            Row {
+                                id: calRow
+                                anchors.centerIn: parent
+                                spacing: 6
+                                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4; color: calendarChip.colour }
+                                StyledText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: CalendarService.nameOf(root.calendar)
+                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    font.weight: Font.DemiBold
+                                    color: Appearance.colors.colOnLayer0
+                                }
+                                MaterialSymbol {
+                                    visible: calendarChip.choice
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: root.listOpen === "calendar" ? "expand_less" : "expand_more"
+                                    iconSize: 16
+                                    color: Appearance.colors.colOnLayer0
+                                }
+                            }
+                        }
                     }
                 }
 
-                Field {
+                TextField {
                     id: nameField
                     width: parent.width
                     height: 48
+                    leftPadding: 18
+                    rightPadding: 14
+                    verticalAlignment: TextInput.AlignVCenter
                     placeholderText: Translation.tr("Name")
                     text: root.editing?.title ?? ""
+                    color: Appearance.colors.colOnLayer0
+                    placeholderTextColor: Appearance.colors.colSubtextGlass
+                    selectionColor: Appearance.colors.colSecondaryContainer
+                    selectedTextColor: Appearance.colors.colOnSecondaryContainer
+                    font.family: Appearance.font.family.main
                     font.pixelSize: Appearance.font.pixelSize.normal
+                    renderType: Text.QtRendering
+                    onAccepted: root.save()
+                    Keys.onEscapePressed: root.back()
+                    background: Rectangle {
+                        radius: height / 2
+                        color: Appearance.ink(nameField.activeFocus ? 0.09 : 0.06)
+                        border { width: 1; color: nameField.activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.4) : Appearance.ink(0.1) }
+                    }
                 }
 
                 Row { // One that repeats: this day, or every repeat
@@ -310,306 +405,148 @@ Item {
                     }
                 }
 
-                Column { // ── When ──
-                    width: parent.width
-                    spacing: 6
-                    SectionName { text: Translation.tr("When") }
-                    Section {
-                        FormRow {
-                            id: dayRow
-                            symbol: "calendar_month"
-                            label: Translation.tr("Day")
-                            lit: root.pickerOpen
-                            onClicked: root.openPicker()
-                            Value {
-                                text: Qt.formatDate(root.when, root.when.getFullYear() === root.today.getFullYear() ? "ddd d MMM" : "d MMM yyyy")
-                                font.weight: Font.DemiBold
-                            }
-                            Value { text: root.relative(root.when); color: Appearance.colors.colSubtextGlass }
-                            Fold { open: root.pickerOpen }
+                Well { // ── When ──
+                    WellRow {
+                        symbol: root.spanDays > 0 ? "date_range" : "calendar_month"
+                        label: root.spanDays > 0 ? Translation.tr("Days") : Translation.tr("Day")
+                        Value {
+                            text: root.spanDays > 0 ? Translation.tr("%1 → %2").arg(Qt.formatDate(root.when, "ddd d")).arg(root.dayText(root.lastDay)) : root.dayText(root.when)
+                            font.weight: Font.DemiBold
                         }
-                        Hairline_ { visible: !root.allDay }
-                        FormRow { // From | to in one capsule, the length beside it
+                        Value {
+                            text: root.pickingLast ? Translation.tr("now its last day") : root.spanDays > 0 ? Translation.tr("%1 days").arg(root.spanDays + 1) : root.relative(root.when)
+                            color: root.pickingLast ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass
+                        }
+                    }
+                    DayStrip { x: 52; width: parent.width - 64 }
+                    Hairline_ {}
+                    WellRow {
+                        symbol: "schedule"
+                        label: Translation.tr("Time")
+                        Rectangle { // Start | end, to type in (the ruler under them drags)
                             visible: !root.allDay
-                            symbol: "schedule"
-                            label: Translation.tr("Time")
-                            onClicked: startField.forceActiveFocus()
-                            Rectangle {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 176
-                                height: 32
-                                radius: 16
-                                color: Appearance.ink(startField.activeFocus || endField.activeFocus ? 0.09 : 0.06)
-                                border {
-                                    width: 1
-                                    color: startField.bad || endField.bad ? Appearance.colors.colError
-                                        : startField.activeFocus || endField.activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.4) : Appearance.ink(0.1)
-                                }
-                                TimeField {
-                                    id: startField
-                                    x: 0
-                                    next: endField
-                                    text: root.timeText(root.startMinutes)
-                                    onEditingFinished: { // The end moves with it, keeping its length
-                                        const s = root.parseTime(text);
-                                        if (s < 0) return;
-                                        const e = root.parseTime(endField.text);
-                                        const length = e >= 0 ? (e - root.startMinutes + 1440) % 1440 || 60 : 60;
-                                        root.startMinutes = s;
-                                        endField.text = root.timeText((s + length) % 1440);
-                                        text = root.timeText(s);
-                                    }
-                                }
-                                Rectangle { x: 88; anchors.verticalCenter: parent.verticalCenter; width: 1; height: 18; color: Appearance.ink(0.14) }
-                                TimeField {
-                                    id: endField
-                                    x: 88
-                                    text: root.timeText(root.endMinutes)
-                                    onEditingFinished: { const e = root.parseTime(text); if (e >= 0) text = root.timeText(e); }
-                                }
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 161
+                            height: 32
+                            radius: 16
+                            color: Appearance.ink(startField.activeFocus || endField.activeFocus ? 0.09 : 0.06)
+                            border {
+                                width: 1
+                                color: startField.bad || endField.bad ? Appearance.colors.colError
+                                    : startField.activeFocus || endField.activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.4) : Appearance.ink(0.1)
                             }
-                            RippleButton { // Its length, lit: a short list that moves the end
-                                id: lengthChip
-                                visible: root.spanDays === 0
-                                anchors.verticalCenter: parent.verticalCenter
-                                implicitHeight: 32
-                                implicitWidth: lengthRow.implicitWidth + 22
-                                buttonRadius: 16
-                                colBackground: ColorUtils.transparentize(Appearance.colors.colPrimary, root.lengthOpen ? 0.7 : 0.82)
-                                colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.72)
-                                colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6)
-                                onClicked: root.openLengths()
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: 16
-                                    color: "transparent"
-                                    border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) }
-                                }
-                                contentItem: Item {
-                                    Row {
-                                        id: lengthRow
-                                        anchors.centerIn: parent
-                                        spacing: 2
-                                        StyledText {
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            text: root.lengthText(root.length)
-                                            font.pixelSize: Appearance.font.pixelSize.small
-                                            font.weight: Font.DemiBold
-                                            color: Appearance.colors.colOnLayer0
-                                        }
-                                        MaterialSymbol {
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            text: root.lengthOpen ? "expand_less" : "expand_more"
-                                            iconSize: 16
-                                            color: Appearance.colors.colOnLayer0
-                                        }
-                                    }
-                                }
+                            TimeField {
+                                id: startField
+                                x: 0
+                                next: endField
+                                minutes: root.startMinutes
+                                onPicked: m => root.setStart(m)
+                            }
+                            Rectangle { x: 80; anchors.verticalCenter: parent.verticalCenter; width: 1; height: 16; color: Appearance.ink(0.14) }
+                            TimeField {
+                                id: endField
+                                x: 81
+                                minutes: root.endMinutes
+                                onPicked: m => root.setEnd(m)
                             }
                         }
-                        Hairline_ { visible: !root.repeats }
-                        FormRow { // All day (one that repeats stays as it is)
-                            visible: !root.repeats
-                            symbol: "wb_sunny"
-                            label: Translation.tr("All day")
-                            onClicked: root.allDay = !root.allDay
-                            StyledSwitch {
-                                anchors.verticalCenter: parent.verticalCenter
-                                checked: root.allDay
-                                onClicked: root.allDay = checked
-                            }
+                        Value { visible: !root.allDay; text: root.lengthText(root.length); color: Appearance.colors.colSubtextGlass }
+                        Rectangle { visible: !root.allDay; anchors.verticalCenter: parent.verticalCenter; width: 1; height: 18; color: Appearance.ink(0.12) }
+                        Value { text: Translation.tr("All day"); color: root.allDay ? Appearance.colors.colOnLayer0 : Appearance.colors.colSubtextGlass }
+                        StyledSwitch {
+                            anchors.verticalCenter: parent.verticalCenter
+                            checked: root.allDay
+                            enabled: !root.repeats // One that repeats stays as it is
+                            onClicked: root.setAllDay(checked)
                         }
-                        Hairline_ { visible: !root.editing }
-                        FormRow { // Repeats, folded to what it means (a new one only)
-                            visible: !root.editing
-                            symbol: "repeat"
-                            label: Translation.tr("Repeats")
-                            lit: root.repeatOpen
-                            onClicked: root.repeatOpen = !root.repeatOpen
-                            Value {
-                                text: root.repeat !== "" && root.times > 0 ? Translation.tr("%1, %2 times").arg(root.repeatLine).arg(root.times) : root.repeatLine
-                                color: root.repeat !== "" ? Appearance.colors.colOnLayer0 : Appearance.colors.colSubtextGlass
-                            }
-                            Fold { open: root.repeatOpen }
+                    }
+                    HourRuler { visible: !root.allDay; x: 52; width: parent.width - 66 }
+                }
+
+                Row { // ── Remind me | Repeats ──
+                    spacing: 8
+                    Tile {
+                        id: remindTile
+                        width: root.editing ? form.width : (form.width - 8) / 2
+                        symbol: "notifications"
+                        label: Translation.tr("Remind me")
+                        value: root.alarmText(root.alarm)
+                        note: root.alarm >= 0 ? Translation.tr("at %1").arg(root.alarmWhen(root.alarm)) : Translation.tr("Click for the choices")
+                        set: root.alarm >= 0
+                        open: root.listOpen === "remind"
+                        onClicked: root.openList("remind", remindTile)
+                        onStep: by => {
+                            const c = root.alarmChoices, i = c.indexOf(root.alarm);
+                            root.alarm = c[Math.max(0, Math.min(c.length - 1, i + by))];
                         }
-                        Item { // Opened: how often, the days (daily), and how many times
-                            visible: !root.editing && root.repeatOpen
-                            width: parent.width
-                            height: root.repeat === "" ? 46 : root.repeat === "DAILY" ? 130 : 90
-                            SegmentBar {
-                                x: 12
-                                y: 4
-                                width: parent.width - 24
-                                fill: true
-                                choices: root.repeats_
-                                value: root.repeat
-                                onPicked: v => root.repeat = v
-                            }
-                            Item { // Daily: the weekdays it's on, a lit disc each; a click leaves one out
-                                visible: root.repeat === "DAILY"
-                                x: 52
-                                y: 50
-                                width: parent.width - 64
-                                height: 32
-                                Value { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("On"); color: Appearance.colors.colSubtextGlass }
-                                Row {
-                                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                                    spacing: 4
-                                    Repeater {
-                                        model: 7
-                                        DayToggle {
-                                            required property int index
-                                            day: (Config.options.calendar.weekStart + index) % 7
-                                        }
-                                    }
-                                }
-                            }
-                            Item {
-                                visible: root.repeat !== ""
-                                x: 52
-                                y: root.repeat === "DAILY" ? 90 : 50
-                                width: parent.width - 64
-                                height: 32
-                                Value { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("How many times"); color: Appearance.colors.colSubtextGlass }
-                                Rectangle { // − Forever / N times +
-                                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                                    width: timesRow.implicitWidth + 10
-                                    height: 32
-                                    radius: 16
-                                    color: Appearance.ink(0.06)
-                                    border { width: 1; color: Appearance.ink(0.1) }
-                                    Row {
-                                        id: timesRow
-                                        anchors.centerIn: parent
-                                        spacing: 2
-                                        StepButton { symbol: "remove"; onClicked: root.times = root.times <= 2 ? 0 : root.times - 1 }
-                                        StyledText {
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            width: 72
-                                            horizontalAlignment: Text.AlignHCenter
-                                            text: root.times === 0 ? Translation.tr("Forever") : Translation.tr("%1 times").arg(root.times)
-                                            font.pixelSize: Appearance.font.pixelSize.small
-                                            color: Appearance.colors.colOnLayer0
-                                        }
-                                        StepButton { symbol: "add"; onClicked: root.times = root.times === 0 ? 2 : root.times + 1 }
-                                    }
-                                }
-                            }
+                    }
+                    Tile {
+                        id: repeatTile
+                        visible: !root.editing
+                        width: (form.width - 8) / 2
+                        symbol: "repeat"
+                        label: Translation.tr("Repeats")
+                        value: root.repeat === "" ? Translation.tr("Doesn't repeat") : root.repeatName(root.repeatKind)
+                        note: root.repeatLine
+                        set: root.repeat !== ""
+                        open: root.listOpen === "repeat"
+                        onClicked: root.openList("repeat", repeatTile)
+                        onStep: by => {
+                            const c = root.repeatChoices, i = c.indexOf(root.repeatKind);
+                            root.pickRepeat(c[Math.max(0, Math.min(c.length - 1, i + by))]);
                         }
                     }
                 }
 
-                Column { // ── Details ──
-                    width: parent.width
-                    spacing: 6
-                    SectionName { text: Translation.tr("Details") }
-                    Section {
-                        FormRow {
-                            symbol: "notifications"
-                            label: Translation.tr("Remind me")
-                            lit: root.remindOpen
-                            onClicked: root.remindOpen = !root.remindOpen
-                            Value {
-                                text: root.alarmText(root.alarm)
-                                color: root.alarm >= 0 ? Appearance.colors.colOnLayer0 : Appearance.colors.colSubtextGlass
-                            }
-                            Fold { open: root.remindOpen }
+                Well { // ── Where, Notes ──
+                    WellRow {
+                        symbol: "location_on"
+                        label: Translation.tr("Where")
+                        onClicked: placeField.forceActiveFocus()
+                        TextField {
+                            id: placeField
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 330
+                            padding: 0
+                            horizontalAlignment: TextInput.AlignRight
+                            placeholderText: Translation.tr("Add a place")
+                            text: root.editing?.place ?? ""
+                            color: Appearance.colors.colOnLayer0
+                            placeholderTextColor: Appearance.colors.colSubtextGlass
+                            selectionColor: Appearance.colors.colSecondaryContainer
+                            selectedTextColor: Appearance.colors.colOnSecondaryContainer
+                            font.family: Appearance.font.family.main
+                            font.pixelSize: Appearance.font.pixelSize.small
+                            renderType: Text.QtRendering
+                            background: null
+                            onAccepted: root.save()
+                            Keys.onEscapePressed: root.back()
                         }
-                        Item { // Opened: how long before
-                            visible: root.remindOpen
-                            width: parent.width
-                            height: 46
-                            SegmentBar {
-                                x: 12
-                                y: 4
-                                width: parent.width - 24
-                                fill: true
-                                choices: root.alarms_
-                                value: root.alarm
-                                onPicked: v => root.alarm = v
-                            }
-                        }
-                        Hairline_ {}
-                        FormRow { // Which calendar: chips (an event edited stays in its own)
-                            symbol: "event_list"
-                            label: Translation.tr("Calendar")
-                            clickable: false
-                            Repeater {
-                                model: root.editing ? [] : CalendarService.writable
-                                RippleButton {
-                                    id: calChip
-                                    required property var modelData
-                                    readonly property bool chosen: modelData.href === root.calendar
-                                    readonly property color colour: CalendarService.colourOf(modelData.href)
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    implicitHeight: 28
-                                    implicitWidth: calRow.implicitWidth + 20
-                                    buttonRadius: 14
-                                    colBackground: chosen ? ColorUtils.transparentize(colour, 0.78) : Appearance.ink(0.06)
-                                    colBackgroundHover: chosen ? ColorUtils.transparentize(colour, 0.7) : Appearance.ink(0.1)
-                                    colRipple: ColorUtils.transparentize(colour, 0.6)
-                                    onClicked: root.calendar = modelData.href
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        radius: 14
-                                        color: "transparent"
-                                        border { width: 1; color: calChip.chosen ? ColorUtils.transparentize(calChip.colour, 0.3) : Appearance.ink(0.1) }
-                                    }
-                                    contentItem: Item {
-                                        Row {
-                                            id: calRow
-                                            anchors.centerIn: parent
-                                            spacing: 6
-                                            Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4; color: calChip.colour }
-                                            StyledText {
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                text: calChip.modelData.name
-                                                font.pixelSize: Appearance.font.pixelSize.small
-                                                color: Appearance.colors.colOnLayer0
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            Rectangle { visible: !!root.editing; anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4; color: CalendarService.colourOf(root.calendar) }
-                            Value { visible: !!root.editing; text: CalendarService.nameOf(root.calendar) }
-                        }
-                        Hairline_ {}
-                        FormRow {
-                            symbol: "location_on"
-                            label: Translation.tr("Where")
-                            onClicked: placeField.forceActiveFocus()
-                            InlineField {
-                                id: placeField
-                                placeholderText: Translation.tr("Add a place")
-                                text: root.editing?.place ?? ""
-                            }
-                        }
-                        Hairline_ {}
-                        FormRow {
-                            symbol: "notes"
-                            label: Translation.tr("Notes")
-                            implicitHeight: Math.max(46, notesField.height + 20)
-                            onClicked: notesField.forceActiveFocus()
-                            TextArea { // Grows as it wraps; Enter is a new line here
-                                id: notesField
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 300
-                                padding: 0
-                                wrapMode: TextEdit.Wrap
-                                horizontalAlignment: TextEdit.AlignRight
-                                placeholderText: Translation.tr("Add notes")
-                                text: root.editing?.notes ?? ""
-                                color: Appearance.colors.colOnLayer0
-                                placeholderTextColor: Appearance.colors.colSubtextGlass
-                                selectionColor: Appearance.colors.colSecondaryContainer
-                                selectedTextColor: Appearance.colors.colOnSecondaryContainer
-                                font.family: Appearance.font.family.main
-                                font.pixelSize: Appearance.font.pixelSize.small
-                                renderType: Text.QtRendering
-                                background: null
-                                Keys.onEscapePressed: root.back()
-                            }
+                    }
+                    Hairline_ {}
+                    WellRow {
+                        symbol: "notes"
+                        label: Translation.tr("Notes")
+                        implicitHeight: Math.max(46, notesField.height + 20)
+                        onClicked: notesField.forceActiveFocus()
+                        TextArea { // Grows as it wraps; Enter is a new line here
+                            id: notesField
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 330
+                            padding: 0
+                            wrapMode: TextEdit.Wrap
+                            horizontalAlignment: TextEdit.AlignRight
+                            placeholderText: Translation.tr("Add notes")
+                            text: root.editing?.notes ?? ""
+                            color: Appearance.colors.colOnLayer0
+                            placeholderTextColor: Appearance.colors.colSubtextGlass
+                            selectionColor: Appearance.colors.colSecondaryContainer
+                            selectedTextColor: Appearance.colors.colOnSecondaryContainer
+                            font.family: Appearance.font.family.main
+                            font.pixelSize: Appearance.font.pixelSize.small
+                            renderType: Text.QtRendering
+                            background: null
+                            Keys.onEscapePressed: root.back()
                         }
                     }
                 }
@@ -626,7 +563,23 @@ Item {
                 Item {
                     width: parent.width
                     height: 38
+                    Row { // What it clashes with
+                        visible: root.clashText !== ""
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - buttons.width - 12
+                        spacing: 6
+                        MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "error"; iconSize: 17; color: Appearance.colors.colTertiary }
+                        StyledText {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - 24
+                            elide: Text.ElideRight
+                            text: root.clashText
+                            font.pixelSize: Appearance.font.pixelSize.small
+                            color: Appearance.colors.colTertiary
+                        }
+                    }
                     Row { // Cancel | Save, joined, Save in the accent
+                        id: buttons
                         anchors.right: parent.right
                         spacing: 3
                         RippleButtonWithIcon {
@@ -648,170 +601,134 @@ Item {
         }
     }
 
-    MouseArea { // Over the card while the month or the lengths are open: a click beside them closes them
+    MouseArea { // Over the card while a list is open: a click beside it closes it
         anchors.fill: parent
-        visible: root.pickerOpen || root.lengthOpen
-        onClicked: root.pickerOpen = root.lengthOpen = false
+        visible: root.listOpen !== ""
+        onClicked: root.listOpen = ""
     }
 
-    Loader { // The month, to pick the day in (built only while it's open)
-        id: picker
-        active: root.pickerOpen
-        sourceComponent: Popover {
-            width: monthCol.implicitWidth + 28
-            height: monthCol.implicitHeight + 28
-            Column {
-                id: monthCol
-                x: 14
-                y: 14
-                spacing: 10
-                readonly property real cell: 36
-                readonly property int weekStart: Config.options.calendar.weekStart
-                readonly property int lead: (root.pickerMonth.getDay() - weekStart + 7) % 7
-                Item {
-                    width: 7 * monthCol.cell
-                    height: 30
-                    StyledText {
-                        x: 6
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: Qt.formatDate(root.pickerMonth, "MMMM yyyy")
-                        font.pixelSize: Appearance.font.pixelSize.small
-                        font.weight: Font.DemiBold
-                        color: Appearance.colors.colOnLayer0
-                    }
-                    Row {
-                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        StepButton { symbol: "chevron_left"; onClicked: root.pickerMonth = new Date(root.pickerMonth.getFullYear(), root.pickerMonth.getMonth() - 1, 1) }
-                        StepButton { symbol: "chevron_right"; onClicked: root.pickerMonth = new Date(root.pickerMonth.getFullYear(), root.pickerMonth.getMonth() + 1, 1) }
-                    }
-                }
-                Column {
-                    Row {
-                        Repeater {
-                            model: 7
-                            StyledText {
-                                required property int index
-                                width: monthCol.cell
-                                horizontalAlignment: Text.AlignHCenter
-                                text: Qt.locale().dayName((monthCol.weekStart + index) % 7, Locale.ShortFormat).charAt(0)
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                color: Appearance.colors.colSubtextGlass
-                            }
-                        }
-                    }
-                    Grid {
-                        columns: 7
-                        Repeater {
-                            model: 42 // Six weeks always: the card doesn't jump between months
-                            RippleButton {
-                                id: cell
-                                required property int index
-                                readonly property var date: new Date(root.pickerMonth.getFullYear(), root.pickerMonth.getMonth(), 1 - monthCol.lead + index)
-                                readonly property bool inMonth: date.getMonth() === root.pickerMonth.getMonth()
-                                readonly property bool picked: CalendarService.sameDay(date, root.when)
-                                readonly property bool isToday: CalendarService.sameDay(date, root.today)
-                                readonly property bool again: root.repeatsOn(date)
-                                implicitWidth: monthCol.cell
-                                implicitHeight: monthCol.cell
-                                buttonRadius: monthCol.cell / 2
-                                toggled: picked
-                                colBackground: "transparent"
-                                colBackgroundHover: Appearance.ink(0.1)
-                                colBackgroundToggled: Appearance.colors.colPrimary
-                                colBackgroundToggledHover: Appearance.colors.colPrimaryHover
-                                colRipple: Appearance.ink(0.2)
-                                onClicked: root.pickDay(date)
-                                Rectangle { // Today, or a day it repeats on: a ring
-                                    anchors { fill: parent; margins: 2 }
-                                    radius: width / 2
-                                    color: "transparent"
-                                    visible: !cell.picked && (cell.isToday || cell.again)
-                                    border { width: 1.5; color: cell.isToday ? Appearance.colors.colOnLayer0 : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.2) }
-                                }
-                                contentItem: StyledText {
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                    text: cell.date.getDate()
-                                    font.pixelSize: Appearance.font.pixelSize.small
-                                    font.weight: cell.picked ? Font.Bold : Font.Normal
-                                    color: cell.picked ? Appearance.colors.colOnPrimary
-                                        : cell.inMonth ? Appearance.colors.colOnLayer0 : ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.7)
-                                }
-                            }
-                        }
-                    }
-                }
-                Row { // Today | Tomorrow | Next week
-                    spacing: 6
-                    Repeater {
-                        model: [{ label: Translation.tr("Today"), days: 0 }, { label: Translation.tr("Tomorrow"), days: 1 }, { label: Translation.tr("Next week"), days: 7 }]
-                        RippleButton {
-                            id: quick
-                            required property var modelData
-                            implicitHeight: 30
-                            implicitWidth: quickText.implicitWidth + 22
-                            buttonRadius: 15
-                            colBackground: Appearance.ink(0.06)
-                            colBackgroundHover: Appearance.ink(0.12)
-                            colRipple: Appearance.ink(0.2)
-                            onClicked: root.pickDay(new Date(root.today.getFullYear(), root.today.getMonth(), root.today.getDate() + modelData.days))
-                            Rectangle { anchors.fill: parent; radius: 15; color: "transparent"; border { width: 1; color: Appearance.ink(0.1) } }
-                            contentItem: StyledText {
-                                id: quickText
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                text: quick.modelData.label
-                                font.pixelSize: Appearance.font.pixelSize.small
-                                color: Appearance.colors.colOnLayer0
-                            }
-                        }
-                    }
-                }
-            }
+    Loader { // The list a tile (or the calendar) drops: each choice with what it means, the chosen one checked
+        id: list
+        active: root.listOpen !== ""
+        width: 290
+        onLoaded: root.placeList()
+        Connections {
+            target: list.item
+            function onHeightChanged() { root.placeList(); }
         }
-    }
-
-    Loader { // How long: a short list, the end moves
-        id: lengths
-        active: root.lengthOpen
+        readonly property var rows: root.listOpen === "remind" ? root.alarmChoices.map(m => ({ value: m, label: root.alarmText(m), note: root.alarmWhen(m) }))
+            : root.listOpen === "repeat" ? root.repeatChoices.map(k => ({ value: k, label: root.repeatName(k), note: k === "" ? "" : root.repeatMeaning(k, k === "DAILY" ? [] : root.skipDays) }))
+            : root.listOpen === "calendar" ? CalendarService.writable.map(c => ({ value: c.href, label: c.name, note: "", colour: CalendarService.colourOf(c.href) }))
+            : []
+        readonly property var chosen: root.listOpen === "remind" ? root.alarm : root.listOpen === "repeat" ? root.repeatKind : root.calendar
+        function pick(v) {
+            if (root.listOpen === "remind") root.alarm = v;
+            else if (root.listOpen === "repeat") root.pickRepeat(v);
+            else root.calendar = v;
+            if (root.listOpen !== "repeat" || v === "") root.listOpen = ""; // Repeats stays open: how many times, the days
+        }
         sourceComponent: Popover {
-            width: 132
-            height: lengthList.implicitHeight + 12
+            width: list.width
+            height: listCol.implicitHeight + 12
             Column {
-                id: lengthList
+                id: listCol
                 x: 6
                 y: 6
                 width: parent.width - 12
                 Repeater {
-                    model: [15, 30, 45, 60, 90, 120, 180]
+                    model: list.rows
                     RippleButton {
-                        id: lengthItem
-                        required property int modelData
-                        width: parent.width
-                        implicitHeight: 34
+                        id: listRow
+                        required property var modelData
+                        readonly property bool chosen: modelData.value === list.chosen
+                        width: listCol.width
+                        implicitHeight: 36
                         buttonRadius: 12
-                        toggled: root.length === modelData
+                        padding: 0
+                        toggled: chosen
                         colBackground: "transparent"
                         colBackgroundHover: Appearance.ink(0.1)
                         colBackgroundToggled: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
                         colBackgroundToggledHover: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.72)
                         colRipple: Appearance.ink(0.2)
-                        onClicked: root.setLength(modelData)
+                        onClicked: list.pick(modelData.value)
                         contentItem: Item {
-                            StyledText {
+                            Row {
                                 x: 12
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: root.lengthText(lengthItem.modelData)
-                                font.pixelSize: Appearance.font.pixelSize.small
-                                font.weight: lengthItem.toggled ? Font.DemiBold : Font.Normal
-                                color: Appearance.colors.colOnLayer0
+                                spacing: 8
+                                Rectangle { visible: !!listRow.modelData.colour; anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4; color: listRow.modelData.colour ?? "transparent" }
+                                StyledText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: listRow.modelData.label
+                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    font.weight: listRow.chosen ? Font.DemiBold : Font.Normal
+                                    color: Appearance.colors.colOnLayer0
+                                }
                             }
-                            MaterialSymbol {
-                                visible: lengthItem.toggled
+                            Row {
                                 anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
-                                text: "check"
-                                iconSize: 16
-                                color: Appearance.colors.colPrimary
+                                spacing: 6
+                                StyledText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: listRow.modelData.note
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    color: Appearance.colors.colSubtextGlass
+                                }
+                                MaterialSymbol {
+                                    visible: listRow.chosen
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "check"
+                                    iconSize: 16
+                                    color: Appearance.colors.colPrimary
+                                }
+                            }
+                        }
+                    }
+                }
+                Column { // Repeats: a daily one's days, and how many times
+                    visible: root.listOpen === "repeat" && root.repeat !== ""
+                    width: parent.width
+                    topPadding: 6
+                    spacing: 8
+                    Rectangle { x: 8; width: parent.width - 16; height: 1; color: Appearance.ink(0.08) }
+                    Row {
+                        x: 6
+                        visible: root.repeat === "DAILY"
+                        spacing: 4
+                        Repeater {
+                            model: 7
+                            DayToggle {
+                                required property int index
+                                day: (root.weekStart + index) % 7
+                            }
+                        }
+                    }
+                    Item {
+                        width: parent.width
+                        height: 34
+                        StyledText { x: 12; anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("How many times"); font.pixelSize: Appearance.font.pixelSize.small; color: Appearance.colors.colSubtextGlass }
+                        Rectangle { // − Forever / N times +
+                            anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
+                            width: timesRow.implicitWidth + 8
+                            height: 32
+                            radius: 16
+                            color: Appearance.ink(0.06)
+                            border { width: 1; color: Appearance.ink(0.1) }
+                            Row {
+                                id: timesRow
+                                anchors.centerIn: parent
+                                spacing: 2
+                                StepButton { symbol: "remove"; onClicked: root.times = root.times <= 2 ? 0 : root.times - 1 }
+                                StyledText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 64
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: root.times === 0 ? Translation.tr("Forever") : Translation.tr("%1 times").arg(root.times)
+                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    color: Appearance.colors.colOnLayer0
+                                }
+                                StepButton { symbol: "add"; onClicked: root.times = root.times === 0 ? 2 : root.times + 1 }
                             }
                         }
                     }
@@ -820,33 +737,285 @@ Item {
         }
     }
 
-    component Popover: Rectangle { // A piece over the card: the month, the lengths
-        radius: 20
-        color: Appearance.colors.colLayer2
-        border { width: 1; color: Appearance.ink(0.12) }
-        MouseArea { anchors.fill: parent } // Clicks on it stay on it
-        EdgeLight {
-            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 24; rightMargin: 24; topMargin: 1 }
-            strength: 0.45
+    // ───────── Pieces ─────────
+
+    // Two weeks of days: the chosen lit, the days between tinted, today ringed, a dot under a day with events
+    component DayStrip: Column {
+        id: strip
+        readonly property real cell: width / 7
+        spacing: 2
+        bottomPadding: 6
+        Item {
+            width: parent.width
+            height: 28
+            StyledText {
+                x: 4
+                anchors.verticalCenter: parent.verticalCenter
+                text: {
+                    if (!root.stripStart) return "";
+                    const a = root.stripStart, b = root.addDays(root.stripStart, 13);
+                    return a.getMonth() === b.getMonth() ? Qt.formatDate(a, "MMMM yyyy") : `${Qt.formatDate(a, "MMM")} – ${Qt.formatDate(b, "MMM yyyy")}`;
+                }
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                font.weight: Font.DemiBold
+                color: Appearance.colors.colSubtextGlass
+            }
+            Row {
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                StepButton { symbol: "chevron_left"; onClicked: root.stripStart = root.addDays(root.stripStart, -14) }
+                StepButton { symbol: "chevron_right"; onClicked: root.stripStart = root.addDays(root.stripStart, 14) }
+            }
+        }
+        Row {
+            Repeater {
+                model: 7
+                StyledText {
+                    required property int index
+                    width: strip.cell
+                    horizontalAlignment: Text.AlignHCenter
+                    text: Qt.locale().dayName((root.weekStart + index) % 7, Locale.ShortFormat)
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    color: Appearance.colors.colSubtextGlass
+                }
+            }
+        }
+        Grid {
+            columns: 7
+            Repeater {
+                model: root.stripStart ? 14 : 0
+                RippleButton {
+                    id: dayDisc
+                    required property int index
+                    readonly property var date: root.addDays(root.stripStart, index)
+                    readonly property bool isFirst: CalendarService.sameDay(date, root.when)
+                    readonly property bool isLast: root.spanDays > 0 && CalendarService.sameDay(date, root.lastDay)
+                    readonly property bool chosen: isFirst || isLast
+                    readonly property bool between: root.spanDays > 0 && date > root.when && date < root.lastDay
+                    readonly property bool isToday: CalendarService.sameDay(date, root.today)
+                    readonly property bool busy: (CalendarService.byDay[CalendarService.key(date)] ?? []).length > 0
+                    readonly property bool past: date < root.today
+                    implicitWidth: strip.cell
+                    implicitHeight: 38
+                    buttonRadius: 17
+                    padding: 0
+                    colBackground: "transparent"
+                    colBackgroundHover: "transparent"
+                    colRipple: "transparent"
+                    rippleEnabled: false
+                    onClicked: root.pickDay(date)
+                    Rectangle { // The days between, a band
+                        visible: dayDisc.between || dayDisc.chosen && root.spanDays > 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: dayDisc.isFirst ? parent.width / 2 : 0
+                        width: dayDisc.chosen ? parent.width / 2 : parent.width
+                        height: 32
+                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+                    }
+                    Rectangle { // The day: lit when chosen, a glass disc under the pointer, today ringed
+                        anchors.centerIn: parent
+                        width: 34
+                        height: 34
+                        radius: 17
+                        color: dayDisc.chosen ? (dayDisc.hovered ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary)
+                            : dayDisc.hovered ? Appearance.ink(0.1) : "transparent"
+                        border { width: dayDisc.isToday && !dayDisc.chosen ? 1.5 : 0; color: Appearance.colors.colOnLayer0 }
+                    }
+                    Rectangle { // A day with events: a dot
+                        visible: dayDisc.busy
+                        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 3 }
+                        width: 4
+                        height: 4
+                        radius: 2
+                        color: dayDisc.chosen ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary
+                    }
+                    contentItem: StyledText {
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        text: dayDisc.date.getDate()
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.weight: dayDisc.chosen ? Font.Bold : Font.Normal
+                        color: dayDisc.chosen ? Appearance.colors.colOnPrimary
+                            : ColorUtils.transparentize(Appearance.colors.colOnLayer0, dayDisc.past ? 0.55 : 0)
+                    }
+                }
+            }
         }
     }
 
-    component SectionName: StyledText { // Above a section, in the accent
-        x: 8
-        font.pixelSize: Appearance.font.pixelSize.smaller
-        font.weight: Font.DemiBold
-        color: Appearance.colors.colPrimary
+    // The hours: its time as a block to drag, by its ends or the middle; 15 minutes a step (5 with Shift)
+    component HourRuler: Item {
+        id: ruler
+        readonly property int endM: root.endMinutes > root.startMinutes ? root.endMinutes : 1440
+        readonly property real fromH: Math.max(0, Math.min(6, Math.floor(root.startMinutes / 60) - 1))
+        readonly property real toH: Math.min(24, Math.max(22, Math.ceil(endM / 60) + 1))
+        function xOf(m) { return (m / 60 - fromH) / (toH - fromH) * width; }
+        function mOf(x, fine) {
+            const step = fine ? 5 : 15;
+            return Math.round(((x / width) * (toH - fromH) + fromH) * 60 / step) * step;
+        }
+        function moveTo(s, len) { // Starts at s, keeping its length, inside the day
+            s = Math.max(0, Math.min(1440 - len, s));
+            root.startMinutes = s;
+            root.endMinutes = s + len;
+        }
+        height: 62
+        Rectangle { // The track: a click on it starts it there
+            y: 10
+            width: parent.width
+            height: 24
+            radius: 12
+            color: Appearance.ink(0.06)
+            border { width: 1; color: Appearance.ink(0.08) }
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: mouse => ruler.moveTo(ruler.mOf(mouse.x, mouse.modifiers & Qt.ShiftModifier), root.length)
+            }
+        }
+        Repeater { // A tick every two hours, named under it
+            model: Math.floor((ruler.toH - ruler.fromH) / 2) + 1
+            Item {
+                required property int index
+                readonly property real h: Math.ceil(ruler.fromH / 2) * 2 + index * 2
+                visible: h <= ruler.toH
+                x: ruler.xOf(h * 60)
+                Rectangle { y: 38; width: 1; height: 4; color: Appearance.ink(0.2) }
+                StyledText {
+                    y: 44
+                    x: -width / 2
+                    text: Qt.formatTime(new Date(2000, 0, 1, parent.h % 24), /a/i.test(Config.options.time.format) ? "h ap" : "HH")
+                    font.pixelSize: 10
+                    color: Appearance.colors.colSubtextGlass
+                }
+            }
+        }
+        Rectangle { // It: the middle moves it
+            id: block
+            x: ruler.xOf(root.startMinutes)
+            y: 10
+            width: Math.max(6, ruler.xOf(ruler.endM) - x)
+            height: 24
+            radius: 12
+            color: ColorUtils.transparentize(Appearance.colors.colPrimary, blockDrag.pressed || startDrag.pressed || endDrag.pressed ? 0.3 : 0.45)
+            border { width: 1.5; color: Appearance.colors.colPrimary }
+            MouseArea {
+                id: blockDrag
+                anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
+                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                preventStealing: true
+                property int grab: 0
+                property int len: 0
+                onPressed: mouse => {
+                    grab = ruler.mOf(mapToItem(ruler, mouse.x, 0).x, true) - root.startMinutes;
+                    len = root.length;
+                }
+                onPositionChanged: mouse => ruler.moveTo(ruler.mOf(mapToItem(ruler, mouse.x, 0).x, mouse.modifiers & Qt.ShiftModifier) - grab, len)
+            }
+        }
+        Handle {
+            x: block.x - width / 2
+            MouseArea {
+                id: startDrag
+                anchors { fill: parent; margins: -6 }
+                cursorShape: Qt.SizeHorCursor
+                preventStealing: true
+                onPositionChanged: mouse => root.startMinutes = Math.max(0, Math.min(ruler.endM - 15, ruler.mOf(mapToItem(ruler, mouse.x, 0).x, mouse.modifiers & Qt.ShiftModifier)))
+            }
+        }
+        Handle {
+            x: block.x + block.width - width / 2
+            MouseArea {
+                id: endDrag
+                anchors { fill: parent; margins: -6 }
+                cursorShape: Qt.SizeHorCursor
+                preventStealing: true
+                onPositionChanged: mouse => root.endMinutes = Math.min(1440, Math.max(root.startMinutes + 15, ruler.mOf(mapToItem(ruler, mouse.x, 0).x, mouse.modifiers & Qt.ShiftModifier)))
+            }
+        }
+    }
+    component Handle: Rectangle { y: 5; width: 10; height: 34; radius: 5; color: Appearance.colors.colPrimary; border { width: 2; color: Appearance.colors.colLayer1 } }
+
+    // Remind me, Repeats: lit when set; ‹ › step through the choices, a click drops them all
+    component Tile: RippleButton {
+        id: tile
+        property string symbol
+        property string label
+        property string value
+        property string note
+        property bool set: false
+        property bool open: false
+        signal step(int by)
+        implicitHeight: 96
+        buttonRadius: 20
+        padding: 0
+        colBackground: set ? ColorUtils.transparentize(Appearance.colors.colPrimary, open ? 0.76 : 0.84) : open ? Appearance.ink(0.08) : Appearance.ink(0.04)
+        colBackgroundHover: set ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78) : Appearance.ink(0.08)
+        colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7)
+        Rectangle {
+            anchors.fill: parent
+            radius: 20
+            color: "transparent"
+            border { width: 1; color: tile.set ? ColorUtils.transparentize(Appearance.colors.colPrimary, tile.open ? 0.2 : 0.45) : Appearance.ink(tile.open ? 0.16 : 0.08) }
+        }
+        EdgeLight {
+            visible: tile.set
+            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 24; rightMargin: 24; topMargin: 1 }
+            strength: 0.5
+        }
+        contentItem: Item {
+            Row {
+                x: 14
+                y: 13
+                spacing: 8
+                MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: tile.symbol; iconSize: 17; fill: tile.set ? 1 : 0; color: tile.set ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass }
+                StyledText { anchors.verticalCenter: parent.verticalCenter; text: tile.label; font.pixelSize: Appearance.font.pixelSize.small; color: Appearance.colors.colSubtextGlass }
+            }
+            StyledText {
+                x: 14
+                y: 40
+                width: parent.width - 28
+                elide: Text.ElideRight
+                text: tile.value
+                font.pixelSize: Appearance.font.pixelSize.larger
+                font.weight: tile.set ? Font.Bold : Font.Normal
+                color: tile.set ? Appearance.colors.colOnLayer0 : Appearance.colors.colSubtextGlass
+            }
+            StyledText {
+                x: 14
+                y: 68
+                width: parent.width - 28
+                elide: Text.ElideRight
+                text: tile.note
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                color: Appearance.colors.colSubtextGlass
+            }
+            Rectangle { // ‹ › joined
+                anchors { right: parent.right; rightMargin: 10; top: parent.top; topMargin: 9 }
+                width: arrows.implicitWidth + 4
+                height: 30
+                radius: 15
+                color: Appearance.ink(0.07)
+                border { width: 1; color: Appearance.ink(0.1) }
+                Row {
+                    id: arrows
+                    anchors.centerIn: parent
+                    StepButton { symbol: "chevron_left"; onClicked: tile.step(-1) }
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 14; color: Appearance.ink(0.14) }
+                    StepButton { symbol: "chevron_right"; onClicked: tile.step(1) }
+                }
+            }
+        }
     }
 
-    component Section: Rectangle { // A card of rows
-        default property alias rows: sectionRows.data
+    component Well: Rectangle { // A card of rows
+        default property alias rows: wellRows.data
         width: parent.width
-        height: sectionRows.implicitHeight + 8
+        height: wellRows.implicitHeight + 8
         radius: 20
         color: Appearance.ink(0.04)
         border { width: 1; color: Appearance.ink(0.08) }
         Column {
-            id: sectionRows
+            id: wellRows
             y: 4
             width: parent.width
         }
@@ -854,23 +1023,21 @@ Item {
 
     component Hairline_: Rectangle { x: 52; width: parent.width - 64; height: 1; color: Appearance.ink(0.07) }
 
-    component FormRow: RippleButton { // A row: icon squircle, what it is, its value on the right. Lit while it's open
-        id: formRow
+    component WellRow: RippleButton { // A row: icon squircle, what it is, its value on the right
+        id: wellRow
         property string symbol
         property string label
-        property bool lit: false
-        property bool clickable: true
         default property alias value: valueRow.data
         x: 3
         width: parent.width - 6
         implicitHeight: 46
         padding: 0
         buttonRadius: 14
-        colBackground: lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84) : "transparent"
-        colBackgroundHover: !clickable ? colBackground : lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78) : Appearance.ink(0.05)
-        colRipple: clickable ? Appearance.ink(0.12) : "transparent"
-        rippleEnabled: clickable
-        pointingHandCursor: clickable
+        colBackground: "transparent"
+        colBackgroundHover: "transparent"
+        colRipple: "transparent"
+        rippleEnabled: false
+        pointingHandCursor: false
         contentItem: Item {
             Rectangle {
                 x: 7
@@ -878,19 +1045,13 @@ Item {
                 width: 30
                 height: 30
                 radius: 10
-                color: formRow.lit ? Appearance.colors.colPrimary : Appearance.ink(0.08)
-                MaterialSymbol {
-                    anchors.centerIn: parent
-                    text: formRow.symbol
-                    iconSize: 17
-                    fill: formRow.lit ? 1 : 0
-                    color: formRow.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary
-                }
+                color: Appearance.ink(0.08)
+                MaterialSymbol { anchors.centerIn: parent; text: wellRow.symbol; iconSize: 17; color: Appearance.colors.colPrimary }
             }
             StyledText {
                 x: 49
                 anchors.verticalCenter: parent.verticalCenter
-                text: formRow.label
+                text: wellRow.label
                 font.pixelSize: Appearance.font.pixelSize.small
                 color: Appearance.colors.colOnLayer0
             }
@@ -908,86 +1069,23 @@ Item {
         color: Appearance.colors.colOnLayer0
     }
 
-    component Fold: MaterialSymbol { // Opens, or closes, what the row folds
-        property bool open: false
-        anchors.verticalCenter: parent.verticalCenter
-        text: open ? "expand_less" : "expand_more"
-        iconSize: 18
-        color: Appearance.colors.colSubtextGlass
-    }
-
-    component Field: TextField { // A capsule to type in, a fine accent rim while typing
-        id: field
-        leftPadding: 18
-        rightPadding: 14
-        verticalAlignment: TextInput.AlignVCenter
-        color: Appearance.colors.colOnLayer0
-        placeholderTextColor: Appearance.colors.colSubtextGlass
-        selectionColor: Appearance.colors.colSecondaryContainer
-        selectedTextColor: Appearance.colors.colOnSecondaryContainer
-        font.family: Appearance.font.family.main
-        font.pixelSize: Appearance.font.pixelSize.small
-        renderType: Text.QtRendering
-        onAccepted: root.save()
-        Keys.onEscapePressed: root.back()
-        background: Rectangle {
-            radius: height / 2
-            color: Appearance.ink(field.activeFocus ? 0.09 : 0.06)
-            border {
-                width: 1
-                color: field.activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.4) : Appearance.ink(0.1)
-            }
+    component Popover: Rectangle { // A piece over the card: a tile's list
+        radius: 20
+        color: Appearance.colors.colLayer2
+        border { width: 1; color: Appearance.ink(0.12) }
+        MouseArea { anchors.fill: parent } // Clicks on it stay on it
+        EdgeLight {
+            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 24; rightMargin: 24; topMargin: 1 }
+            strength: 0.45
         }
     }
 
-    component InlineField: TextField { // Typed right in its row, on the right, no capsule
-        anchors.verticalCenter: parent.verticalCenter
-        width: 300
-        padding: 0
-        horizontalAlignment: TextInput.AlignRight
-        color: Appearance.colors.colOnLayer0
-        placeholderTextColor: Appearance.colors.colSubtextGlass
-        selectionColor: Appearance.colors.colSecondaryContainer
-        selectedTextColor: Appearance.colors.colOnSecondaryContainer
-        font.family: Appearance.font.family.main
-        font.pixelSize: Appearance.font.pixelSize.small
-        renderType: Text.QtRendering
-        background: null
-        onAccepted: root.save()
-        Keys.onEscapePressed: root.back()
-    }
-
-    component TimeField: TextField { // A half of the time capsule
-        readonly property bool bad: root.parseTime(text) < 0
-        property TextField next: null // Enter goes on to it (the start to the end), its time ready to type over
-        width: 88
-        height: 32
-        padding: 0
-        horizontalAlignment: TextInput.AlignHCenter
-        verticalAlignment: TextInput.AlignVCenter
-        color: bad ? Appearance.colors.colError : Appearance.colors.colOnLayer0
-        selectionColor: Appearance.colors.colSecondaryContainer
-        selectedTextColor: Appearance.colors.colOnSecondaryContainer
-        font.family: Appearance.font.family.main
-        font.pixelSize: Appearance.font.pixelSize.small
-        renderType: Text.QtRendering
-        background: null
-        // Enter finishes the time (editingFinished tidies it, "9pm" → 21:00), never saves: the event is saved with
-        // its button, so a time typed and entered doesn't close the card
-        onAccepted: {
-            if (next) { next.forceActiveFocus(); next.selectAll(); }
-            else root.forceActiveFocus();
-        }
-        Keys.onEscapePressed: root.back()
-    }
-
-    component SegmentBar: Rectangle { // Choices in one glass piece, the chosen lit. `fill`: they share its width
+    component SegmentBar: Rectangle { // Choices in one glass piece, the chosen lit
         id: bar
         property var choices: [] // { value, label }
         property var value
-        property bool fill: false
         signal picked(var value)
-        width: barRow.implicitWidth + 8 // A fill one is given its width
+        width: barRow.implicitWidth + 8
         height: 38
         radius: 19
         color: Appearance.ink(0.06)
@@ -998,39 +1096,32 @@ Item {
             spacing: 2
             Repeater {
                 model: bar.choices
-                Segment {
+                RippleButton {
+                    id: segment
                     required property var modelData
-                    width: bar.fill ? (bar.width - 8 - 2 * (bar.choices.length - 1)) / bar.choices.length : implicitWidth
-                    label: modelData.label
-                    chosen: bar.value === modelData.value
+                    readonly property bool chosen: bar.value === modelData.value
+                    implicitHeight: 30
+                    implicitWidth: segText.implicitWidth + 28
+                    buttonRadius: 15
+                    toggled: chosen
+                    colBackground: "transparent"
+                    colBackgroundHover: Appearance.ink(0.1)
+                    colBackgroundToggled: Appearance.colors.colPrimary
+                    colBackgroundToggledHover: Appearance.colors.colPrimaryHover
+                    colRipple: Appearance.ink(0.2)
+                    colRippleToggled: Appearance.colors.colPrimaryActive
                     onClicked: bar.picked(modelData.value)
+                    contentItem: StyledText {
+                        id: segText
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        text: segment.modelData.label
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.weight: segment.chosen ? Font.DemiBold : Font.Normal
+                        color: segment.chosen ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
+                    }
                 }
             }
-        }
-    }
-
-    component Segment: RippleButton { // A part of Just this one | Every repeat, Never | Daily | …, No | 10 m | …
-        id: segment
-        property string label
-        property bool chosen: false
-        implicitHeight: 30
-        implicitWidth: scopeText.implicitWidth + 28
-        buttonRadius: 15
-        toggled: chosen
-        colBackground: "transparent"
-        colBackgroundHover: Appearance.ink(0.1)
-        colBackgroundToggled: Appearance.colors.colPrimary
-        colBackgroundToggledHover: Appearance.colors.colPrimaryHover
-        colRipple: Appearance.ink(0.2)
-        colRippleToggled: Appearance.colors.colPrimaryActive
-        contentItem: StyledText {
-            id: scopeText
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            text: segment.label
-            font.pixelSize: Appearance.font.pixelSize.small
-            font.weight: segment.chosen ? Font.DemiBold : Font.Normal
-            color: segment.chosen ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
         }
     }
 
@@ -1039,9 +1130,9 @@ Item {
         property int day
         readonly property bool first: day === root.when.getDay()
         readonly property bool on: !root.skipped.includes(day)
-        implicitWidth: 32
-        implicitHeight: 32
-        buttonRadius: 16
+        implicitWidth: 34
+        implicitHeight: 34
+        buttonRadius: 17
         padding: 0
         colBackground: on ? Appearance.colors.colPrimary : Appearance.ink(0.06)
         colBackgroundHover: first ? colBackground : on ? Appearance.colors.colPrimaryHover : Appearance.ink(0.12)
@@ -1059,6 +1150,40 @@ Item {
             text: dayToggle.first ? Translation.tr("It starts on a %1").arg(Qt.locale().dayName(dayToggle.day, Locale.LongFormat))
                 : Qt.locale().dayName(dayToggle.day, Locale.LongFormat)
         }
+    }
+
+    component TimeField: TextField { // A half of the time capsule: follows the ruler, or typed over
+        property int minutes
+        property TextField next: null // Enter goes on to it (the start to the end), its time ready to type over
+        signal picked(int minutes)
+        readonly property bool bad: root.parseTime(text) < 0
+        width: 80
+        height: 32
+        padding: 0
+        horizontalAlignment: TextInput.AlignHCenter
+        verticalAlignment: TextInput.AlignVCenter
+        text: root.timeText(minutes)
+        onMinutesChanged: if (!activeFocus) text = root.timeText(minutes)
+        color: bad ? Appearance.colors.colError : Appearance.colors.colOnLayer0
+        selectionColor: Appearance.colors.colSecondaryContainer
+        selectedTextColor: Appearance.colors.colOnSecondaryContainer
+        font.family: Appearance.font.family.main
+        font.pixelSize: Appearance.font.pixelSize.small
+        font.weight: Font.DemiBold
+        renderType: Text.QtRendering
+        background: null
+        onActiveFocusChanged: if (activeFocus) selectAll()
+        onEditingFinished: { // "9pm" → 9:00 PM; one that isn't a time goes back to what it was
+            const m = root.parseTime(text);
+            if (m >= 0) picked(m);
+            text = root.timeText(minutes);
+        }
+        // Enter finishes the time, never saves: a time typed and entered doesn't close the card
+        onAccepted: {
+            if (next) next.forceActiveFocus();
+            else root.forceActiveFocus();
+        }
+        Keys.onEscapePressed: root.back()
     }
 
     component StepButton: RippleButton { // ‹ › and − +

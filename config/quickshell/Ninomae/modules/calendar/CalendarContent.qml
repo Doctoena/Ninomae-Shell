@@ -5,10 +5,10 @@ import qs.modules.common.widgets
 import QtQuick
 
 /**
- * The calendar window's content (W1d): ‹ the month › in the header, and on the right a quiet sync button (words only
- * while it syncs, sends, waits or something's wrong), Today, New event and Close. Under it the month, each day with
- * its events' names, and beside it the chosen day's events, what comes after it and your calendars as chips. The next
- * event is lit in both. New event opens a card over it.
+ * The calendar window's content (W1d, A): ‹ Today › in one capsule and the month in the header, and on the right a
+ * quiet sync button (words only while it syncs, sends, waits or something's wrong), New event and Close. Under it the
+ * month, each day with its events' names, and beside it the chosen day's card, the six weeks after it and your
+ * calendars in one capsule. The next event is lit in both. New event opens a card over it.
  */
 Item {
     id: root
@@ -50,8 +50,8 @@ Item {
             month = new Date(day.getFullYear(), day.getMonth(), 1);
     }
     function close() { GlobalStates.calendarOpen = false; }
-    // The month's days and a fortnight after them, for what's coming up after its last days
-    function load(refresh) { if (shown) CalendarService.load(gridStart, new Date(gridEnd.getFullYear(), gridEnd.getMonth(), gridEnd.getDate() + 14), refresh); }
+    // The month's days and six weeks after them, for what's coming up after its last days
+    function load(refresh) { if (shown) CalendarService.load(gridStart, new Date(gridEnd.getFullYear(), gridEnd.getMonth(), gridEnd.getDate() + 42), refresh); }
 
     onShownChanged: if (shown) {
         tick();
@@ -127,25 +127,67 @@ Item {
         : now - CalendarService.lastSync < 60000 ? Translation.tr("Synced just now")
         : Translation.tr("Synced %1 min ago").arg(Math.round((now - CalendarService.lastSync) / 60000))
 
-    Item { // The header: ‹ the month ›, then sync, Today, New event, Close
+    Item { // The header: ‹ Today › and the month (its year dim), then sync, New event, Close
         id: header
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
         height: 56
-        Row {
+        Row { // ‹ Today › in one capsule, then the month (its year dim)
             x: 6
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 6
-            RoundButton { symbol: "chevron_left"; onClicked: root.goMonth(-1) }
-            StyledText {
+            spacing: 16
+            Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
-                width: 210
-                horizontalAlignment: Text.AlignHCenter
-                text: Qt.formatDate(root.month, "MMMM yyyy")
-                font.pixelSize: 22
-                font.weight: Font.Bold
-                color: Appearance.colors.colOnLayer0
+                width: navRow.implicitWidth + 6
+                height: 38
+                radius: 19
+                color: Appearance.ink(0.06)
+                border { width: 1; color: Appearance.ink(0.1) }
+                Row {
+                    id: navRow
+                    anchors.centerIn: parent
+                    RoundButton { symbol: "chevron_left"; implicitWidth: 32; implicitHeight: 32; colBackground: "transparent"; onClicked: root.goMonth(-1) }
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 16; color: Appearance.ink(0.14) }
+                    RippleButton {
+                        id: todayButton
+                        readonly property bool here: root.isToday && root.month.getMonth() === root.today.getMonth() && root.month.getFullYear() === root.today.getFullYear()
+                        anchors.verticalCenter: parent.verticalCenter
+                        implicitHeight: 32
+                        implicitWidth: todayText.implicitWidth + 24
+                        buttonRadius: 16
+                        colBackground: "transparent"
+                        colBackgroundHover: Appearance.colors.colWellRowActive
+                        onClicked: root.goToday()
+                        contentItem: StyledText {
+                            id: todayText
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            text: Translation.tr("Today")
+                            font.pixelSize: Appearance.font.pixelSize.small
+                            font.weight: Font.DemiBold
+                            color: todayButton.here ? Appearance.colors.colSubtextGlass : Appearance.colors.colOnLayer0
+                        }
+                    }
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 16; color: Appearance.ink(0.14) }
+                    RoundButton { symbol: "chevron_right"; implicitWidth: 32; implicitHeight: 32; colBackground: "transparent"; onClicked: root.goMonth(1) }
+                }
             }
-            RoundButton { symbol: "chevron_right"; onClicked: root.goMonth(1) }
+            Row {
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 8
+                StyledText {
+                    id: monthName
+                    text: Qt.formatDate(root.month, "MMMM")
+                    font.pixelSize: 24
+                    font.weight: Font.Bold
+                    color: Appearance.colors.colOnLayer0
+                }
+                StyledText {
+                    anchors.baseline: monthName.baseline
+                    text: Qt.formatDate(root.month, "yyyy")
+                    font.pixelSize: 24
+                    color: Appearance.colors.colSubtextGlass
+                }
+            }
         }
         Row {
             anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
@@ -186,14 +228,6 @@ Item {
                         }
                     }
                 }
-            }
-            RippleButtonWithIcon {
-                anchors.verticalCenter: parent.verticalCenter
-                enabled: !root.isToday || root.month.getMonth() !== root.today.getMonth() || root.month.getFullYear() !== root.today.getFullYear()
-                opacity: enabled ? 1 : 0.5
-                materialIcon: "today"
-                mainText: Translation.tr("Today")
-                onClicked: root.goToday()
             }
             LitButton {
                 anchors.verticalCenter: parent.verticalCenter
@@ -245,6 +279,7 @@ Item {
             weekStart: root.weekStart
             nextEvent: root.nextEvent
             onDayChosen: day => root.pick(day)
+            onAddOn: day => newEvent.open(day)
         }
     }
 

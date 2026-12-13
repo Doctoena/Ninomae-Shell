@@ -5,10 +5,12 @@ import qs.modules.common.functions
 import QtQuick
 
 /**
- * The month (W1d): the days' names, then each day as a squircle with its events' names as bars in their calendars'
- * colours, a fine edge at their start; a long name on one day takes a second line rather than being cut. +N when more
- * than fit. Days gone by dimmed; today's number lit, the chosen day outlined, its number in the accent. The next
- * event's bar filled in its colour.
+ * The month (W1d, A, L1b): the days' names (today's in the accent, weekends a shade quieter), then each day as a
+ * squircle: its number, today's lit with Today beside it and the day washed in the accent, the chosen day outlined.
+ * Under the pointer, + adds an event on that day. Its events as bars in their calendars' colours (a solid block at the
+ * start, a soft body; one with a time a quiet card, "8 AM Work"); one over several days is one bar across them, › where
+ * it goes on into the next week. A long name on one day takes a second line rather than being cut; "+2 more" when more
+ * than fit. Days gone by dim their numbers and bars, not the day.
  */
 Item {
     id: root
@@ -20,6 +22,8 @@ Item {
     property int weekStart: 1
     property var nextEvent: null
     signal dayChosen(var day)
+    signal addOn(var day)
+    readonly property bool thisMonth: today.getMonth() === month.getMonth() && today.getFullYear() === month.getFullYear()
 
     Row { // The days' names
         id: dayNames
@@ -30,10 +34,12 @@ Item {
                 required property int index
                 width: grid.cellWidth
                 leftPadding: 10
-                text: Qt.locale().dayName((root.weekStart + index) % 7, Locale.ShortFormat)
+                readonly property int wd: (root.weekStart + index) % 7
+                text: Qt.locale().dayName(wd, Locale.ShortFormat)
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 font.weight: Font.DemiBold
-                color: Appearance.colors.colSubtextGlass
+                color: root.thisMonth && wd === root.today.getDay() ? Appearance.colors.colPrimary
+                    : wd === 0 || wd === 6 ? Appearance.ink(0.4) : Appearance.colors.colSubtextGlass
             }
         }
     }
@@ -54,57 +60,90 @@ Item {
                 readonly property bool isToday: CalendarService.sameDay(day, root.today)
                 readonly property bool isPicked: CalendarService.sameDay(day, root.picked)
                 readonly property bool past: day < root.today
+                readonly property bool weekend: day.getDay() === 0 || day.getDay() === 6
+                readonly property bool hot: containsMouse
                 readonly property int more: root.weeks[Math.floor(index / 7)]?.more[index % 7] ?? 0
                 width: grid.cellWidth
                 height: grid.cellHeight
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.dayChosen(day)
-                Rectangle {
+                Rectangle { // A squircle a day: today washed in the accent; days gone by dim only their numbers and bars
                     anchors { fill: parent; margins: 2 }
                     radius: 12
-                    opacity: cell.past && !cell.isPicked ? 0.5 : 1
-                    color: cell.isPicked ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.92)
-                        : cell.containsMouse ? Appearance.ink(0.07)
-                        : cell.inMonth ? Appearance.ink(0.03) : "transparent"
+                    color: cell.isToday ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.86)
+                        : cell.isPicked ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.92)
+                        : cell.hot ? Appearance.ink(0.07)
+                        : cell.inMonth ? Appearance.ink(cell.weekend ? 0.015 : 0.04) : Appearance.ink(0.01)
                     border { width: cell.isPicked ? 1.5 : 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.2) }
                 }
                 Rectangle { // The day's number, lit today; the chosen day's in the accent
-                    x: 7
-                    y: 7
-                    width: 24
-                    height: 24
-                    radius: 12
+                    x: 6
+                    y: 6
+                    width: 28
+                    height: 28
+                    radius: 14
                     color: cell.isToday ? Appearance.colors.colPrimary : "transparent"
                     StyledText {
                         anchors.centerIn: parent
                         text: cell.day.getDate()
-                        font.pixelSize: Appearance.font.pixelSize.smaller
-                        font.weight: cell.isToday || cell.isPicked ? Font.Bold : Font.Medium
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.weight: cell.isToday || cell.isPicked ? Font.Bold : Font.DemiBold
                         color: cell.isToday ? Appearance.colors.colOnPrimary
                             : cell.isPicked ? Appearance.colors.colPrimary
                             : cell.past ? Appearance.ink(0.35)
                             : cell.inMonth ? Appearance.colors.colOnLayer0 : Appearance.ink(0.3)
                     }
                 }
-                StyledText { // More than fit
-                    visible: cell.more > 0
-                    anchors { right: parent.right; rightMargin: 9; top: parent.top; topMargin: 11 }
-                    text: "+" + cell.more
-                    font.pixelSize: 10
+                StyledText { // Today, named by its number
+                    visible: cell.isToday
+                    x: 40
+                    y: 12
+                    text: Translation.tr("Today")
+                    font.pixelSize: Appearance.font.pixelSize.smaller
                     font.weight: Font.DemiBold
-                    color: Appearance.colors.colSubtextGlass
+                    color: Appearance.colors.colPrimary
+                }
+                RippleButton { // Under the pointer: add an event that day
+                    visible: cell.hot && CalendarService.writable.length > 0 && !cell.past
+                    anchors { right: parent.right; rightMargin: 6; top: parent.top; topMargin: 6 }
+                    implicitWidth: 26
+                    implicitHeight: 26
+                    buttonRadius: 13
+                    padding: 0
+                    colBackground: Appearance.colors.colPrimary
+                    colBackgroundHover: Appearance.colors.colPrimaryHover
+                    colRipple: Appearance.colors.colPrimaryActive
+                    onClicked: root.addOn(cell.day)
+                    contentItem: MaterialSymbol { horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; text: "add"; iconSize: 17; color: Appearance.colors.colOnPrimary }
+                }
+                Rectangle { // More than fit: a small capsule
+                    visible: cell.more > 0 && !cell.hot
+                    anchors { right: parent.right; rightMargin: 8; top: parent.top; topMargin: 10 }
+                    width: moreText.implicitWidth + 12
+                    height: 18
+                    radius: 9
+                    color: Appearance.ink(0.1)
+                    StyledText {
+                        id: moreText
+                        anchors.centerIn: parent
+                        text: Translation.tr("+%1 more").arg(cell.more)
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                        color: Appearance.colors.colOnLayer0
+                    }
                 }
             }
         }
     }
 
-    FontMetrics { id: barFont; font.family: Appearance.font.family.main; font.pixelSize: 11; font.weight: Font.DemiBold }
-    function label(e, timed) { return (timed ? Qt.formatTime(new Date(e.start), Config.options.time.format.replace(/\s*AP$/i, "")) + " " : "") + e.title; }
+    FontMetrics { id: barFont; font.family: Appearance.font.family.main; font.pixelSize: 12; font.weight: Font.DemiBold }
+    function short(ms) { return Qt.formatTime(new Date(ms), new Date(ms).getMinutes() || !/AP/i.test(Config.options.time.format) ? Config.options.time.format : "h AP"); } // "8 AM", "2:30 PM"
+    function label(e, timed) { return (timed ? root.short(e.start) + " " : "") + e.title; }
     // A one-day bar whose name won't fit on one line: two lines
     function tall(e, a, b) {
         if (a !== b) return false;
-        return barFont.advanceWidth(label(e, !e.allDay)) > grid.cellWidth - 12 - 18;
+        return barFont.advanceWidth(label(e, !e.allDay)) > grid.cellWidth - 12 - 17;
     }
 
     // Each week's events as bars over its days: one over several days is one bar across them (its ends square where
@@ -112,7 +151,7 @@ Item {
     // tallest bar that week; lanes that don't fit under the days' numbers go to +N
     readonly property var weeks: {
         const list = CalendarService.shown;
-        const room = grid.cellHeight - 38;
+        const room = grid.cellHeight - 41;
         const out = [];
         for (let r = 0; r < rows; r++) {
             const start = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + r * 7).getTime();
@@ -134,7 +173,7 @@ Item {
             const laneY = [];
             let y = 0, fit = 0;
             for (let l = 0; l < lanes.length; l++) {
-                const h = tallLane[l] ? 34 : 20;
+                const h = tallLane[l] ? 36 : 22;
                 if (y + h > room) break;
                 laneY.push(y);
                 y += h + 3;
@@ -142,15 +181,13 @@ Item {
             }
             const bars = [], more = [0, 0, 0, 0, 0, 0, 0];
             for (const p of placed) {
-                if (p.lane < fit) bars.push(Object.assign(p, { y: laneY[p.lane], h: tallLane[p.lane] && p.tall ? 34 : 20 }));
+                if (p.lane < fit) bars.push(Object.assign(p, { y: laneY[p.lane], h: tallLane[p.lane] && p.tall ? 36 : 22 }));
                 else for (let d = p.a; d <= p.b; d++) more[d]++;
             }
             out.push({ bars: bars, more: more });
         }
         return out;
     }
-    // Light or dark words on a filled bar, by how light its colour is
-    function inkOn(c) { return 0.299 * c.r + 0.587 * c.g + 0.114 * c.b > 0.6 ? "#1a1420" : "#ffffff"; }
     Item {
         x: grid.x
         y: grid.y
@@ -162,62 +199,59 @@ Item {
                 id: bar
                 required property var modelData
                 readonly property var event: modelData.event
-                // Out of the month (the weeks either side), or gone by: dimmed as their days are
+                // Out of the month (the weeks either side), or gone by: dimmed
                 readonly property bool outside: new Date(event.last).getMonth() !== root.month.getMonth()
                     && new Date(event.first).getMonth() !== root.month.getMonth()
                 readonly property bool past: event.last < root.today.getTime()
                 readonly property bool lit: root.nextEvent !== null && event.uid === root.nextEvent.uid && event.start === root.nextEvent.start
+                // L1b: a solid block of its calendar's colour at its start and a soft body in it; one day with a time, a
+                // quiet card with the block. Its ends square where it goes on into the week before or after (› at its end).
+                // The next event's body stronger. Waiting to be sent: its block hollow
+                readonly property bool timed: !event.allDay && modelData.a === modelData.b
+                readonly property color colour: event.colour
                 x: modelData.a * grid.cellWidth + (modelData.before ? 0 : 6)
-                y: modelData.row * grid.cellHeight + 35 + modelData.y
+                y: modelData.row * grid.cellHeight + 38 + modelData.y
                 width: (modelData.b - modelData.a + 1) * grid.cellWidth - (modelData.before ? 0 : 6) - (modelData.after ? 0 : 6)
                 height: modelData.h
                 opacity: outside || past ? 0.45 : 1
-                // One day and a time: its edge, its time and name, no fill. Else a glass capsule in its calendar's colour (a
-                // rim, a glint along its top, a fine edge at its start), its ends square where it goes on into the week
-                // before or after. The next event: filled. Waiting to be sent: its edge hollow, its fill fainter
-                readonly property bool timed: !event.allDay && modelData.a === modelData.b
-                readonly property color colour: event.colour
                 clip: modelData.before || modelData.after
-                Rectangle {
-                    visible: !bar.timed || bar.lit
+                Rectangle { // Its body: square where it goes on (wider than the bar on that side, cut off by the clip)
                     anchors.fill: parent
-                    // Square where it goes on: wider than the bar on that side, cut off by the clip
-                    anchors.leftMargin: bar.modelData.before ? -12 : 0
-                    anchors.rightMargin: bar.modelData.after ? -12 : 0
-                    radius: Math.min(height / 2, 10)
-                    color: bar.lit ? bar.colour : ColorUtils.transparentize(bar.colour, bar.event.waiting ? 0.88 : 0.74)
-                    border { width: 1; color: bar.lit ? bar.colour : ColorUtils.transparentize(bar.colour, 0.45) }
-                    Rectangle { // A glint along its top, as the glass pieces'
-                        anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: parent.radius; rightMargin: parent.radius; topMargin: 1 }
-                        height: 1
-                        color: Appearance.ink(0.18)
-                    }
+                    anchors.leftMargin: bar.modelData.before ? -14 : 0
+                    anchors.rightMargin: bar.modelData.after ? -14 : 0
+                    radius: 7
+                    color: bar.timed ? (bar.lit ? ColorUtils.transparentize(bar.colour, 0.6) : Appearance.ink(0.05))
+                        : ColorUtils.transparentize(bar.colour, bar.lit ? 0.45 : bar.event.waiting ? 0.88 : 0.78)
                 }
-                Rectangle { // The edge at its start: its colour (lit on a capsule); hollow while it waits
-                    id: edge
+                Rectangle { // Its block
                     visible: !bar.modelData.before
-                    x: 4
-                    y: 4
-                    width: 3
-                    height: parent.height - 8
-                    radius: 1.5
-                    color: bar.event.waiting ? "transparent" : bar.lit ? root.inkOn(bar.colour) : bar.colour
+                    width: 5
+                    height: parent.height
+                    radius: 2.5
+                    color: bar.event.waiting ? "transparent" : bar.colour
                     border { width: bar.event.waiting ? 1 : 0; color: bar.colour }
                 }
+                MaterialSymbol { // Goes on into the next week
+                    visible: bar.modelData.after
+                    anchors { right: parent.right; rightMargin: 3; verticalCenter: parent.verticalCenter }
+                    text: "arrow_forward_ios"
+                    iconSize: 11
+                    color: Appearance.colors.colOnLayer0
+                }
                 StyledText {
-                    x: edge.visible ? 12 : 8
-                    width: parent.width - x - 6
+                    x: bar.modelData.before ? 8 : 11
+                    width: parent.width - x - (bar.modelData.after ? 16 : 6)
                     anchors.verticalCenter: parent.verticalCenter
-                    wrapMode: bar.modelData.h > 20 ? Text.Wrap : Text.NoWrap
-                    maximumLineCount: bar.modelData.h > 20 ? 2 : 1
+                    wrapMode: bar.modelData.h > 22 ? Text.Wrap : Text.NoWrap
+                    maximumLineCount: bar.modelData.h > 22 ? 2 : 1
                     lineHeight: 0.92
                     elide: Text.ElideRight
                     textFormat: Text.StyledText
-                    text: (bar.timed ? `<font color="${bar.lit ? root.inkOn(bar.colour) : Appearance.colors.colSubtextGlass}">${Qt.formatTime(new Date(bar.event.start), Config.options.time.format.replace(/\s*AP$/i, ""))}</font> ` : "")
+                    text: (bar.timed ? `<font color="${Appearance.colors.colSubtextGlass}">${root.short(bar.event.start)}</font> ` : "")
                         + bar.event.title.replace(/&/g, "&amp;").replace(/</g, "&lt;")
-                    font.pixelSize: 11
+                    font.pixelSize: 12
                     font.weight: bar.timed && !bar.lit ? Font.Medium : Font.DemiBold
-                    color: bar.lit ? root.inkOn(bar.colour) : Appearance.colors.colOnLayer0
+                    color: Appearance.colors.colOnLayer0
                 }
             }
         }
