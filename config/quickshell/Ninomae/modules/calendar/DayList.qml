@@ -350,7 +350,6 @@ Item {
             width: parent.width
             height: row.sub !== "" ? 48 : 34
             Rectangle { // Its calendar's colour; hollow while it waits to be sent
-                id: colourBar
                 x: 10
                 anchors.verticalCenter: parent.verticalCenter
                 width: 4

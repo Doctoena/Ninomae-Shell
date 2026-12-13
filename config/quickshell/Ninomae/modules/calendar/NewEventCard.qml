@@ -248,7 +248,6 @@ Item {
             strength: 0.45
         }
         Flickable { // Scrolls only when the window is shorter than the card
-            id: scroller
             anchors { fill: parent; margins: 1 }
             clip: true
             contentHeight: form.implicitHeight + 42

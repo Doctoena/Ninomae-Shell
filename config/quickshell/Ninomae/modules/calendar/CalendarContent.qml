@@ -3,7 +3,6 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
-import Quickshell
 
 /**
  * The calendar window's content (W1d): ‹ the month › in the header, and on the right a quiet sync button (words only
@@ -149,7 +148,6 @@ Item {
             RoundButton { symbol: "chevron_right"; onClicked: root.goMonth(1) }
         }
         Row {
-            id: headerButtons
             anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
             spacing: 10
             RippleButton { // Where the sync stands: a quiet cloud, with words when there's news; clicked, syncs

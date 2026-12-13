@@ -301,7 +301,6 @@ ColumnLayout {
             y: footer.oneRow ? (parent.height - height) / 2 : stepper.height + 8
             spacing: 8
             ColumnLayout {
-                id: nameColumn
                 Layout.fillWidth: false // As wide as the name (a layout fills by default), Light and Dark right after it
                 Layout.rightMargin: 8 // A little more room before Light and Dark
                 // In one row, it and Light/Dark kept clear of the arrows (a long name elides first)

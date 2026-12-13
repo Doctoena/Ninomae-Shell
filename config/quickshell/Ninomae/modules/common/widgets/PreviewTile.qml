@@ -52,7 +52,6 @@ Item {
         }
     }
     RowLayout {
-        id: nameRow
         anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter } // At the foot: names in a row line up, whatever their screens round to
         spacing: 4
         Item { // The chosen one's check: its width in the row, no height, so its name sits as low as the others'

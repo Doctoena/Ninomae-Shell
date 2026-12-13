@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
 import Quickshell
 import qs.services
 import qs.modules.common
@@ -8,7 +7,6 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 // Settings → Advanced: the apps the shell's buttons open, and expert switches
 ContentPage {
-    id: page
     // An app the shell opens, as the command it runs. A shipped "launch_first_available.sh a b" (the first of
     // those that's installed) shows as its first app: typing another command replaces the whole thing
     component AppRow: SettingRow {
