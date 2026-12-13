@@ -158,6 +158,12 @@ hidden, and each machine keeps its own settings.
 </tr>
 <tr>
 <td colspan="2" align="center">
+<img src="assets/readme/calendar.jpg" alt="The calendar window: the month with each event as a coloured bar, and the chosen day and the weeks ahead beside it"><br>
+<sub><b>Calendar</b> · your CalDAV calendars, each in its own colour, with reminders</sub>
+</td>
+</tr>
+<tr>
+<td colspan="2" align="center">
 <img src="assets/readme/polkit.jpg" alt="The password prompt dropping from the bar, saying what is asking and why" width="100%"><br>
 <sub><b>Password prompt</b> · says what's asking and why</sub>
 </td>
