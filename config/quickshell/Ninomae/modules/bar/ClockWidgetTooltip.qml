@@ -1,3 +1,4 @@
+import qs
 import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
@@ -10,7 +11,8 @@ import QtQuick.Layouts
 // date and what's coming (the first rain or snow in the hours below). The bar's halves read out from the dial: the
 // weather now with today's low to high (left), the next sunset or sunrise, lit (right). Under it the next twelve hours
 // in one strip (tomorrow named at midnight, rain and snow hours washed, the temperatures as a lit line) and four
-// facts as joined segments. With weather off, only the dial in its seat
+// facts as joined segments. Then what's coming up in your calendars: the next three events this week, joined pieces
+// (the next lit, how long until it), a click opening the calendar. With weather off, the dial in its seat and those
 BarDrawerPopup {
     id: root
     // Whole minutes: with second precision (lock screen, or the seconds option) nothing below re-runs each second
@@ -88,6 +90,30 @@ BarDrawerPopup {
 
     // The content lives as long as the bar, so refresh on opening (skipped while the data is fresh)
     onWantedChanged: if (wanted) Weather.getData()
+
+    // ═══════ Your calendars: the next three events in the week ahead (today's all day ones too) ═══════
+    readonly property real dayStartMs: new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+    readonly property var upcoming: {
+        const until = dayStartMs + 8 * 86400000;
+        return CalendarService.shown.filter(e => (e.allDay ? e.last >= dayStartMs : e.end > nowMs) && e.first < until)
+            .sort((a, b) => (a.allDay ? a.first : a.start) - (b.allDay ? b.first : b.start)).slice(0, 3);
+    }
+    function dayWord(ms) {
+        const n = Math.round((new Date(ms).setHours(0, 0, 0, 0) - dayStartMs) / 86400000);
+        return n <= 0 ? Translation.tr("Today") : n === 1 ? Translation.tr("Tomorrow") : Qt.locale().toString(new Date(ms), "dddd");
+    }
+    function eventWhen(e) { // "Today · 2:30 – 3:30 PM", "Friday · All day"
+        if (e.allDay) {
+            const days = Math.round((e.last - e.first) / 86400000) + 1;
+            return `${dayWord(Math.max(e.first, dayStartMs))} · ${days > 1 ? Translation.tr("%1 days").arg(days) : Translation.tr("All day")}`;
+        }
+        return `${dayWord(e.start)} · ${clockTime(new Date(e.start))} – ${clockTime(new Date(e.end))}`;
+    }
+    function untilWords(e) { // "Now", "in 40 m", "in 3 h", else nothing (the day says it)
+        if (e.allDay) return e.first <= dayStartMs ? Translation.tr("Today") : "";
+        if (e.start <= nowMs) return Translation.tr("Now");
+        return e.start - nowMs < 12 * 3600000 ? Translation.tr("in %1").arg(duration(e.start - nowMs)) : "";
+    }
 
     readonly property color accent: Appearance.colors.colPrimary
     function tint(alpha) { return Qt.rgba(accent.r, accent.g, accent.b, alpha); }
@@ -552,6 +578,101 @@ BarDrawerPopup {
                                 text: fact.modelData.name
                                 font.pixelSize: 10
                                 color: Appearance.colors.colSubtextGlass
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ═══════ Coming up: joined pieces, the next lit ═══════
+            Column {
+                visible: CalendarService.setUp && CalendarService.loadedOnce
+                Layout.fillWidth: true
+                spacing: 3
+                Repeater {
+                    model: root.upcoming.length > 0 ? root.upcoming : [null]
+                    Rectangle {
+                        id: piece
+                        required property var modelData
+                        required property int index
+                        readonly property var event: modelData
+                        readonly property bool first: index === 0
+                        readonly property bool last: index === Math.max(1, root.upcoming.length) - 1
+                        readonly property bool lit: first && event !== null
+                        readonly property string until: event ? root.untilWords(event) : ""
+                        width: parent.width
+                        height: 44
+                        topLeftRadius: first ? 16 : 4
+                        topRightRadius: first ? 16 : 4
+                        bottomLeftRadius: last ? 16 : 4
+                        bottomRightRadius: last ? 16 : 4
+                        readonly property color tone: event ? event.colour : root.accent
+                        color: lit ? ColorUtils.transparentize(tone, Appearance.m3colors.darkmode ? 0.78 : 0.86) : area.containsMouse ? Appearance.ink(0.1) : Appearance.ink(0.07)
+                        border { width: 1; color: lit ? ColorUtils.transparentize(tone, 0.5) : Appearance.ink(0.1) }
+                        EdgeLight {
+                            visible: piece.first
+                            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: 12; rightMargin: 12 }
+                            strength: 0.3
+                        }
+                        MouseArea { // Opens the calendar
+                            id: area
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: GlobalStates.calendarOpen = true
+                        }
+                        Rectangle { // Its calendar's colour
+                            visible: piece.event !== null
+                            x: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 4
+                            height: 26
+                            radius: 2
+                            color: piece.tone
+                        }
+                        MaterialSymbol {
+                            visible: piece.event === null
+                            x: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "calendar_month"
+                            iconSize: 18
+                            color: root.accent
+                        }
+                        Column {
+                            x: 26
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - x - (untilChip.visible ? untilChip.width + 22 : 14)
+                            StyledText {
+                                width: parent.width
+                                elide: Text.ElideRight
+                                text: piece.event ? piece.event.title : Translation.tr("Nothing coming up this week")
+                                font.pixelSize: Appearance.font.pixelSize.small
+                                font.weight: piece.lit ? Font.DemiBold : Font.Medium
+                                color: Appearance.colors.colOnLayer0
+                            }
+                            StyledText {
+                                width: parent.width
+                                elide: Text.ElideRight
+                                text: piece.event ? root.eventWhen(piece.event) + (piece.event.place ? " · " + piece.event.place : "") : Translation.tr("Open the calendar")
+                                font.pixelSize: 11
+                                color: Appearance.colors.colSubtextGlass
+                            }
+                        }
+                        Rectangle { // How long until (the next one lit)
+                            id: untilChip
+                            visible: piece.until !== ""
+                            anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                            width: untilText.implicitWidth + 16
+                            height: 22
+                            radius: 11
+                            color: piece.lit ? root.accent : Appearance.ink(0.1)
+                            StyledText {
+                                id: untilText
+                                anchors.centerIn: parent
+                                text: piece.until
+                                font.pixelSize: 10
+                                font.weight: Font.DemiBold
+                                color: piece.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
                             }
                         }
                     }
