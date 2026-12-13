@@ -45,13 +45,19 @@ Singleton {
     readonly property string defaultCalendar: writable.some(c => c.href === Config.options.calendar.defaultCalendar)
         ? Config.options.calendar.defaultCalendar : (writable[0]?.href ?? "")
 
-    // A calendar's colour, from the theme (so it follows the wallpaper), not the server's: the first in the accent,
-    // the next in the theme's other colours, then these in turn
+    // A calendar's colour. One calendar: the accent (it follows the wallpaper). More: each its own from the server, a
+    // dark one lifted so it reads on the glass; one without, from the theme's colours, then these in turn
     readonly property var colours: [Appearance.colors.colPrimary, Appearance.colors.colTertiary, Appearance.colors.colSecondary,
         "#7fb4f0", "#5ec4b6", "#e8a95b", "#ef8fb4", "#a3d977"]
+    function readable(colour) {
+        const c = Qt.color(colour), light = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
+        return light < 0.45 ? Qt.lighter(c, 1 + (0.45 - light) * 3.2) : c;
+    }
     function colourOf(href) {
         const i = calendars.findIndex(c => c.href === href);
-        return i < 0 ? Appearance.colors.colSubtext : colours[i % colours.length];
+        if (i < 0) return Appearance.colors.colSubtext;
+        if (calendars.length > 1 && calendars[i].colour) return readable(calendars[i].colour);
+        return colours[i % colours.length];
     }
     function nameOf(href) { return calendars.find(c => c.href === href)?.name ?? ""; }
     function setShown(href, shown) {

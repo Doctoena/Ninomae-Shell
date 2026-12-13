@@ -148,19 +148,29 @@ class Server:
         <c:supported-calendar-component-set/><d:current-user-principal/><c:calendar-home-set/></d:prop></d:propfind>"""
 
     def find_calendars(self):
-        """The calendars at the address: it can be one calendar (one request), your calendars' folder, or the
-        server's root (it's asked where yours are)."""
+        """The calendars at the address: your calendars' folder, the server's root (it's asked where yours are), or one
+        calendar, and then the others beside it in your account too (a calendar made later shows without a new address)."""
         root = self.xml("PROPFIND", self.url, self.PROPS, 0)
-        if root.find(".//d:resourcetype/c:calendar", NS) is not None:
-            return self.calendars_in(root, self.url)
+        one = root.find(".//d:resourcetype/c:calendar", NS) is not None
         home = root.find(".//c:calendar-home-set/d:href", NS)
         if home is None:
             principal = root.find(".//d:current-user-principal/d:href", NS)
             if principal is not None:
                 found = self.xml("PROPFIND", urllib.parse.urljoin(self.url, principal.text.strip()), self.PROPS, 0)
                 home = found.find(".//c:calendar-home-set/d:href", NS)
-        home_url = urllib.parse.urljoin(self.url, home.text.strip()) if home is not None else self.url
-        return self.calendars_in(self.xml("PROPFIND", home_url, self.PROPS, 1), home_url)
+        if home is not None:
+            home_url = urllib.parse.urljoin(self.url, home.text.strip())
+        else:  # A calendar's folder holds its neighbours (Radicale's /user/calendar/ → /user/)
+            home_url = urllib.parse.urljoin(self.url, "..") if one else self.url
+        if not one:
+            return self.calendars_in(self.xml("PROPFIND", home_url, self.PROPS, 1), home_url)
+        this = self.calendars_in(root, self.url)
+        try:
+            others = self.calendars_in(self.xml("PROPFIND", home_url, self.PROPS, 1), home_url)
+        except Problem:
+            return this  # Only that one can be read: it alone
+        hrefs = {c["href"] for c in others}
+        return others + [c for c in this if c["href"] not in hrefs]  # The address's own one, if its folder hid it
 
     @staticmethod
     def calendars_in(root, url):
