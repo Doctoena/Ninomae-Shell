@@ -7,10 +7,12 @@ import QtQuick
 import QtQuick.Controls.Basic
 
 /**
- * The calendar window's content (W1d, A): ‹ Today › in one capsule and the month in the header, and on the right a
- * quiet sync button (words only while it syncs, sends, waits or something's wrong), New event and Close. Under it the
- * month, each day with its events' names, and beside it the chosen day's card, the six weeks after it and your
- * calendars in one capsule. The next event is lit in both. New event opens a card over it.
+ * The calendar window's content (W1d, A): ‹ Today › in one capsule and the month in the header, and on the right
+ * Month | Week, search, a quiet sync button (words only while it syncs, sends, waits or something's wrong), New event
+ * and Close. Under it the month, each day with its events' names, and beside it the chosen day's card, the six weeks
+ * after it and your calendars in one capsule. The next event is lit in both. New event opens a card over it.
+ * Week (W2d): the chosen day's week across the whole window, its hours (WeekView.qml), ‹ › a week at a time; what
+ * a search finds shows beside it.
  */
 Item {
     id: root
@@ -29,6 +31,12 @@ Item {
     property var picked: today
     property var month: new Date(today.getFullYear(), today.getMonth(), 1)
     readonly property bool isToday: CalendarService.sameDay(picked, today)
+    // Month or Week, as it was left last time
+    readonly property bool weekly: Config.options.calendar.view === "week"
+    function setView(v) { Config.options.calendar.view = v; }
+    readonly property var weekFirst: new Date(picked.getFullYear(), picked.getMonth(), picked.getDate() - (picked.getDay() - weekStart + 7) % 7)
+    readonly property var weekLast: new Date(weekFirst.getFullYear(), weekFirst.getMonth(), weekFirst.getDate() + 6)
+    readonly property bool searchShown: searchField.text.trim().length >= 2
 
     // The month's grid: from the week the 1st is in, whole weeks
     readonly property int weekStart: Config.options.calendar.weekStart
@@ -41,6 +49,10 @@ Item {
     function goMonth(step) {
         month = new Date(month.getFullYear(), month.getMonth() + step, 1);
         picked = month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth() ? today : month;
+    }
+    function step(n) { // ‹ ›: a month, or in Week a week
+        if (weekly) pick(new Date(picked.getFullYear(), picked.getMonth(), picked.getDate() + 7 * n));
+        else goMonth(n);
     }
     function goToday() {
         month = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -80,15 +92,17 @@ Item {
         onTriggered: CalendarService.sync()
     }
 
-    // Esc: the card, else the window. Arrows: a day / a week. Page Up / Down: a month. T: today. Ctrl+N: New event.
-    // Ctrl+F or /: search
+    // Esc: the card (or the week's open event), else the window. Arrows: a day / a week. Page Up / Down: a month.
+    // T: today. M / W: Month / Week. Ctrl+N: New event. Ctrl+F or /: search
     Keys.onPressed: event => {
         const step = { [Qt.Key_Left]: -1, [Qt.Key_Right]: 1, [Qt.Key_Up]: -7, [Qt.Key_Down]: 7 }[event.key];
-        if (event.key === Qt.Key_Escape) root.close();
+        if (event.key === Qt.Key_Escape) { if (weekLoader.item?.opened) weekLoader.item.close(); else root.close(); }
         else if (step !== undefined) root.pick(new Date(picked.getFullYear(), picked.getMonth(), picked.getDate() + step));
         else if (event.key === Qt.Key_PageUp) root.goMonth(-1);
         else if (event.key === Qt.Key_PageDown) root.goMonth(1);
         else if (event.key === Qt.Key_T) root.goToday();
+        else if (event.key === Qt.Key_M && !(event.modifiers & Qt.ControlModifier)) root.setView("month");
+        else if (event.key === Qt.Key_W && !(event.modifiers & Qt.ControlModifier)) root.setView("week");
         else if (event.key === Qt.Key_N && event.modifiers & Qt.ControlModifier) newEvent.open();
         else if ((event.key === Qt.Key_F && event.modifiers & Qt.ControlModifier) || event.key === Qt.Key_Slash) searchField.forceActiveFocus();
         else return;
@@ -150,11 +164,11 @@ Item {
                 Row {
                     id: navRow
                     anchors.centerIn: parent
-                    RoundButton { symbol: "chevron_left"; implicitWidth: 32; implicitHeight: 32; colBackground: "transparent"; onClicked: root.goMonth(-1) }
+                    RoundButton { symbol: "chevron_left"; implicitWidth: 32; implicitHeight: 32; colBackground: "transparent"; onClicked: root.step(-1) }
                     Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 16; color: Appearance.ink(0.14) }
                     RippleButton {
                         id: todayButton
-                        readonly property bool here: root.isToday && root.month.getMonth() === root.today.getMonth() && root.month.getFullYear() === root.today.getFullYear()
+                        readonly property bool here: root.isToday && (root.weekly || root.month.getMonth() === root.today.getMonth() && root.month.getFullYear() === root.today.getFullYear())
                         anchors.verticalCenter: parent.verticalCenter
                         implicitHeight: 32
                         implicitWidth: todayText.implicitWidth + 24
@@ -173,7 +187,7 @@ Item {
                         }
                     }
                     Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 16; color: Appearance.ink(0.14) }
-                    RoundButton { symbol: "chevron_right"; implicitWidth: 32; implicitHeight: 32; colBackground: "transparent"; onClicked: root.goMonth(1) }
+                    RoundButton { symbol: "chevron_right"; implicitWidth: 32; implicitHeight: 32; colBackground: "transparent"; onClicked: root.step(1) }
                 }
             }
             Row {
@@ -181,14 +195,17 @@ Item {
                 spacing: 8
                 StyledText {
                     id: monthName
-                    text: Qt.formatDate(root.month, "MMMM")
+                    // Week: "December 20 – 26", "Dec 27 – Jan 2"
+                    text: !root.weekly ? Qt.formatDate(root.month, "MMMM")
+                        : root.weekFirst.getMonth() === root.weekLast.getMonth() ? `${Qt.formatDate(root.weekFirst, "MMMM d")} – ${root.weekLast.getDate()}`
+                        : `${Qt.formatDate(root.weekFirst, "MMM d")} – ${Qt.formatDate(root.weekLast, "MMM d")}`
                     font.pixelSize: 24
                     font.weight: Font.Bold
                     color: Appearance.colors.colOnLayer0
                 }
                 StyledText {
                     anchors.baseline: monthName.baseline
-                    text: Qt.formatDate(root.month, "yyyy")
+                    text: Qt.formatDate(root.weekly ? root.weekLast : root.month, "yyyy")
                     font.pixelSize: 24
                     color: Appearance.colors.colSubtextGlass
                 }
@@ -197,6 +214,44 @@ Item {
         Row {
             anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
             spacing: 10
+            Rectangle { // Month | Week
+                anchors.verticalCenter: parent.verticalCenter
+                width: viewRow.implicitWidth + 6
+                height: 38
+                radius: 19
+                color: Appearance.ink(0.06)
+                border { width: 1; color: Appearance.ink(0.1) }
+                Row {
+                    id: viewRow
+                    anchors.centerIn: parent
+                    spacing: 2
+                    Repeater {
+                        model: [["month", Translation.tr("Month")], ["week", Translation.tr("Week")]]
+                        RippleButton {
+                            id: viewButton
+                            required property var modelData
+                            readonly property bool on: (modelData[0] === "week") === root.weekly
+                            implicitHeight: 32
+                            implicitWidth: viewText.implicitWidth + 28
+                            buttonRadius: 16
+                            colBackground: on ? Appearance.colors.colPrimary : "transparent"
+                            colBackgroundHover: on ? Appearance.colors.colPrimaryHover : Appearance.colors.colWellRowActive
+                            colRipple: on ? Appearance.colors.colPrimaryActive : Appearance.colors.colWellRowActive
+                            onClicked: root.setView(modelData[0])
+                            StyledToolTip { text: viewButton.modelData[0] === "week" ? Translation.tr("Week (W)") : Translation.tr("Month (M)") }
+                            contentItem: StyledText {
+                                id: viewText
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                                text: viewButton.modelData[1]
+                                font.pixelSize: Appearance.font.pixelSize.small
+                                font.weight: Font.DemiBold
+                                color: viewButton.on ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
+                            }
+                        }
+                    }
+                }
+            }
             Rectangle { // Search: your events a year either side, shown beside the month in place of the day
                 visible: CalendarService.setUp
                 anchors.verticalCenter: parent.verticalCenter
@@ -318,8 +373,26 @@ Item {
     CalendarCard {
         id: monthCard
         anchors { left: parent.left; top: header.bottom; bottom: parent.bottom; leftMargin: 10; topMargin: 8; bottomMargin: 10 }
-        width: Math.round((root.width - 30) * 0.71)
+        width: root.weekly && !root.searchShown ? root.width - 20 : Math.round((root.width - 30) * 0.71)
+        Loader { // The week, built while it's shown
+            id: weekLoader
+            anchors.fill: parent
+            active: root.weekly
+            sourceComponent: WeekView {
+                first: root.weekFirst
+                picked: root.picked
+                today: root.today
+                now: root.now
+                nextEvent: root.nextEvent
+                untilText: root.nextEvent ? root.until(root.nextEvent) : ""
+                onDayChosen: day => root.pick(day)
+                onAddAt: (day, from, to) => newEvent.open(day, from, to)
+                onEditClicked: event => newEvent.edit(event)
+                onDuplicateClicked: event => newEvent.duplicate(event)
+            }
+        }
         MonthView {
+            visible: !root.weekly
             anchors.fill: parent
             month: root.month
             picked: root.picked
@@ -334,6 +407,7 @@ Item {
     }
 
     CalendarCard {
+        visible: !root.weekly || root.searchShown
         anchors { left: monthCard.right; right: parent.right; top: header.bottom; bottom: parent.bottom; leftMargin: 10; rightMargin: 10; topMargin: 8; bottomMargin: 10 }
         DayList {
             anchors.fill: parent
@@ -347,7 +421,7 @@ Item {
             onEditClicked: event => newEvent.edit(event)
             onDuplicateClicked: event => newEvent.duplicate(event)
             onDayPicked: day => root.pick(day)
-            query: searchField.text.trim().length >= 2 ? searchField.text.trim() : ""
+            query: root.searchShown ? searchField.text.trim() : ""
         }
     }
 
@@ -358,9 +432,13 @@ Item {
         property var day: root.picked // The day it starts on: the chosen one, or one from Coming up
         property var editing: null // An event to edit, else a new one
         property var copyOf: null // An event to start a new one from (Duplicate)
-        function open(on) {
+        property int from: -1 // Minutes from midnight it starts and ends at (a slot from the week), else -1
+        property int to: -1
+        function open(on, start, end) {
             if (CalendarService.writable.length === 0) return;
             day = on ?? root.picked;
+            from = start ?? -1;
+            to = end ?? -1;
             editing = null;
             copyOf = null;
             active = true;
@@ -382,6 +460,8 @@ Item {
             day: newEvent.day
             editing: newEvent.editing
             copyOf: newEvent.copyOf
+            startAt: newEvent.from
+            endAt: newEvent.to
             today: root.today
             now: root.now
             onDone: {

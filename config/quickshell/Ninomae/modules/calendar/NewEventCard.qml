@@ -75,9 +75,11 @@ Item {
 
     // Times in minutes from midnight (the end up to 1440, midnight after). Today it starts at the next hour, other days at 9
     function minutesOf(ms) { const d = new Date(ms); return d.getHours() * 60 + d.getMinutes(); }
-    property int startMinutes: source && !source.allDay ? minutesOf(source.start)
+    property int startAt: -1 // A new one at a time picked in the week (minutes), else -1
+    property int endAt: -1
+    property int startMinutes: source && !source.allDay ? minutesOf(source.start) : startAt >= 0 ? startAt
         : root.today && when.getTime() === today.getTime() ? Math.min(23, new Date(now).getHours() + 1) * 60 : 9 * 60
-    property int endMinutes: source && !source.allDay ? (minutesOf(source.end) || 1440) : Math.min(1440, startMinutes + 60)
+    property int endMinutes: source && !source.allDay ? (minutesOf(source.end) || 1440) : endAt > startAt && startAt >= 0 ? endAt : Math.min(1440, startMinutes + 60)
     readonly property int length: (endMinutes - startMinutes + 1440) % 1440 || 1440
     function parseTime(text) { // "7", "7pm", "7:30 pm", "19:30", "1930" → minutes, else -1
         const m = text.trim().toLowerCase().replace(/\./g, "").match(/^(\d{1,2})(?::?(\d{2}))?\s*(am|pm|a|p)?$/);

@@ -88,7 +88,8 @@
     "hidden": [],
     "defaultCalendar": "",
     "weekStart": 1,
-    "syncMinutes": 15
+    "syncMinutes": 15,
+    "view": "month"
   },
   "conflictKiller": {
     "autoKillNotificationDaemons": false,
