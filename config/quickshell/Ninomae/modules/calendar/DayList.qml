@@ -10,7 +10,8 @@ import Quickshell
  * Beside the month (R1): the chosen day as a lit card on top (a date tile, its name, how far off and how many, + to add
  * one that day) with its events in it, then what comes after it: six weeks, grouped (This week, Next week, Later in
  * December, January), each group a well with its dates on the right, a day a date column (clicked, shown in the
- * month) beside its events as one-line rows, hairlines between days. A row: its calendar's colour, its name (and where), when on the right. Today's over dimmed. The next
+ * month) beside its events as one-line rows, hairlines between days. Searching (`query`): what was found a year
+ * either side, a well a month, in their place. A row: its calendar's colour, its name (and where), when on the right. Today's over dimmed. The next
  * event lit, its time under its name and how long until on the right. An event clicked opens to its dates, how long,
  * where, its calendar and notes, with Edit | Delete (Delete twice: once to arm it, then for one that repeats Just
  * this one | Every repeat) where you can change it. One not on the server yet says it's waiting, its colour bar
@@ -26,10 +27,12 @@ Item {
     property var events: []
     property var nextEvent: null
     property string untilText: ""
+    property string query: "" // Searching: what was found (CalendarService.found) in place of the day and what's after it
     property string opened: "" // The event that's open (keyOf), one at a time
     signal addClicked()
     signal dayPicked(var day)
     signal editClicked(var event)
+    signal duplicateClicked(var event)
 
     function time(ms) { return Qt.formatTime(new Date(ms), Config.options.time.format); } // As the bar's clock
     // From and to, short: "7 – 9 PM", "11:30 AM – 1 PM"; a 24 hour clock as it is
@@ -44,7 +47,18 @@ Item {
     readonly property real todayStart: today.getTime()
     function keyOf(e) { return e ? `${e.calendar}|${e.uid}|${e.start}` : ""; }
     property string armed: "" // The event whose Delete was clicked once (keyOf): a second click deletes it
-    onOpenedChanged: armed = ""
+    property string moving: "" // The event whose Move is open (keyOf): two weeks of days to pick its new one
+    onOpenedChanged: { armed = ""; moving = ""; }
+    function moveTo(e, day) { // To that day, its times and length kept (one that repeats: that day only)
+        const n = Math.round((day - new Date(e.first)) / 86400000);
+        moving = "";
+        if (n === 0) return;
+        const shift = v => { const d = new Date(v); d.setDate(d.getDate() + n); return d; };
+        const times = e.allDay ? { start: CalendarService.key(shift(CalendarService.dateOf(e.start))), end: CalendarService.key(shift(CalendarService.dateOf(e.end))) }
+            : { start: shift(e.start).getTime(), end: shift(e.end).getTime() };
+        opened = "";
+        CalendarService.edit(e, Object.assign({ title: e.title, place: e.place ?? "", allDay: e.allDay }, times), "one");
+    }
     Timer { interval: 4000; running: root.armed !== ""; onTriggered: root.armed = "" }
     function same(a, b) { return a !== null && b !== null && keyOf(a) === keyOf(b); }
     function daysFromToday(ms) { return Math.round((ms - todayStart) / 86400000); }
@@ -99,6 +113,21 @@ Item {
         return out;
     }
 
+    // What was found, as the weeks are shown: a well a month, a day a date column
+    readonly property var foundSections: {
+        const out = [];
+        for (const e of CalendarService.found) {
+            const d = new Date(e.first), name = Qt.formatDate(d, d.getFullYear() === today.getFullYear() ? "MMMM" : "MMMM yyyy");
+            if (out.length === 0 || out[out.length - 1].name !== name) out.push({ name: name, days: [], count: 0 });
+            const sec = out[out.length - 1], last = sec.days[sec.days.length - 1];
+            if (last && last.day.getTime() === e.first) last.events.push(e);
+            else sec.days.push({ day: d, events: [e] });
+            sec.count++;
+        }
+        for (const sec of out) sec.span = sec.count === 1 ? Translation.tr("1 event") : Translation.tr("%1 events").arg(sec.count);
+        return out;
+    }
+
     StyledFlickable {
         id: flick
         anchors { left: parent.left; right: parent.right; top: parent.top; bottom: calendarsButton.top; margins: 8 }
@@ -110,7 +139,32 @@ Item {
             width: flick.width
             spacing: 2
 
+            Item { // Searching: what for, and how it went
+                visible: root.query !== ""
+                width: list.width
+                height: 52
+                Column {
+                    x: 8
+                    anchors.verticalCenter: parent.verticalCenter
+                    StyledText {
+                        text: Translation.tr("“%1”").arg(root.query)
+                        font.pixelSize: 20
+                        font.weight: Font.Bold
+                        color: Appearance.colors.colOnLayer0
+                    }
+                    StyledText {
+                        text: CalendarService.searching ? Translation.tr("Looking a year either side")
+                            : CalendarService.searchError !== "" ? CalendarService.searchError
+                            : CalendarService.found.length === 0 ? Translation.tr("Nothing found a year either side")
+                            : CalendarService.found.length === 1 ? Translation.tr("1 event, a year either side")
+                            : Translation.tr("%1 events, a year either side").arg(CalendarService.found.length)
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        color: CalendarService.searchError !== "" ? Appearance.colors.colError : Appearance.colors.colSubtextGlass
+                    }
+                }
+            }
             Rectangle { // The chosen day: a lit card, its events in it
+                visible: root.query === ""
                 width: list.width
                 height: dayCard.implicitHeight + 24
                 radius: 20
@@ -214,8 +268,8 @@ Item {
                 }
             }
 
-            Repeater { // What comes after: a well a week (or a month)
-                model: root.sections
+            Repeater { // What comes after: a well a week (or a month). Searching, a well a month of what was found
+                model: root.query !== "" ? (CalendarService.searching ? [] : root.foundSections) : root.sections
                 Column {
                     id: section
                     required property var modelData
@@ -647,7 +701,7 @@ Item {
             Detail { symbol: "calendar_today"; text: CalendarService.nameOf(row.event.calendar) + (CalendarService.calendars.find(c => c.href === row.event.calendar)?.readOnly ? " · " + Translation.tr("read only") : "") }
             Detail { symbol: "notes"; text: row.event.notes ?? ""; maxLines: 6 }
             Item { width: 1; height: 2 }
-            Flow { // Edit | Delete, joined; Show in month on its own
+            Flow { // Edit | Move | Delete, joined; Duplicate and Show in month on their own
                 width: parent.width
                 spacing: 8
                 Row {
@@ -659,6 +713,15 @@ Item {
                         symbol: "edit"
                         label: Translation.tr("Edit")
                         onClicked: root.editClicked(row.event)
+                    }
+                    ActionButton {
+                        visible: !deleteButton.both
+                        buttonRadiusLeft: 4
+                        buttonRadiusRight: 4
+                        active: root.moving === root.keyOf(row.event)
+                        symbol: "event_upcoming"
+                        label: Translation.tr("Move")
+                        onClicked: root.moving = active ? "" : root.keyOf(row.event)
                     }
                     ActionButton { // Delete; clicked, armed: Delete it, or for one that repeats Just this one | Every repeat
                         id: deleteButton
@@ -690,25 +753,53 @@ Item {
                     }
                 }
                 ActionButton {
+                    visible: CalendarService.writable.length > 0
+                    symbol: "content_copy"
+                    label: Translation.tr("Duplicate")
+                    onClicked: root.duplicateClicked(row.event)
+                }
+                ActionButton {
                     visible: row.rowDay !== root.dayStart
                     symbol: "calendar_month"
                     label: Translation.tr("Show in month")
                     onClicked: root.dayPicked(new Date(row.rowDay))
                 }
             }
+            Column { // Move: its new day
+                visible: root.moving === root.keyOf(row.event)
+                width: parent.width
+                spacing: 4
+                StyledText {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    text: row.event.repeats ? Translation.tr("Pick its new day. Only this day of the repeat moves") : Translation.tr("Pick its new day, its times stay")
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    color: Appearance.colors.colSubtextGlass
+                }
+                Loader { // Built only while it's open
+                    width: parent.width
+                    active: parent.visible
+                    sourceComponent: DayPicker {
+                        chosen: new Date(row.event.first)
+                        today: root.today
+                        onPicked: day => root.moveTo(row.event, day)
+                    }
+                }
+            }
             Item { width: 1; height: 2 }
         }
     }
-    component ActionButton: RippleButtonWithIcon { // A glass capsule; `danger`, red (Delete, armed)
+    component ActionButton: RippleButtonWithIcon { // A glass capsule; `danger`, red (Delete, armed); `active`, lit (Move, open)
         id: action
         property string symbol
         property string label
         property bool danger: false
+        property bool active: false
         implicitHeight: 32
-        toggled: danger
-        colBackgroundToggled: Appearance.colors.colError
-        colBackgroundToggledHover: Appearance.colors.colError
-        colRippleToggled: Appearance.colors.colErrorContainer
+        toggled: danger || active
+        colBackgroundToggled: danger ? Appearance.colors.colError : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.72)
+        colBackgroundToggledHover: danger ? Appearance.colors.colError : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.64)
+        colRippleToggled: danger ? Appearance.colors.colErrorContainer : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5)
         contentItem: Row {
             spacing: 6
             MaterialSymbol {

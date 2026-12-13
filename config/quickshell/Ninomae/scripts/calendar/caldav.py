@@ -7,7 +7,7 @@ The address, username and password are read from the keyring (Settings → Calen
     caldav.py events START END   your calendars, and their events from START to END (YYYY-MM-DD, END not included)
     caldav.py add HREF           adds the event read from stdin as JSON to the calendar at HREF:
                                  {"title", "place", "notes", "alarm", "allDay", "start", "end", "uid", "repeat"}:
-                                 "alarm": a reminder that many minutes before it starts (-1 or left out: none). All day, dates
+                                 "alarm": a reminder that many minutes before it starts (-1 or left out: none), or "alarms": a list of them. All day, dates
                                  (YYYY-MM-DD, end not included), else times in ms since 1970. "repeat" (optional):
                                  {"freq": DAILY | WEEKLY | MONTHLY | YEARLY, "interval": every N, "count": N times, 0
                                  for ever, "byday": daily only on these weekdays ["MO", "TU", ...]}, on the start's
@@ -18,8 +18,13 @@ The address, username and password are read from the keyring (Settings → Calen
                                  in the event) or "all" (the whole series moved by as much as that one moved)
     caldav.py delete             deletes the event read from stdin ({"href", "etag"}): every repeat, or with
                                  "scope": "one" and its "recurrence", that day's only (a date skipped)
+    caldav.py rule               the repeat of the event read from stdin ({"href"}): {"repeat": {"freq", "interval",
+                                 "count", "byday", "until"} or null}. An update with "repeat" (all of a series, or one
+                                 that doesn't repeat yet) sets it: {} stops it repeating
+    caldav.py search TEXT        events from a year back to a year ahead whose name, place or notes have TEXT in them
 
-Each event from `events` has "alarm" (its first reminder, minutes before it starts; -1: none) and "recurrence" when it repeats: the day it was meant to be (YYYYMMDD, or a UTC time
+Each event from `events` has "alarms" (its reminders, minutes before it starts, soonest first; "alarm" the first, -1:
+none) and "recurrence" when it repeats: the day it was meant to be (YYYYMMDD, or a UTC time
 YYYYMMDDTHHMMSSZ), as RECURRENCE-ID names it. Changes print the event file's new "etag" (when the server gives one).
 
 Prints one line of JSON: {"ok": true, …} or {"ok": false, "error": "what went wrong, for the window"}, with
@@ -271,7 +276,7 @@ def parse_events(text):
             if value.upper() == "VEVENT":
                 current, depth = {"exdates": set()}, 0
             elif current is not None:
-                depth += 1  # An alarm inside the event: its lines aren't the event's (but its first trigger is kept)
+                depth += 1  # An alarm inside the event: its lines aren't the event's (but its trigger is kept)
             continue
         if name == "END":
             if value.upper() == "VEVENT" and current is not None:
@@ -281,9 +286,9 @@ def parse_events(text):
             elif current is not None:
                 depth -= 1
             continue
-        if current is not None and depth == 1 and name == "TRIGGER" and "alarm" not in current:
+        if current is not None and depth == 1 and name == "TRIGGER":
             if params.get("VALUE", "").upper() != "DATE-TIME" and params.get("RELATED", "START").upper() == "START":
-                current["alarm"] = max(0, round(-parse_duration(value).total_seconds() / 60))
+                current.setdefault("alarms", set()).add(max(0, round(-parse_duration(value).total_seconds() / 60)))
             continue
         if current is None or depth > 0:
             continue
@@ -386,7 +391,7 @@ def occurrences(event, start, end):
                 continue
             out.append({"allDay": False, "start": int(t.timestamp() * 1000), "end": int(finish.timestamp() * 1000)})
         out[-1].update(recurrence=recurrence, title=event.get("title", "(No title)"), place=event.get("place", ""), notes=event.get("notes", "")[:2000],
-                       alarm=event.get("alarm", -1), uid=event.get("uid", ""))
+                       alarm=min(event.get("alarms") or {-1}), alarms=sorted(event.get("alarms") or []), uid=event.get("uid", ""))
     return out
 
 
@@ -451,13 +456,49 @@ def stamp():
     return datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
 
 
-def alarm_lines(event):
-    """A reminder `alarm` minutes before it starts, shown as a notification (none for -1)."""
+def alarms_of(event):
+    """The reminders asked for: `alarms` (a list), else `alarm` (one; -1, none), minutes before it starts."""
+    if event.get("alarms") is not None:
+        return sorted({int(m) for m in event["alarms"] if int(m) >= 0})
     minutes = int(event.get("alarm", -1) if event.get("alarm") is not None else -1)
-    if minutes < 0:
-        return []
-    return ["BEGIN:VALARM", "ACTION:DISPLAY", f"DESCRIPTION:{escape(event.get('title', '').strip() or 'Reminder')}",
-            f"TRIGGER:-PT{minutes}M", "END:VALARM"]
+    return [minutes] if minutes >= 0 else []
+
+
+def alarm_lines(event):
+    """Each reminder as a notification that many minutes before it starts."""
+    text = escape(event.get("title", "").strip() or "Reminder")
+    return [line for minutes in alarms_of(event)
+            for line in ("BEGIN:VALARM", "ACTION:DISPLAY", f"DESCRIPTION:{text}", f"TRIGGER:-PT{minutes}M", "END:VALARM")]
+
+
+def rule_line(repeat):
+    """An RRULE from {"freq", "interval", "count", "byday", "until"} (None for none)."""
+    if (repeat or {}).get("freq") not in ("DAILY", "WEEKLY", "MONTHLY", "YEARLY"):
+        return None
+    rule = [f"FREQ={repeat['freq']}"]
+    if int(repeat.get("interval") or 1) > 1:
+        rule.append(f"INTERVAL={int(repeat['interval'])}")
+    days = [d for d in repeat.get("byday") or [] if d in WEEKDAYS]
+    if repeat["freq"] == "DAILY" and 0 < len(days) < 7:
+        rule.append("BYDAY=" + ",".join(days))
+    if int(repeat.get("count") or 0) > 0:
+        rule.append(f"COUNT={int(repeat['count'])}")
+    elif re.fullmatch(r"\d{8}(T\d{6}Z?)?", str(repeat.get("until") or "")):
+        rule.append(f"UNTIL={repeat['until']}")
+    return "RRULE:" + ";".join(rule)
+
+
+def rule_of(text):
+    """The repeat of the file's series, as the card shows it (None: it doesn't repeat)."""
+    blocks = [b for b in split_events(text) if isinstance(b, list)]
+    master = master_of(blocks) if blocks else None
+    value = master and get(master, "RRULE")
+    if not value:
+        return None
+    rule = dict(p.split("=", 1) for p in value[1].split(";") if "=" in p)
+    return {"freq": rule.get("FREQ", ""), "interval": int(rule.get("INTERVAL", "1") or 1), "count": int(rule.get("COUNT", "0") or 0),
+            "byday": [d[-2:] for d in rule.get("BYDAY", "").split(",") if d[-2:] in WEEKDAYS], "until": rule.get("UNTIL", ""),
+            "other": sorted(k for k in rule if k not in ("FREQ", "INTERVAL", "COUNT", "BYDAY", "UNTIL", "WKST"))}
 
 
 def build_event(event, uid):
@@ -467,17 +508,9 @@ def build_event(event, uid):
         lines.append(f"LOCATION:{escape(event['place'].strip())}")
     if event.get("notes", "").strip():
         lines.append(f"DESCRIPTION:{escape(event['notes'].strip())}")
-    repeat = event.get("repeat") or {}
-    if repeat.get("freq") in ("DAILY", "WEEKLY", "MONTHLY", "YEARLY"):
-        rule = [f"FREQ={repeat['freq']}"]
-        if int(repeat.get("interval") or 1) > 1:
-            rule.append(f"INTERVAL={int(repeat['interval'])}")
-        days = [d for d in repeat.get("byday") or [] if d in WEEKDAYS]
-        if repeat["freq"] == "DAILY" and 0 < len(days) < 7:
-            rule.append("BYDAY=" + ",".join(days))
-        if int(repeat.get("count") or 0) > 0:
-            rule.append(f"COUNT={int(repeat['count'])}")
-        lines.append("RRULE:" + ";".join(rule))
+    rule = rule_line(event.get("repeat"))
+    if rule:
+        lines.append(rule)
     lines += alarm_lines(event) + ["END:VEVENT", "END:VCALENDAR"]
     return "\r\n".join(fold(line) for line in lines) + "\r\n"
 
@@ -547,8 +580,8 @@ def dropped(event):
 
 
 def with_alarm(block, event):
-    """The event with its reminders replaced by the one asked for, when `alarm` is part of the change."""
-    if "alarm" not in event:
+    """The event with its reminders replaced by those asked for, when `alarm` or `alarms` is part of the change."""
+    if "alarm" not in event and "alarms" not in event:
         return block
     out, skip = [], False
     for line in block:
@@ -616,7 +649,9 @@ def update_event(text, event):
     blocks = [b for b in items if isinstance(b, list)]
     start, end = new_times(event)
     if not event.get("repeats"):
-        return join_events([with_alarm(replace(b, dropped(event) | TIMES, naming(b, event) + time_lines(event)), event) if isinstance(b, list) else b for b in items])
+        rule = rule_line(event.get("repeat")) if "repeat" in event else None
+        return join_events([with_alarm(replace(b, dropped(event) | TIMES | {"RRULE"}, naming(b, event) + time_lines(event) + ([rule] if rule else [])), event)
+                            if isinstance(b, list) else b for b in items])
     master = master_of(items)
     if event.get("scope") == "one":
         rid = event.get("recurrence") or ""
@@ -644,10 +679,14 @@ def update_event(text, event):
     moved = old_start + delta
     days = ((moved.date() if isinstance(moved, datetime) else moved) - (old_start.date() if isinstance(old_start, datetime) else old_start)).days
     lines = naming(master, event) + [time_line("DTSTART", moved, *first), time_line("DTEND", moved + length, *first)]
+    new_rule = rule_line(event["repeat"]) if "repeat" in event else None
+    stopped = "repeat" in event and new_rule is None  # It's to stop repeating: the days changed on their own go too
+    if new_rule:
+        lines.append(new_rule)
     for _, name, params, value in own_lines(master):
-        if name == "RRULE":
+        if name == "RRULE" and "repeat" not in event:
             lines.append(f"RRULE:{shift_rule(value, days, moved)}")
-        elif name == "EXDATE":  # Days skipped: skipped where they've moved to
+        elif name == "EXDATE" and not stopped:  # Days skipped: skipped where they've moved to
             values = [time_line("EXDATE", parse_time(v, params)[0] + delta, params, v) for v in value.split(",")]
             lines.extend(values)
     new_master = with_alarm(replace(master, dropped(event) | TIMES | {"RRULE", "EXDATE"}, lines), event)
@@ -658,6 +697,8 @@ def update_event(text, event):
     for b in items:
         if b is master:
             b = new_master
+        elif isinstance(b, list) and stopped:
+            continue
         elif isinstance(b, list):
             rid = get(b, "RECURRENCE-ID")
             own = {"title": event["title"] if renamed else unescape((get(b, "SUMMARY") or ({}, ""))[1]),
@@ -722,7 +763,26 @@ def main(args):
         server.request("PUT", event["href"], change(text.decode("utf-8", "replace"), event),
                        {"Content-Type": "text/calendar; charset=utf-8", **etag})
         return {"ok": True, "etag": server.etag}
-    raise Problem("Usage: caldav.py events START END | add HREF | update | delete")
+    if len(args) == 1 and args[0] == "rule":
+        event = json.loads(sys.stdin.read())
+        status, text = Server(*credentials()).request("GET", event["href"])
+        if status != 200:
+            raise Problem("Nothing at that address. Check the path")
+        return {"ok": True, "repeat": rule_of(text.decode("utf-8", "replace"))}
+    if len(args) == 2 and args[0] == "search":
+        words = args[1].casefold().split()
+        today = date.today()
+        server = Server(*credentials())
+        found = []
+        for c in server.find_calendars():
+            for e in server.events(c["href"], today - timedelta(days=365), today + timedelta(days=366)):
+                text = " ".join((e.get("title", ""), e.get("place", ""), e.get("notes", ""))).casefold()
+                if all(w in text for w in words):
+                    e["calendar"] = c["href"]
+                    found.append(e)
+        key = lambda e: e["start"] if isinstance(e["start"], str) else datetime.fromtimestamp(e["start"] / 1000).date().isoformat()
+        return {"ok": True, "events": sorted(found, key=key)}
+    raise Problem("Usage: caldav.py events START END | add HREF | update | delete | rule | search TEXT")
 
 
 if __name__ == "__main__":

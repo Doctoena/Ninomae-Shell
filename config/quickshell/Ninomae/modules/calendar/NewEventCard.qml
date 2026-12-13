@@ -19,7 +19,12 @@ import QtQuick.Controls.Basic
  *
  * With `editing` (an event from the calendar), Edit event: the same, filled in, in the calendar it's in. One that
  * repeats: Just this one | Every repeat at the top (this one, first), all day or not as it is: every repeat moves as
- * far as this one does. Its repeat itself isn't changed here.
+ * far as this one does, and with Every repeat its repeat can be changed (or stopped): it's asked of the server first,
+ * and one made in another app with rules this card hasn't got is left as it is. With `copyOf`, Duplicate: a new one
+ * filled in from it (not its repeat), on its day to move.
+ *
+ * Remind me takes several reminders: its list stays open, each one ticked or not; ‹ › step through them while there's
+ * one at most.
  */
 Item {
     id: root
@@ -27,20 +32,22 @@ Item {
     property var today
     property real now
     property var editing: null // The event being edited; null, a new one
+    property var copyOf: null // A new one filled in from this event (Duplicate)
+    readonly property var source: editing ?? copyOf // What it's filled in from
     signal done()
 
     readonly property bool repeats: editing?.repeats ?? false
     property string scope: "one" // One that repeats: "one" (this day) or "all" (every repeat)
-    property string calendar: editing ? editing.calendar : CalendarService.defaultCalendar
+    property string calendar: source ? source.calendar : CalendarService.defaultCalendar
     property string error: ""
     property string job: "" // The change sent, until saved() says how it went
 
     // ── When ──
     function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); }
-    property var when: editing ? new Date(editing.first) : new Date(day.getFullYear(), day.getMonth(), day.getDate())
-    property bool allDay: editing?.allDay ?? false
+    property var when: source ? new Date(source.first) : new Date(day.getFullYear(), day.getMonth(), day.getDate())
+    property bool allDay: source?.allDay ?? false
     // Days after its first it goes on to (one over several days keeps its length when its first day moves)
-    property int spanDays: editing ? Math.round((editing.last - editing.first) / 86400000) : 0
+    property int spanDays: source ? Math.round((source.last - source.first) / 86400000) : 0
     readonly property var lastDay: addDays(when, spanDays)
     property bool pickingLast: false // All day: the next day clicked is its last
     readonly property int weekStart: Config.options.calendar.weekStart
@@ -68,9 +75,9 @@ Item {
 
     // Times in minutes from midnight (the end up to 1440, midnight after). Today it starts at the next hour, other days at 9
     function minutesOf(ms) { const d = new Date(ms); return d.getHours() * 60 + d.getMinutes(); }
-    property int startMinutes: editing && !editing.allDay ? minutesOf(editing.start)
+    property int startMinutes: source && !source.allDay ? minutesOf(source.start)
         : root.today && when.getTime() === today.getTime() ? Math.min(23, new Date(now).getHours() + 1) * 60 : 9 * 60
-    property int endMinutes: editing && !editing.allDay ? (minutesOf(editing.end) || 1440) : Math.min(1440, startMinutes + 60)
+    property int endMinutes: source && !source.allDay ? (minutesOf(source.end) || 1440) : Math.min(1440, startMinutes + 60)
     readonly property int length: (endMinutes - startMinutes + 1440) % 1440 || 1440
     function parseTime(text) { // "7", "7pm", "7:30 pm", "19:30", "1930" → minutes, else -1
         const m = text.trim().toLowerCase().replace(/\./g, "").match(/^(\d{1,2})(?::?(\d{2}))?\s*(am|pm|a|p)?$/);
@@ -102,11 +109,20 @@ Item {
         pickingLast = false;
     }
 
-    // ── Remind me: minutes before it starts (-1: none) ──
-    property int alarm: editing?.alarm ?? -1
-    readonly property var alarmChoices: {
+    // ── Remind me: each minutes before it starts, soonest first ──
+    function alarmsOf(e) { return e ? (e.alarms ?? (e.alarm >= 0 ? [e.alarm] : [])).slice().sort((a, b) => a - b) : []; }
+    property var alarms: alarmsOf(source)
+    readonly property var alarmChoices: { // "No reminder" (-1), the usual ones, and any it has besides
         const base = allDay ? [-1, 0, 420, 1440, 10080] : [-1, 0, 10, 30, 60, 1440];
-        return base.includes(alarm) ? base : [...base, alarm].sort((a, b) => a - b);
+        return [...new Set([...base, ...alarms])].sort((a, b) => a - b);
+    }
+    function toggleAlarm(m) {
+        if (m < 0) alarms = [];
+        else alarms = (alarms.includes(m) ? alarms.filter(x => x !== m) : [...alarms, m]).sort((a, b) => a - b);
+    }
+    function stepAlarm(by) { // ‹ ›: one reminder (or none) to the next choice
+        const c = alarmChoices, i = c.indexOf(alarms[0] ?? -1), m = c[Math.max(0, Math.min(c.length - 1, i + by))];
+        alarms = m < 0 ? [] : [m];
     }
     function alarmText(m) {
         if (m < 0) return Translation.tr("No reminder");
@@ -126,9 +142,46 @@ Item {
         return CalendarService.sameDay(at, when) ? time : `${Qt.formatDate(at, "ddd")} ${time}`;
     }
 
-    // ── Repeats (a new one): "" (never), DAILY, WEEKLY, FORTNIGHTLY, MONTHLY or YEARLY; how many times (0: forever) ──
+    // ── Repeats: "" (never), DAILY, WEEKLY, FORTNIGHTLY, MONTHLY or YEARLY; how many times (0: forever, or until a day
+    // another app set) ──
     property string repeat: ""
     property int times: 0
+    property string untilRaw: "" // A repeat's last day as the server has it (YYYYMMDD…), kept while times is 0
+    // Editing one that repeats: its repeat comes from the server (ruleReady); one with rules this card hasn't got stays
+    property bool ruleReady: !repeats
+    property bool ruleSupported: true
+    readonly property bool repeatShown: !editing || !repeats || scope === "all"
+    readonly property bool repeatEditable: repeatShown && ruleReady && ruleSupported
+    property string origRepeat: "{}" // What it was, to send it only when changed
+    Connections {
+        target: CalendarService
+        function onRuleChanged() {
+            const r = CalendarService.rule;
+            if (!root.editing || r?.href !== root.editing.href || r.loading) return;
+            root.applyRule(r.repeat);
+        }
+    }
+    function applyRule(r) {
+        if (r && r.freq) {
+            const days = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+            ruleSupported = r.other.length === 0 && (r.interval === 1 || (r.freq === "WEEKLY" && r.interval === 2))
+                && (r.freq === "DAILY" || r.byday.length === 0 // Weekly on its own weekday is what it is anyway
+                    || (r.freq === "WEEKLY" && r.byday.length === 1 && r.byday[0] === days[when.getDay()]));
+            repeat = r.freq === "WEEKLY" && r.interval === 2 ? "FORTNIGHTLY" : r.freq;
+            times = r.count;
+            untilRaw = r.count ? "" : r.until;
+            skipDays = r.freq === "DAILY" && r.byday.length ? [0, 1, 2, 3, 4, 5, 6].filter(d => !r.byday.includes(days[d])) : [];
+        }
+        origRepeat = JSON.stringify(builtRepeat());
+        ruleReady = true;
+    }
+    function builtRepeat() { // As caldav.py takes it: {} for none
+        if (repeat === "") return {};
+        return { freq: repeat === "FORTNIGHTLY" ? "WEEKLY" : repeat, interval: repeat === "FORTNIGHTLY" ? 2 : 1, count: times,
+                 byday: skipped.length ? [0, 1, 2, 3, 4, 5, 6].filter(x => !skipped.includes(x)).map(x => ["SU", "MO", "TU", "WE", "TH", "FR", "SA"][x]) : [],
+                 until: times ? "" : untilRaw };
+    }
+    readonly property var untilDay: /^\d{8}/.test(untilRaw) ? new Date(Number(untilRaw.slice(0, 4)), Number(untilRaw.slice(4, 6)) - 1, Number(untilRaw.slice(6, 8))) : null
     // Daily: the weekdays left out (getDay numbers). The day it starts on can't be: a repeat's first day always counts
     property var skipDays: []
     readonly property var skipped: repeat === "DAILY" ? skipDays.filter(d => d !== when.getDay()) : []
@@ -174,7 +227,9 @@ Item {
     }
     readonly property string repeatLine: {
         const words = repeatMeaning(repeat, skipDays);
-        return repeat !== "" && times > 0 ? Translation.tr("%1, %2 times").arg(words).arg(times) : words;
+        if (repeat !== "" && times > 0) return Translation.tr("%1, %2 times").arg(words).arg(times);
+        if (repeat !== "" && untilDay) return Translation.tr("%1, until %2").arg(words).arg(Qt.formatDate(untilDay, "d MMM yyyy"));
+        return words;
     }
 
     // ── What it clashes with ──
@@ -213,13 +268,12 @@ Item {
         }
         event.title = nameField.text.trim();
         event.place = placeField.text.trim();
-        // Notes and the reminder go when they're new or changed (the server keeps them as they are otherwise)
+        // Notes, the reminders and the repeat go when they're new or changed (the server keeps them as they are otherwise)
         const notes = notesField.text.trim();
         if (!editing || notes !== (editing.notes ?? "")) event.notes = notes;
-        if (!editing || alarm !== (editing.alarm ?? -1)) event.alarm = alarm;
-        if (!editing && repeat !== "")
-            event.repeat = { freq: repeat === "FORTNIGHTLY" ? "WEEKLY" : repeat, interval: repeat === "FORTNIGHTLY" ? 2 : 1, count: times,
-                             byday: skipped.length ? [0, 1, 2, 3, 4, 5, 6].filter(x => !skipped.includes(x)).map(x => ["SU", "MO", "TU", "WE", "TH", "FR", "SA"][x]) : [] };
+        if (!editing || alarms.join() !== alarmsOf(editing).join()) event.alarms = alarms;
+        if (!editing && repeat !== "") event.repeat = builtRepeat();
+        if (editing && repeatEditable && JSON.stringify(builtRepeat()) !== origRepeat) event.repeat = builtRepeat();
         job = editing ? CalendarService.edit(editing, event, scope) : CalendarService.add(calendar, event);
         if (job === "") error = Translation.tr("It's being sent right now. Try again in a moment");
     }
@@ -257,6 +311,7 @@ Item {
     Keys.onEscapePressed: root.back()
     Component.onCompleted: {
         stripStart = weekOf(when);
+        if (editing?.repeats) CalendarService.fetchRule(editing); // Its repeat, for Every repeat
         nameField.forceActiveFocus();
     }
 
@@ -312,11 +367,11 @@ Item {
                                 anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 8; rightMargin: 8; topMargin: 1 }
                                 strength: 0.6
                             }
-                            MaterialSymbol { anchors.centerIn: parent; text: root.editing ? "edit_calendar" : "event"; iconSize: 21; fill: 1; color: Appearance.colors.colOnPrimary }
+                            MaterialSymbol { anchors.centerIn: parent; text: root.editing ? "edit_calendar" : root.copyOf ? "content_copy" : "event"; iconSize: 21; fill: 1; color: Appearance.colors.colOnPrimary }
                         }
                         StyledText {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: root.editing ? Translation.tr("Edit event") : Translation.tr("New event")
+                            text: root.editing ? Translation.tr("Edit event") : root.copyOf ? Translation.tr("Duplicate event") : Translation.tr("New event")
                             font.pixelSize: 20
                             font.weight: Font.Bold
                             color: Appearance.colors.colOnLayer0
@@ -371,7 +426,7 @@ Item {
                     rightPadding: 14
                     verticalAlignment: TextInput.AlignVCenter
                     placeholderText: Translation.tr("Name")
-                    text: root.editing?.title ?? ""
+                    text: root.source?.title ?? ""
                     color: Appearance.colors.colOnLayer0
                     placeholderTextColor: Appearance.colors.colSubtextGlass
                     selectionColor: Appearance.colors.colSecondaryContainer
@@ -467,28 +522,30 @@ Item {
                     spacing: 8
                     Tile {
                         id: remindTile
-                        width: root.editing ? form.width : (form.width - 8) / 2
+                        width: root.repeatShown ? (form.width - 8) / 2 : form.width
                         symbol: "notifications"
                         label: Translation.tr("Remind me")
-                        value: root.alarmText(root.alarm)
-                        note: root.alarm >= 0 ? Translation.tr("at %1").arg(root.alarmWhen(root.alarm)) : Translation.tr("Click for the choices")
-                        set: root.alarm >= 0
+                        value: root.alarms.length === 0 ? root.alarmText(-1) : root.alarms.length === 1 ? root.alarmText(root.alarms[0])
+                            : Translation.tr("%1 + %2 more").arg(root.alarmText(root.alarms[0])).arg(root.alarms.length - 1)
+                        note: root.alarms.length ? Translation.tr("at %1").arg(root.alarms.map(m => root.alarmWhen(m)).join(", ")) : Translation.tr("Click for the choices")
+                        set: root.alarms.length > 0
+                        stepping: root.alarms.length <= 1
                         open: root.listOpen === "remind"
                         onClicked: root.openList("remind", remindTile)
-                        onStep: by => {
-                            const c = root.alarmChoices, i = c.indexOf(root.alarm);
-                            root.alarm = c[Math.max(0, Math.min(c.length - 1, i + by))];
-                        }
+                        onStep: by => root.stepAlarm(by)
                     }
                     Tile {
                         id: repeatTile
-                        visible: !root.editing
+                        visible: root.repeatShown
+                        enabled: root.repeatEditable
+                        stepping: root.repeatEditable
                         width: (form.width - 8) / 2
                         symbol: "repeat"
                         label: Translation.tr("Repeats")
-                        value: root.repeat === "" ? Translation.tr("Doesn't repeat") : root.repeatName(root.repeatKind)
-                        note: root.repeatLine
-                        set: root.repeat !== ""
+                        value: !root.ruleReady ? Translation.tr("Checking") : !root.ruleSupported ? Translation.tr("Its own rules")
+                            : root.repeat === "" ? Translation.tr("Doesn't repeat") : root.repeatName(root.repeatKind)
+                        note: !root.ruleReady ? Translation.tr("Asking the server") : !root.ruleSupported ? Translation.tr("Change it in the app that made it") : root.repeatLine
+                        set: root.ruleReady && root.repeat !== ""
                         open: root.listOpen === "repeat"
                         onClicked: root.openList("repeat", repeatTile)
                         onStep: by => {
@@ -510,7 +567,7 @@ Item {
                             padding: 0
                             horizontalAlignment: TextInput.AlignRight
                             placeholderText: Translation.tr("Add a place")
-                            text: root.editing?.place ?? ""
+                            text: root.source?.place ?? ""
                             color: Appearance.colors.colOnLayer0
                             placeholderTextColor: Appearance.colors.colSubtextGlass
                             selectionColor: Appearance.colors.colSecondaryContainer
@@ -537,7 +594,7 @@ Item {
                             wrapMode: TextEdit.Wrap
                             horizontalAlignment: TextEdit.AlignRight
                             placeholderText: Translation.tr("Add notes")
-                            text: root.editing?.notes ?? ""
+                            text: root.source?.notes ?? ""
                             color: Appearance.colors.colOnLayer0
                             placeholderTextColor: Appearance.colors.colSubtextGlass
                             selectionColor: Appearance.colors.colSecondaryContainer
@@ -620,12 +677,16 @@ Item {
             : root.listOpen === "repeat" ? root.repeatChoices.map(k => ({ value: k, label: root.repeatName(k), note: k === "" ? "" : root.repeatMeaning(k, k === "DAILY" ? [] : root.skipDays) }))
             : root.listOpen === "calendar" ? CalendarService.writable.map(c => ({ value: c.href, label: c.name, note: "", colour: CalendarService.colourOf(c.href) }))
             : []
-        readonly property var chosen: root.listOpen === "remind" ? root.alarm : root.listOpen === "repeat" ? root.repeatKind : root.calendar
+        function isChosen(v) {
+            if (root.listOpen === "remind") return v < 0 ? root.alarms.length === 0 : root.alarms.includes(v);
+            return v === (root.listOpen === "repeat" ? root.repeatKind : root.calendar);
+        }
         function pick(v) {
-            if (root.listOpen === "remind") root.alarm = v;
+            if (root.listOpen === "remind") root.toggleAlarm(v);
             else if (root.listOpen === "repeat") root.pickRepeat(v);
             else root.calendar = v;
-            if (root.listOpen !== "repeat" || v === "") root.listOpen = ""; // Repeats stays open: how many times, the days
+            // Remind me stays open (several can be ticked), and Repeats (how many times, the days)
+            if (root.listOpen === "calendar" || v === "" || v === -1) root.listOpen = "";
         }
         sourceComponent: Popover {
             width: list.width
@@ -640,7 +701,7 @@ Item {
                     RippleButton {
                         id: listRow
                         required property var modelData
-                        readonly property bool chosen: modelData.value === list.chosen
+                        readonly property bool chosen: list.isChosen(modelData.value)
                         width: listCol.width
                         implicitHeight: 36
                         buttonRadius: 12
@@ -719,16 +780,17 @@ Item {
                                 id: timesRow
                                 anchors.centerIn: parent
                                 spacing: 2
-                                StepButton { symbol: "remove"; onClicked: root.times = root.times <= 2 ? 0 : root.times - 1 }
+                                StepButton { symbol: "remove"; onClicked: { if (root.times === 0) root.untilRaw = ""; else root.times = root.times <= 2 ? 0 : root.times - 1; } }
                                 StyledText {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 64
                                     horizontalAlignment: Text.AlignHCenter
-                                    text: root.times === 0 ? Translation.tr("Forever") : Translation.tr("%1 times").arg(root.times)
+                                    text: root.times > 0 ? Translation.tr("%1 times").arg(root.times)
+                                        : root.untilDay ? Translation.tr("To %1").arg(Qt.formatDate(root.untilDay, "d MMM")) : Translation.tr("Forever")
                                     font.pixelSize: Appearance.font.pixelSize.small
                                     color: Appearance.colors.colOnLayer0
                                 }
-                                StepButton { symbol: "add"; onClicked: root.times = root.times === 0 ? 2 : root.times + 1 }
+                                StepButton { symbol: "add"; onClicked: { root.times = root.times === 0 ? 2 : root.times + 1; root.untilRaw = ""; } }
                             }
                         }
                     }
@@ -944,6 +1006,7 @@ Item {
         property string note
         property bool set: false
         property bool open: false
+        property bool stepping: true // ‹ › shown
         signal step(int by)
         implicitHeight: 96
         buttonRadius: 20
@@ -990,6 +1053,7 @@ Item {
                 color: Appearance.colors.colSubtextGlass
             }
             Rectangle { // ‹ › joined
+                visible: tile.stepping
                 anchors { right: parent.right; rightMargin: 10; top: parent.top; topMargin: 9 }
                 width: arrows.implicitWidth + 4
                 height: 30

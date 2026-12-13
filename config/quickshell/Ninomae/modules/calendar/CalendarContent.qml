@@ -2,7 +2,9 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.functions
 import QtQuick
+import QtQuick.Controls.Basic
 
 /**
  * The calendar window's content (W1d, A): ‹ Today › in one capsule and the month in the header, and on the right a
@@ -55,6 +57,7 @@ Item {
 
     onShownChanged: if (shown) {
         tick();
+        searchField.text = "";
         newEvent.active = false;
         goToday();
         load(true); // At once from what's here, then whatever's changed since
@@ -77,7 +80,8 @@ Item {
         onTriggered: CalendarService.sync()
     }
 
-    // Esc: the card, else the window. Arrows: a day / a week. Page Up / Down: a month. T: today. Ctrl+N: New event
+    // Esc: the card, else the window. Arrows: a day / a week. Page Up / Down: a month. T: today. Ctrl+N: New event.
+    // Ctrl+F or /: search
     Keys.onPressed: event => {
         const step = { [Qt.Key_Left]: -1, [Qt.Key_Right]: 1, [Qt.Key_Up]: -7, [Qt.Key_Down]: 7 }[event.key];
         if (event.key === Qt.Key_Escape) root.close();
@@ -86,6 +90,7 @@ Item {
         else if (event.key === Qt.Key_PageDown) root.goMonth(1);
         else if (event.key === Qt.Key_T) root.goToday();
         else if (event.key === Qt.Key_N && event.modifiers & Qt.ControlModifier) newEvent.open();
+        else if ((event.key === Qt.Key_F && event.modifiers & Qt.ControlModifier) || event.key === Qt.Key_Slash) searchField.forceActiveFocus();
         else return;
         event.accepted = true;
     }
@@ -192,6 +197,51 @@ Item {
         Row {
             anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
             spacing: 10
+            Rectangle { // Search: your events a year either side, shown beside the month in place of the day
+                visible: CalendarService.setUp
+                anchors.verticalCenter: parent.verticalCenter
+                width: 240
+                height: 38
+                radius: 19
+                color: Appearance.ink(searchField.activeFocus ? 0.09 : 0.06)
+                border { width: 1; color: searchField.activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.4) : Appearance.ink(0.1) }
+                MaterialSymbol {
+                    x: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: CalendarService.searching ? "progress_activity" : "search"
+                    iconSize: 18
+                    color: searchField.activeFocus ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass
+                }
+                TextField {
+                    id: searchField
+                    anchors { left: parent.left; right: clearSearch.left; leftMargin: 38; verticalCenter: parent.verticalCenter }
+                    height: parent.height
+                    padding: 0
+                    verticalAlignment: TextInput.AlignVCenter
+                    placeholderText: Translation.tr("Search events")
+                    color: Appearance.colors.colOnLayer0
+                    placeholderTextColor: Appearance.colors.colSubtextGlass
+                    selectionColor: Appearance.colors.colSecondaryContainer
+                    selectedTextColor: Appearance.colors.colOnSecondaryContainer
+                    font.family: Appearance.font.family.main
+                    font.pixelSize: Appearance.font.pixelSize.small
+                    renderType: Text.QtRendering
+                    background: null
+                    onTextChanged: searchDelay.restart()
+                    Keys.onEscapePressed: { text = ""; root.forceActiveFocus(); }
+                    Timer { id: searchDelay; interval: 350; onTriggered: CalendarService.search(searchField.text) }
+                }
+                RoundButton {
+                    id: clearSearch
+                    visible: searchField.text !== ""
+                    anchors { right: parent.right; rightMargin: 4 }
+                    implicitWidth: 30
+                    implicitHeight: 30
+                    symbol: "close"
+                    colBackground: "transparent"
+                    onClicked: { searchField.text = ""; root.forceActiveFocus(); }
+                }
+            }
             RippleButton { // Where the sync stands: a quiet cloud, with words when there's news; clicked, syncs
                 id: syncButton
                 visible: CalendarService.setUp
@@ -295,7 +345,9 @@ Item {
             untilText: root.nextEvent ? root.until(root.nextEvent) : ""
             onAddClicked: newEvent.open(root.picked)
             onEditClicked: event => newEvent.edit(event)
+            onDuplicateClicked: event => newEvent.duplicate(event)
             onDayPicked: day => root.pick(day)
+            query: searchField.text.trim().length >= 2 ? searchField.text.trim() : ""
         }
     }
 
@@ -305,19 +357,31 @@ Item {
         active: false
         property var day: root.picked // The day it starts on: the chosen one, or one from Coming up
         property var editing: null // An event to edit, else a new one
+        property var copyOf: null // An event to start a new one from (Duplicate)
         function open(on) {
             if (CalendarService.writable.length === 0) return;
             day = on ?? root.picked;
             editing = null;
+            copyOf = null;
             active = true;
         }
         function edit(event) {
             editing = event;
+            copyOf = null;
+            active = true;
+        }
+        function duplicate(event) {
+            if (CalendarService.writable.length === 0) return;
+            day = new Date(event.first);
+            editing = null;
+            copyOf = CalendarService.writable.some(c => c.href === event.calendar) ? event
+                : Object.assign({}, event, { calendar: CalendarService.defaultCalendar }); // From a read-only one: into yours
             active = true;
         }
         sourceComponent: NewEventCard {
             day: newEvent.day
             editing: newEvent.editing
+            copyOf: newEvent.copyOf
             today: root.today
             now: root.now
             onDone: {

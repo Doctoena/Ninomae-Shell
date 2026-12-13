@@ -18,8 +18,11 @@ import qs.modules.common.functions
  * server can't be reached they wait there, shown in the calendar as waiting, and go when it answers again (tried
  * every minute, and at each sync). saved(job, ok, error) says how the first try went, for the card that sent it.
  *
- * Reminders: startReminders() (from shell.qml) has an event's reminder (its `alarm`, minutes before it starts) come
- * as a notification when it's due, the window open or not. The next days are fetched every syncMinutes for it while
+ * fetchRule(e) asks for a repeating event's repeat (the server sends each day on its own, without it), for the card
+ * to change: `rule` once it's here. search(text) looks for events a year either side: `found`.
+ *
+ * Reminders: startReminders() (from shell.qml) has each of an event's reminders (its `alarms`, minutes before it
+ * starts) come as a notification when it's due, the window open or not. The next days are fetched every syncMinutes for it while
  * the window's closed (it keeps its own month while it's open).
  */
 Singleton {
@@ -27,9 +30,9 @@ Singleton {
     readonly property string script: Quickshell.shellPath("scripts/calendar/caldav.py")
 
     property var calendars: [] // { href, name, colour, readOnly }, as the server has them
-    property var events: [] // { calendar, title, place, notes, alarm, allDay, start, end, uid, href, etag, repeats, recurrence }:
-                            // all day, dates; else ms. `alarm`: a reminder, minutes before (-1: none). `recurrence`:
-                            // which of a repeating event's days it is
+    property var events: [] // { calendar, title, place, notes, alarm, alarms, allDay, start, end, uid, href, etag, repeats, recurrence }:
+                            // all day, dates; else ms. `alarms`: its reminders, minutes before, soonest first (`alarm`
+                            // the first, -1: none). `recurrence`: which of a repeating event's days it is
     property string error: "" // What went wrong last time, "" when it went well
     readonly property bool setUp: error !== "not set up" // No address in Settings yet
     readonly property bool syncing: fetch.running
@@ -202,7 +205,8 @@ Singleton {
         if (one && x.recurrence !== ev.recurrence) return x;
         if (j.kind === "delete") return null;
         const tag = mark ? { waiting: true, job: j.id } : {};
-        if (!x.repeats || one) return Object.assign({}, x, ev, { etag: x.etag, own: one }, tag);
+        const alarm = "alarms" in ev ? { alarm: ev.alarms.length ? Math.min(...ev.alarms) : -1 } : {};
+        if (!x.repeats || one) return Object.assign({}, x, ev, alarm, { etag: x.etag, own: one }, tag);
         if (x.own) return Object.assign({}, x, tag);
         let times;
         if (x.allDay) {
@@ -215,9 +219,9 @@ Singleton {
             const start = x.start + ev.start - ev.origStart;
             times = { start: start, end: start + ev.end - ev.start };
         }
-        const extra = {}; // Notes and the reminder, when the change has them
+        const extra = {}; // Notes and the reminders, when the change has them
         if ("notes" in ev) extra.notes = ev.notes;
-        if ("alarm" in ev) extra.alarm = ev.alarm;
+        if ("alarms" in ev) Object.assign(extra, { alarms: ev.alarms, alarm: ev.alarms.length ? Math.min(...ev.alarms) : -1 });
         return Object.assign({}, x, { title: ev.title, place: ev.place }, extra, times, tag);
     }
 
@@ -243,15 +247,17 @@ Singleton {
         return outbox.find(j => j.id === e.job) ?? null;
     }
 
-    // { title, place, notes, alarm, allDay, start, end } (as caldav.py takes them) to a calendar. Returns the job, for saved()
+    // { title, place, notes, alarms, allDay, start, end, repeat } (as caldav.py takes them) to a calendar. Returns the job, for saved()
     function add(calendarHref, event) {
         const uid = newId() + "-ninomae";
+        const alarms = event.alarms ?? [];
         return queue({ id: newId(), kind: "add", calendar: calendarHref,
                        event: Object.assign({ calendar: calendarHref, uid: uid, href: (calendarHref.endsWith("/") ? calendarHref : calendarHref + "/") + uid + ".ics",
-                                              etag: "", notes: "", alarm: -1, repeats: false, recurrence: "" }, event) });
+                                              etag: "", notes: "", repeats: !!event.repeat?.freq, recurrence: "" }, event,
+                                            { alarms: alarms, alarm: alarms.length ? Math.min(...alarms) : -1 }) });
     }
-    // An event from `shown` with { title, place, allDay, start, end } changed, and `notes` and `alarm` when they are. One that repeats, `scope`: "one" (that
-    // day only) or "all" (every repeat, moved as far as that day was)
+    // An event from `shown` with { title, place, allDay, start, end } changed, and `notes`, `alarms` and `repeat` when they
+    // are. One that repeats, `scope`: "one" (that day only) or "all" (every repeat, moved as far as that day was)
     function edit(e, changes, scope) {
         const j = waitingJob(e);
         if (e.job && !j) return "";
@@ -264,7 +270,7 @@ Singleton {
         }
         const event = Object.assign({}, e, changes, { origStart: e.start, scope: e.repeats ? scope : "" });
         for (const k of ["colour", "first", "last", "waiting", "job"]) delete event[k];
-        for (const k of ["notes", "alarm"]) if (!(k in changes)) delete event[k]; // Left as the server has them
+        for (const k of ["notes", "alarm", "alarms", "repeat"]) if (!(k in changes)) delete event[k]; // Left as the server has them
         return queue({ id: newId(), kind: "update", calendar: e.calendar, event: event });
     }
     // One that repeats, `scope`: "one" (that day skipped) or "all"
@@ -347,6 +353,65 @@ Singleton {
         }
     }
 
+    // ── A repeating event's repeat, for the card ──
+    property var rule: null // { href, loading, repeat ({ freq, interval, count, byday, until, other } or null), error }
+    function fetchRule(e) {
+        rule = { href: e.href, loading: true, repeat: null, error: "" };
+        if (ruleFetch.running) return; // The one on its way finishes first, then this is asked (onExited)
+        ruleFetch.href = e.href;
+        ruleFetch.stdinEnabled = true;
+        ruleFetch.running = true;
+    }
+    Process {
+        id: ruleFetch
+        property string href
+        onExited: if (root.rule?.loading && root.rule.href !== href) root.fetchRule({ href: root.rule.href })
+        command: ["python3", root.script, "rule"]
+        onRunningChanged: if (running) { write(JSON.stringify({ href: href })); stdinEnabled = false; } // Closed: read to its end
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let result;
+                try { result = JSON.parse(text); } catch (e) { result = { ok: false, error: Translation.tr("The calendar script failed") }; }
+                if (root.rule?.href !== ruleFetch.href) return; // Asked for another since
+                root.rule = { href: ruleFetch.href, loading: false, repeat: result.ok ? result.repeat : null, error: result.ok ? "" : result.error };
+            }
+        }
+    }
+
+    // ── Search: a year back to a year ahead ──
+    property string searchText: ""
+    property var found: [] // As `shown`: each with its colour, first and last
+    property string searchError: ""
+    readonly property bool searching: searcher.running
+    function search(text) {
+        searchText = text.trim();
+        if (searchText.length < 2) { found = []; searchError = ""; return; }
+        if (searcher.running) return; // The one on its way finishes first, then this is asked (onExited)
+        searcher.asked = searchText;
+        searcher.command = ["python3", root.script, "search", searchText];
+        searcher.running = true;
+    }
+    Process {
+        id: searcher
+        property string asked
+        onExited: if (root.searchText !== asked) root.search(root.searchText)
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let result;
+                try { result = JSON.parse(text); } catch (e) { result = { ok: false, error: Translation.tr("The calendar script failed") }; }
+                if (root.searchText !== searcher.asked) return; // Asked for another since
+                root.searchError = result.ok ? "" : result.error;
+                root.found = (result.events ?? []).filter(e => !root.hidden.includes(e.calendar)).map(e => {
+                    const first = e.allDay ? root.dateOf(e.start) : new Date(e.start);
+                    const last = e.allDay ? new Date(Math.max(root.dateOf(e.end) - 86400000, first)) : new Date(Math.max(e.end - 1, e.start));
+                    first.setHours(0, 0, 0, 0);
+                    last.setHours(0, 0, 0, 0);
+                    return Object.assign({ colour: root.colourOf(e.calendar), first: first.getTime(), last: last.getTime() }, e);
+                });
+            }
+        }
+    }
+
     // ── Reminders ──
     property bool remindersOn: false
     property var reminded: ({}) // "uid|start" → when its notification came (ms), kept a couple of days
@@ -357,19 +422,20 @@ Singleton {
         const now = Date.now();
         let changed = false;
         for (const e of shown) {
-            if (!(e.alarm >= 0)) continue;
-            const start = e.allDay ? dateOf(e.start).getTime() : e.start;
-            const at = start - e.alarm * 60000;
-            if (now < at || now > at + 10 * 60000) continue; // Not yet, or long gone (the shell wasn't running)
-            const k = reminderKey(e, start);
-            if (reminded[k]) continue;
-            reminded[k] = now;
-            changed = true;
-            const when = e.allDay ? (e.alarm === 0 ? Translation.tr("Today") : Translation.tr("All day, %1").arg(Qt.formatDate(new Date(start), "ddd d MMM")))
-                : e.alarm === 0 ? Translation.tr("Starts now, %1").arg(Qt.formatTime(new Date(start), Config.options.time.format))
-                : Translation.tr("Starts at %1, in %2").arg(Qt.formatTime(new Date(start), Config.options.time.format)).arg(soon(start - now));
-            const body = [when, e.place ?? ""].filter(x => x !== "").join(" · ");
-            Quickshell.execDetached(["notify-send", "-a", "Calendar", "-i", "x-office-calendar", e.title, body]);
+            for (const minutes of e.alarms ?? (e.alarm >= 0 ? [e.alarm] : [])) {
+                const start = e.allDay ? dateOf(e.start).getTime() : e.start;
+                const at = start - minutes * 60000;
+                if (now < at || now > at + 10 * 60000) continue; // Not yet, or long gone (the shell wasn't running)
+                const k = reminderKey(e, start) + (minutes === e.alarm ? "" : `|${minutes}`); // The first as it always was
+                if (reminded[k]) continue;
+                reminded[k] = now;
+                changed = true;
+                const when = e.allDay ? (minutes === 0 ? Translation.tr("Today") : Translation.tr("All day, %1").arg(Qt.formatDate(new Date(start), "ddd d MMM")))
+                    : minutes === 0 ? Translation.tr("Starts now, %1").arg(Qt.formatTime(new Date(start), Config.options.time.format))
+                    : Translation.tr("Starts at %1, in %2").arg(Qt.formatTime(new Date(start), Config.options.time.format)).arg(soon(start - now));
+                const body = [when, e.place ?? ""].filter(x => x !== "").join(" · ");
+                Quickshell.execDetached(["notify-send", "-a", "Calendar", "-i", "x-office-calendar", e.title, body]);
+            }
         }
         if (changed) {
             const keep = {};
