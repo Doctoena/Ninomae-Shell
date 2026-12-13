@@ -20,19 +20,56 @@ LazyLoader {
     // Hover with a short grace period: when a popup window maps, Hyprland can briefly take the
     // pointer off the bar (seen on the battery popup); without this the drawer would stutter.
     readonly property bool hovered: !!hoverTarget && hoverTarget.containsMouse
-    property bool wanted: hovered
+    property bool wanted: false
     onHoveredChanged: {
         if (!openOnHover) return;
         if (hovered) {
             closeDelay.stop();
-            wanted = true;
+            if (wanted) return; // Back after the brief leave above: still open
+            lastMove = 0;
+            settle.restart();
+            settleCap.restart();
         } else {
+            settle.stop();
+            settleCap.stop();
             closeDelay.restart();
         }
     }
+    // Opens once the pointer settles on it, not as it sweeps past: aiming slows it down and it lands, so that's
+    // ~50 ms after landing. A sweep along the bar never settles, so no drawer slides out and back for it
+    readonly property real sweepSpeed: 0.4 // px per ms (400 px/s): faster than this is passing by
+    property real lastX: 0
+    property real lastY: 0
+    property double lastMove: 0
+    Connections {
+        target: root.openOnHover ? root.hoverTarget : null
+        function onPositionChanged(mouse) {
+            if (root.wanted || !root.hovered) return;
+            const now = Date.now();
+            const dt = Math.max(1, now - root.lastMove);
+            const fast = root.lastMove > 0 && Math.hypot(mouse.x - root.lastX, mouse.y - root.lastY) / dt > root.sweepSpeed;
+            root.lastX = mouse.x;
+            root.lastY = mouse.y;
+            root.lastMove = now;
+            if (fast) root.settle.restart();
+        }
+    }
+    function settled() {
+        settle.stop();
+        settleCap.stop();
+        if (hovered) wanted = true;
+    }
+    property Timer settle: Timer {
+        interval: 50
+        onTriggered: root.settled()
+    }
+    property Timer settleCap: Timer { // Still moving fast over it after this long: it's wanted anyway
+        interval: 300
+        onTriggered: root.settled()
+    }
     property Timer closeDelay: Timer {
         interval: 200
-        onTriggered: root.wanted = root.hovered
+        onTriggered: if (!root.hovered) root.wanted = false
     }
     // The window is kept from the moment the drawer is wanted until it has slid back under the bar.
     // (Setting a flag on close only if the window was still active raced the window being removed,
