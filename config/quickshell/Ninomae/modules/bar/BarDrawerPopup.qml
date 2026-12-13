@@ -41,7 +41,7 @@ LazyLoader {
     property real lastX: 0
     property real lastY: 0
     property double lastMove: 0
-    Connections {
+    property Connections moveWatch: Connections { // Held in a property: a plain child would be taken as the loader's component
         target: root.openOnHover ? root.hoverTarget : null
         function onPositionChanged(mouse) {
             if (root.wanted || !root.hovered) return;
