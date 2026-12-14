@@ -289,6 +289,71 @@ Item {
         }
     }
 
+    // ── Name suggestions: a new one's name, as it's typed, offers events made before with that name, each with its
+    // usual day, time and place. Picking one (a click, or Tab for the first) fills in its time, length, place,
+    // calendar and reminders; the day stays the one chosen ──
+    property bool filling: false // The name being put in from a suggestion, not typed
+    property bool suggestionsShut: false // Esc, or one picked: shut until the name's typed again
+    property string filledFrom: "" // The name a suggestion filled it in from
+    property int suggestionIndex: 0
+    // Every name in what's loaded, once: how often, the latest time it was on (gone by first), its usual weekday
+    readonly property var history: {
+        const byName = {};
+        for (const e of CalendarService.shown) {
+            const k = e.title.trim().toLowerCase();
+            if (k === "") continue;
+            const h = byName[k] ?? (byName[k] = { title: e.title.trim(), count: 0, last: null, days: [0, 0, 0, 0, 0, 0, 0] });
+            h.count++;
+            h.days[new Date(e.first).getDay()]++;
+            const past = e.start <= now, lastPast = h.last && h.last.start <= now;
+            if (!h.last || (past && (!lastPast || e.start > h.last.start)) || (!past && !lastPast && e.start < h.last.start)) h.last = e;
+        }
+        return Object.values(byName);
+    }
+    readonly property var suggestions: {
+        const typed = nameField.text.trim().toLowerCase();
+        if (editing || typed === "") return [];
+        const starts = h => h.title.toLowerCase().startsWith(typed) ? 0 : h.title.toLowerCase().split(/\s+/).some(w => w.startsWith(typed)) ? 1 : 2;
+        return history.filter(h => starts(h) < 2 && !(h.title.toLowerCase() === typed && filledFrom.toLowerCase() === typed))
+            .sort((a, b) => starts(a) - starts(b) || b.count - a.count || b.last.start - a.last.start)
+            .slice(0, 4);
+    }
+    readonly property bool suggesting: suggestions.length > 0 && !suggestionsShut && nameField.activeFocus && listOpen === ""
+    onSuggestionsChanged: suggestionIndex = 0
+    function usualLine(h) { // "Usually Wed, 6 – 7:30 PM · Anytime Fitness"; once, "Wed 9 Dec, …"
+        const e = h.last;
+        const most = h.days.indexOf(Math.max(...h.days));
+        const day = h.count > 1 && h.days[most] >= 2 ? Translation.tr("Usually %1").arg(Qt.locale().dayName(most, Locale.ShortFormat))
+            : Qt.formatDate(new Date(e.first), "ddd d MMM");
+        const when = e.allDay ? Translation.tr("all day") : rangeText(e.start, e.end);
+        return [day + ", " + when, e.place ?? ""].filter(x => x !== "").join(" · ");
+    }
+    function rangeText(a, b) {
+        const twelve = /AP/i.test(Config.options.time.format);
+        if (!twelve) return `${Qt.formatTime(new Date(a), Config.options.time.format)} – ${Qt.formatTime(new Date(b), Config.options.time.format)}`;
+        const hm = ms => { const d = new Date(ms); return d.getMinutes() ? `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}` : `${d.getHours() % 12 || 12}`; };
+        const ap = ms => new Date(ms).getHours() < 12 ? "AM" : "PM";
+        return ap(a) === ap(b) ? `${hm(a)} – ${hm(b)} ${ap(b)}` : `${hm(a)} ${ap(a)} – ${hm(b)} ${ap(b)}`;
+    }
+    function useSuggestion(h) {
+        const e = h.last;
+        filling = true;
+        nameField.text = h.title;
+        filling = false;
+        filledFrom = h.title;
+        suggestionsShut = true;
+        allDay = e.allDay;
+        spanDays = Math.round((e.last - e.first) / 86400000);
+        if (!e.allDay) {
+            startMinutes = minutesOf(e.start);
+            endMinutes = minutesOf(e.end) || 1440;
+        }
+        placeField.text = e.place ?? "";
+        if (CalendarService.writable.some(c => c.href === e.calendar)) calendar = e.calendar;
+        alarms = alarmsOf(e);
+        nameField.cursorPosition = nameField.text.length;
+    }
+
     // ── A list open over the card: "remind", "repeat" or "calendar" ──
     property string listOpen: ""
     function openList(which, under) {
@@ -315,6 +380,7 @@ Item {
         stripStart = weekOf(when);
         if (editing?.repeats) CalendarService.fetchRule(editing); // Its repeat, for Every repeat
         nameField.forceActiveFocus();
+        suggestionsShut = source !== null; // A duplicate's name is already in: nothing to suggest until it's typed
     }
 
     Rectangle { // The window dimmed; a click on it cancels
@@ -437,7 +503,32 @@ Item {
                     font.pixelSize: Appearance.font.pixelSize.normal
                     renderType: Text.QtRendering
                     onAccepted: root.save()
-                    Keys.onEscapePressed: root.back()
+                    onTextChanged: if (!root.filling) { root.suggestionsShut = false; root.filledFrom = ""; }
+                    Keys.onEscapePressed: { if (root.suggesting) root.suggestionsShut = true; else root.back(); }
+                    Keys.onTabPressed: event => { if (root.suggesting) root.useSuggestion(root.suggestions[root.suggestionIndex]); else event.accepted = false; }
+                    Keys.onDownPressed: event => { if (root.suggesting) root.suggestionIndex = Math.min(root.suggestions.length - 1, root.suggestionIndex + 1); else event.accepted = false; }
+                    Keys.onUpPressed: event => { if (root.suggesting) root.suggestionIndex = Math.max(0, root.suggestionIndex - 1); else event.accepted = false; }
+                    Rectangle { // Filled in from a suggestion: said at its right end
+                        visible: root.filledFrom !== "" && nameField.text === root.filledFrom
+                        anchors { right: parent.right; rightMargin: 9; verticalCenter: parent.verticalCenter }
+                        width: filledRow.implicitWidth + 18
+                        height: 30
+                        radius: 15
+                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+                        Row {
+                            id: filledRow
+                            anchors.centerIn: parent
+                            spacing: 5
+                            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "history"; iconSize: 15; color: Appearance.colors.colPrimary }
+                            StyledText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: Translation.tr("Filled in from your last one")
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                font.weight: Font.DemiBold
+                                color: Appearance.colors.colPrimary
+                            }
+                        }
+                    }
                     background: Rectangle {
                         radius: height / 2
                         color: Appearance.ink(nameField.activeFocus ? 0.09 : 0.06)
@@ -664,6 +755,82 @@ Item {
         anchors.fill: parent
         visible: root.listOpen !== ""
         onClicked: root.listOpen = ""
+    }
+
+    Popover { // Names made before, under the name as it's typed
+        id: suggestionList
+        visible: root.suggesting
+        readonly property point at: root.suggesting ? nameField.mapToItem(root, 0, nameField.height) : Qt.point(0, 0) // Worked out as it opens
+        x: at.x
+        y: at.y + 6
+        z: 5
+        width: nameField.width
+        height: suggestionCol.implicitHeight + 12
+        Column {
+            id: suggestionCol
+            x: 6
+            y: 6
+            width: parent.width - 12
+            Repeater {
+                model: root.suggesting ? root.suggestions : []
+                RippleButton {
+                    id: suggestionRow
+                    required property var modelData
+                    required property int index
+                    readonly property bool chosen: index === root.suggestionIndex
+                    width: suggestionCol.width
+                    implicitHeight: 48
+                    buttonRadius: 14
+                    padding: 0
+                    toggled: chosen
+                    colBackground: "transparent"
+                    colBackgroundHover: Appearance.ink(0.1)
+                    colBackgroundToggled: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+                    colBackgroundToggledHover: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.72)
+                    colRipple: Appearance.ink(0.2)
+                    onClicked: { root.useSuggestion(modelData); nameField.forceActiveFocus(); }
+                    onHoveredChanged: if (hovered) root.suggestionIndex = index
+                    contentItem: Item {
+                        Rectangle {
+                            x: 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 4
+                            height: 26
+                            radius: 2
+                            color: suggestionRow.modelData.last.colour
+                        }
+                        Column {
+                            x: 26
+                            width: parent.width - x - (tabHint.visible ? tabHint.implicitWidth + 24 : 12)
+                            anchors.verticalCenter: parent.verticalCenter
+                            StyledText {
+                                width: parent.width
+                                elide: Text.ElideRight
+                                text: suggestionRow.modelData.title
+                                font.pixelSize: Appearance.font.pixelSize.small
+                                font.weight: Font.DemiBold
+                                color: Appearance.colors.colOnLayer0
+                            }
+                            StyledText {
+                                width: parent.width
+                                elide: Text.ElideRight
+                                text: root.usualLine(suggestionRow.modelData)
+                                font.pixelSize: Appearance.font.pixelSize.smallest
+                                color: Appearance.colors.colSubtextGlass
+                            }
+                        }
+                        StyledText {
+                            id: tabHint
+                            visible: suggestionRow.chosen
+                            anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                            text: Translation.tr("Tab fills it in")
+                            font.pixelSize: Appearance.font.pixelSize.smallest
+                            color: Appearance.colors.colPrimary
+                        }
+                    }
+                }
+            }
+        }
     }
 
     Loader { // The list a tile (or the calendar) drops: each choice with what it means, the chosen one checked

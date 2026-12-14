@@ -148,9 +148,16 @@ Item {
                 color: head.isToday ? Appearance.colors.colPrimary : Appearance.ink(head.containsMouse ? 0.08 : 0.045)
                 border { width: head.isPicked && !head.isToday ? 1.5 : 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.2) }
             }
+            DayWeather { // The forecast at its right end, when there's room beside the name
+                id: headWeather
+                anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                day: head.day
+                colour: head.isToday ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
+                visible: forecast !== null && head.width >= 150
+            }
             Row {
                 x: 12
-                width: parent.width - 20
+                width: parent.width - 20 - (headWeather.visible ? headWeather.width + 6 : 0)
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 10
                 StyledText {

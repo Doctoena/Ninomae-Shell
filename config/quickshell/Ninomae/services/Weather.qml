@@ -46,8 +46,10 @@ Singleton {
         high: "",
         low: "",
         hourly: [],    // [{ time: Date, icon, temp, pop }] for the next 12 hours from the fetch
-        sunEvents: []  // [{ sunrise: bool, time: Date }] today and tomorrow, in order
+        sunEvents: [], // [{ sunrise: bool, time: Date }] today and tomorrow, in order
+        daily: ({})    // By day ("YYYY-MM-DD"), today and the six after: { icon, condition, high, low, pop }
     })
+    function forecastOn(key) { return data.daily?.[key] ?? null; }
 
     onUseUSCSChanged: getData(true)
     onCityChanged: {
@@ -137,11 +139,11 @@ Singleton {
         const units = root.useUSCS ? "&temperature_unit=fahrenheit&wind_speed_unit=mph" : "";
         weatherProc.key = key;
         weatherProc.command = ["curl", "-sf", "--max-time", "20", "https://api.open-meteo.com/v1/forecast"
-            + `?latitude=${root.lat}&longitude=${root.lon}&timezone=auto&forecast_days=2&forecast_hours=12${units}`
+            + `?latitude=${root.lat}&longitude=${root.lon}&timezone=auto&forecast_days=7&forecast_hours=12${units}`
             + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,"
             + "wind_direction_10m,uv_index"
             + "&hourly=temperature_2m,weather_code,precipitation_probability,is_day"
-            + "&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min"];
+            + "&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max"];
         weatherProc.running = true;
     }
     Process {
@@ -208,8 +210,14 @@ Singleton {
             temp: `${round(h.temperature_2m?.[i])}°`,
             pop: h.precipitation_probability?.[i] ?? 0
         }));
+        const daily = {};
+        (d.time ?? []).forEach((t, i) => {
+            const [dayIcon, dayCondition] = wmoInfo(d.weather_code?.[i], true);
+            daily[t] = { icon: dayIcon, condition: dayCondition, high: `${round(d.temperature_2m_max?.[i])}°`,
+                         low: `${round(d.temperature_2m_min?.[i])}°`, pop: d.precipitation_probability_max?.[i] ?? 0 };
+        });
         const sunEvents = []; // No flatMap in QML's JS engine
-        (d.sunrise ?? []).forEach((rise, i) => {
+        (d.sunrise ?? []).slice(0, 2).forEach((rise, i) => {
             sunEvents.push({ sunrise: true, time: new Date(rise) });
             if (d.sunset?.[i]) sunEvents.push({ sunrise: false, time: new Date(d.sunset[i]) });
         });
@@ -227,7 +235,8 @@ Singleton {
             high: d.temperature_2m_max ? `${round(d.temperature_2m_max[0])}°` : "",
             low: d.temperature_2m_min ? `${round(d.temperature_2m_min[0])}°` : "",
             hourly: hourly,
-            sunEvents: sunEvents
+            sunEvents: sunEvents,
+            daily: daily
         };
     }
 

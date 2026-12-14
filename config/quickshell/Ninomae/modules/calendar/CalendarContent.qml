@@ -93,7 +93,7 @@ Item {
     }
 
     // Esc: the card (or the week's open event), else the window. Arrows: a day / a week. Page Up / Down: a month.
-    // T: today. M / W: Month / Week. Ctrl+N: New event. Ctrl+F or /: search
+    // T: today. M / W: Month / Week. Ctrl+N: New event. Ctrl+F or /: search. Ctrl+Z: undo the last change
     Keys.onPressed: event => {
         const step = { [Qt.Key_Left]: -1, [Qt.Key_Right]: 1, [Qt.Key_Up]: -7, [Qt.Key_Down]: 7 }[event.key];
         if (event.key === Qt.Key_Escape) { if (weekLoader.item?.opened) weekLoader.item.close(); else root.close(); }
@@ -104,6 +104,7 @@ Item {
         else if (event.key === Qt.Key_M && !(event.modifiers & Qt.ControlModifier)) root.setView("month");
         else if (event.key === Qt.Key_W && !(event.modifiers & Qt.ControlModifier)) root.setView("week");
         else if (event.key === Qt.Key_N && event.modifiers & Qt.ControlModifier) newEvent.open();
+        else if (event.key === Qt.Key_Z && event.modifiers & Qt.ControlModifier && CalendarService.lastChange) CalendarService.undo();
         else if ((event.key === Qt.Key_F && event.modifiers & Qt.ControlModifier) || event.key === Qt.Key_Slash) searchField.forceActiveFocus();
         else return;
         event.accepted = true;
@@ -423,6 +424,11 @@ Item {
             onDayPicked: day => root.pick(day)
             query: root.searchShown ? searchField.text.trim() : ""
         }
+    }
+
+    UndoBar {
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 26 }
+        z: 10
     }
 
     Loader { // New event: a card over the window

@@ -88,7 +88,7 @@ Singleton {
             for (const j of jobs[e.href] ?? []) if (x) x = patch(x, j, true);
             if (x) all.push(x);
         }
-        for (const j of outbox) if (j.kind === "add") all.push(Object.assign({}, j.event, { waiting: true, job: j.id }));
+        for (const j of outbox) if (j.kind === "add") all.push(Object.assign({}, j.event, { waiting: !j.held, job: j.id }));
         const list = [];
         for (const e of all) {
             if (hidden.includes(e.calendar)) continue;
@@ -204,7 +204,7 @@ Singleton {
         const one = x.repeats && ev.scope === "one";
         if (one && x.recurrence !== ev.recurrence) return x;
         if (j.kind === "delete") return null;
-        const tag = mark ? { waiting: true, job: j.id } : {};
+        const tag = mark ? { waiting: !j.held, job: j.id } : {}; // Held for its undo: not waiting yet
         const alarm = "alarms" in ev ? { alarm: ev.alarms.length ? Math.min(...ev.alarms) : -1 } : {};
         if (!x.repeats || one) return Object.assign({}, x, ev, alarm, { etag: x.etag, own: one }, tag);
         if (x.own) return Object.assign({}, x, tag);
@@ -236,10 +236,52 @@ Singleton {
         outbox = list;
         outboxFile.setText(JSON.stringify(list));
     }
-    function queue(job) {
-        setOutbox(outbox.concat([job]));
-        flush();
+    function queue(job, change) {
+        release(); // The change before can't be taken back now
+        setOutbox(outbox.concat([Object.assign(job, { held: true, fresh: false })]));
+        offerUndo(job.id, null, change);
         return job.id;
+    }
+
+    // ── Undo: each change is held a few seconds before it's sent, while the window offers to take it back. Its card
+    // closes at once; if the server refuses it after, the header says why. One at a time: a new change sends the last ──
+    readonly property int holdMs: 8000
+    // { id, before (the job it replaced, or null), index, what: add | delete | move | edit, title, allDay, start, end, was (a
+    // move's old start) }, or null
+    property var lastChange: null
+    function offerUndo(id, before, change) {
+        lastChange = Object.assign({ id: id, before: before, index: outbox.findIndex(j => j.id === id) }, change);
+        holdTimer.restart();
+        Qt.callLater(() => root.saved(id, true, "")); // After the card has the job's id
+    }
+    function undo() {
+        const c = lastChange;
+        if (!c) return;
+        lastChange = null;
+        holdTimer.stop();
+        const list = outbox.slice();
+        const i = list.findIndex(j => j.id === c.id);
+        if (c.before) {
+            if (i >= 0) list[i] = c.before;
+            else list.splice(Math.min(c.index, list.length), 0, c.before);
+        } else if (i >= 0) {
+            list.splice(i, 1);
+        }
+        setOutbox(list.map(j => j.held ? Object.assign({}, j, { held: false }) : j));
+        flush();
+    }
+    function release(keep) { // Sent now: no taking it back (but `keep`, a job about to be changed again)
+        holdTimer.stop();
+        lastChange = null;
+        if (!outbox.some(j => j.held && j.id !== keep)) return;
+        setOutbox(outbox.map(j => j.held && j.id !== keep ? Object.assign({}, j, { held: false }) : j));
+        flush();
+    }
+    Timer { id: holdTimer; interval: root.holdMs; onTriggered: root.release() }
+    // What a change was, for the undo bar
+    function described(what, e, ev) {
+        return { what: what, title: ev?.title ?? e?.title ?? "", allDay: ev?.allDay ?? e?.allDay ?? false,
+                 start: ev?.start ?? e?.start, end: ev?.end ?? e?.end, was: e?.start, scope: e?.repeats ? "x" : "" };
     }
     // A change to one still waiting, rather than another after it: the one being sent can't be changed now
     function waitingJob(e) {
@@ -254,36 +296,55 @@ Singleton {
         return queue({ id: newId(), kind: "add", calendar: calendarHref,
                        event: Object.assign({ calendar: calendarHref, uid: uid, href: (calendarHref.endsWith("/") ? calendarHref : calendarHref + "/") + uid + ".ics",
                                               etag: "", notes: "", repeats: !!event.repeat?.freq, recurrence: "" }, event,
-                                            { alarms: alarms, alarm: alarms.length ? Math.min(...alarms) : -1 }) });
+                                            { alarms: alarms, alarm: alarms.length ? Math.min(...alarms) : -1 }) },
+                     described("add", null, event));
     }
     // An event from `shown` with { title, place, allDay, start, end } changed, and `notes`, `alarms` and `repeat` when they
     // are. One that repeats, `scope`: "one" (that day only) or "all" (every repeat, moved as far as that day was)
     function edit(e, changes, scope) {
         const j = waitingJob(e);
         if (e.job && !j) return "";
+        // Only its times changed: a move
+        const moved = (changes.start !== e.start || changes.end !== e.end) && changes.title === e.title
+            && (changes.place ?? "") === (e.place ?? "") && changes.allDay === e.allDay && !("notes" in changes) && !("alarms" in changes) && !("repeat" in changes);
+        const change = described(moved ? "move" : "edit", e, changes);
         // A change to one still waiting, of the same kind: put together with it
         if (j && (j.kind === "add" || (j.event.scope ?? "") === (scope ?? "") && (scope !== "one" || j.event.recurrence === e.recurrence))) {
             const merged = Object.assign({}, j.event, changes);
-            setOutbox(outbox.map(x => x.id === j.id ? Object.assign({}, x, { event: merged, fresh: true }) : x));
-            flush();
+            const before = lastChange?.id === j.id ? lastChange.before : j; // Undo goes back to before both
+            if (lastChange?.id !== j.id) {
+                setOutbox(outbox.map(x => x.id === j.id ? Object.assign({}, x, { held: true }) : x));
+                release(j.id);
+            }
+            setOutbox(outbox.map(x => x.id === j.id ? Object.assign({}, x, { event: merged, held: true, fresh: false }) : x));
+            offerUndo(j.id, before, change);
             return j.id;
         }
         const event = Object.assign({}, e, changes, { origStart: e.start, scope: e.repeats ? scope : "" });
         for (const k of ["colour", "first", "last", "waiting", "job"]) delete event[k];
         for (const k of ["notes", "alarm", "alarms", "repeat"]) if (!(k in changes)) delete event[k]; // Left as the server has them
-        return queue({ id: newId(), kind: "update", calendar: e.calendar, event: event });
+        return queue({ id: newId(), kind: "update", calendar: e.calendar, event: event }, change);
     }
     // One that repeats, `scope`: "one" (that day skipped) or "all"
     function remove(e, scope) {
         const j = waitingJob(e);
         if (e.job && !j) return "";
-        if (j?.kind === "add") { setOutbox(outbox.filter(x => x.id !== j.id)); return ""; } // Never sent: nothing to delete
+        const change = Object.assign(described("delete", e, null), { scope: e.repeats ? scope : "" });
+        if (j?.kind === "add") { // Never sent: nothing to delete, only the add to drop (and to put back, for undo)
+            const before = lastChange?.id === j.id ? lastChange.before : j;
+            if (lastChange?.id !== j.id) release(j.id);
+            const index = outbox.findIndex(x => x.id === j.id);
+            setOutbox(outbox.filter(x => x.id !== j.id));
+            offerUndo(j.id, before, change);
+            if (lastChange) lastChange = Object.assign({}, lastChange, { index: index });
+            return "";
+        }
         return queue({ id: newId(), kind: "delete", calendar: e.calendar,
-                       event: { href: e.href, etag: e.etag, title: e.title, repeats: e.repeats, recurrence: e.recurrence ?? "", scope: e.repeats ? scope : "" } });
+                       event: { href: e.href, etag: e.etag, title: e.title, repeats: e.repeats, recurrence: e.recurrence ?? "", scope: e.repeats ? scope : "" } }, change);
     }
 
     function flush() {
-        if (writer.running || outbox.length === 0) return;
+        if (writer.running || outbox.length === 0 || outbox[0].held) return;
         const job = outbox[0];
         writer.job = job;
         writer.command = job.kind === "add" ? ["python3", root.script, "add", job.calendar] : ["python3", root.script, job.kind];
@@ -346,7 +407,7 @@ Singleton {
             try {
                 const list = JSON.parse(text());
                 if (Array.isArray(list) && list.length > 0 && root.outbox.length === 0) {
-                    root.outbox = list.map(j => Object.assign({}, j, { fresh: false }));
+                    root.outbox = list.map(j => Object.assign({}, j, { fresh: false, held: false }));
                     root.flush();
                 }
             } catch (e) {}

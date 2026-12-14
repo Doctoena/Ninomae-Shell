@@ -115,9 +115,13 @@ Item {
                     colBackgroundHover: Appearance.colors.colPrimaryHover
                     colRipple: Appearance.colors.colPrimaryActive
                     onClicked: root.addOn(cell.day)
-                    contentItem: MaterialSymbol { horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; text: "add"; iconSize: 17; color: Appearance.colors.colOnPrimary }
+                    contentItem: Item { // A + drawn, not the symbol font's: that one sits up and left of centre at this size
+                        Rectangle { anchors.centerIn: parent; width: 12; height: 2; radius: 1; color: Appearance.colors.colOnPrimary }
+                        Rectangle { anchors.centerIn: parent; width: 2; height: 12; radius: 1; color: Appearance.colors.colOnPrimary }
+                    }
                 }
                 Rectangle { // More than fit: a small capsule
+                    id: moreChip
                     visible: cell.more > 0 && !cell.hot
                     anchors { right: parent.right; rightMargin: 8; top: parent.top; topMargin: 10 }
                     width: moreText.implicitWidth + 12
@@ -132,6 +136,13 @@ Item {
                         font.weight: Font.DemiBold
                         color: Appearance.colors.colOnLayer0
                     }
+                }
+                DayWeather { // The forecast, left of what's in the corner; none when there's no room beside the number
+                    id: weather
+                    readonly property real corner: cell.hot && !cell.past ? 38 : moreChip.visible ? moreChip.width + 14 : 8
+                    anchors { right: parent.right; rightMargin: corner; top: parent.top; topMargin: 11 }
+                    day: cell.day
+                    visible: forecast !== null && cell.width - corner - width >= (cell.isToday ? 84 : 42)
                 }
             }
         }

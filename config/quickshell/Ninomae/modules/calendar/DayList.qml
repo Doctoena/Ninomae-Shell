@@ -35,6 +35,18 @@ Item {
     signal duplicateClicked(var event)
 
     function time(ms) { return Qt.formatTime(new Date(ms), Config.options.time.format); } // As the bar's clock
+    // When the chosen day's timed events are over, if that's before the evening: "free after 3 PM" ("free now" today
+    // once they're done). Nothing for days gone by, free days, or days busy into the night
+    readonly property string freeAfter: {
+        if (dayStart < todayStart) return "";
+        const timed = events.filter(e => !e.allDay);
+        if (timed.length === 0) return "";
+        const end = Math.max(...timed.map(e => e.end));
+        if (end > dayStart + 22 * 3600000) return "";
+        if (end <= now) return Translation.tr("free now");
+        const d = new Date(end);
+        return Translation.tr("free after %1").arg(twelve ? `${hm(end)} ${d.getHours() < 12 ? "AM" : "PM"}` : time(end));
+    }
     // From and to, short: "7 – 9 PM", "11:30 AM – 1 PM"; a 24 hour clock as it is
     readonly property bool twelve: /AP/i.test(Config.options.time.format)
     function hm(ms) { const d = new Date(ms); return d.getMinutes() ? `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}` : `${d.getHours() % 12 || 12}`; }
@@ -212,18 +224,36 @@ Item {
                             x: 76
                             width: parent.width - x - 50
                             anchors.verticalCenter: parent.verticalCenter
-                            StyledText {
+                            Row { // Its name, and its forecast beside it
                                 width: parent.width
-                                elide: Text.ElideRight
-                                text: Qt.formatDate(root.day, root.day.getFullYear() === root.today.getFullYear() ? "dddd" : "dddd yyyy")
-                                font.pixelSize: 20
-                                font.weight: Font.Bold
-                                color: Appearance.colors.colOnLayer0
+                                spacing: 10
+                                StyledText {
+                                    id: dayTitle
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.min(implicitWidth, parent.width - (dayForecast.visible ? dayForecast.width + 10 : 0))
+                                    elide: Text.ElideRight
+                                    text: Qt.formatDate(root.day, root.day.getFullYear() === root.today.getFullYear() ? "dddd" : "dddd yyyy")
+                                    font.pixelSize: 20
+                                    font.weight: Font.Bold
+                                    color: Appearance.colors.colOnLayer0
+                                }
+                                Rectangle {
+                                    id: dayForecast
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: dayWeather.forecast !== null
+                                    width: dayWeather.width + 16
+                                    height: 24
+                                    radius: 12
+                                    color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
+                                    DayWeather { id: dayWeather; anchors.centerIn: parent; day: root.day; withLow: true }
+                                }
                             }
                             StyledText {
                                 width: parent.width
                                 elide: Text.ElideRight
-                                text: root.relative(root.dayStart) + " · " + (root.events.length === 0 ? Translation.tr("nothing planned")
+                                // When it frees up, else how many (the list under it counts them anyway)
+                                text: root.relative(root.dayStart) + " · " + (root.freeAfter !== "" ? root.freeAfter
+                                    : root.events.length === 0 ? Translation.tr("nothing planned")
                                     : root.events.length === 1 ? Translation.tr("1 event") : Translation.tr("%1 events").arg(root.events.length))
                                 font.pixelSize: Appearance.font.pixelSize.small
                                 color: Appearance.colors.colSubtextGlass
