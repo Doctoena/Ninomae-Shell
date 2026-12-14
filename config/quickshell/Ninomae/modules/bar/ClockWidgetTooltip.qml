@@ -12,7 +12,8 @@ import QtQuick.Layouts
 // weather now with today's low to high (left), the next sunset or sunrise, lit (right). Under it the next twelve hours
 // in one strip (tomorrow named at midnight, rain and snow hours washed, the temperatures as a lit line) and four
 // facts as joined segments. Then what's coming up in your calendars: the next three events this week, joined pieces
-// (the next lit, how long until it), a click opening the calendar. With weather off, the dial in its seat and those
+// (the next lit, how long until it), a click opening the calendar on its day, and the events pinned in the calendar to
+// count down to. With weather off, the dial in its seat and those below it alone, the drawer as narrow as the seat.
 BarDrawerPopup {
     id: root
     // Whole minutes: with second precision (lock screen, or the seconds option) nothing below re-runs each second
@@ -614,12 +615,15 @@ BarDrawerPopup {
                             anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: 12; rightMargin: 12 }
                             strength: 0.3
                         }
-                        MouseArea { // Opens the calendar
+                        MouseArea { // Opens the calendar, on its day
                             id: area
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: GlobalStates.calendarOpen = true
+                            onClicked: {
+                                if (piece.event) CalendarService.openOn(new Date(piece.event.first));
+                                else GlobalStates.calendarOpen = true;
+                            }
                         }
                         Rectangle { // Its calendar's colour
                             visible: piece.event !== null
@@ -674,6 +678,57 @@ BarDrawerPopup {
                                 font.weight: Font.DemiBold
                                 color: piece.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
                             }
+                        }
+                    }
+                }
+            }
+            // ═══════ Countdowns: the events pinned in the calendar, capsules ═══════
+            Flow {
+                visible: CalendarService.countdowns.length > 0
+                Layout.fillWidth: true
+                spacing: 6
+                Repeater {
+                    model: CalendarService.countdowns.slice(0, 4)
+                    Rectangle {
+                        id: countdown
+                        required property var modelData
+                        width: Math.min(countdownRow.implicitWidth + 24, parent.width)
+                        height: 30
+                        radius: 15
+                        color: countdownArea.containsMouse ? Appearance.ink(0.1) : Appearance.ink(0.07)
+                        border { width: 1; color: Appearance.ink(0.1) }
+                        Row {
+                            id: countdownRow
+                            anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
+                            spacing: 6
+                            MaterialSymbol {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "hourglass_top"
+                                iconSize: 15
+                                color: countdown.modelData.colour
+                            }
+                            StyledText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.min(implicitWidth, 220)
+                                elide: Text.ElideRight
+                                text: countdown.modelData.title
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                font.weight: Font.DemiBold
+                                color: Appearance.colors.colOnLayer0
+                            }
+                            StyledText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: CalendarService.countdownText(countdown.modelData)
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                color: Appearance.colors.colSubtextGlass
+                            }
+                        }
+                        MouseArea {
+                            id: countdownArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: CalendarService.openOn(new Date(countdown.modelData.day))
                         }
                     }
                 }

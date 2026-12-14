@@ -151,6 +151,11 @@ ContentPage {
             option: "calendar.weekStart"
             options: [{ displayName: Translation.tr("Monday"), value: 1 }, { displayName: Translation.tr("Sunday"), value: 0 }]
         }
+        ConfigSwitch {
+            text: Translation.tr("Next event in the bar")
+            option: "calendar.barNext"
+            description: Translation.tr("From half an hour before it starts, lit for the last five minutes")
+        }
         ConfigChoiceRow {
             text: Translation.tr("Sync every")
             description: Translation.tr("While the calendar's open. Opening it syncs too")

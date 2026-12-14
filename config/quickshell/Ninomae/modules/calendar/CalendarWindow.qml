@@ -1,4 +1,5 @@
 import qs
+import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
@@ -11,11 +12,9 @@ import Quickshell.Io
  * built-in window rule matches its title). Esc, the ✕ or closing the window shuts it.
  */
 Scope {
-    id: root
-    readonly property string title: "Ninomae Calendar" // The window rule in window-rules.default.json matches this
 
     FloatingWindow { // Built with the shell and hidden, so opening only shows it
-        title: root.title
+        title: CalendarService.windowTitle
         visible: GlobalStates.calendarOpen
         // The size it opens at: 70 % by 73 % of its monitor, as its rule in window-rules.default.json says
         implicitWidth: Math.round((screen?.width ?? 1920) * 0.70)
@@ -34,15 +33,9 @@ Scope {
         }
     }
 
-    function open() {
-        if (GlobalStates.calendarOpen)
-            Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.focus({ window = "title:^${root.title}$" })`]);
-        GlobalStates.calendarOpen = true;
-    }
-
     IpcHandler {
         target: "calendar"
-        function open(): void { root.open(); }
+        function open(): void { CalendarService.open(); }
         function toggle(): void { GlobalStates.calendarOpen = !GlobalStates.calendarOpen; }
         function close(): void { GlobalStates.calendarOpen = false; }
     }

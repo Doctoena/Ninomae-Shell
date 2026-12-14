@@ -603,10 +603,18 @@ Item {
             }
             Detail { symbol: "notifications"; text: card.event ? root.alarmsText(card.event) : "" }
             Detail { symbol: "notes"; text: card.event?.notes ?? ""; maxLines: 6 }
-            Flow { // Edit | Move | Delete, joined; Duplicate on its own
+            Flow { // Join (a meeting link), lit; Edit | Move | Delete, joined; Duplicate and Count down on their own
                 visible: !!card.event
                 width: parent.width
                 spacing: 8
+                LitButton {
+                    readonly property string link: CalendarService.meetingLink(card.event)
+                    visible: link !== ""
+                    implicitHeight: 32 // As the capsules beside it
+                    symbol: "videocam"
+                    label: Translation.tr("Join")
+                    onClicked: Qt.openUrlExternally(link)
+                }
                 Row {
                     visible: !!card.event && CalendarService.calendars.some(c => c.href === card.event.calendar && !c.readOnly)
                     spacing: 3
@@ -660,6 +668,13 @@ Item {
                     symbol: "content_copy"
                     label: Translation.tr("Duplicate")
                     onClicked: { const e = card.event; root.close(); root.duplicateClicked(e); }
+                }
+                ActionButton { // Pinned: counted down to in the header and the clock's drop-down
+                    visible: !!card.event && card.event.last >= root.today.getTime()
+                    active: CalendarService.isCountdown(card.event)
+                    symbol: "hourglass_top"
+                    label: active ? Translation.tr("Counting down") : Translation.tr("Count down")
+                    onClicked: CalendarService.toggleCountdown(card.event)
                 }
             }
             Column { // Move: its new day

@@ -23,7 +23,13 @@ import qs.modules.common.functions
  *
  * Reminders: startReminders() (from shell.qml) has each of an event's reminders (its `alarms`, minutes before it
  * starts) come as a notification when it's due, the window open or not. The next days are fetched every syncMinutes for it while
- * the window's closed (it keeps its own month while it's open).
+ * the window's closed (it keeps its own month while it's open). Each has Snooze (10 min, 5 once it's that close) and Open,
+ * and Join first when it has a meeting link. soonEvent: a timed event starting in the next half hour, for the bar.
+ *
+ * Countdowns: an event pinned with toggleCountdown(e) is counted down to in the window's header and the clock's
+ * drop-down (`countdowns`, nearest first) until its day has gone.
+ *
+ * open() opens the window (or brings it to the front), openOn(day) on that day.
  */
 Singleton {
     id: root
@@ -491,13 +497,14 @@ Singleton {
                 if (reminded[k]) continue;
                 reminded[k] = now;
                 changed = true;
-                const when = e.allDay ? (minutes === 0 ? Translation.tr("Today") : Translation.tr("All day, %1").arg(Qt.formatDate(new Date(start), "ddd d MMM")))
-                    : minutes === 0 ? Translation.tr("Starts now, %1").arg(Qt.formatTime(new Date(start), Config.options.time.format))
-                    : Translation.tr("Starts at %1, in %2").arg(Qt.formatTime(new Date(start), Config.options.time.format)).arg(soon(start - now));
-                const body = [when, e.place ?? ""].filter(x => x !== "").join(" · ");
-                Quickshell.execDetached(["notify-send", "-a", "Calendar", "-i", "x-office-calendar", e.title, body]);
+                notify(e, start, now);
             }
         }
+        snoozesDue(now);
+        clock = now;
+        findSoon(now);
+        const day = new Date(now).setHours(0, 0, 0, 0);
+        if (day !== pinToday) { pinToday = day; dropPastPins(); }
         if (changed) {
             const keep = {};
             for (const k in reminded) if (now - reminded[k] < 2 * 86400000) keep[k] = reminded[k];
@@ -505,6 +512,147 @@ Singleton {
             remindedFile.setText(JSON.stringify(keep));
         }
     }
+    property var snoozed: [] // { uid, start, at }: reminders snoozed, due again at `at`
+    function reminderBody(e, start, now) {
+        const time = Qt.formatTime(new Date(start), Config.options.time.format);
+        const when = e.allDay ? (sameDay(new Date(start), new Date(now)) ? Translation.tr("Today") : Translation.tr("All day, %1").arg(Qt.formatDate(new Date(start), "ddd d MMM")))
+            : start - now > 60000 ? Translation.tr("Starts at %1, in %2").arg(time).arg(soon(start - now))
+            : start - now > -60000 ? Translation.tr("Starts now, %1").arg(time)
+            : Translation.tr("Started at %1").arg(time);
+        return [when, e.place ?? ""].filter(x => x !== "").join(" · ");
+    }
+    function notify(e, start, now) { // Its notification: Join (a meeting link), Snooze, Open; what's clicked comes back on stdout
+        const link = meetingLink(e);
+        const close = e.allDay || start - now <= 5 * 60000;
+        const args = ["notify-send", "-a", "Calendar", "-i", "x-office-calendar"];
+        if (link !== "") args.push("--action=join=" + Translation.tr("Join"));
+        args.push("--action=snooze=" + (close ? Translation.tr("Snooze 5 min") : Translation.tr("Snooze 10 min")));
+        args.push("--action=open=" + Translation.tr("Open"));
+        args.push(e.title, reminderBody(e, start, now));
+        reminderProcess.createObject(root, { command: args, info: { uid: e.uid, start: start, link: link, minutes: close ? 5 : 10 } });
+    }
+    function reminderAction(info, action) {
+        if (action === "join") Qt.openUrlExternally(info.link);
+        else if (action === "open") openOn(new Date(info.start));
+        else if (action === "snooze")
+            snoozed = snoozed.concat([{ uid: info.uid, start: info.start, at: Date.now() + info.minutes * 60000 }]);
+    }
+    Component {
+        id: reminderProcess
+        Process {
+            id: reminderRun
+            property var info
+            running: true
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    root.reminderAction(reminderRun.info, text.trim());
+                    reminderRun.destroy();
+                }
+            }
+        }
+    }
+    function snoozesDue(now) { // Snoozed reminders whose time has come: again, the event as it is now
+        const due = snoozed.filter(z => z.at <= now);
+        if (due.length === 0) return;
+        snoozed = snoozed.filter(z => z.at > now);
+        for (const z of due) {
+            const e = shown.find(x => x.uid === z.uid && (x.allDay ? dateOf(x.start).getTime() : x.start) === z.start);
+            if (e && (e.allDay ? z.start + 86400000 : e.end) > now) notify(e, z.start, now);
+        }
+    }
+
+    // ── Meeting links ──
+    // A video call's address in an event's place or notes (Meet, Zoom, Teams, Jitsi, Whereby, Discord), else "": Join opens it
+    readonly property var meetingPattern: /(?:https?:\/\/)?(?:[\w-]+\.)?(?:meet\.google\.com\/[\w-]+|zoom\.us\/(?:j|my|w)\/[\w?=.&-]+|teams\.microsoft\.com\/l\/meetup-join\/\S+|teams\.live\.com\/meet\/\S+|meet\.jit\.si\/[\w-]+|whereby\.com\/[\w-]+|discord\.(?:gg|com\/invite|com\/channels)\/[\w\/-]+)/i
+    function meetingLink(e) {
+        if (!e) return "";
+        for (const text of [e.place ?? "", e.notes ?? ""]) {
+            const m = meetingPattern.exec(text);
+            if (!m) continue;
+            const link = m[0].replace(/[).,;>\]]+$/, "");
+            return /^https?:/i.test(link) ? link : `https://${link}`;
+        }
+        return "";
+    }
+
+    // ── What's next, for the bar ──
+    // A timed event starting in the next half hour (the soonest), else null. Kept while the window shows another month
+    // (its events aren't here then) until it starts
+    property var soonEvent: null
+    property real clock: Date.now() // The last tick
+    function findSoon(now) {
+        let best = null;
+        for (const e of shown)
+            if (!e.allDay && e.start > now && e.start - now <= 30 * 60000 && (!best || e.start < best.start)) best = e;
+        if (!best && soonEvent && soonEvent.start > now && !shown.some(x => x.uid === soonEvent.uid)) best = soonEvent;
+        soonEvent = best;
+    }
+    Timer { // When it starts, at once: off the bar
+        running: !!root.soonEvent
+        interval: Math.max(1000, (root.soonEvent?.start ?? 0) - root.clock + 500)
+        onTriggered: { root.clock = Date.now(); root.findSoon(root.clock); }
+    }
+
+    // ── Countdowns ──
+    property var pins: [] // { uid, start (all day: its date, else ms), title, allDay }, as pinned
+    function pinOf(e) { return { uid: e.uid, start: e.start, title: e.title, allDay: e.allDay }; }
+    function samePin(p, e) { return p.uid === e.uid && (!e.repeats || p.start === e.start); }
+    function isCountdown(e) { return !!e && pins.some(p => samePin(p, e)); }
+    function toggleCountdown(e) {
+        pins = isCountdown(e) ? pins.filter(p => !samePin(p, e)) : pins.concat([pinOf(e)]);
+        pinsFile.setText(JSON.stringify(pins));
+    }
+    // The pins to come, nearest first: { uid, title, colour, day (midnight, ms), days (from today), allDay, start }.
+    // As the event is now when it's here (renamed, moved), else as it was pinned
+    property real pinToday: { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); }
+    readonly property var countdowns: {
+        const list = [];
+        for (const p of pins) {
+            const e = shown.find(x => samePin(p, x));
+            const q = e ? pinOf(e) : p;
+            const day = q.allDay ? dateOf(q.start).getTime() : new Date(q.start).setHours(0, 0, 0, 0);
+            if (day < pinToday) continue;
+            list.push({ uid: q.uid, title: q.title, allDay: q.allDay, start: q.start, day: day, colour: e ? e.colour : Appearance.colors.colPrimary,
+                days: Math.round((day - pinToday) / 86400000) });
+        }
+        return list.sort((a, b) => a.day - b.day || (a.allDay ? 0 : a.start) - (b.allDay ? 0 : b.start));
+    }
+    function dropPastPins() { // Their day gone: out of the file too
+        const left = pins.filter(p => (p.allDay ? dateOf(p.start).getTime() : new Date(p.start).setHours(0, 0, 0, 0)) >= pinToday);
+        if (left.length === pins.length) return;
+        pins = left;
+        pinsFile.setText(JSON.stringify(left));
+    }
+    function countdownText(c) { // "today", "tomorrow", "10 days"
+        return c.days === 0 ? Translation.tr("today") : c.days === 1 ? Translation.tr("tomorrow") : Translation.tr("%1 days").arg(c.days);
+    }
+    FileView {
+        id: pinsFile
+        printErrors: false
+        path: `${FileUtils.trimFileProtocol(Directories.state)}/calendar-countdowns.json`
+        onLoaded: {
+            try {
+                const list = JSON.parse(text());
+                if (Array.isArray(list)) { root.pins = list; root.dropPastPins(); }
+            } catch (e) {}
+        }
+    }
+
+    // ── Opening the window ──
+    readonly property string windowTitle: "Ninomae Calendar" // The window rule in window-rules.default.json matches this
+    function open() { // Already open: brought to the front
+        if (GlobalStates.calendarOpen)
+            Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.focus({ window = "title:^${windowTitle}$" })`]);
+        GlobalStates.calendarOpen = true;
+    }
+    property var showDay: null // A day for the window to show, taken (and cleared) as it opens
+    function openOn(day) {
+        const d = new Date(day);
+        d.setHours(0, 0, 0, 0);
+        showDay = d;
+        open();
+    }
+
     function soon(ms) { // How long until, in words
         const m = Math.max(1, Math.round(ms / 60000));
         if (m < 60) return Translation.tr("%1 min").arg(m);

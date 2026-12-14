@@ -84,6 +84,8 @@ MouseArea { // Notification group area
         if (t === "dismiss" || t === "close") return "close";
         if (t.includes("folder")) return "folder_open";
         if (t.includes("settings")) return "settings";
+        if (t === "join") return "videocam";
+        if (t.startsWith("snooze")) return "snooze";
         return "";
     }
     hoverEnabled: true

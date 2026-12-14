@@ -96,6 +96,14 @@ Item { // Bar content region
         roundEnd: true
         lit: true
     }
+    BarPiece {
+        visible: nextEventPart.visible
+        x: root.rightX + nextEventPart.x
+        width: nextEventPart.width
+        roundStart: true
+        roundEnd: true
+        lit: nextEventPart.close
+    }
     // The tray's apps that show (as SysTray picks them), counted on its folded segment
     readonly property int trayCount: SystemTray.items.values.filter(i => !Config.options.bar.tray.hiddenItems.includes(i.id)
         && (!Config.options.bar.tray.filterPassive || i.status !== Status.Passive)).length
@@ -418,6 +426,17 @@ Item { // Bar content region
                         }
                     }
                 }
+            }
+            // === The next event (G2), a little apart: on its own piece, from half an hour before ===
+            Item {
+                visible: nextEventPart.visible
+                implicitWidth: 4
+                implicitHeight: 1
+            }
+            NextEvent {
+                id: nextEventPart
+                visible: root.useShortenedForm === 0 && Config.options.calendar.barNext && !!event
+                Layout.alignment: Qt.AlignVCenter
             }
             // === Spacer: keeps the right-side pills against the right edge ===
             Item {

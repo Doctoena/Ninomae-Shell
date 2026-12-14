@@ -731,9 +731,17 @@ Item {
             Detail { symbol: "calendar_today"; text: CalendarService.nameOf(row.event.calendar) + (CalendarService.calendars.find(c => c.href === row.event.calendar)?.readOnly ? " · " + Translation.tr("read only") : "") }
             Detail { symbol: "notes"; text: row.event.notes ?? ""; maxLines: 6 }
             Item { width: 1; height: 2 }
-            Flow { // Edit | Move | Delete, joined; Duplicate and Show in month on their own
+            Flow { // Join (a meeting link), lit; Edit | Move | Delete, joined; Duplicate, Count down and Show in month on their own
                 width: parent.width
                 spacing: 8
+                LitButton {
+                    readonly property string link: CalendarService.meetingLink(row.event)
+                    visible: link !== ""
+                    implicitHeight: 32 // As the capsules beside it
+                    symbol: "videocam"
+                    label: Translation.tr("Join")
+                    onClicked: Qt.openUrlExternally(link)
+                }
                 Row {
                     visible: CalendarService.calendars.some(c => c.href === row.event.calendar && !c.readOnly)
                     spacing: 3
@@ -787,6 +795,13 @@ Item {
                     symbol: "content_copy"
                     label: Translation.tr("Duplicate")
                     onClicked: root.duplicateClicked(row.event)
+                }
+                ActionButton { // Pinned: counted down to in the header and the clock's drop-down
+                    visible: row.event.last >= root.today.getTime()
+                    active: CalendarService.isCountdown(row.event)
+                    symbol: "hourglass_top"
+                    label: active ? Translation.tr("Counting down") : Translation.tr("Count down")
+                    onClicked: CalendarService.toggleCountdown(row.event)
                 }
                 ActionButton {
                     visible: row.rowDay !== root.dayStart

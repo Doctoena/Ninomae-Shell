@@ -162,7 +162,8 @@ Singleton {
                 property string defaultCalendar: "" // Where new events go first, by address; "": the first you can add to
                 property int weekStart: 1 // 1 Monday, 0 Sunday
                 property int syncMinutes: 15 // While the window's open; opening it syncs too
-                property string view: "month" // "month" or "week": as the window was left
+                property string view: "month" // "month", "week" or "year": as the window was left
+                property bool barNext: true // The next event in the bar, from half an hour before it starts
             }
             property JsonObject conflictKiller: JsonObject {
                 property bool autoKillNotificationDaemons: false
