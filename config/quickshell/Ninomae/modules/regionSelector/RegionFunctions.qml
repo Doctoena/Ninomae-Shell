@@ -1,37 +1,11 @@
 pragma Singleton
-import qs.services
 import qs.modules.common
 import qs.modules.common.functions
 import QtQuick
 import Quickshell
 Singleton {
     id: root
-    // Each action's colour, so which one is on shows on the box itself: Screenshot the accent, Edit the theme's third
-    // colour, Search and Text the accent turned to other hues (a little softer: greens and blues look stronger)
-    function turned(by) {
-        const c = Appearance.colors.colPrimary;
-        return Qt.hsla(((c.hslHue < 0 ? 0.7 : c.hslHue) + by + 1) % 1, Math.max(0.35, c.hslSaturation * 0.65), c.hslLightness * 0.96, 1);
-    }
-    readonly property color searchColour: turned(-0.2)
-    readonly property color textColour: turned(-0.38)
     function inkOn(colour) { return Appearance.m3colors.darkmode ? ColorUtils.mix("black", colour, 0.78) : "white"; }
-    // What an action is called, its icon and colour, its button's tooltip (with its key) and what letting go does with it
-    function actionInfo(action) {
-        switch (action) {
-            case RegionSelection.SnipAction.Edit:
-                return { icon: "edit", colour: Appearance.colors.colTertiary, name: Translation.tr("Edit"), release: Translation.tr("let go to save it and draw on it"),
-                    tip: Translation.tr("Save, copy and draw on it (E). A right-button release does it too") };
-            case RegionSelection.SnipAction.Search:
-                return { icon: "image_search", colour: root.searchColour, name: Translation.tr("Search"), release: Translation.tr("let go to search the web for it"),
-                    tip: Translation.tr("Search the web for it (F). Uploads it to a public file host first") };
-            case RegionSelection.SnipAction.CharRecognition:
-                return { icon: "document_scanner", colour: root.textColour, name: Translation.tr("Text"), release: Translation.tr("let go to copy the text in it"),
-                    tip: Translation.tr("Copy the text in it (T)") };
-            default:
-                return { icon: "screenshot_region", colour: Appearance.colors.colPrimary, name: Translation.tr("Screenshot"), release: Translation.tr("let go to save and copy"),
-                    tip: Translation.tr("Save and copy (S)") };
-        }
-    }
     function intersectionOverUnion(regionA, regionB) {
         // region: { at: [x, y], size: [w, h] }
         const ax1 = regionA.at[0], ay1 = regionA.at[1];

@@ -15,6 +15,7 @@ Rectangle {
     border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.9) }
 
     EdgeLight {
+        visible: root.width > 96 // Narrower, all that's left between the margins is a dot (the selector's rail)
         anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 24; rightMargin: 24 }
         strength: 0.22
     }

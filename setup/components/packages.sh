@@ -21,7 +21,7 @@ PACKAGES=(
     # launcher's Clips page (ffmpeg-free, below, makes their thumbnails), and News videos, whose streams yt-dlp finds
     gpu-screen-recorder qt6-qtmultimedia yt-dlp
     # Clipboard, screenshots, input
-    wl-clipboard cliphist grim slurp swappy tesseract wtype
+    wl-clipboard cliphist grim slurp tesseract wtype
     # Audio, media, hardware (mpvpaper: video wallpapers, it brings mpv's library; nm-connection-editor and
     # blueman: the Wi-Fi and Bluetooth menus' Settings buttons; pipewire-utils: pw-play, the lightest player for
     # the shell's sounds, services/Audio.qml; easyeffects: the mic's noise suppression and the sound presets,
