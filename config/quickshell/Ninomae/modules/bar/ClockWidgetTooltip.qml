@@ -5,15 +5,17 @@ import qs.modules.common.widgets
 import qs.services
 import QtQuick
 import QtQuick.Layouts
-// The bar clock's drawer (M3d3b), in one well, 444 wide. The centrepiece is a dial of the whole day (midnight at the bottom,
-// noon at the top) set into a round seat cut into a long glass bar: by day the daylight lit and the part gone solid,
-// by night the night since sunset; sunrise and sunset as notches, now as a dot; inside, the greeting, the time, the
-// date and what's coming (the first rain or snow in the hours below). The bar's halves read out from the dial: the
-// weather now with today's low to high (left), the next sunset or sunrise, lit (right). Under it the next twelve hours
-// in one strip (tomorrow named at midnight, rain and snow hours washed, the temperatures as a lit line) and four
-// facts as joined segments. Then what's coming up in your calendars: the next three events this week, joined pieces
-// (the next lit, how long until it), a click opening the calendar on its day, and the events pinned in the calendar to
-// count down to. With weather off, the dial in its seat and those below it alone, the drawer as narrow as the seat.
+// The bar clock's drawer (M3d3b, balanced as B3), in one well, 444 wide. The centrepiece is a dial of the whole day
+// (midnight at the bottom, noon at the top) set into a round seat cut into a long glass bar: by day the daylight lit and
+// the part gone solid, by night the night since sunset; sunrise and sunset as notches, now as a dot; inside, the
+// greeting, the time, the date and what's coming (the first rain or snow in the hours below). The bar's halves read out
+// from the dial, matched: a disc, a big value, a caption and a bar with now on it. Left the weather now on today's low
+// to high, right (lit) the next sunset or sunrise on the daylight or the night so far. Under it the next twelve hours in
+// one strip (only now lit, tomorrow named at midnight, rain and snow as a capsule at the hour's foot, the temperatures
+// as a lit line) and four facts as joined segments (the fourth strong sun, else tomorrow). Then what's coming up in your
+// calendars: the next three events this week as one-line rows in one piece (the next lit, how long until it), a click
+// opening the calendar on its day, and the events pinned in the calendar to count down to. With weather off, the dial
+// in its seat and those below it alone, the drawer as narrow as the seat.
 BarDrawerPopup {
     id: root
     // Whole minutes: with second precision (lock screen, or the seconds option) nothing below re-runs each second
@@ -29,6 +31,8 @@ BarDrawerPopup {
     }
     function clockTime(date) { return Qt.locale().toString(date, DateTime.is12Hour ? "h:mm AP" : "HH:mm"); }
     function hourLabel(date) { return DateTime.is12Hour ? String(date.getHours() % 12 || 12) : Qt.locale().toString(date, "HH"); }
+    function timeOnly(date) { return DateTime.is12Hour ? `${date.getHours() % 12 || 12}:${String(date.getMinutes()).padStart(2, "0")}` : Qt.locale().toString(date, "HH:mm"); }
+    function hourTime(h) { const d = new Date(now); d.setHours(Math.floor(h), Math.round(h % 1 * 60), 0, 0); return timeOnly(d); } // 17.22 → "5:13"
     function hoursOf(date) { return date.getHours() + date.getMinutes() / 60; }
     function sameDay(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
     function duration(ms) { // "1 h 28 m", "28 m"
@@ -45,11 +49,6 @@ BarDrawerPopup {
     readonly property bool night: nowH < riseH || nowH >= setH
     readonly property var nextSunEvent: sunEvents.find(e => e.time > now) ?? null
     readonly property bool nextIsSunrise: nextSunEvent ? nextSunEvent.sunrise : night
-    // The other one, for the line under it: today's (a sunset's for the night before sunrise is close enough)
-    readonly property string otherSunTime: {
-        const e = sunEvents.find(e => e.sunrise !== root.nextIsSunrise);
-        return e ? clockTime(e.time) : "";
-    }
 
     // ═══════ Weather ═══════
     readonly property bool weatherOn: Weather.enabled
@@ -67,17 +66,16 @@ BarDrawerPopup {
         return wetHour === hours[0] ? Translation.tr("%1 now").arg(what) : Translation.tr("%1 from %2").arg(what).arg(Qt.locale().toString(wetHour.time, DateTime.is12Hour ? "h AP" : "HH:00"));
     }
     readonly property string nextIcon: !wetHour ? "" : wetHour.icon === "thunderstorm" ? "thunderstorm" : isSnow(wetHour.icon) ? "ac_unit" : "umbrella"
-    // The fourth fact: rain or snow in the next six hours, else strong sun, else the rain outlook
-    readonly property var nextSix: hours.slice(0, 6)
-    readonly property int maxPop: nextSix.reduce((m, h) => Math.max(m, h.pop), 0)
+    // The fourth fact: strong sun, else tomorrow's high and low (rain is in the dial and the strip already)
     readonly property var lastFact: {
         const uv = Weather.data.uv ?? 0;
-        if (maxPop < 30 && Weather.data.isDay && uv >= 3) {
+        if (Weather.data.isDay && uv >= 3) {
             const level = uv >= 11 ? Translation.tr("extreme") : uv >= 8 ? Translation.tr("very high") : uv >= 6 ? Translation.tr("high") : Translation.tr("moderate");
             return { icon: "light_mode", value: Translation.tr("UV %1").arg(uv), name: level, warning: uv >= 8 };
         }
-        const snowy = nextSix.some(h => h.pop >= 30 && isSnow(h.icon));
-        return { icon: snowy ? "ac_unit" : "umbrella", value: `${maxPop}%`, name: snowy ? Translation.tr("snow, 6 h") : Translation.tr("rain, 6 h"), warning: false };
+        const next = (Weather.data.daily ?? {})[Qt.formatDate(new Date(nowMs + 86400000), "yyyy-MM-dd")];
+        return next ? { icon: next.icon, value: `${degrees(next.high)}° / ${degrees(next.low)}°`, name: Translation.tr("tomorrow"), warning: false }
+                    : { icon: "event", value: "--", name: Translation.tr("tomorrow"), warning: false };
     }
     readonly property var compass: ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
     readonly property var facts: [
@@ -113,7 +111,7 @@ BarDrawerPopup {
     function untilWords(e) { // "Now", "in 40 m", "in 3 h", else nothing (the day says it)
         if (e.allDay) return e.first <= dayStartMs ? Translation.tr("Today") : "";
         if (e.start <= nowMs) return Translation.tr("Now");
-        return e.start - nowMs < 12 * 3600000 ? Translation.tr("in %1").arg(duration(e.start - nowMs)) : "";
+        return e.start - nowMs < 12 * 3600000 ? duration(e.start - nowMs) : "";
     }
 
     readonly property color accent: Appearance.colors.colPrimary
@@ -124,15 +122,15 @@ BarDrawerPopup {
         readonly property real seat: 196 // The dial's round seat
         readonly property real inner: 420 // Inside the well's padding
         implicitWidth: (root.weatherOn ? inner : seat) + 24
-        implicitHeight: mainCol.implicitHeight + 24 + 6 // The well's padding, then bottom breathing room
+        implicitHeight: mainCol.implicitHeight + 28 + 6 // The well's padding (more on top, round the dial), then breathing room
         GlassWell {
             anchors { left: parent.left; right: parent.right; top: parent.top }
-            height: mainCol.implicitHeight + 24
+            height: mainCol.implicitHeight + 28
         }
         ColumnLayout {
             id: mainCol
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
-            spacing: 10
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12; topMargin: 16 }
+            spacing: 12
 
             // ═══════ The bar with the dial set into it ═══════
             Item {
@@ -146,81 +144,20 @@ BarDrawerPopup {
                     visible: root.weatherOn
                     anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                     width: parent.width / 2 - 16
-                    height: 110
+                    height: 136
                     roundStart: true
                     cap: 18
-                    ColumnLayout {
+                    SideStack {
                         x: barRow.shown / 2 - width / 2
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 2
-                        RowLayout {
-                            Layout.alignment: Qt.AlignHCenter
-                            spacing: 6
-                            MaterialSymbol {
-                                text: Weather.data.icon || "cloud"
-                                iconSize: 24
-                                fill: 1
-                                color: Appearance.colors.colOnLayer0
-                            }
-                            StyledText {
-                                text: isNaN(root.temp) ? "--°" : root.temp + "°"
-                                font.pixelSize: 26
-                                font.weight: Font.Light
-                                font.family: Appearance.font.family.numbers
-                                font.variableAxes: ({})
-                                color: Appearance.colors.colOnLayer0
-                            }
-                        }
-                        StyledText {
-                            Layout.alignment: Qt.AlignHCenter
-                            Layout.maximumWidth: barRow.shown - 16
-                            elide: Text.ElideRight
-                            text: Weather.data.condition || Translation.tr("Unknown")
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            font.weight: Font.DemiBold
-                            color: Appearance.colors.colOnLayer0
-                        }
-                        Item { // Today's low to high, now on it
-                            visible: !isNaN(root.high) && !isNaN(root.low) && root.high > root.low
-                            Layout.alignment: Qt.AlignHCenter
-                            Layout.topMargin: 4
-                            implicitWidth: 88
-                            implicitHeight: 20
-                            StyledText {
-                                anchors { left: parent.left; top: parent.top }
-                                text: root.low + "°"
-                                font.pixelSize: 10
-                                color: Appearance.colors.colSubtextGlass
-                            }
-                            StyledText {
-                                anchors { right: parent.right; top: parent.top }
-                                text: root.high + "°"
-                                font.pixelSize: 10
-                                font.weight: Font.DemiBold
-                                color: Appearance.colors.colOnLayer0
-                            }
-                            Rectangle {
-                                id: track
-                                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                                height: 5
-                                radius: 2.5
-                                gradient: Gradient {
-                                    orientation: Gradient.Horizontal
-                                    GradientStop { position: 0; color: root.tint(0.3) }
-                                    GradientStop { position: 1; color: root.accent }
-                                }
-                            }
-                            Rectangle {
-                                visible: !isNaN(root.temp)
-                                x: track.width * Math.max(0, Math.min(1, (root.temp - root.low) / (root.high - root.low))) - width / 2
-                                anchors.verticalCenter: track.verticalCenter
-                                width: 10
-                                height: 10
-                                radius: 5
-                                color: Appearance.colors.colInk
-                                border { width: 2; color: Appearance.colors.colLayer0 }
-                            }
-                        }
+                        textWidth: barRow.shown - 16
+                        glyph: Weather.data.icon || "cloud"
+                        value: isNaN(root.temp) ? "--°" : root.temp + "°"
+                        caption: Weather.data.condition || Translation.tr("Unknown")
+                        showBar: !isNaN(root.high) && !isNaN(root.low) && root.high > root.low
+                        lo: root.low + "°"
+                        hi: root.high + "°"
+                        at: isNaN(root.temp) ? -1 : (root.temp - root.low) / (root.high - root.low)
                     }
                 }
 
@@ -228,51 +165,25 @@ BarDrawerPopup {
                     visible: root.weatherOn && root.nextSunEvent !== null
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     width: parent.width / 2 - 16
-                    height: 110
+                    height: 136
                     roundEnd: true
                     lit: true
                     cap: 18
-                    ColumnLayout {
+                    SideStack {
                         x: parent.width - barRow.shown / 2 - width / 2
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 1
-                        Rectangle { // The accent disc, the icon cut into it
-                            Layout.alignment: Qt.AlignHCenter
-                            implicitWidth: 24
-                            implicitHeight: 24
-                            radius: 12
-                            color: root.accent
-                            MaterialSymbol {
-                                anchors.centerIn: parent
-                                text: root.nextIsSunrise ? "wb_twilight" : "nights_stay"
-                                iconSize: 15
-                                fill: 1
-                                color: Appearance.colors.colOnPrimary
-                            }
-                        }
-                        StyledText {
-                            Layout.alignment: Qt.AlignHCenter
-                            Layout.topMargin: 2
-                            text: root.nextSunEvent ? root.clockTime(root.nextSunEvent.time) : ""
-                            font.pixelSize: 16
-                            font.weight: Font.DemiBold
-                            color: Appearance.colors.colOnLayer0
-                        }
-                        StyledText {
-                            Layout.alignment: Qt.AlignHCenter
-                            text: !root.nextSunEvent ? "" : (root.nextIsSunrise ? Translation.tr("sunrise in %1") : Translation.tr("sunset in %1"))
-                                .arg(root.duration(root.nextSunEvent.time.getTime() - root.nowMs))
-                            font.pixelSize: Appearance.font.pixelSize.smallest
-                            font.weight: Font.DemiBold
-                            color: root.accent
-                        }
-                        StyledText {
-                            visible: root.otherSunTime !== ""
-                            Layout.alignment: Qt.AlignHCenter
-                            text: (root.nextIsSunrise ? Translation.tr("set %1") : Translation.tr("rise %1")).arg(root.otherSunTime)
-                            font.pixelSize: Appearance.font.pixelSize.smallest
-                            color: Appearance.colors.colSubtextGlass
-                        }
+                        lit: true
+                        textWidth: barRow.shown - 16
+                        glyph: root.nextIsSunrise ? "wb_twilight" : "nights_stay"
+                        value: root.nextSunEvent ? root.timeOnly(root.nextSunEvent.time) : ""
+                        suffix: root.nextSunEvent && DateTime.is12Hour ? Qt.locale().toString(root.nextSunEvent.time, "AP") : ""
+                        caption: !root.nextSunEvent ? "" : (root.nextIsSunrise ? Translation.tr("sunrise in %1") : Translation.tr("sunset in %1"))
+                            .arg(root.duration(root.nextSunEvent.time.getTime() - root.nowMs))
+                        // The night since sunset (or the daylight since sunrise), now on it
+                        lo: root.hourTime(root.night ? root.setH : root.riseH)
+                        hi: root.nextSunEvent ? root.timeOnly(root.nextSunEvent.time) : "" // The same time as above it
+                        at: !root.night ? (root.nowH - root.riseH) / (root.setH - root.riseH)
+                            : ((root.nowH < root.riseH ? root.nowH + 24 : root.nowH) - root.setH) / (root.riseH + 24 - root.setH)
                     }
                 }
 
@@ -421,20 +332,20 @@ BarDrawerPopup {
                 id: strip
                 visible: root.weatherOn && root.hours.length > 0
                 Layout.fillWidth: true
-                implicitHeight: 98
+                implicitHeight: 104
                 roundStart: true
                 roundEnd: true
                 cap: 16
                 readonly property real colW: (width - 16) / Math.max(1, root.hours.length)
                 function colX(i) { return 8 + i * colW; }
-                Rectangle { // Now
+                Rectangle { // Now, the only hour lit
                     x: strip.colX(0)
                     y: 6
                     width: strip.colW
                     height: strip.height - 12
                     radius: 12
-                    color: root.tint(0.2)
-                    border { width: 1; color: root.tint(0.35) }
+                    color: root.tint(0.26)
+                    border { width: 1; color: root.tint(0.5) }
                 }
                 Repeater {
                     model: root.hours
@@ -446,11 +357,19 @@ BarDrawerPopup {
                         x: strip.colX(index)
                         width: strip.colW
                         height: strip.height
-                        Rectangle { // Rain or snow likely: the hour washed
+                        Rectangle { // Rain or snow likely: a capsule at its foot, filled to the chance
                             visible: hourCol.modelData.pop >= 30 && hourCol.index > 0
-                            anchors { fill: parent; topMargin: 6; bottomMargin: 6; leftMargin: 2; rightMargin: 2 }
-                            radius: 10
-                            color: root.tint(0.1)
+                            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 7 }
+                            width: parent.width - 10
+                            height: 4
+                            radius: 2
+                            color: Appearance.ink(0.08)
+                            Rectangle {
+                                width: parent.width * hourCol.modelData.pop / 100
+                                height: parent.height
+                                radius: 2
+                                color: Appearance.colors.colTertiary
+                            }
                         }
                         Rectangle { // Midnight: a fine line before tomorrow's first hour
                             visible: hourCol.tomorrow
@@ -469,7 +388,7 @@ BarDrawerPopup {
                                 text: hourCol.index === 0 ? Translation.tr("Now") : hourCol.tomorrow ? Qt.locale().toString(hourCol.modelData.time, "ddd") : root.hourLabel(hourCol.modelData.time)
                                 font.pixelSize: Appearance.font.pixelSize.smallest
                                 font.weight: hourCol.index === 0 || hourCol.tomorrow ? Font.DemiBold : Font.Normal
-                                color: hourCol.index === 0 || hourCol.tomorrow ? root.accent : Appearance.colors.colSubtextGlass
+                                color: hourCol.index === 0 ? Appearance.colors.colOnLayer0 : hourCol.tomorrow ? root.accent : Appearance.colors.colSubtextGlass
                             }
                             MaterialSymbol {
                                 anchors.horizontalCenter: parent.horizontalCenter
@@ -483,7 +402,7 @@ BarDrawerPopup {
                                 text: hourCol.modelData.pop >= 30 ? hourCol.modelData.pop + "%" : " "
                                 font.pixelSize: 9
                                 font.weight: Font.Bold
-                                color: root.accent
+                                color: Appearance.colors.colTertiary
                             }
                         }
                     }
@@ -494,8 +413,8 @@ BarDrawerPopup {
                     readonly property var temps: root.hours.map(h => root.degrees(h.temp))
                     readonly property real lo: Math.min(...temps)
                     readonly property real hi: Math.max(...temps)
-                    readonly property real gTop: 66
-                    readonly property real gBottom: strip.height - 11
+                    readonly property real gTop: 62
+                    readonly property real gBottom: strip.height - 18 // Above the rain capsules
                     function xAt(i) { return strip.colX(i) + strip.colW / 2; }
                     function yAt(t) { return hi === lo ? (gTop + gBottom) / 2 : gBottom - (t - lo) / (hi - lo) * (gBottom - gTop); }
                     readonly property var paintKey: [temps, width, root.accent, Appearance.colors.colInk]
@@ -585,98 +504,109 @@ BarDrawerPopup {
                 }
             }
 
-            // ═══════ Coming up: joined pieces, the next lit ═══════
-            Column {
+            // ═══════ Coming up: one-line rows in one piece, the next lit ═══════
+            BarSegment {
                 visible: CalendarService.setUp && CalendarService.loadedOnce
                 Layout.fillWidth: true
-                spacing: 3
-                Repeater {
-                    model: root.upcoming.length > 0 ? root.upcoming : [null]
-                    Rectangle {
-                        id: piece
-                        required property var modelData
-                        required property int index
-                        readonly property var event: modelData
-                        readonly property bool first: index === 0
-                        readonly property bool last: index === Math.max(1, root.upcoming.length) - 1
-                        readonly property bool lit: first && event !== null
-                        readonly property string until: event ? root.untilWords(event) : ""
-                        width: parent.width
-                        height: 44
-                        topLeftRadius: first ? 16 : 4
-                        topRightRadius: first ? 16 : 4
-                        bottomLeftRadius: last ? 16 : 4
-                        bottomRightRadius: last ? 16 : 4
-                        readonly property color tone: event ? event.colour : root.accent
-                        color: lit ? ColorUtils.transparentize(tone, Appearance.m3colors.darkmode ? 0.78 : 0.86) : area.containsMouse ? Appearance.ink(0.1) : Appearance.ink(0.07)
-                        border { width: 1; color: lit ? ColorUtils.transparentize(tone, 0.5) : Appearance.ink(0.1) }
-                        EdgeLight {
-                            visible: piece.first
-                            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: 12; rightMargin: 12 }
-                            strength: 0.3
-                        }
-                        MouseArea { // Opens the calendar, on its day
-                            id: area
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (piece.event) CalendarService.openOn(new Date(piece.event.first));
-                                else GlobalStates.calendarOpen = true;
+                implicitHeight: rows.implicitHeight + 8
+                roundStart: true
+                roundEnd: true
+                cap: 16
+                Column {
+                    id: rows
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 4 }
+                    Repeater {
+                        model: root.upcoming.length > 0 ? root.upcoming : [null]
+                        Item {
+                            id: row
+                            required property var modelData
+                            required property int index
+                            readonly property var event: modelData
+                            readonly property bool lit: index === 0 && event !== null
+                            readonly property string until: event ? root.untilWords(event) : ""
+                            readonly property color tone: event ? event.colour : root.accent
+                            width: parent.width
+                            height: 36
+                            Rectangle { // The next one lit, the others light up on hover
+                                anchors.fill: parent
+                                visible: row.lit || area.containsMouse
+                                radius: 13
+                                color: row.lit ? ColorUtils.transparentize(row.tone, Appearance.m3colors.darkmode ? 0.8 : 0.86) : Appearance.ink(0.06)
+                                border { width: row.lit ? 1 : 0; color: ColorUtils.transparentize(row.tone, 0.55) }
                             }
-                        }
-                        Rectangle { // Its calendar's colour
-                            visible: piece.event !== null
-                            x: 12
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 4
-                            height: 26
-                            radius: 2
-                            color: piece.tone
-                        }
-                        MaterialSymbol {
-                            visible: piece.event === null
-                            x: 12
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "calendar_month"
-                            iconSize: 18
-                            color: root.accent
-                        }
-                        Column {
-                            x: 26
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - x - (untilChip.visible ? untilChip.width + 22 : 14)
-                            StyledText {
-                                width: parent.width
-                                elide: Text.ElideRight
-                                text: piece.event ? piece.event.title : Translation.tr("Nothing coming up this week")
-                                font.pixelSize: Appearance.font.pixelSize.small
-                                font.weight: piece.lit ? Font.DemiBold : Font.Medium
-                                color: Appearance.colors.colOnLayer0
+                            Rectangle { // A hairline between rows (none against the lit one)
+                                visible: row.index > 1
+                                anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 14; rightMargin: 14 }
+                                height: 1
+                                color: Appearance.ink(0.08)
                             }
-                            StyledText {
-                                width: parent.width
-                                elide: Text.ElideRight
-                                text: piece.event ? root.eventWhen(piece.event) + (piece.event.place ? " · " + piece.event.place : "") : Translation.tr("Open the calendar")
-                                font.pixelSize: 11
-                                color: Appearance.colors.colSubtextGlass
+                            MouseArea { // Opens the calendar, on its day
+                                id: area
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (row.event) CalendarService.openOn(new Date(row.event.first));
+                                    else GlobalStates.calendarOpen = true;
+                                }
                             }
-                        }
-                        Rectangle { // How long until (the next one lit)
-                            id: untilChip
-                            visible: piece.until !== ""
-                            anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
-                            width: untilText.implicitWidth + 16
-                            height: 22
-                            radius: 11
-                            color: piece.lit ? root.accent : Appearance.ink(0.1)
-                            StyledText {
-                                id: untilText
-                                anchors.centerIn: parent
-                                text: piece.until
-                                font.pixelSize: 10
-                                font.weight: Font.DemiBold
-                                color: piece.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
+                            Rectangle { // Its calendar's colour
+                                visible: row.event !== null
+                                x: 12
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 8
+                                height: 8
+                                radius: 4
+                                color: row.tone
+                            }
+                            MaterialSymbol {
+                                visible: row.event === null
+                                x: 8
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "calendar_month"
+                                iconSize: 16
+                                color: root.accent
+                            }
+                            Row {
+                                x: 28
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width - x - (untilChip.visible ? untilChip.width + 16 : 10)
+                                spacing: 8
+                                StyledText {
+                                    id: rowTitle
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.min(implicitWidth, parent.width * 0.55)
+                                    elide: Text.ElideRight
+                                    text: row.event ? row.event.title : Translation.tr("Nothing coming up this week")
+                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    font.weight: row.lit ? Font.DemiBold : Font.Medium
+                                    color: Appearance.colors.colOnLayer0
+                                }
+                                StyledText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width - rowTitle.width - parent.spacing
+                                    elide: Text.ElideRight
+                                    text: row.event ? root.eventWhen(row.event) + (row.event.place ? " · " + row.event.place : "") : Translation.tr("Open the calendar")
+                                    font.pixelSize: 11
+                                    color: Appearance.colors.colSubtextGlass
+                                }
+                            }
+                            Rectangle { // How long until (the next one's in the accent)
+                                id: untilChip
+                                visible: row.until !== ""
+                                anchors { right: parent.right; rightMargin: 7; verticalCenter: parent.verticalCenter }
+                                width: untilText.implicitWidth + 14
+                                height: 22
+                                radius: 11
+                                color: row.lit ? root.accent : Appearance.ink(0.1)
+                                StyledText {
+                                    id: untilText
+                                    anchors.centerIn: parent
+                                    text: row.until
+                                    font.pixelSize: 10
+                                    font.weight: Font.DemiBold
+                                    color: row.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
+                                }
                             }
                         }
                     }
@@ -732,6 +662,107 @@ BarDrawerPopup {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // A side of the bar beside the dial: a disc, a big value, a caption and a bar with its ends named, now on it
+    component SideStack: ColumnLayout {
+        id: side
+        property bool lit: false
+        property string glyph
+        property string value
+        property string suffix: ""
+        property string caption
+        property real textWidth: 120 // What shows of its half beside the dial
+        property bool showBar: true
+        property string lo
+        property string hi
+        property real at: -1 // Where now is along the bar (0–1), or none
+        spacing: 2
+        Rectangle {
+            Layout.alignment: Qt.AlignHCenter
+            implicitWidth: 26
+            implicitHeight: 26
+            radius: 13
+            color: side.lit ? root.accent : Appearance.ink(0.12)
+            MaterialSymbol {
+                anchors.centerIn: parent
+                text: side.glyph
+                iconSize: 16
+                fill: 1
+                color: side.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
+            }
+        }
+        RowLayout {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: 2
+            spacing: 3
+            StyledText {
+                text: side.value
+                font.pixelSize: 26
+                font.weight: Font.Light
+                font.family: Appearance.font.family.numbers
+                font.variableAxes: ({})
+                color: Appearance.colors.colOnLayer0
+            }
+            StyledText {
+                visible: side.suffix !== ""
+                Layout.alignment: Qt.AlignBottom
+                Layout.bottomMargin: 5
+                text: side.suffix
+                font.pixelSize: Appearance.font.pixelSize.smallest
+                color: Appearance.colors.colSubtextGlass
+            }
+        }
+        StyledText {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.maximumWidth: side.textWidth
+            elide: Text.ElideRight
+            text: side.caption
+            font.pixelSize: Appearance.font.pixelSize.smallest
+            font.weight: Font.DemiBold
+            color: side.lit ? root.accent : Appearance.colors.colOnLayer0
+        }
+        Item {
+            visible: side.showBar
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: 5
+            implicitWidth: 88
+            implicitHeight: 20
+            StyledText {
+                anchors { left: parent.left; top: parent.top }
+                text: side.lo
+                font.pixelSize: 10
+                color: Appearance.colors.colSubtextGlass
+            }
+            StyledText {
+                anchors { right: parent.right; top: parent.top }
+                text: side.hi
+                font.pixelSize: 10
+                font.weight: Font.DemiBold
+                color: Appearance.colors.colOnLayer0
+            }
+            Rectangle {
+                id: track
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: 5
+                radius: 2.5
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: root.tint(0.3) }
+                    GradientStop { position: 1; color: root.accent }
+                }
+            }
+            Rectangle {
+                visible: side.at >= 0
+                x: track.width * Math.max(0, Math.min(1, side.at)) - width / 2
+                anchors.verticalCenter: track.verticalCenter
+                width: 10
+                height: 10
+                radius: 5
+                color: Appearance.colors.colInk
+                border { width: 2; color: Appearance.colors.colLayer0 }
             }
         }
     }
