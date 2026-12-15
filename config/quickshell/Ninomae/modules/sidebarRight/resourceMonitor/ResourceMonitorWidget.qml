@@ -16,6 +16,8 @@ import Quickshell.Widgets
 Item {
     id: root
     property string selected: "" // "", "ram", "cpu" or "gpu"
+    default property alias ends: endSlot.data // At the strip's end after a fine line (the sidebar's power)
+    readonly property bool hasEnds: endSlot.children.length > 0
     readonly property bool open: selected !== ""
     implicitHeight: tileRow.implicitHeight + (open ? detail.implicitHeight : 0)
     clip: true
@@ -231,6 +233,18 @@ Item {
                 asleep: ResourceUsage.gpuAsleep
                 detail: asleep ? Translation.tr("Asleep") : root.temperature(ResourceUsage.gpuTemp)
                 visible: ResourceUsage.gpuDetected
+            }
+            Rectangle { // Before what's at the end: as the hairlines between the tiles
+                visible: root.hasEnds
+                implicitWidth: 1
+                implicitHeight: 26
+                color: Appearance.ink(0.09)
+            }
+            RowLayout {
+                id: endSlot
+                visible: root.hasEnds
+                Layout.rightMargin: 8 // Its disc as far in from the round end as the first tile's from the other
+                spacing: 6
             }
         }
     }
@@ -508,6 +522,7 @@ Item {
         }
         RowLayout { // The disc concentric with the round end, the name and figure over the level beside it
             anchors { fill: parent; leftMargin: (parent.height - 30) / 2; rightMargin: 12 }
+            opacity: tile.asleep && !tile.selected ? 0.6 : 1 // Asleep: a shade quieter, not missing
             spacing: 8
             Rectangle { // Its icon on a round disc, as the toggles': solid accent while its panel is open
                 implicitWidth: 30
@@ -530,7 +545,7 @@ Item {
                 spacing: 4
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 5
+                    spacing: 4
                     StyledText {
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignBaseline // The name and the figure on one line, not centred on each other
@@ -539,8 +554,9 @@ Item {
                         color: Appearance.colors.colSubtextGlass
                     }
                     StyledText {
+                        visible: !tile.asleep
                         Layout.alignment: Qt.AlignBaseline
-                        text: tile.asleep ? "—" : root.percent(tile.usage)
+                        text: root.percent(tile.usage)
                         font.pixelSize: Appearance.font.pixelSize.smaller
                         font.weight: Font.DemiBold
                         font.family: Appearance.font.family.numbers
@@ -548,7 +564,14 @@ Item {
                         color: tile.warning || tile.selected ? tile.accent : Appearance.colors.colOnLayer3
                     }
                 }
+                StyledText { // Asleep: said under the name, where the level goes
+                    visible: tile.asleep
+                    text: Translation.tr("Asleep")
+                    font.pixelSize: Appearance.font.pixelSize.smallest
+                    color: Appearance.colors.colSubtextGlass
+                }
                 Rectangle { // The level, under the name and figure
+                    visible: !tile.asleep
                     Layout.fillWidth: true
                     implicitHeight: 3
                     radius: 1.5
@@ -557,13 +580,13 @@ Item {
                         // Glides only for a real jump (an app starting): the figures change every few seconds, and CPU
                         // jitters past a few percent each time, so the sidebar redrew ~150 frames a poll at 240 Hz
                         // (a small change snaps, one redraw)
-                        readonly property real level: tile.asleep ? 0 : Math.min(1, tile.usage)
+                        readonly property real level: Math.min(1, tile.usage)
                         property real shown: level
                         onLevelChanged: {
                             glide.enabled = Math.abs(level - shown) > 0.1;
                             shown = level;
                         }
-                        width: tile.asleep ? 0 : Math.max(3, parent.width * shown)
+                        width: Math.max(3, parent.width * shown)
                         height: parent.height
                         radius: 1.5
                         Behavior on width {

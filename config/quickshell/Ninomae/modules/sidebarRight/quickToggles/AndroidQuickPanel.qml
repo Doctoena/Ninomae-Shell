@@ -7,10 +7,10 @@ import qs.modules.sidebarRight.quickToggles.androidStyle
 /**
  * The quick toggles, straight on the sidebar's controls well (F3a): the wide ones two to a row as lit capsules (a round
  * icon, the name over the state, ›), then the small ones just their icons, as many to a row as fit (about 60 px apart),
- * ending with ⋯ for the control centre, each row one segmented capsule (the ones that are on solid accent). Edit mode
+ * ending with ⋯ for the sidebar's menu, each row one segmented capsule (the ones that are on solid accent). Edit mode
  * lists the unused toggles under a line, each toggle its own capsule, and tiles can be dragged: onto another tile to
  * move next to it (taking that tile's size), below the line to take it out, from below the line into the block to
- * add it. ⋯ isn't there while editing: it isn't a toggle, so it can't be moved or taken out.
+ * add it. ⋯ (the sidebar's menu) isn't there while editing: it isn't a toggle, so it can't be moved or taken out.
  */
 AbstractQuickPanel {
     id: root
@@ -193,6 +193,7 @@ AbstractQuickPanel {
                         onOpenBluetoothPage: root.openBluetoothPage()
                         onOpenNightLightPage: root.openNightLightPage()
                         onOpenWifiPage: root.openWifiPage()
+                        onOpenMore: from => root.openMore(from)
                     }
                 }
             }

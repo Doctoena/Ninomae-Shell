@@ -7,4 +7,5 @@ Rectangle {
     signal openBluetoothPage()
     signal openNightLightPage()
     signal openWifiPage()
+    signal openMore(var from) // The small toggles' ⋯: the sidebar's menu, under `from`
 }
