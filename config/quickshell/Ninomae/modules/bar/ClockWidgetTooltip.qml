@@ -35,10 +35,7 @@ BarDrawerPopup {
     function hourTime(h) { const d = new Date(now); d.setHours(Math.floor(h), Math.round(h % 1 * 60), 0, 0); return timeOnly(d); } // 17.22 → "5:13"
     function hoursOf(date) { return date.getHours() + date.getMinutes() / 60; }
     function sameDay(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
-    function duration(ms) { // "1 h 28 m", "28 m"
-        const mins = Math.max(0, Math.round(ms / 60000)), h = Math.floor(mins / 60), m = mins % 60;
-        return h > 0 ? Translation.tr("%1 h %2 m").arg(h).arg(m) : Translation.tr("%1 m").arg(m);
-    }
+    function duration(ms) { return CalendarService.soon(ms); } // "1 h 28 min", "28 min": as the calendar says it
     function degrees(text) { const match = String(text ?? "").match(/^(-?\d+)/); return match ? parseInt(match[1]) : NaN; }
 
     // ═══════ The sun ═══════
@@ -92,7 +89,9 @@ BarDrawerPopup {
 
     // ═══════ Your calendars: the next three events in the week ahead (today's all day ones too) ═══════
     readonly property real dayStartMs: new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+    readonly property bool showEvents: Config.options.calendar.clockEvents // Settings → Calendar: off, none of this
     readonly property var upcoming: {
+        if (!showEvents) return [];
         const until = dayStartMs + 8 * 86400000;
         return CalendarService.shown.filter(e => (e.allDay ? e.last >= dayStartMs : e.end > nowMs) && e.first < until)
             .sort((a, b) => (a.allDay ? a.first : a.start) - (b.allDay ? b.first : b.start)).slice(0, 3);
@@ -108,7 +107,7 @@ BarDrawerPopup {
         }
         return `${dayWord(e.start)} · ${clockTime(new Date(e.start))} – ${clockTime(new Date(e.end))}`;
     }
-    function untilWords(e) { // "Now", "in 40 m", "in 3 h", else nothing (the day says it)
+    function untilWords(e) { // "Now", "40 min", "3 h", else nothing (the day says it)
         if (e.allDay) return e.first <= dayStartMs ? Translation.tr("Today") : "";
         if (e.start <= nowMs) return Translation.tr("Now");
         return e.start - nowMs < 12 * 3600000 ? duration(e.start - nowMs) : "";
@@ -506,7 +505,7 @@ BarDrawerPopup {
 
             // ═══════ Coming up: one-line rows in one piece, the next lit ═══════
             BarSegment {
-                visible: CalendarService.setUp && CalendarService.loadedOnce
+                visible: root.showEvents && CalendarService.setUp && CalendarService.loadedOnce
                 Layout.fillWidth: true
                 implicitHeight: rows.implicitHeight + 8
                 roundStart: true
@@ -577,7 +576,7 @@ BarDrawerPopup {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: Math.min(implicitWidth, parent.width * 0.55)
                                     elide: Text.ElideRight
-                                    text: row.event ? row.event.title : Translation.tr("Nothing coming up this week")
+                                    text: row.event ? (row.event.label ?? row.event.title) : Translation.tr("Nothing coming up this week")
                                     font.pixelSize: Appearance.font.pixelSize.small
                                     font.weight: row.lit ? Font.DemiBold : Font.Medium
                                     color: Appearance.colors.colOnLayer0
@@ -614,7 +613,7 @@ BarDrawerPopup {
             }
             // ═══════ Countdowns: the events pinned in the calendar, capsules ═══════
             Flow {
-                visible: CalendarService.countdowns.length > 0
+                visible: root.showEvents && CalendarService.countdowns.length > 0
                 Layout.fillWidth: true
                 spacing: 6
                 Repeater {

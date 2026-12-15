@@ -5,8 +5,9 @@ import qs.modules.common.functions
 import QtQuick
 
 /**
- * The month (W1d, A, L1b): the days' names (today's in the accent, weekends a shade quieter), then each day as a
- * squircle: its number, today's lit with Today beside it and the day washed in the accent, the chosen day outlined.
+ * The month (K2 + M1): the days' names (today's in the accent, weekends a shade quieter), then the days on one surface
+ * split by hairlines, no tile a day: today alone lit (a tinted squircle, its number on an accent disc), the chosen day
+ * outlined, the day under the pointer washed.
  * Under the pointer, + adds an event on that day. Its events as bars in their calendars' colours (a solid block at the
  * start, a soft body; one with a time a quiet card, "8 AM Work"); one over several days is one bar across them, › where
  * it goes on into the next week. A long name on one day takes a second line rather than being cut; "+2 more" when more
@@ -44,6 +45,29 @@ Item {
         }
     }
 
+    Repeater { // One surface: hairlines between the weeks and between the days
+        model: root.rows - 1
+        Rectangle {
+            required property int index
+            x: grid.x + 4
+            y: grid.y + (index + 1) * grid.cellHeight
+            width: grid.width - 8
+            height: 1
+            color: Appearance.ink(0.07)
+        }
+    }
+    Repeater {
+        model: 6
+        Rectangle {
+            required property int index
+            x: grid.x + (index + 1) * grid.cellWidth
+            y: grid.y + 4
+            width: 1
+            height: grid.cellHeight * root.rows - 8
+            color: Appearance.ink(0.07)
+        }
+    }
+
     Grid {
         id: grid
         readonly property real cellWidth: Math.floor((root.width - 24) / 7)
@@ -60,7 +84,6 @@ Item {
                 readonly property bool isToday: CalendarService.sameDay(day, root.today)
                 readonly property bool isPicked: CalendarService.sameDay(day, root.picked)
                 readonly property bool past: day < root.today
-                readonly property bool weekend: day.getDay() === 0 || day.getDay() === 6
                 readonly property bool hot: containsMouse
                 readonly property int more: root.weeks[Math.floor(index / 7)]?.more[index % 7] ?? 0
                 width: grid.cellWidth
@@ -68,41 +91,34 @@ Item {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.dayChosen(day)
-                Rectangle { // A squircle a day: today washed in the accent; days gone by dim only their numbers and bars
-                    anchors { fill: parent; margins: 2 }
+                Rectangle { // No tile a day: today lit (M1), the chosen day outlined, the one under the pointer washed
+                    visible: cell.isToday || cell.isPicked || cell.hot
+                    anchors { fill: parent; margins: 3 }
                     radius: 12
-                    color: cell.isToday ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.86)
-                        : cell.isPicked ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.92)
-                        : cell.hot ? Appearance.ink(0.07)
-                        : cell.inMonth ? Appearance.ink(cell.weekend ? 0.015 : 0.04) : Appearance.ink(0.01)
-                    border { width: cell.isPicked ? 1.5 : 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.2) }
+                    color: cell.isToday ? ColorUtils.transparentize(Appearance.colors.colPrimary, cell.hot ? 0.72 : 0.78)
+                        : Appearance.ink(cell.hot ? 0.05 : 0)
+                    border {
+                        width: cell.isToday || cell.isPicked ? 1.5 : 0
+                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, cell.isToday ? 0.15 : 0.35)
+                    }
                 }
-                Rectangle { // The day's number, lit today; the chosen day's in the accent
-                    x: 6
-                    y: 6
-                    width: 28
-                    height: 28
-                    radius: 14
+                Rectangle { // The day's number: today's on an accent disc, the chosen day's in the accent
+                    x: 7
+                    y: 7
+                    width: 26
+                    height: 26
+                    radius: 13
                     color: cell.isToday ? Appearance.colors.colPrimary : "transparent"
                     StyledText {
                         anchors.centerIn: parent
                         text: cell.day.getDate()
                         font.pixelSize: Appearance.font.pixelSize.small
-                        font.weight: cell.isToday || cell.isPicked ? Font.Bold : Font.DemiBold
+                        font.weight: cell.isToday || cell.isPicked ? Font.Bold : Font.Normal
                         color: cell.isToday ? Appearance.colors.colOnPrimary
                             : cell.isPicked ? Appearance.colors.colPrimary
                             : cell.past ? Appearance.ink(0.35)
-                            : cell.inMonth ? Appearance.colors.colOnLayer0 : Appearance.ink(0.3)
+                            : cell.inMonth ? Appearance.colors.colOnLayer0 : Appearance.ink(0.25)
                     }
-                }
-                StyledText { // Today, named by its number
-                    visible: cell.isToday
-                    x: 40
-                    y: 12
-                    text: Translation.tr("Today")
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    font.weight: Font.DemiBold
-                    color: Appearance.colors.colPrimary
                 }
                 RippleButton { // Under the pointer: add an event that day
                     visible: cell.hot && CalendarService.writable.length > 0 && !cell.past
@@ -138,11 +154,11 @@ Item {
                     }
                 }
                 DayWeather { // The forecast, left of what's in the corner; none when there's no room beside the number
-                    id: weather
                     readonly property real corner: cell.hot && !cell.past ? 38 : moreChip.visible ? moreChip.width + 14 : 8
                     anchors { right: parent.right; rightMargin: corner; top: parent.top; topMargin: 11 }
                     day: cell.day
-                    visible: forecast !== null && cell.width - corner - width >= (cell.isToday ? 84 : 42)
+                    colour: Appearance.colors.colSubtextGlass
+                    visible: forecast !== null && cell.width - corner - width >= 42
                 }
             }
         }
@@ -150,7 +166,7 @@ Item {
 
     FontMetrics { id: barFont; font.family: Appearance.font.family.main; font.pixelSize: 12; font.weight: Font.DemiBold }
     function short(ms) { return Qt.formatTime(new Date(ms), new Date(ms).getMinutes() || !/AP/i.test(Config.options.time.format) ? Config.options.time.format : "h AP"); } // "8 AM", "2:30 PM"
-    function label(e, timed) { return (timed ? root.short(e.start) + " " : "") + e.title; }
+    function label(e, timed) { return (timed ? root.short(e.start) + " " : "") + (e.label ?? e.title); }
     // A one-day bar whose name won't fit on one line: two lines
     function tall(e, a, b) {
         if (a !== b) return false;
@@ -259,7 +275,7 @@ Item {
                     elide: Text.ElideRight
                     textFormat: Text.StyledText
                     text: (bar.timed ? `<font color="${Appearance.colors.colSubtextGlass}">${root.short(bar.event.start)}</font> ` : "")
-                        + bar.event.title.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+                        + (bar.event.label ?? bar.event.title).replace(/&/g, "&amp;").replace(/</g, "&lt;")
                     font.pixelSize: 12
                     font.weight: bar.timed && !bar.lit ? Font.Medium : Font.DemiBold
                     color: Appearance.colors.colOnLayer0

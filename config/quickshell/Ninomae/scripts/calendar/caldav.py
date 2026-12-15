@@ -6,12 +6,13 @@ The address, username and password are read from the keyring (Settings → Calen
 
     caldav.py events START END   your calendars, and their events from START to END (YYYY-MM-DD, END not included)
     caldav.py add HREF           adds the event read from stdin as JSON to the calendar at HREF:
-                                 {"title", "place", "notes", "alarm", "allDay", "start", "end", "uid", "repeat"}:
+                                 {"title", "place", "notes", "alarm", "allDay", "start", "end", "uid", "repeat", "born"}:
                                  "alarm": a reminder that many minutes before it starts (-1 or left out: none), or "alarms": a list of them. All day, dates
                                  (YYYY-MM-DD, end not included), else times in ms since 1970. "repeat" (optional):
                                  {"freq": DAILY | WEEKLY | MONTHLY | YEARLY, "interval": every N, "count": N times, 0
                                  for ever, "byday": daily only on these weekdays ["MO", "TU", ...]}, on the start's
-                                 weekday / day of the month. A uid already there: it's added
+                                 weekday / day of the month. "born": a birthday's year born (X-NINOMAE-BORN). A uid
+                                 already there: it's added
     caldav.py update             changes the event read from stdin ({"href", "etag", "repeats", "recurrence"} as
                                  `events` gave them, the fields as for add, and "origStart", its start as it was): its
                                  name, where, when, and "notes" and "alarm" when given. One that repeats, "scope": "one" (that day's, an exception kept
@@ -24,7 +25,7 @@ The address, username and password are read from the keyring (Settings → Calen
     caldav.py search TEXT        events from a year back to a year ahead whose name, place or notes have TEXT in them
 
 Each event from `events` has "alarms" (its reminders, minutes before it starts, soonest first; "alarm" the first, -1:
-none) and "recurrence" when it repeats: the day it was meant to be (YYYYMMDD, or a UTC time
+none), "born" (a birthday's year born, else 0) and "recurrence" when it repeats: the day it was meant to be (YYYYMMDD, or a UTC time
 YYYYMMDDTHHMMSSZ), as RECURRENCE-ID names it. Changes print the event file's new "etag" (when the server gives one).
 
 Prints one line of JSON: {"ok": true, …} or {"ok": false, "error": "what went wrong, for the window"}, with
@@ -313,6 +314,8 @@ def parse_events(text):
         elif name == "EXDATE":
             for v in value.split(","):
                 current["exdates"].add(parse_time(v, params)[0])
+        elif name == "X-NINOMAE-BORN" and value.strip().isdigit():
+            current["born"] = int(value)  # A birthday: the year they were born
         elif name == "STATUS" and value.upper() == "CANCELLED":
             current["cancelled"] = True
     for e in events:
@@ -391,7 +394,8 @@ def occurrences(event, start, end):
                 continue
             out.append({"allDay": False, "start": int(t.timestamp() * 1000), "end": int(finish.timestamp() * 1000)})
         out[-1].update(recurrence=recurrence, title=event.get("title", "(No title)"), place=event.get("place", ""), notes=event.get("notes", "")[:2000],
-                       alarm=min(event.get("alarms") or {-1}), alarms=sorted(event.get("alarms") or []), uid=event.get("uid", ""))
+                       alarm=min(event.get("alarms") or {-1}), alarms=sorted(event.get("alarms") or []), uid=event.get("uid", ""),
+                       born=event.get("born", 0))
     return out
 
 
@@ -508,6 +512,7 @@ def build_event(event, uid):
         lines.append(f"LOCATION:{escape(event['place'].strip())}")
     if event.get("notes", "").strip():
         lines.append(f"DESCRIPTION:{escape(event['notes'].strip())}")
+    lines += born_lines(event)
     rule = rule_line(event.get("repeat"))
     if rule:
         lines.append(rule)
@@ -575,8 +580,14 @@ TIMES = {"DTSTART", "DTEND", "DURATION"}
 
 
 def dropped(event):
-    """The lines a change writes again: notes only when they're part of it."""
-    return NAMING | ({"DESCRIPTION"} if "notes" in event else set())
+    """The lines a change writes again: notes and the year born only when they're part of it."""
+    return NAMING | ({"DESCRIPTION"} if "notes" in event else set()) | ({"X-NINOMAE-BORN"} if "born" in event else set())
+
+
+def born_lines(event):
+    """A birthday's year born (0 or left out: not a birthday)."""
+    born = int(event.get("born") or 0)
+    return [f"X-NINOMAE-BORN:{born}"] if born > 0 else []
 
 
 def with_alarm(block, event):
@@ -604,7 +615,7 @@ def naming(block, event):
         lines.append(f"LOCATION:{escape(event['place'].strip())}")
     if event.get("notes", "").strip():
         lines.append(f"DESCRIPTION:{escape(event['notes'].strip())}")
-    return lines
+    return lines + born_lines(event)
 
 
 def recurrence_of(block):

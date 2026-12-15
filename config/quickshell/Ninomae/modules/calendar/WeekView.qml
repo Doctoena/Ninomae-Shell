@@ -251,7 +251,7 @@ Item {
                 width: parent.width - x - (bar.modelData.after ? 16 : 6)
                 anchors.verticalCenter: parent.verticalCenter
                 elide: Text.ElideRight
-                text: bar.event.title
+                text: bar.event.label ?? bar.event.title
                 font.pixelSize: 12
                 font.weight: Font.DemiBold
                 color: Appearance.colors.colOnLayer0
@@ -441,7 +441,7 @@ Item {
                     elide: Text.ElideRight
                     wrapMode: block.height > 50 ? Text.Wrap : Text.NoWrap
                     maximumLineCount: block.height > 50 ? 2 : 1
-                    text: block.event.title
+                    text: block.event.label ?? block.event.title
                     font.pixelSize: 12
                     font.weight: Font.DemiBold
                     color: Appearance.colors.colOnLayer0
@@ -537,7 +537,7 @@ Item {
                         wrapMode: Text.Wrap
                         maximumLineCount: 3
                         elide: Text.ElideRight
-                        text: card.event?.title ?? ""
+                        text: card.event?.label ?? card.event?.title ?? ""
                         font.pixelSize: 18
                         font.weight: Font.Bold
                         color: Appearance.colors.colOnLayer0
@@ -596,13 +596,14 @@ Item {
                 }
             }
             Rectangle { width: parent.width; height: 1; color: Appearance.ink(0.08) }
-            Detail { symbol: "location_on"; text: card.event?.place ?? "" }
+            Detail { symbol: "location_on"; text: card.event?.place ?? ""; url: CalendarService.placeUrl(card.event?.place) }
+            Detail { symbol: "cake"; text: card.event?.born > 0 ? Translation.tr("Born in %1").arg(card.event.born) : "" }
             Detail {
                 symbol: "calendar_today"
                 text: card.event ? CalendarService.nameOf(card.event.calendar) + (CalendarService.calendars.find(c => c.href === card.event.calendar)?.readOnly ? " · " + Translation.tr("read only") : "") : ""
             }
             Detail { symbol: "notifications"; text: card.event ? root.alarmsText(card.event) : "" }
-            Detail { symbol: "notes"; text: card.event?.notes ?? ""; maxLines: 6 }
+            Detail { symbol: "notes"; text: card.event?.notes ?? ""; maxLines: 6; links: true }
             Flow { // Join (a meeting link), lit; Edit | Move | Delete, joined; Duplicate and Count down on their own
                 visible: !!card.event
                 width: parent.width
@@ -613,6 +614,13 @@ Item {
                     implicitHeight: 32 // As the capsules beside it
                     symbol: "videocam"
                     label: Translation.tr("Join")
+                    onClicked: Qt.openUrlExternally(link)
+                }
+                ActionButton { // A place: the way there, in Maps
+                    readonly property string link: CalendarService.directionsUrl(card.event?.place)
+                    visible: link !== ""
+                    symbol: "directions"
+                    label: Translation.tr("Directions")
                     onClicked: Qt.openUrlExternally(link)
                 }
                 Row {
@@ -718,9 +726,7 @@ Item {
             return n === 1 ? Translation.tr("%1, all day").arg(Qt.formatDate(first, "dddd d MMMM"))
                 : Translation.tr("%1 to %2 · %3 days").arg(Qt.formatDate(first, "ddd d")).arg(Qt.formatDate(last, "ddd d MMMM")).arg(n);
         }
-        const minutes = Math.round((e.end - e.start) / 60000);
-        const length = minutes < 60 ? Translation.tr("%1 min").arg(minutes)
-            : minutes % 60 === 0 ? Translation.tr("%1 h").arg(minutes / 60) : Translation.tr("%1 h %2 min").arg(Math.floor(minutes / 60)).arg(minutes % 60);
+        const length = CalendarService.soon(e.end - e.start);
         return e.first === e.last ? `${Qt.formatDate(first, "dddd d MMMM")}, ${range(e.start, e.end)} · ${length}`
             : `${Qt.formatDate(first, "ddd d")} ${time(e.start)} – ${Qt.formatDate(last, "ddd d MMMM")} ${time(e.end)} · ${length}`;
     }
@@ -760,21 +766,38 @@ Item {
             }
         }
     }
-    component Detail: Row {
+    component Detail: Row { // A line of the details: `url` opens on a click on it, `links` makes links in it open
+        id: detail
         property string symbol
         property string text
         property int maxLines: 2
+        property string url: ""
+        property bool links: false
         visible: text !== ""
         spacing: 10
-        MaterialSymbol { text: parent.symbol; iconSize: 16; color: Appearance.colors.colSubtextGlass }
+        MaterialSymbol { text: detail.symbol; iconSize: 16; color: Appearance.colors.colSubtextGlass }
         StyledText {
-            width: parent.parent.width - 26
+            id: detailText
+            width: detail.parent.width - 26
             wrapMode: Text.Wrap
-            maximumLineCount: parent.maxLines
+            maximumLineCount: detail.maxLines
             elide: Text.ElideRight
-            text: parent.text
+            textFormat: detail.links ? Text.StyledText : Text.PlainText
+            text: detail.links ? CalendarService.linked(detail.text) : detail.text
+            linkColor: Appearance.colors.colPrimary
             font.pixelSize: Appearance.font.pixelSize.small
-            color: Appearance.colors.colOnLayer0
+            font.underline: detailArea.containsMouse
+            color: detailArea.containsMouse ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
+            onLinkActivated: link => Qt.openUrlExternally(link)
+            HoverHandler { cursorShape: detailText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
+            MouseArea {
+                id: detailArea
+                visible: detail.url !== ""
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: Qt.openUrlExternally(detail.url)
+            }
         }
     }
 }

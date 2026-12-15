@@ -68,6 +68,15 @@ Singleton {
         if (calendars.length > 1 && calendars[i].colour) return readable(calendars[i].colour);
         return colours[i % colours.length];
     }
+    // The name an event shows: a birthday's says how old they turn that year ("Chris's birthday", born 1997 → "Chris
+    // turns 30"), else its own
+    function labelOf(e, first) {
+        const age = e.born > 0 ? first.getFullYear() - e.born : 0;
+        if (age <= 0) return e.title;
+        if (/^\s*birthday\s*$/i.test(e.title)) return Translation.tr("%1 · turns %2").arg(e.title.trim()).arg(age); // No name in it
+        const name = e.title.replace(/(['’]s)?\s+birthday$/i, "").trim();
+        return Translation.tr("%1 turns %2").arg(name).arg(age);
+    }
     function nameOf(href) { return calendars.find(c => c.href === href)?.name ?? ""; }
     function setShown(href, shown) {
         const rest = hidden.filter(h => h !== href);
@@ -108,7 +117,7 @@ Singleton {
             }
             first.setHours(0, 0, 0, 0);
             last.setHours(0, 0, 0, 0);
-            list.push(Object.assign({ colour: colourOf(e.calendar), first: first.getTime(), last: last.getTime() }, e));
+            list.push(Object.assign({ colour: colourOf(e.calendar), first: first.getTime(), last: last.getTime(), label: labelOf(e, first) }, e));
         }
         // All day first, then by when it starts, longer first
         return list.sort((a, b) => a.first - b.first || (a.allDay ? 0 : 1) - (b.allDay ? 0 : 1)
@@ -227,6 +236,7 @@ Singleton {
         }
         const extra = {}; // Notes and the reminders, when the change has them
         if ("notes" in ev) extra.notes = ev.notes;
+        if ("born" in ev) extra.born = ev.born;
         if ("alarms" in ev) Object.assign(extra, { alarms: ev.alarms, alarm: ev.alarms.length ? Math.min(...ev.alarms) : -1 });
         return Object.assign({}, x, { title: ev.title, place: ev.place }, extra, times, tag);
     }
@@ -328,7 +338,8 @@ Singleton {
         }
         const event = Object.assign({}, e, changes, { origStart: e.start, scope: e.repeats ? scope : "" });
         for (const k of ["colour", "first", "last", "waiting", "job"]) delete event[k];
-        for (const k of ["notes", "alarm", "alarms", "repeat"]) if (!(k in changes)) delete event[k]; // Left as the server has them
+        for (const k of ["notes", "alarm", "alarms", "repeat", "born"]) if (!(k in changes)) delete event[k]; // Left as the server has them
+        delete event.label;
         return queue({ id: newId(), kind: "update", calendar: e.calendar, event: event }, change);
     }
     // One that repeats, `scope`: "one" (that day skipped) or "all"
@@ -473,7 +484,7 @@ Singleton {
                     const last = e.allDay ? new Date(Math.max(root.dateOf(e.end) - 86400000, first)) : new Date(Math.max(e.end - 1, e.start));
                     first.setHours(0, 0, 0, 0);
                     last.setHours(0, 0, 0, 0);
-                    return Object.assign({ colour: root.colourOf(e.calendar), first: first.getTime(), last: last.getTime() }, e);
+                    return Object.assign({ colour: root.colourOf(e.calendar), first: first.getTime(), last: last.getTime(), label: root.labelOf(e, first) }, e);
                 });
             }
         }
@@ -528,7 +539,7 @@ Singleton {
         if (link !== "") args.push("--action=join=" + Translation.tr("Join"));
         args.push("--action=snooze=" + (close ? Translation.tr("Snooze 5 min") : Translation.tr("Snooze 10 min")));
         args.push("--action=open=" + Translation.tr("Open"));
-        args.push(e.title, reminderBody(e, start, now));
+        args.push(e.label ?? e.title, reminderBody(e, start, now));
         reminderProcess.createObject(root, { command: args, info: { uid: e.uid, start: start, link: link, minutes: close ? 5 : 10 } });
     }
     function reminderAction(info, action) {
@@ -573,6 +584,31 @@ Singleton {
             return /^https?:/i.test(link) ? link : `https://${link}`;
         }
         return "";
+    }
+
+    // ── Places and links: a place opens in Maps (or is a link itself), links in notes open ──
+    readonly property var linkPattern: /\b(?:https?:\/\/|www\.)[^\s<>"]+/
+    function isLink(text) { return /^(?:https?:\/\/|www\.)\S+$/i.test((text ?? "").trim()); }
+    function withScheme(link) { return /^https?:/i.test(link) ? link : `https://${link}`; }
+    function placeUrl(place) {
+        const p = (place ?? "").trim();
+        return p === "" ? "" : isLink(p) ? withScheme(p) : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(p);
+    }
+    function directionsUrl(place) {
+        const p = (place ?? "").trim();
+        return p === "" || isLink(p) ? "" : "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(p);
+    }
+    // Text for a StyledText Text: escaped, its links as links (without the stop or bracket after them), lines kept
+    function linked(text) {
+        const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const all = text ?? "", find = new RegExp(linkPattern.source, "gi"); // No matchAll in QML's JS engine
+        let out = "", at = 0, m;
+        while ((m = find.exec(all)) !== null) {
+            const link = m[0].replace(/[).,;:!?\]]+$/, "");
+            out += esc(all.slice(at, m.index)) + `<a href="${esc(withScheme(link))}">${esc(link)}</a>`;
+            at = m.index + link.length;
+        }
+        return (out + esc(all.slice(at))).replace(/\n/g, "<br>");
     }
 
     // ── What's next, for the bar ──

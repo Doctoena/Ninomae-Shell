@@ -7,17 +7,16 @@ import QtQuick
 import Quickshell
 
 /**
- * Beside the month (R1): the chosen day as a lit card on top (a date tile, its name, how far off and how many, + to add
- * one that day) with its events in it, then what comes after it: six weeks, grouped (This week, Next week, Later in
- * December, January), each group a well with its dates on the right, a day a date column (clicked, shown in the
- * month) beside its events as one-line rows, hairlines between days. Searching (`query`): what was found a year
- * either side, a well a month, in their place. A row: its calendar's colour, its name (and where), when on the right. Today's over dimmed. The next
- * event lit, its time under its name and how long until on the right. An event clicked opens to its dates, how long,
- * where, its calendar and notes, with Edit | Delete (Delete twice: once to arm it, then for one that repeats Just
- * this one | Every repeat) where you can change it. One not on the server yet says it's waiting, its colour bar
- * hollow. Your calendars at the foot as one capsule (their colours, how many show), opening a list upward: each with
- * how many events it has that month and a switch to show or hide it. Before a server is set, Connect your calendar; when it
- * can't be reached, why.
+ * Beside the month (C1): the chosen day as a header on the surface (a big number, its weekday and month, how it stands
+ * by a dot, its forecast on the right), its events under it. Then what's next, lit in its calendar's colour (when, how
+ * long to go; clicked, its day with it open), the nearest countdowns and birthdays as three even tiles, and the six
+ * weeks after the day: a week's name, each day a card (its date clicked shows it in the month) with its events as
+ * one-line rows. Searching (`query`): what was found a year either side, a month at a time, in their place. A row: its
+ * calendar's dot, its name (and where), when on the right; today's over dimmed. An event clicked opens to its dates,
+ * how long, where, its calendar and notes, with Edit | Move | Delete where you can change it. One not on the server
+ * yet says it's waiting, its dot hollow. Your calendars at the foot, named by their dots, opening a list upward: each
+ * with how many events it has that month and a switch to show or hide it. Before a server is set, Connect your
+ * calendar; when it can't be reached, why.
  */
 Item {
     id: root
@@ -26,10 +25,8 @@ Item {
     property real now
     property var events: []
     property var nextEvent: null
-    property string untilText: ""
     property string query: "" // Searching: what was found (CalendarService.found) in place of the day and what's after it
     property string opened: "" // The event that's open (keyOf), one at a time
-    signal addClicked()
     signal dayPicked(var day)
     signal editClicked(var event)
     signal duplicateClicked(var event)
@@ -107,7 +104,8 @@ Item {
         let count = 0;
         for (let n = 1; n <= 42 && count < 24; n++) {
             const d = new Date(day.getFullYear(), day.getMonth(), day.getDate() + n);
-            const starting = CalendarService.eventsOn(d).filter(e => e.first === d.getTime()).slice(0, 24 - count);
+            // The next event aside: it's on its own card above
+            const starting = CalendarService.eventsOn(d).filter(e => e.first === d.getTime() && !same(e, nextEvent)).slice(0, 24 - count);
             if (starting.length === 0) continue;
             const w = Math.round((weekOf(d) - weekOf(day)) / (7 * 86400000));
             const name = w === 0 ? Translation.tr("This week") : w === 1 ? Translation.tr("Next week")
@@ -123,6 +121,27 @@ Item {
                 : `${f.getDate()}${f.getMonth() !== l.getMonth() ? " " + Qt.formatDate(f, "MMM") : ""} – ${l.getDate()} ${Qt.formatDate(l, "MMM")}`;
         }
         return out;
+    }
+
+    // The nearest few to look forward to: the countdowns pinned, then birthdays in the next month, three at most
+    readonly property var tiles: {
+        const out = CalendarService.countdowns.map(c => ({ uid: c.uid, title: c.title, colour: c.colour, days: c.days, day: c.day, symbol: "hourglass_top" }));
+        const horizon = todayStart + 31 * 86400000;
+        for (const e of CalendarService.shown) {
+            if (!(e.born > 0) || e.first < todayStart || e.first > horizon || out.some(c => c.uid === e.uid)) continue;
+            out.push({ uid: e.uid, title: e.label ?? e.title, colour: e.colour, days: daysFromToday(e.first), day: e.first, symbol: "cake" });
+        }
+        return out.sort((a, b) => a.day - b.day).slice(0, 3);
+    }
+    // How long to the next event, big on its card, and what's under it: "9 h 51 min" to go, "3 days" to go, Now until 6 PM
+    readonly property bool nextOn: nextEvent !== null && !nextEvent.allDay && nextEvent.start <= now
+    readonly property string nextLeft: {
+        const e = nextEvent;
+        if (!e) return "";
+        if (nextOn) return Translation.tr("Now");
+        const days = daysFromToday(e.first);
+        if (e.allDay || e.start - now >= 24 * 3600000) return days === 1 ? Translation.tr("1 day") : Translation.tr("%1 days").arg(days);
+        return CalendarService.soon(e.start - now);
     }
 
     // What was found, as the weeks are shown: a well a month, a day a date column
@@ -175,223 +194,317 @@ Item {
                     }
                 }
             }
-            Rectangle { // The chosen day: a lit card, its events in it
+            Item { // The chosen day: a big number, its weekday and month, how it stands by a dot; its forecast on the right
                 visible: root.query === ""
                 width: list.width
-                height: dayCard.implicitHeight + 24
-                radius: 20
-                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.86)
-                border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.55) }
-                EdgeLight {
-                    anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 30; rightMargin: 30; topMargin: 1 }
-                    strength: 0.5
+                height: 58
+                StyledText {
+                    id: bigDay
+                    x: 6
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.day.getDate()
+                    font.pixelSize: 44
+                    font.weight: Font.Light
+                    font.family: Appearance.font.family.numbers
+                    font.variableAxes: ({})
+                    color: root.dayStart === root.todayStart ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
                 }
                 Column {
-                    id: dayCard
-                    x: 8
-                    y: 12
-                    width: parent.width - 16
-                    spacing: 6
-                    Item { // Its date tile, its name, how far off and how many; + to add one that day
+                    anchors { left: bigDay.right; leftMargin: 12; right: dayWeather.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                    spacing: 2
+                    StyledText {
                         width: parent.width
-                        height: 56
-                        Rectangle {
-                            x: 6
-                            width: 56
-                            height: 56
-                            radius: 18
-                            color: Appearance.colors.colPrimary
-                            Column {
-                                anchors.centerIn: parent
-                                spacing: -3
-                                StyledText {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: Qt.formatDate(root.day, "MMM").toUpperCase()
-                                    font.pixelSize: 10
-                                    font.weight: Font.Bold
-                                    color: Appearance.colors.colOnPrimary
-                                }
-                                StyledText {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: root.day.getDate()
-                                    font.pixelSize: 24
-                                    font.weight: Font.Bold
-                                    color: Appearance.colors.colOnPrimary
-                                }
+                        elide: Text.ElideRight
+                        text: Qt.formatDate(root.day, root.day.getFullYear() === root.today.getFullYear() ? "dddd, MMMM" : "dddd, MMMM yyyy")
+                        font.pixelSize: 15
+                        font.weight: Font.DemiBold
+                        color: Appearance.colors.colOnLayer0
+                    }
+                    Row {
+                        width: parent.width
+                        spacing: 6
+                        Rectangle { // Free (green), busy (the accent), gone by (dim)
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 7
+                            height: 7
+                            radius: 3.5
+                            color: root.dayStart < root.todayStart ? Appearance.ink(0.3)
+                                : root.events.length === 0 || root.freeAfter === Translation.tr("free now") ? Appearance.readable("#7ad59a")
+                                : Appearance.colors.colPrimary
+                        }
+                        StyledText {
+                            width: parent.width - 13
+                            elide: Text.ElideRight
+                            // When it frees up, else how many (the rows under it count them anyway)
+                            text: root.relative(root.dayStart) + " · " + (root.freeAfter !== "" ? root.freeAfter
+                                : root.events.length === 0 ? (root.dayStart < root.todayStart ? Translation.tr("nothing that day") : Translation.tr("a free day so far"))
+                                : root.events.length === 1 ? Translation.tr("1 event") : Translation.tr("%1 events").arg(root.events.length))
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            color: Appearance.colors.colSubtextGlass
+                        }
+                    }
+                }
+                Item { // Its forecast: the icon and high, the low under
+                    id: dayWeather
+                    readonly property var forecast: Weather.enabled ? Weather.forecastOn(CalendarService.key(root.day)) : null
+                    visible: forecast !== null
+                    width: visible ? weatherCol.implicitWidth : 0
+                    height: weatherCol.implicitHeight
+                    anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                    Column {
+                        id: weatherCol
+                        anchors.right: parent.right
+                        Row {
+                            anchors.right: parent.right
+                            spacing: 4
+                            MaterialSymbol {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: dayWeather.forecast?.icon ?? ""
+                                iconSize: 18
+                                fill: 1
+                                color: Appearance.colors.colOnLayer0
+                            }
+                            StyledText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: dayWeather.forecast?.high ?? ""
+                                font.pixelSize: 16
+                                color: Appearance.colors.colOnLayer0
                             }
                         }
-                        Column {
-                            x: 76
-                            width: parent.width - x - 50
-                            anchors.verticalCenter: parent.verticalCenter
-                            Row { // Its name, and its forecast beside it
-                                width: parent.width
-                                spacing: 10
-                                StyledText {
-                                    id: dayTitle
+                        StyledText {
+                            anchors.right: parent.right
+                            text: Translation.tr("low %1").arg(dayWeather.forecast?.low ?? "")
+                            font.pixelSize: 11
+                            color: Appearance.colors.colSubtextGlass
+                        }
+                    }
+                    MouseArea { // Hover only
+                        id: weatherHover
+                        anchors.fill: parent
+                        acceptedButtons: Qt.NoButton
+                        hoverEnabled: true
+                        StyledToolTip {
+                            extraVisibleCondition: weatherHover.containsMouse
+                            text: dayWeather.forecast ? Translation.tr("%1, %2 % chance of rain").arg(dayWeather.forecast.condition).arg(dayWeather.forecast.pop) : ""
+                        }
+                    }
+                }
+            }
+            Repeater { // Its events
+                model: root.query === "" ? root.events : []
+                EventRow {
+                    required property var modelData
+                    event: modelData
+                }
+            }
+
+            RippleButton { // What's next, lit in its calendar's colour: when, and how long to go. Clicked, its day with it open
+                id: nextCard
+                readonly property var event: root.nextEvent
+                readonly property color colour: event?.colour ?? Appearance.colors.colPrimary
+                visible: root.query === "" && event !== null
+                width: list.width
+                implicitHeight: 84
+                buttonRadius: 18
+                padding: 0
+                colBackground: "transparent"
+                colBackgroundHover: ColorUtils.transparentize(colour, 0.9)
+                colRipple: ColorUtils.transparentize(colour, 0.75)
+                onClicked: {
+                    root.dayPicked(new Date(event.first));
+                    root.opened = root.keyOf(event);
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    z: -1
+                    radius: 18
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: ColorUtils.transparentize(nextCard.colour, 0.68) }
+                        GradientStop { position: 1; color: ColorUtils.transparentize(nextCard.colour, 0.9) }
+                    }
+                    border { width: 1; color: ColorUtils.transparentize(nextCard.colour, 0.5) }
+                }
+                contentItem: Item {
+                    Column {
+                        anchors { left: parent.left; leftMargin: 16; right: nextLeft.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                        spacing: 1
+                        Row {
+                            spacing: 6
+                            Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 6; height: 6; radius: 3; color: nextCard.colour }
+                            StyledText {
+                                text: !nextCard.event ? "" : root.nextOn ? Translation.tr("On now")
+                                    : Translation.tr("Next up · %1").arg(root.relative(nextCard.event.first))
+                                font.pixelSize: 11
+                                font.weight: Font.DemiBold
+                                color: Appearance.readable(nextCard.colour)
+                            }
+                        }
+                        StyledText {
+                            width: parent.width
+                            elide: Text.ElideRight
+                            text: nextCard.event ? (nextCard.event.label ?? nextCard.event.title) : ""
+                            font.pixelSize: 22
+                            font.weight: Font.DemiBold
+                            color: Appearance.colors.colOnLayer0
+                        }
+                        StyledText {
+                            width: parent.width
+                            elide: Text.ElideRight
+                            text: !nextCard.event ? "" : [nextCard.event.allDay ? Translation.tr("All day") : root.range(nextCard.event.start, nextCard.event.end),
+                                nextCard.event.place ?? ""].filter(s => s).join(" · ")
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            color: Appearance.colors.colSubtextGlass
+                        }
+                    }
+                    Column {
+                        id: nextLeft
+                        anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                        spacing: -2
+                        StyledText {
+                            anchors.right: parent.right
+                            text: root.nextLeft
+                            font.pixelSize: 22
+                            font.weight: Font.Light
+                            color: Appearance.colors.colOnLayer0
+                        }
+                        StyledText {
+                            anchors.right: parent.right
+                            text: root.nextOn ? Translation.tr("until %1").arg(root.time(nextCard.event.end)) : Translation.tr("to go")
+                            font.pixelSize: 11
+                            color: Appearance.colors.colSubtextGlass
+                        }
+                    }
+                }
+            }
+            Item { width: 1; height: 4; visible: nextCard.visible }
+
+            Row { // The countdowns and birthdays coming: even tiles, how long in bold, what under it. Clicked, its day
+                visible: root.query === "" && root.tiles.length > 0
+                spacing: 6
+                Repeater {
+                    model: root.tiles
+                    RippleButton {
+                        id: tile
+                        required property var modelData
+                        implicitWidth: (list.width - 12) / 3
+                        implicitHeight: 48
+                        buttonRadius: 14
+                        padding: 0
+                        colBackground: Appearance.ink(0.05)
+                        colBackgroundHover: Appearance.ink(0.09)
+                        colRipple: Appearance.ink(0.15)
+                        onClicked: root.dayPicked(new Date(modelData.day))
+                        Rectangle { anchors.fill: parent; radius: 14; color: "transparent"; border { width: 1; color: Appearance.ink(0.09) } }
+                        contentItem: Column {
+                            topPadding: 7
+                            spacing: 0
+                            Row {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                spacing: 4
+                                MaterialSymbol {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    width: Math.min(implicitWidth, parent.width - (dayForecast.visible ? dayForecast.width + 10 : 0))
-                                    elide: Text.ElideRight
-                                    text: Qt.formatDate(root.day, root.day.getFullYear() === root.today.getFullYear() ? "dddd" : "dddd yyyy")
-                                    font.pixelSize: 20
-                                    font.weight: Font.Bold
-                                    color: Appearance.colors.colOnLayer0
+                                    text: tile.modelData.symbol
+                                    iconSize: 13
+                                    fill: 1
+                                    color: tile.modelData.colour
                                 }
-                                Rectangle {
-                                    id: dayForecast
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    visible: dayWeather.forecast !== null
-                                    width: dayWeather.width + 16
-                                    height: 24
-                                    radius: 12
-                                    color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
-                                    DayWeather { id: dayWeather; anchors.centerIn: parent; day: root.day; withLow: true }
+                                StyledText {
+                                    text: tile.modelData.days === 0 ? Translation.tr("Today") : tile.modelData.days === 1 ? Translation.tr("Tomorrow")
+                                        : Translation.tr("%1 days").arg(tile.modelData.days)
+                                    font.pixelSize: 13
+                                    font.weight: Font.DemiBold
+                                    color: Appearance.colors.colOnLayer0
                                 }
                             }
                             StyledText {
-                                width: parent.width
+                                width: tile.width - 12
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                horizontalAlignment: Text.AlignHCenter
                                 elide: Text.ElideRight
-                                // When it frees up, else how many (the list under it counts them anyway)
-                                text: root.relative(root.dayStart) + " · " + (root.freeAfter !== "" ? root.freeAfter
-                                    : root.events.length === 0 ? Translation.tr("nothing planned")
-                                    : root.events.length === 1 ? Translation.tr("1 event") : Translation.tr("%1 events").arg(root.events.length))
-                                font.pixelSize: Appearance.font.pixelSize.small
+                                text: tile.modelData.title
+                                font.pixelSize: 11
                                 color: Appearance.colors.colSubtextGlass
                             }
                         }
-                        RippleButton {
-                            visible: CalendarService.writable.length > 0
-                            anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
-                            implicitWidth: 36
-                            implicitHeight: 36
-                            buttonRadius: 18
-                            padding: 0
-                            colBackground: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78)
-                            colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.66)
-                            colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.55)
-                            onClicked: root.addClicked()
-                            StyledToolTip { text: Translation.tr("Add an event on this day") }
-                            contentItem: MaterialSymbol {
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                text: "add"
-                                iconSize: 20
-                                color: Appearance.colors.colPrimary
-                            }
-                        }
-                    }
-                    Repeater {
-                        model: root.events
-                        EventRow {
-                            required property var modelData
-                            event: modelData
-                        }
-                    }
-                    StyledText { // Nothing that day
-                        visible: root.events.length === 0
-                        leftPadding: 8
-                        bottomPadding: 2
-                        text: root.dayStart < root.todayStart ? Translation.tr("Nothing on this day") : Translation.tr("A free day so far")
-                        font.pixelSize: Appearance.font.pixelSize.small
-                        color: Appearance.colors.colSubtextGlass
                     }
                 }
             }
 
-            Repeater { // What comes after: a well a week (or a month). Searching, a well a month of what was found
+            Repeater { // What comes after: a week's name, each day a card. Searching, what was found, a month at a time
                 model: root.query !== "" ? (CalendarService.searching ? [] : root.foundSections) : root.sections
                 Column {
                     id: section
                     required property var modelData
                     width: list.width
-                    topPadding: 10
+                    topPadding: 8
                     spacing: 6
                     Item {
                         width: parent.width
-                        height: 14
+                        height: 16
                         StyledText {
-                            x: 8
-                            text: section.modelData.name.toUpperCase()
-                            font.pixelSize: 10
-                            font.weight: Font.Bold
-                            font.letterSpacing: 1.2
-                            color: Appearance.colors.colPrimary
-                        }
-                        StyledText {
-                            anchors { right: parent.right; rightMargin: 8 }
-                            text: section.modelData.span
-                            font.pixelSize: 10
+                            x: 4
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: section.modelData.name
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            font.weight: Font.DemiBold
                             color: Appearance.colors.colSubtextGlass
                         }
+                        StyledText {
+                            anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
+                            text: section.modelData.span
+                            font.pixelSize: 10
+                            color: Appearance.ink(0.35)
+                        }
                     }
-                    Rectangle {
-                        width: parent.width
-                        height: sectionDays.implicitHeight + 8
-                        radius: 16
-                        color: Appearance.ink(0.04)
-                        border { width: 1; color: Appearance.ink(0.08) }
-                        Column {
-                            id: sectionDays
-                            y: 4
-                            width: parent.width
-                            Repeater {
-                                model: section.modelData.days
+                    Repeater {
+                        model: section.modelData.days
+                        Rectangle { // A day: its date (clicked, shown in the month), its events beside it
+                            id: comingDay
+                            required property var modelData
+                            width: section.width
+                            height: Math.max(dayEvents.implicitHeight, 44) + 6
+                            radius: 14
+                            color: Appearance.ink(0.05)
+                            border { width: 1; color: Appearance.ink(0.08) }
+                            MouseArea {
+                                id: dateColumn
+                                width: 50
+                                height: parent.height
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.dayPicked(comingDay.modelData.day)
                                 Column {
-                                    id: comingDay
-                                    required property var modelData
-                                    required property int index
-                                    width: parent.width
-                                    Rectangle { // Between days
-                                        visible: comingDay.index > 0
-                                        x: 54
-                                        width: parent.width - 66
-                                        height: 1
-                                        color: Appearance.ink(0.07)
+                                    anchors.centerIn: parent
+                                    StyledText {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: Qt.formatDate(comingDay.modelData.day, "ddd").toUpperCase()
+                                        font.pixelSize: 9
+                                        font.weight: Font.Bold
+                                        color: dateColumn.containsMouse ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass
                                     }
-                                    Row { // A date column (clicked, shown in the month), its events beside it
-                                        width: parent.width
-                                        MouseArea {
-                                            id: dateColumn
-                                            width: 50
-                                            height: dateText.implicitHeight + 12
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: root.dayPicked(comingDay.modelData.day)
-                                            Column {
-                                                id: dateText
-                                                y: 6
-                                                width: parent.width
-                                                StyledText {
-                                                    width: parent.width
-                                                    horizontalAlignment: Text.AlignHCenter
-                                                    text: Qt.formatDate(comingDay.modelData.day, "ddd").toUpperCase()
-                                                    font.pixelSize: 9
-                                                    font.weight: Font.DemiBold
-                                                    color: dateColumn.containsMouse ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass
-                                                }
-                                                StyledText {
-                                                    width: parent.width
-                                                    horizontalAlignment: Text.AlignHCenter
-                                                    text: comingDay.modelData.day.getDate()
-                                                    font.pixelSize: 17
-                                                    font.weight: Font.Bold
-                                                    color: dateColumn.containsMouse ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
-                                                }
-                                            }
-                                        }
-                                        Column {
-                                            width: parent.width - 54
-                                            topPadding: 2
-                                            bottomPadding: 2
-                                            Repeater {
-                                                model: comingDay.modelData.events
-                                                EventRow {
-                                                    required property var modelData
-                                                    event: modelData
-                                                    rowDay: comingDay.modelData.day.getTime()
-                                                }
-                                            }
-                                        }
+                                    StyledText {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: comingDay.modelData.day.getDate()
+                                        font.pixelSize: 16
+                                        font.weight: Font.DemiBold
+                                        color: dateColumn.containsMouse ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
+                                    }
+                                }
+                            }
+                            Column {
+                                id: dayEvents
+                                x: 46
+                                y: 3
+                                width: parent.width - x - 3
+                                topPadding: 2
+                                bottomPadding: 2
+                                Repeater {
+                                    model: comingDay.modelData.events
+                                    EventRow {
+                                        required property var modelData
+                                        event: modelData
+                                        rowDay: comingDay.modelData.day.getTime()
                                     }
                                 }
                             }
@@ -501,62 +614,83 @@ Item {
         }
     }
 
-    RippleButton { // Your calendars, in one capsule: the shown ones' colours, how many show; opens the list
+    MouseArea { // Your calendars at the foot: named by their dots (the shown ones), tune at the end; opens the list
         id: calendarsButton
-        // As wide as the wells above it, lined up with them: the colours and words on the left, the arrow at the far end
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8; bottomMargin: 10 }
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         visible: !root.needsSetup && CalendarService.calendars.length > 0
-        height: visible ? 38 : 0
-        implicitHeight: 38
-        buttonRadius: 19
-        colBackground: root.calendarsOpen ? Appearance.ink(0.12) : Appearance.ink(0.07)
-        colBackgroundHover: Appearance.ink(0.11)
-        colRipple: Appearance.ink(0.18)
+        height: visible ? 46 : 0
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
         onClicked: root.calendarsOpen = !root.calendarsOpen
+        readonly property int hiddenCount: CalendarService.calendars.length - root.shownCalendars.length
+        Rectangle { x: 12; width: parent.width - 24; height: 1; color: Appearance.ink(0.08) }
         Rectangle {
-            anchors.fill: parent
-            radius: 19
-            color: "transparent"
-            border { width: 1; color: root.calendarsOpen ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.3) : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6) }
+            anchors { fill: parent; margins: 5; topMargin: 6 }
+            radius: 12
+            color: Appearance.ink(root.calendarsOpen ? 0.08 : calendarsButton.containsMouse ? 0.05 : 0)
         }
-        contentItem: Item {
-            Row {
-                x: 12
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 10
-                Row { // The shown ones' colours, overlapping
-                    visible: root.shownCalendars.length > 0
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: -5
-                    Repeater {
-                        model: root.shownCalendars
-                        Rectangle {
-                            required property var modelData
-                            width: 18
-                            height: 18
-                            radius: 9
-                            color: CalendarService.colourOf(modelData.href)
-                            border { width: 2; color: Appearance.colors.colLayer1 }
-                        }
+        readonly property bool named: calendarNames.implicitWidth <= width - 56
+        Row { // Named, while they fit
+            id: calendarNames
+            x: 16
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 12
+            opacity: calendarsButton.named ? 1 : 0
+            Repeater {
+                model: root.shownCalendars
+                Row {
+                    required property var modelData
+                    spacing: 5
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4; color: CalendarService.colourOf(parent.modelData.href) }
+                    StyledText {
+                        text: parent.modelData.name
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        color: Appearance.colors.colOnLayer0
                     }
                 }
-                StyledText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    readonly property int all: CalendarService.calendars.length
-                    text: all === 1 ? CalendarService.calendars[0].name
-                        : root.shownCalendars.length === all ? (all === 2 ? Translation.tr("Both calendars") : Translation.tr("All %1 calendars").arg(all))
-                        : Translation.tr("%1 of %2 calendars").arg(root.shownCalendars.length).arg(all)
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    font.weight: Font.DemiBold
-                    color: Appearance.colors.colOnLayer0
-                }
             }
-            MaterialSymbol {
-                anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                text: root.calendarsOpen ? "expand_more" : "expand_less"
-                iconSize: 18
+            StyledText {
+                visible: calendarsButton.hiddenCount > 0
+                text: Translation.tr("%1 hidden").arg(calendarsButton.hiddenCount)
+                font.pixelSize: Appearance.font.pixelSize.smaller
                 color: Appearance.colors.colSubtextGlass
             }
+        }
+        Row { // Else their dots, overlapping, and how many show
+            visible: !calendarsButton.named
+            x: 16
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 10
+            Row {
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: -4
+                Repeater {
+                    model: root.shownCalendars
+                    Rectangle {
+                        required property var modelData
+                        width: 14
+                        height: 14
+                        radius: 7
+                        color: CalendarService.colourOf(modelData.href)
+                        border { width: 2; color: Appearance.colors.colLayer1 }
+                    }
+                }
+            }
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                readonly property int all: CalendarService.calendars.length
+                text: root.shownCalendars.length === all ? (all === 2 ? Translation.tr("Both calendars") : Translation.tr("All %1 calendars").arg(all))
+                    : Translation.tr("%1 of %2 calendars").arg(root.shownCalendars.length).arg(all)
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                color: Appearance.colors.colOnLayer0
+            }
+        }
+        MaterialSymbol {
+            id: tune
+            anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+            text: root.calendarsOpen ? "expand_more" : "tune"
+            iconSize: 17
+            color: root.calendarsOpen ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass
         }
     }
 
@@ -641,9 +775,8 @@ Item {
             if (!endsHere) return Translation.tr("From %1").arg(root.time(event.start));
             return root.range(event.start, event.end);
         }
-        // Under its name: waiting, its calendar (with more than one), where; the next one, when too
-        readonly property string sub: [event.waiting ? Translation.tr("Waiting to send") : "", next ? when : "",
-            CalendarService.calendars.length > 1 ? CalendarService.nameOf(event.calendar) : "", event.place ?? ""].filter(s => s).join(" · ")
+        // Under its name: waiting, where (its calendar says itself by its dot, and in it opened)
+        readonly property string sub: [event.waiting ? Translation.tr("Waiting to send") : "", event.place ?? ""].filter(s => s).join(" · ")
         width: parent.width
         height: head.height + (open ? details.implicitHeight + 10 : 0)
         hoverEnabled: true
@@ -651,35 +784,35 @@ Item {
         onClicked: root.opened = open ? "" : root.keyOf(event)
         opacity: over && !open ? 0.45 : 1
 
-        Rectangle { // Lit when it's next; a soft card when open or under the pointer
+        Rectangle { // A soft card when open or under the pointer
             anchors.fill: parent
-            radius: 14
-            visible: row.next || row.open || row.containsMouse
-            color: row.next ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
-                : Appearance.ink(row.open ? 0.07 : 0.05)
-            border { width: row.next || row.open ? 1 : 0; color: row.next ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.55) : Appearance.ink(0.08) }
+            radius: 12
+            visible: row.open || row.containsMouse
+            color: Appearance.ink(row.open ? 0.07 : 0.05)
+            border { width: row.open ? 1 : 0; color: Appearance.ink(0.08) }
         }
         Item {
             id: head
             width: parent.width
-            height: row.sub !== "" ? 48 : 34
-            Rectangle { // Its calendar's colour; hollow while it waits to be sent
+            height: row.sub !== "" ? 44 : 32
+            Rectangle { // Its calendar's dot; hollow while it waits to be sent
                 x: 10
                 anchors.verticalCenter: parent.verticalCenter
-                width: 4
-                height: row.sub !== "" ? 30 : 18
-                radius: 2
+                anchors.verticalCenterOffset: row.sub !== "" ? -7 : 0
+                width: 8
+                height: 8
+                radius: 4
                 color: row.event.waiting ? "transparent" : row.event.colour
-                border { width: row.event.waiting ? 1 : 0; color: row.event.colour }
+                border { width: row.event.waiting ? 1.5 : 0; color: row.event.colour }
             }
             Column {
-                x: 24
-                width: parent.width - x - 10 - (row.next ? chip.width : whenText.implicitWidth) - 10
+                x: 26
+                width: parent.width - x - 10 - whenText.implicitWidth - 10
                 anchors.verticalCenter: parent.verticalCenter
                 StyledText {
                     width: Math.min(implicitWidth, parent.width)
                     elide: Text.ElideRight
-                    text: row.event.title
+                    text: row.event.label ?? row.event.title
                     font.pixelSize: Appearance.font.pixelSize.small
                     font.weight: row.next ? Font.DemiBold : Font.Normal
                     color: Appearance.colors.colOnLayer0
@@ -693,43 +826,26 @@ Item {
                     color: Appearance.colors.colSubtextGlass
                 }
             }
-            StyledText { // When
+            StyledText { // When; the next one's in its colour
                 id: whenText
-                visible: !row.next
                 anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
                 text: row.when
-                font.pixelSize: Appearance.font.pixelSize.small
-                color: Appearance.colors.colSubtextGlass
-            }
-            Rectangle { // The next one: how long until it starts, or that it's on now
-                id: chip
-                visible: row.next
-                anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
-                width: chipText.implicitWidth + 16
-                height: 22
-                radius: 11
-                color: Appearance.colors.colPrimary
-                StyledText {
-                    id: chipText
-                    anchors.centerIn: parent
-                    text: root.untilText
-                    font.pixelSize: Appearance.font.pixelSize.smallest
-                    font.weight: Font.DemiBold
-                    color: Appearance.colors.colOnPrimary
-                }
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                color: row.next ? Appearance.readable(row.event.colour) : Appearance.colors.colSubtextGlass
             }
         }
         Column { // Open: when in full and how long, where, its calendar, its notes; Show in month for a day not shown
             id: details
             visible: row.open
-            x: 24
+            x: 26
             y: head.height - 2
             width: parent.width - x - 14
             spacing: 6
             Detail { symbol: "schedule"; text: root.span(row.event) }
-            Detail { symbol: "location_on"; text: row.event.place ?? "" }
+            Detail { symbol: "location_on"; text: row.event.place ?? ""; url: CalendarService.placeUrl(row.event.place) }
+            Detail { symbol: "cake"; text: row.event.born > 0 ? Translation.tr("Born in %1").arg(row.event.born) : "" }
             Detail { symbol: "calendar_today"; text: CalendarService.nameOf(row.event.calendar) + (CalendarService.calendars.find(c => c.href === row.event.calendar)?.readOnly ? " · " + Translation.tr("read only") : "") }
-            Detail { symbol: "notes"; text: row.event.notes ?? ""; maxLines: 6 }
+            Detail { symbol: "notes"; text: row.event.notes ?? ""; maxLines: 6; links: true }
             Item { width: 1; height: 2 }
             Flow { // Join (a meeting link), lit; Edit | Move | Delete, joined; Duplicate, Count down and Show in month on their own
                 width: parent.width
@@ -740,6 +856,13 @@ Item {
                     implicitHeight: 32 // As the capsules beside it
                     symbol: "videocam"
                     label: Translation.tr("Join")
+                    onClicked: Qt.openUrlExternally(link)
+                }
+                ActionButton { // A place: the way there, in Maps
+                    readonly property string link: CalendarService.directionsUrl(row.event.place)
+                    visible: link !== ""
+                    symbol: "directions"
+                    label: Translation.tr("Directions")
                     onClicked: Qt.openUrlExternally(link)
                 }
                 Row {
@@ -862,21 +985,38 @@ Item {
             }
         }
     }
-    component Detail: Row {
+    component Detail: Row { // A line of the details: `url` opens on a click on it, `links` makes links in it open
+        id: detail
         property string symbol
         property string text
         property int maxLines: 2
+        property string url: ""
+        property bool links: false
         visible: text !== ""
         spacing: 8
-        MaterialSymbol { text: parent.symbol; iconSize: 15; color: Appearance.colors.colSubtextGlass }
+        MaterialSymbol { text: detail.symbol; iconSize: 15; color: Appearance.colors.colSubtextGlass }
         StyledText {
-            width: parent.parent.width - 24
+            id: detailText
+            width: detail.parent.width - 24
             wrapMode: Text.Wrap
-            maximumLineCount: parent.maxLines
+            maximumLineCount: detail.maxLines
             elide: Text.ElideRight
-            text: parent.text
+            textFormat: detail.links ? Text.StyledText : Text.PlainText
+            text: detail.links ? CalendarService.linked(detail.text) : detail.text
+            linkColor: Appearance.colors.colPrimary
             font.pixelSize: Appearance.font.pixelSize.smaller
-            color: Appearance.colors.colOnLayer0
+            font.underline: detailArea.containsMouse
+            color: detailArea.containsMouse ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
+            onLinkActivated: link => Qt.openUrlExternally(link)
+            HoverHandler { cursorShape: detailText.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
+            MouseArea {
+                id: detailArea
+                visible: detail.url !== ""
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: Qt.openUrlExternally(detail.url)
+            }
         }
     }
 }

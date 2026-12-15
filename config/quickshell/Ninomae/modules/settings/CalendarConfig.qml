@@ -156,6 +156,11 @@ ContentPage {
             option: "calendar.barNext"
             description: Translation.tr("From half an hour before it starts, lit for the last five minutes")
         }
+        ConfigSwitch {
+            text: Translation.tr("Events in the clock's drop-down")
+            option: "calendar.clockEvents"
+            description: Translation.tr("What's coming up and your countdowns, under the weather")
+        }
         ConfigChoiceRow {
             text: Translation.tr("Sync every")
             description: Translation.tr("While the calendar's open. Opening it syncs too")

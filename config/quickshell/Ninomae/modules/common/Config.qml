@@ -164,6 +164,7 @@ Singleton {
                 property int syncMinutes: 15 // While the window's open; opening it syncs too
                 property string view: "month" // "month", "week" or "year": as the window was left
                 property bool barNext: true // The next event in the bar, from half an hour before it starts
+                property bool clockEvents: true // Coming up and the countdowns in the clock's drop-down
             }
             property JsonObject conflictKiller: JsonObject {
                 property bool autoKillNotificationDaemons: false

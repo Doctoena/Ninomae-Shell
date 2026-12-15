@@ -36,7 +36,7 @@ MouseArea {
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(implicitWidth, 170)
             elide: Text.ElideRight
-            text: root.event?.title ?? ""
+            text: root.event?.label ?? root.event?.title ?? ""
             font.pixelSize: Appearance.font.pixelSize.small
             font.weight: Font.DemiBold
             color: Appearance.colors.colOnLayer0

@@ -148,6 +148,10 @@ Item {
     // another app set) ──
     property string repeat: ""
     property int times: 0
+    // A birthday: the year they were born (0: not one). Only all day; typing it makes it repeat every year
+    property int born: source?.born ?? 0
+    readonly property int bornSaved: allDay ? born : 0
+    readonly property bool birthdayShown: allDay && (born > 0 || repeatEditable)
     property string untilRaw: "" // A repeat's last day as the server has it (YYYYMMDD…), kept while times is 0
     // Editing one that repeats: its repeat comes from the server (ruleReady); one with rules this card hasn't got stays
     property bool ruleReady: !repeats
@@ -276,6 +280,7 @@ Item {
         if (!editing || alarms.join() !== alarmsOf(editing).join()) event.alarms = alarms;
         if (!editing && repeat !== "") event.repeat = builtRepeat();
         if (editing && repeatEditable && JSON.stringify(builtRepeat()) !== origRepeat) event.repeat = builtRepeat();
+        if (editing ? bornSaved !== (editing.born ?? 0) : bornSaved > 0) event.born = bornSaved;
         job = editing ? CalendarService.edit(editing, event, scope) : CalendarService.add(calendar, event);
         if (job === "") error = Translation.tr("It's being sent right now. Try again in a moment");
     }
@@ -648,7 +653,47 @@ Item {
                     }
                 }
 
-                Well { // ── Where, Notes ──
+                Well { // ── Birthday, Where, Notes ──
+                    WellRow {
+                        visible: root.birthdayShown
+                        symbol: "cake"
+                        label: Translation.tr("Birthday")
+                        onClicked: bornField.forceActiveFocus()
+                        StyledText {
+                            visible: root.born > 0 && root.when.getFullYear() - root.born > 0
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Translation.tr("turns %1").arg(root.when.getFullYear() - root.born)
+                            font.pixelSize: Appearance.font.pixelSize.small
+                            color: Appearance.colors.colPrimary
+                        }
+                        TextField {
+                            id: bornField
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: text === "" ? 110 : 44 // Room for its hint, then for the year
+                            padding: 0
+                            horizontalAlignment: TextInput.AlignRight
+                            placeholderText: Translation.tr("Year born")
+                            text: root.born > 0 ? String(root.born) : ""
+                            validator: IntValidator { bottom: 0; top: 9999 }
+                            maximumLength: 4
+                            color: Appearance.colors.colOnLayer0
+                            placeholderTextColor: Appearance.colors.colSubtextGlass
+                            selectionColor: Appearance.colors.colSecondaryContainer
+                            selectedTextColor: Appearance.colors.colOnSecondaryContainer
+                            font.family: Appearance.font.family.main
+                            font.pixelSize: Appearance.font.pixelSize.small
+                            renderType: Text.QtRendering
+                            background: null
+                            onTextEdited: {
+                                const year = text.length === 4 ? parseInt(text) : 0;
+                                root.born = year > 1800 && year <= root.when.getFullYear() ? year : 0;
+                                if (root.born > 0 && root.repeat !== "YEARLY" && root.repeatEditable) root.pickRepeat("YEARLY");
+                            }
+                            onAccepted: root.save()
+                            Keys.onEscapePressed: root.back()
+                        }
+                    }
+                    Hairline_ { visible: root.birthdayShown }
                     WellRow {
                         symbol: "location_on"
                         label: Translation.tr("Where")

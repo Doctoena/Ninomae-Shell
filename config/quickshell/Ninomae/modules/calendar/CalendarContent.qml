@@ -7,13 +7,13 @@ import QtQuick
 import QtQuick.Controls.Basic
 
 /**
- * The calendar window's content (W1d, A): ‹ Today › in one capsule and the month in the header, and on the right
- * Month | Week | Year, search, a quiet sync button (words only while it syncs, sends, waits or something's wrong), New event
- * and Close. Under it the month, each day with its events' names, and beside it the chosen day's card, the six weeks
- * after it and your calendars in one capsule. The next event is lit in both. New event opens a card over it.
+ * The calendar window's content (H3e): the header's joined glass pieces, ‹ | the month (a line about it under, a
+ * picker when clicked) | › and on the right Month | Week | Year, search with the sync in its end joined to +, and Close.
+ * Under it the month on one surface (MonthView.qml, today lit) and beside it the chosen day, what's next, the
+ * countdowns and the six weeks after it (DayList.qml). New event opens a card over it.
  * Week (W2d): the chosen day's week across the whole window, its hours (WeekView.qml), ‹ › a week at a time; what
  * a search finds shows beside it. Year (G8): the twelve months small (YearView.qml), ‹ › a year at a time, a day clicked
- * opening in Month. Beside the month's name, the nearest event pinned to count down to (the rest in its tooltip).
+ * opening in Month.
  */
 Item {
     id: root
@@ -151,8 +151,7 @@ Item {
             return days === 1 ? Translation.tr("Tomorrow") : Translation.tr("In %1 days").arg(days);
         const minutes = Math.ceil((e.start - now) / 60000);
         if (minutes <= 0) return Translation.tr("Now");
-        const h = Math.floor(minutes / 60), m = minutes % 60;
-        return h === 0 ? Translation.tr("In %1 min").arg(m) : m === 0 ? Translation.tr("In %1 h").arg(h) : Translation.tr("In %1 h %2 min").arg(h).arg(m);
+        return Translation.tr("In %1").arg(CalendarService.soon(e.start - now));
     }
     // Changes not on the server yet: how many, while it can't be reached
     readonly property int waitingCount: CalendarService.outbox.length
@@ -169,250 +168,338 @@ Item {
         : now - CalendarService.lastSync < 60000 ? Translation.tr("Synced just now")
         : Translation.tr("Synced %1 min ago").arg(Math.round((now - CalendarService.lastSync) / 60000))
 
-    Item { // The header: ‹ Today › and the month (its year dim), then sync, New event, Close
+    // ═══════ The header (H3e): the shell bar's joined glass pieces. Left, ‹ | the month ⌄ with a line about it | ›
+    // (and Today once you've moved away); the month's piece drops a picker. Right, Month | Week | Year (the chosen
+    // lit), search joined to a lit +, and Close ═══════
+    readonly property bool here: isToday && (weekly || (yearly || month.getMonth() === today.getMonth()) && month.getFullYear() === today.getFullYear())
+    // The line under the month's name: the sync when there's news, else how many events and the nearest countdown
+    readonly property int eventCount: {
+        const from = yearly ? new Date(month.getFullYear(), 0, 1).getTime() : weekly ? weekFirst.getTime() : month.getTime();
+        const to = yearly ? new Date(month.getFullYear() + 1, 0, 1).getTime() : weekly ? weekLast.getTime() + 86400000
+            : new Date(month.getFullYear(), month.getMonth() + 1, 1).getTime();
+        return CalendarService.shown.filter(e => e.first < to && e.last >= from).length;
+    }
+    readonly property var countdown: CalendarService.countdowns[0] ?? null
+    readonly property string countdownLine: !countdown ? "" : countdown.days === 0 ? Translation.tr("%1 today").arg(countdown.title)
+        : countdown.days === 1 ? Translation.tr("%1 tomorrow").arg(countdown.title) : Translation.tr("%1 in %2 days").arg(countdown.title).arg(countdown.days)
+
+    Item {
         id: header
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
         height: 56
-        Row { // ‹ Today › in one capsule, then the month (its year dim)
+        Row {
             x: 6
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 16
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                width: navRow.implicitWidth + 6
-                height: 38
-                radius: 19
-                color: Appearance.ink(0.06)
-                border { width: 1; color: Appearance.ink(0.1) }
-                Row {
-                    id: navRow
+            spacing: 3
+            Piece { first: true; implicitWidth: 40; onClicked: root.step(-1); Glyph { symbol: "chevron_left" } }
+            Piece { // The month (in Week its days, in Year the year), a line about it under; clicked, the picker
+                id: titlePiece
+                implicitWidth: Math.max(200, titleCol.implicitWidth + 40)
+                lit: picker.visible
+                onClicked: picker.toggle()
+                Column {
+                    id: titleCol
                     anchors.centerIn: parent
-                    RoundButton { symbol: "chevron_left"; implicitWidth: 32; implicitHeight: 32; colBackground: "transparent"; onClicked: root.step(-1) }
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 16; color: Appearance.ink(0.14) }
-                    RippleButton {
-                        id: todayButton
-                        readonly property bool here: root.isToday && (root.weekly || (root.yearly || root.month.getMonth() === root.today.getMonth()) && root.month.getFullYear() === root.today.getFullYear())
-                        anchors.verticalCenter: parent.verticalCenter
-                        implicitHeight: 32
-                        implicitWidth: todayText.implicitWidth + 24
-                        buttonRadius: 16
-                        colBackground: "transparent"
-                        colBackgroundHover: Appearance.colors.colWellRowActive
-                        onClicked: root.goToday()
-                        contentItem: StyledText {
-                            id: todayText
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            text: Translation.tr("Today")
-                            font.pixelSize: Appearance.font.pixelSize.small
+                    spacing: -3
+                    Row {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: 6
+                        StyledText {
+                            id: monthName
+                            text: root.yearly ? Qt.formatDate(root.month, "yyyy")
+                                : !root.weekly ? Qt.formatDate(root.month, "MMMM")
+                                : root.weekFirst.getMonth() === root.weekLast.getMonth() ? `${Qt.formatDate(root.weekFirst, "MMMM d")} – ${root.weekLast.getDate()}`
+                                : `${Qt.formatDate(root.weekFirst, "MMM d")} – ${Qt.formatDate(root.weekLast, "MMM d")}`
+                            font.pixelSize: 16
                             font.weight: Font.DemiBold
-                            color: todayButton.here ? Appearance.colors.colSubtextGlass : Appearance.colors.colOnLayer0
+                            color: Appearance.colors.colOnLayer0
+                        }
+                        StyledText {
+                            visible: !root.yearly
+                            anchors.baseline: monthName.baseline
+                            text: Qt.formatDate(root.weekly ? root.weekLast : root.month, "yyyy")
+                            font.pixelSize: 16
+                            color: Appearance.colors.colSubtextGlass
+                        }
+                        MaterialSymbol {
+                            anchors.verticalCenter: monthName.verticalCenter
+                            text: picker.visible ? "expand_less" : "expand_more"
+                            iconSize: 16
+                            color: Appearance.colors.colSubtextGlass
                         }
                     }
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 16; color: Appearance.ink(0.14) }
-                    RoundButton { symbol: "chevron_right"; implicitWidth: 32; implicitHeight: 32; colBackground: "transparent"; onClicked: root.step(1) }
+                    Row {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: 4
+                        MaterialSymbol {
+                            visible: !root.syncNews && root.countdown !== null
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "hourglass_top"
+                            iconSize: 11
+                            color: root.countdown?.colour ?? Appearance.colors.colPrimary
+                        }
+                        StyledText {
+                            width: Math.min(implicitWidth, 300)
+                            elide: Text.ElideRight
+                            text: root.syncNews ? root.syncLine
+                                : [root.eventCount === 1 ? Translation.tr("1 event") : Translation.tr("%1 events").arg(root.eventCount), root.countdownLine].filter(s => s).join(" · ")
+                            font.pixelSize: 10
+                            color: root.problem ? Appearance.colors.colError : Appearance.colors.colSubtextGlass
+                        }
+                    }
                 }
             }
-            Row {
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 8
+            Piece { last: root.here; implicitWidth: 40; onClicked: root.step(1); Glyph { symbol: "chevron_right" } }
+            Piece { // Today: there once you've moved away from it
+                visible: !root.here
+                last: true
+                implicitWidth: todayText.implicitWidth + 28
+                onClicked: root.goToday()
+                StyledToolTip { text: Translation.tr("Today (T)") }
                 StyledText {
-                    id: monthName
-                    // Week: "December 20 – 26", "Dec 27 – Jan 2". Year: the year
-                    text: root.yearly ? Qt.formatDate(root.month, "yyyy")
-                        : !root.weekly ? Qt.formatDate(root.month, "MMMM")
-                        : root.weekFirst.getMonth() === root.weekLast.getMonth() ? `${Qt.formatDate(root.weekFirst, "MMMM d")} – ${root.weekLast.getDate()}`
-                        : `${Qt.formatDate(root.weekFirst, "MMM d")} – ${Qt.formatDate(root.weekLast, "MMM d")}`
-                    font.pixelSize: 24
-                    font.weight: Font.Bold
+                    id: todayText
+                    anchors.centerIn: parent
+                    text: Translation.tr("Today")
+                    font.pixelSize: Appearance.font.pixelSize.small
+                    font.weight: Font.DemiBold
                     color: Appearance.colors.colOnLayer0
-                }
-                StyledText {
-                    visible: !root.yearly
-                    anchors.baseline: monthName.baseline
-                    text: Qt.formatDate(root.weekly ? root.weekLast : root.month, "yyyy")
-                    font.pixelSize: 24
-                    color: Appearance.colors.colSubtextGlass
-                }
-                RippleButton { // The nearest countdown (G7): "Christmas · 10 days", the rest in its tooltip; clicked, its day
-                    id: countdownButton
-                    readonly property var countdown: CalendarService.countdowns[0] ?? null
-                    visible: countdown !== null
-                    anchors.verticalCenter: monthName.verticalCenter
-                    implicitHeight: 32
-                    implicitWidth: countdownRow.implicitWidth + 24
-                    buttonRadius: 16
-                    colBackground: Appearance.ink(0.06)
-                    colBackgroundHover: Appearance.colors.colWellRowActive
-                    colRipple: Appearance.colors.colWellRowActive
-                    onClicked: { if (root.yearly) root.setView("month"); root.pick(new Date(countdown.day)); }
-                    StyledToolTip {
-                        extraVisibleCondition: CalendarService.countdowns.length > 1
-                        text: CalendarService.countdowns.slice(1).map(c => `${c.title} · ${CalendarService.countdownText(c)}`).join("\n")
-                    }
-                    contentItem: Item {
-                        Row {
-                            id: countdownRow
-                            anchors.centerIn: parent
-                            spacing: 6
-                            MaterialSymbol {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: "hourglass_top"
-                                iconSize: 16
-                                color: countdownButton.countdown?.colour ?? Appearance.colors.colPrimary
-                            }
-                            StyledText {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: Math.min(implicitWidth, 180)
-                                elide: Text.ElideRight
-                                text: countdownButton.countdown?.title ?? ""
-                                font.pixelSize: Appearance.font.pixelSize.small
-                                font.weight: Font.DemiBold
-                                color: Appearance.colors.colOnLayer0
-                            }
-                            StyledText {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: countdownButton.countdown ? CalendarService.countdownText(countdownButton.countdown) : ""
-                                font.pixelSize: Appearance.font.pixelSize.small
-                                color: Appearance.colors.colSubtextGlass
-                            }
-                        }
-                    }
                 }
             }
         }
         Row {
             anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
             spacing: 10
-            Rectangle { // Month | Week | Year
-                anchors.verticalCenter: parent.verticalCenter
-                width: viewRow.implicitWidth + 6
-                height: 38
-                radius: 19
-                color: Appearance.ink(0.06)
-                border { width: 1; color: Appearance.ink(0.1) }
-                Row {
-                    id: viewRow
-                    anchors.centerIn: parent
-                    spacing: 2
-                    Repeater {
-                        model: [["month", Translation.tr("Month"), "M"], ["week", Translation.tr("Week"), "W"], ["year", Translation.tr("Year"), "Y"]]
+            Row { // Month | Week | Year
+                spacing: 3
+                Repeater {
+                    model: [["month", Translation.tr("Month"), "M"], ["week", Translation.tr("Week"), "W"], ["year", Translation.tr("Year"), "Y"]]
+                    Piece {
+                        id: viewPiece
+                        required property var modelData
+                        required property int index
+                        first: index === 0
+                        last: index === 2
+                        lit: modelData[0] === root.view
+                        implicitWidth: viewText.implicitWidth + 36
+                        onClicked: root.setView(modelData[0])
+                        StyledToolTip { text: `${viewPiece.modelData[1]} (${viewPiece.modelData[2]})` }
+                        StyledText {
+                            id: viewText
+                            anchors.centerIn: parent
+                            text: viewPiece.modelData[1]
+                            font.pixelSize: Appearance.font.pixelSize.small
+                            font.weight: viewPiece.lit ? Font.DemiBold : Font.Normal
+                            color: Appearance.colors.colOnLayer0
+                        }
+                    }
+                }
+            }
+            Row { // Search (your events a year either side), the sync in its end; + joined to it
+                visible: CalendarService.setUp
+                spacing: 3
+                Piece {
+                    first: true
+                    last: CalendarService.writable.length === 0
+                    implicitWidth: 250
+                    lit: searchField.activeFocus
+                    onClicked: searchField.forceActiveFocus()
+                    MaterialSymbol {
+                        x: 14
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: CalendarService.searching ? "progress_activity" : "search"
+                        iconSize: 17
+                        color: searchField.activeFocus ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass
+                    }
+                    TextField {
+                        id: searchField
+                        anchors { left: parent.left; right: searchEnd.left; leftMargin: 40; rightMargin: 4; verticalCenter: parent.verticalCenter }
+                        height: parent.height
+                        padding: 0
+                        verticalAlignment: TextInput.AlignVCenter
+                        placeholderText: Translation.tr("Search events")
+                        color: Appearance.colors.colOnLayer0
+                        placeholderTextColor: Appearance.colors.colSubtextGlass
+                        selectionColor: Appearance.colors.colSecondaryContainer
+                        selectedTextColor: Appearance.colors.colOnSecondaryContainer
+                        font.family: Appearance.font.family.main
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        renderType: Text.QtRendering
+                        background: null
+                        onTextChanged: searchDelay.restart()
+                        Keys.onEscapePressed: { text = ""; root.forceActiveFocus(); }
+                        Timer { id: searchDelay; interval: 350; onTriggered: CalendarService.search(searchField.text) }
+                    }
+                    Item { // Its end: clear while searching, else where the sync stands (clicked, syncs)
+                        id: searchEnd
+                        anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+                        width: 30
+                        height: 30
+                        RoundButton {
+                            visible: searchField.text !== ""
+                            anchors.centerIn: parent
+                            implicitWidth: 28
+                            implicitHeight: 28
+                            symbol: "close"
+                            colBackground: "transparent"
+                            onClicked: { searchField.text = ""; root.forceActiveFocus(); }
+                        }
                         RippleButton {
-                            id: viewButton
-                            required property var modelData
-                            readonly property bool on: modelData[0] === root.view
-                            implicitHeight: 32
-                            implicitWidth: viewText.implicitWidth + 28
-                            buttonRadius: 16
-                            colBackground: on ? Appearance.colors.colPrimary : "transparent"
-                            colBackgroundHover: on ? Appearance.colors.colPrimaryHover : Appearance.colors.colWellRowActive
-                            colRipple: on ? Appearance.colors.colPrimaryActive : Appearance.colors.colWellRowActive
-                            onClicked: root.setView(modelData[0])
-                            StyledToolTip { text: `${viewButton.modelData[1]} (${viewButton.modelData[2]})` }
-                            contentItem: StyledText {
-                                id: viewText
+                            visible: searchField.text === ""
+                            anchors.centerIn: parent
+                            implicitWidth: 28
+                            implicitHeight: 28
+                            buttonRadius: 14
+                            padding: 0
+                            colBackground: "transparent"
+                            colBackgroundHover: Appearance.colors.colWellRowActive
+                            colRipple: Appearance.colors.colWellRowActive
+                            enabled: !CalendarService.syncing && !CalendarService.sending
+                            onClicked: { CalendarService.sendError = ""; CalendarService.sync(); }
+                            StyledToolTip { text: root.syncLine }
+                            contentItem: MaterialSymbol {
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
-                                text: viewButton.modelData[1]
-                                font.pixelSize: Appearance.font.pixelSize.small
-                                font.weight: Font.DemiBold
-                                color: viewButton.on ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
+                                text: root.problem ? "cloud_off" : root.waiting || CalendarService.sending ? "cloud_upload"
+                                    : CalendarService.syncing ? "sync" : "cloud_done"
+                                iconSize: 16
+                                color: root.problem ? Appearance.colors.colError : root.waiting ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass
                             }
                         }
                     }
                 }
-            }
-            Rectangle { // Search: your events a year either side, shown beside the month in place of the day
-                visible: CalendarService.setUp
-                anchors.verticalCenter: parent.verticalCenter
-                width: 240
-                height: 38
-                radius: 19
-                color: Appearance.ink(searchField.activeFocus ? 0.09 : 0.06)
-                border { width: 1; color: searchField.activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.4) : Appearance.ink(0.1) }
-                MaterialSymbol {
-                    x: 12
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: CalendarService.searching ? "progress_activity" : "search"
-                    iconSize: 18
-                    color: searchField.activeFocus ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass
-                }
-                TextField {
-                    id: searchField
-                    anchors { left: parent.left; right: clearSearch.left; leftMargin: 38; verticalCenter: parent.verticalCenter }
-                    height: parent.height
-                    padding: 0
-                    verticalAlignment: TextInput.AlignVCenter
-                    placeholderText: Translation.tr("Search events")
-                    color: Appearance.colors.colOnLayer0
-                    placeholderTextColor: Appearance.colors.colSubtextGlass
-                    selectionColor: Appearance.colors.colSecondaryContainer
-                    selectedTextColor: Appearance.colors.colOnSecondaryContainer
-                    font.family: Appearance.font.family.main
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    renderType: Text.QtRendering
-                    background: null
-                    onTextChanged: searchDelay.restart()
-                    Keys.onEscapePressed: { text = ""; root.forceActiveFocus(); }
-                    Timer { id: searchDelay; interval: 350; onTriggered: CalendarService.search(searchField.text) }
-                }
-                RoundButton {
-                    id: clearSearch
-                    visible: searchField.text !== ""
-                    anchors { right: parent.right; rightMargin: 4 }
-                    implicitWidth: 30
-                    implicitHeight: 30
-                    symbol: "close"
-                    colBackground: "transparent"
-                    onClicked: { searchField.text = ""; root.forceActiveFocus(); }
+                Piece {
+                    visible: CalendarService.writable.length > 0
+                    last: true
+                    lit: true
+                    implicitWidth: 46
+                    onClicked: newEvent.open()
+                    StyledToolTip { text: Translation.tr("New event (Ctrl+N)") }
+                    Glyph { symbol: "add" }
                 }
             }
-            RippleButton { // Where the sync stands: a quiet cloud, with words when there's news; clicked, syncs
-                id: syncButton
-                visible: CalendarService.setUp
-                anchors.verticalCenter: parent.verticalCenter
-                implicitHeight: 36
-                implicitWidth: root.syncNews ? syncRow.implicitWidth + 24 : 36
-                buttonRadius: 18
-                colBackground: Appearance.colors.colWellRowHover
-                colBackgroundHover: Appearance.colors.colWellRowActive
-                colRipple: Appearance.colors.colWellRowActive
-                enabled: !CalendarService.syncing && !CalendarService.sending
-                onClicked: { CalendarService.sendError = ""; CalendarService.sync(); }
-                StyledToolTip { text: root.syncLine; extraVisibleCondition: !root.syncNews && syncButton.hovered }
-                contentItem: Item {
-                    Row {
-                        id: syncRow
-                        anchors.centerIn: parent
-                        spacing: 6
-                        MaterialSymbol {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: root.problem ? "cloud_off" : root.waiting || CalendarService.sending ? "cloud_upload"
-                                : CalendarService.syncing ? "sync" : "cloud_done"
-                            iconSize: 18
-                            color: root.problem ? Appearance.colors.colError : root.waiting ? Appearance.colors.colPrimary : Appearance.colors.colOnSurfaceVariant
+            RoundButton { symbol: "close"; onClicked: root.close() }
+        }
+    }
+
+    // The month's piece drops this: the year (‹ › a year), its twelve months; one clicked is shown
+    MouseArea { // A click beside it closes it
+        anchors.fill: parent
+        visible: picker.visible
+        z: 20
+        onClicked: picker.visible = false
+    }
+    Rectangle {
+        id: picker
+        property int year: root.month.getFullYear()
+        function toggle() {
+            year = root.month.getFullYear();
+            visible = !visible;
+        }
+        visible: false
+        z: 21
+        x: header.x + 6 + titlePiece.x
+        y: header.y + header.height - 4
+        width: 300
+        height: pickerCol.implicitHeight + 20
+        radius: 18
+        color: Appearance.colors.colLayer2
+        border { width: 1; color: Appearance.ink(0.12) }
+        MouseArea { anchors.fill: parent } // Clicks on it stay on it
+        EdgeLight {
+            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 24; rightMargin: 24; topMargin: 1 }
+            strength: 0.45
+        }
+        Column {
+            id: pickerCol
+            x: 10
+            y: 10
+            width: parent.width - 20
+            spacing: 8
+            Item {
+                width: parent.width
+                height: 32
+                RoundButton { anchors.left: parent.left; implicitWidth: 32; implicitHeight: 32; symbol: "chevron_left"; onClicked: picker.year-- }
+                StyledText {
+                    anchors.centerIn: parent
+                    text: picker.year
+                    font.pixelSize: Appearance.font.pixelSize.normal
+                    font.weight: Font.DemiBold
+                    color: picker.year === root.today.getFullYear() ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
+                }
+                RoundButton { anchors.right: parent.right; implicitWidth: 32; implicitHeight: 32; symbol: "chevron_right"; onClicked: picker.year++ }
+            }
+            Grid {
+                columns: 4
+                spacing: 4
+                Repeater {
+                    model: 12
+                    RippleButton {
+                        id: monthButton
+                        required property int index
+                        readonly property bool shownNow: picker.year === root.month.getFullYear() && index === root.month.getMonth()
+                        readonly property bool thisMonth: picker.year === root.today.getFullYear() && index === root.today.getMonth()
+                        implicitWidth: (pickerCol.width - 12) / 4
+                        implicitHeight: 34
+                        buttonRadius: 10
+                        padding: 0
+                        colBackground: shownNow ? Appearance.colors.colPrimary : "transparent"
+                        colBackgroundHover: shownNow ? Appearance.colors.colPrimaryHover : Appearance.colors.colWellRowActive
+                        colRipple: shownNow ? Appearance.colors.colPrimaryActive : Appearance.colors.colWellRowActive
+                        onClicked: {
+                            picker.visible = false;
+                            if (root.weekly) root.setView("month");
+                            root.month = new Date(picker.year, index, 1);
+                            root.picked = thisMonth ? root.today : root.month;
                         }
-                        StyledText {
-                            visible: root.syncNews
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Math.min(implicitWidth, 280)
-                            elide: Text.ElideRight
-                            text: root.syncLine
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: root.problem ? Appearance.colors.colError : Appearance.colors.colSubtextGlass
+                        contentItem: StyledText {
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            text: Qt.locale().monthName(monthButton.index, Locale.ShortFormat)
+                            font.pixelSize: Appearance.font.pixelSize.small
+                            font.weight: monthButton.shownNow || monthButton.thisMonth ? Font.DemiBold : Font.Normal
+                            color: monthButton.shownNow ? Appearance.colors.colOnPrimary : monthButton.thisMonth ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
                         }
                     }
                 }
             }
-            LitButton {
-                anchors.verticalCenter: parent.verticalCenter
-                visible: CalendarService.writable.length > 0
-                symbol: "add"
-                label: Translation.tr("New event")
-                onClicked: newEvent.open()
-            }
-            RoundButton { symbol: "close"; onClicked: root.close() }
         }
+    }
+
+    // A piece of the header: the bar's glass segment (BarSegment), its outer ends round, the sides it shares 5 px;
+    // lit, the accent; a click does its thing
+    component Piece: MouseArea {
+        id: piece
+        property bool first: false
+        property bool last: false
+        property bool lit: false
+        default property alias content: pieceBody.data
+        implicitHeight: 40
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        Rectangle {
+            id: pieceBody
+            anchors.fill: parent
+            readonly property bool hovered: piece.containsMouse // For a tooltip set in it
+            topLeftRadius: piece.first ? height / 2 : 5
+            bottomLeftRadius: piece.first ? height / 2 : 5
+            topRightRadius: piece.last ? height / 2 : 5
+            bottomRightRadius: piece.last ? height / 2 : 5
+            color: piece.lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, piece.containsMouse ? 0.62 : 0.7)
+                : Appearance.ink(piece.pressed ? 0.14 : piece.containsMouse ? 0.11 : 0.07)
+            border { width: 1; color: piece.lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : Appearance.ink(0.1) }
+            Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
+            EdgeLight {
+                anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: 8; rightMargin: 8 }
+                strength: 0.3
+            }
+        }
+    }
+    component Glyph: MaterialSymbol { // A piece's symbol, centred
+        property string symbol
+        anchors.centerIn: parent
+        text: symbol
+        iconSize: 20
+        color: Appearance.colors.colOnLayer0
     }
 
     component RoundButton: RippleButton { // Round, as the control centre's close: ‹ › and ×, the glyph's ink centred
@@ -497,8 +584,6 @@ Item {
             now: root.now
             events: root.dayEvents
             nextEvent: root.nextEvent
-            untilText: root.nextEvent ? root.until(root.nextEvent) : ""
-            onAddClicked: newEvent.open(root.picked)
             onEditClicked: event => newEvent.edit(event)
             onDuplicateClicked: event => newEvent.duplicate(event)
             onDayPicked: day => root.pick(day)
