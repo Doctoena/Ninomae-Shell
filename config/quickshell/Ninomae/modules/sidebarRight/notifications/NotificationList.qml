@@ -37,14 +37,14 @@ ColumnLayout {
                 }
             }
             Item { Layout.fillWidth: true }
-            HeaderButton {
+            TintedDiscButton {
                 symbol: Notifications.silent ? "notifications_paused" : "notifications"
                 toggled: Notifications.silent
                 tip: Notifications.silent ? Translation.tr("Do not disturb is on. Pop-ups are held back")
                     : Translation.tr("Do not disturb")
                 onClicked: Notifications.silent = !Notifications.silent
             }
-            HeaderButton {
+            TintedDiscButton {
                 visible: Notifications.list.length > 0
                 symbol: "clear_all"
                 tip: Translation.tr("Clear all")
@@ -122,15 +122,5 @@ ColumnLayout {
                 }
             }
         }
-    }
-    // A button on the header: a disc tinted in the accent, as the ones by your name at the top
-    component HeaderButton: IconButton {
-        size: 30
-        round: true
-        filled: true
-        iconSize: 15
-        colBackground: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84)
-        colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.74)
-        colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6)
     }
 }

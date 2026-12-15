@@ -105,15 +105,13 @@ Item {
             function onOpenWifiPage() { GlobalStates.openControlCenter("wifi"); }
         }
     }
-    // You, greeted, straight on the glass: the date, the weather and how long the system's been up under it, then the
-    // system buttons as discs (edit the quick toggles, reload, Settings, the session screen)
+    // You, greeted, straight on the glass, then the system buttons as discs (edit the quick toggles, reload, Settings, the session screen)
     component SystemButtonRow: Item {
         id: headerCard
         readonly property int hour: DateTime.clock.date.getHours()
         readonly property string greeting: hour < 6 ? Translation.tr("Good night")
             : hour < 12 ? Translation.tr("Good morning")
             : hour < 18 ? Translation.tr("Good afternoon") : Translation.tr("Good evening")
-        readonly property bool showWeather: Weather.enabled && (Weather.data.temp ?? "") !== ""
         implicitHeight: 56
         RowLayout {
             anchors { fill: parent; leftMargin: 6; rightMargin: 4 }
@@ -122,45 +120,14 @@ Item {
                 implicitWidth: 44
                 implicitHeight: 44
             }
-            ColumnLayout {
+            StyledText { // Just the greeting, centred beside you: the bar's clock already says the date
                 Layout.fillWidth: true
-                spacing: 0
-                StyledText {
-                    Layout.fillWidth: true
-                    text: Translation.tr("%1, %2").arg(headerCard.greeting).arg(SystemInfo.username)
-                    textFormat: Text.PlainText
-                    font.weight: Font.DemiBold
-                    font.pixelSize: Appearance.font.pixelSize.normal
-                    color: Appearance.colors.colOnLayer3
-                    elide: Text.ElideRight
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 4
-                    StyledText {
-                        text: Qt.locale().toString(DateTime.clock.date, "ddd d MMM")
-                        textFormat: Text.PlainText
-                        font.pixelSize: Appearance.font.pixelSize.smallest
-                        color: Appearance.colors.colSubtextGlass
-                    }
-                    MaterialSymbol {
-                        visible: headerCard.showWeather
-                        Layout.leftMargin: 2
-                        text: Weather.data.icon || "cloud"
-                        iconSize: 13
-                        fill: 1
-                        color: Appearance.colors.colPrimary
-                    }
-                    StyledText {
-                        Layout.fillWidth: true
-                        text: (headerCard.showWeather ? String(Weather.data.temp).replace(/[CF]$/, "") + " · " : "· ")
-                            + Translation.tr("up %1").arg(DateTime.uptime)
-                        textFormat: Text.PlainText
-                        font.pixelSize: Appearance.font.pixelSize.smallest
-                        color: Appearance.colors.colSubtextGlass
-                        elide: Text.ElideRight
-                    }
-                }
+                text: Translation.tr("%1, %2").arg(headerCard.greeting).arg(SystemInfo.username)
+                textFormat: Text.PlainText
+                font.weight: Font.DemiBold
+                font.pixelSize: Appearance.font.pixelSize.normal
+                color: Appearance.colors.colOnLayer3
+                elide: Text.ElideRight
             }
             Item { // The buttons (F3a): tinted discs straight on the glass, power solid accent at the end
                 implicitWidth: buttonRow.implicitWidth
@@ -169,14 +136,14 @@ Item {
                     id: buttonRow
                     anchors.centerIn: parent
                     spacing: 12
-                    SideButton {
+                    TintedDiscButton {
                         visible: Config.options.sidebar.quickToggles.style === "android"
                         symbol: "edit"
                         toggled: root.editMode
                         tip: Translation.tr("Edit quick toggles") + (root.editMode ? Translation.tr("\nClick to turn on or off\nDrag to move, or below the line to take out\nRight-click to change the size") : "")
                         onClicked: root.editMode = !root.editMode
                     }
-                    SideButton {
+                    TintedDiscButton {
                         symbol: "refresh" // Not restart_alt: its arrow sits the circle low on a disc
                         tip: Translation.tr("Reload Hyprland and the shell")
                         onClicked: {
@@ -184,7 +151,7 @@ Item {
                             Quickshell.reload(true);
                         }
                     }
-                    SideButton {
+                    TintedDiscButton {
                         symbol: "settings"
                         tip: Translation.tr("Settings")
                         onClicked: {
@@ -192,7 +159,7 @@ Item {
                             Quickshell.execDetached([root.openSettingsScript]);
                         }
                     }
-                    SideButton {
+                    TintedDiscButton {
                         symbol: "power_settings_new"
                         tip: Translation.tr("Session")
                         onClicked: GlobalStates.sessionOpen = true
@@ -205,15 +172,5 @@ Item {
                 }
             }
         }
-    }
-    // A system button by your name: a disc tinted in the accent, as the sidebar's other icons
-    component SideButton: IconButton {
-        size: 30
-        round: true
-        filled: true // As the other discs' icons: filled, so they sit centred on the disc
-        iconSize: 15
-        colBackground: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84)
-        colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.74)
-        colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6)
     }
 }

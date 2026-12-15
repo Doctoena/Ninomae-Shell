@@ -1,21 +1,24 @@
 import qs.services
 import qs.modules.common.widgets
+import qs.modules.common.functions
 import QtQuick
 import Quickshell.Bluetooth
 AndroidQuickToggleButton {
     id: root
     name: Translation.tr("Bluetooth")
-    statusText: BluetoothStatus.firstActiveDevice?.name ?? Translation.tr("No device")
+    // Off, what's connected (its name out of capitals), or not connected
+    statusText: !BluetoothStatus.enabled ? Translation.tr("Off")
+        : BluetoothStatus.firstActiveDevice ? StringUtils.quietCaps(BluetoothStatus.firstActiveDevice.name) : Translation.tr("Not connected")
     toggled: BluetoothStatus.enabled
     buttonIcon: BluetoothStatus.connected ? "bluetooth_connected" : BluetoothStatus.enabled ? "bluetooth" : "bluetooth_disabled"
     mainAction: () => {
-        Bluetooth.defaultAdapter.enabled = !Bluetooth.defaultAdapter?.enabled
+        if (Bluetooth.defaultAdapter) Bluetooth.defaultAdapter.enabled = !Bluetooth.defaultAdapter.enabled; // None: nothing to switch
     }
     altAction: () => {
         root.openMenu()
     }
     StyledToolTip {
-        text: (BluetoothStatus.firstActiveDevice?.name ?? Translation.tr("Bluetooth"))
+        text: (BluetoothStatus.firstActiveDevice ? StringUtils.quietCaps(BluetoothStatus.firstActiveDevice.name) : Translation.tr("Bluetooth"))
             + (BluetoothStatus.activeDeviceCount > 1 ? ` +${BluetoothStatus.activeDeviceCount - 1}` : "")
     }
 }
