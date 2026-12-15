@@ -5,13 +5,19 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 
 // Display: each screen's brightness, night light (one card: its warmth and timer inside while it's on), anti-flashbang
 ColumnLayout {
     id: page
     spacing: 14
     readonly property var night: Config.options.light.night
-    readonly property string subtitle: Translation.tr("Brightness and night light")
+    // Where it stands: one screen's brightness (or how many screens), and the night light
+    readonly property string subtitle: [
+        Brightness.monitors.length === 1 ? Translation.tr("%1 % bright").arg(Math.round(Brightness.monitors[0].brightness * 100))
+            : Translation.tr("%1 screens").arg(Brightness.monitors.length),
+        Hyprsunset.active ? Translation.tr("night light on") : Translation.tr("night light off")
+    ].join(" · ")
 
     ContentSection {
         title: Translation.tr("Brightness")
@@ -91,5 +97,9 @@ ColumnLayout {
             on: Config.options.light.antiFlashbang.enable
             onSwitched: on => Config.set("light.antiFlashbang.enable", on)
         }
+    }
+    PageLinks {
+        links: [{ symbol: "monitor", label: Translation.tr("Display settings"),
+            run: () => Quickshell.execDetached([Quickshell.shellPath("scripts/open-settings.sh"), "display"]) }]
     }
 }

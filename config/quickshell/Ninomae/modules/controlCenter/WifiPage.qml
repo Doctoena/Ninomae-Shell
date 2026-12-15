@@ -56,25 +56,13 @@ ColumnLayout {
                         GlobalStates.controlCenterOpen = false;
                     }
                 }
-                Rectangle { // Between the links
-                    visible: signIn.visible
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 1
-                    height: 16
-                    color: Appearance.ink(0.15)
-                }
+                LinkDivider { visible: signIn.visible }
                 LinkButton {
                     symbol: "link_off"
                     label: Translation.tr("Disconnect")
                     onClicked: page.connected?.network?.disconnect()
                 }
-                Rectangle { // Between the links
-                    visible: true
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 1
-                    height: 16
-                    color: Appearance.ink(0.15)
-                }
+                LinkDivider {}
                 LinkButton {
                     symbol: "delete"
                     label: Translation.tr("Forget")
@@ -84,10 +72,17 @@ ColumnLayout {
             }
         }
     }
-    ContentSection {
-        visible: Network.wifiEnabled && page.others.length > 0
+    ContentSection { // Also while the first search runs, saying so, rather than a gap
+        visible: Network.wifiEnabled && (page.others.length > 0 || Network.wifiScanning)
         title: Translation.tr("Available")
         busy: Network.wifiScanning
+        StyledText {
+            visible: page.others.length === 0
+            Layout.margins: 14
+            text: Translation.tr("Looking for networks nearby")
+            font.pixelSize: Appearance.font.pixelSize.small
+            color: Appearance.colors.colSubtextGlass
+        }
         Repeater {
             model: ScriptModel { values: page.others }
             delegate: WifiNetworkItem {
@@ -96,19 +91,8 @@ ColumnLayout {
             }
         }
     }
-    ContentSection {
-        RowButton {
-            text: Translation.tr("Network settings")
-            leading: RowSquircle { symbol: "settings_ethernet" }
-            onClicked: {
-                Quickshell.execDetached(["bash", "-c", `${Network.ethernet ? Config.options.apps.networkEthernet : Config.options.apps.network}`]);
-                GlobalStates.controlCenterOpen = false;
-            }
-            MaterialSymbol {
-                text: "open_in_new"
-                iconSize: 18
-                color: Appearance.colors.colSubtext
-            }
-        }
+    PageLinks {
+        links: [{ symbol: "settings_ethernet", label: Translation.tr("Network settings"),
+            run: () => Quickshell.execDetached(["bash", "-c", `${Network.ethernet ? Config.options.apps.networkEthernet : Config.options.apps.network}`]) }]
     }
 }

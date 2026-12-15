@@ -17,7 +17,13 @@ import qs.modules.common.functions
 ColumnLayout {
     id: page
     spacing: 14
-    readonly property string subtitle: Translation.tr("Speakers, mic, effects and app volumes")
+    // Where it stands: the output and its volume (or Muted), then what's playing
+    readonly property string subtitle: [
+        Audio.sink?.audio?.muted ? Translation.tr("%1, muted").arg(deviceName(Audio.sink))
+            : `${deviceName(Audio.sink)} · ${Math.round((Audio.sink?.audio?.volume ?? 0) * 100)} %`,
+        playing.length === 1 ? Translation.tr("%1 playing").arg(AppSearch.streamAppName(playing[0]))
+            : playing.length > 1 ? Translation.tr("%1 apps playing").arg(playing.length) : ""
+    ].filter(s => s).join(" · ")
 
     // Easy Effects' own sink and mic are where the effects happen, not devices to pick: apps play into its sink, and
     // it plays into the default output, so an app in it plays there
@@ -40,9 +46,8 @@ ColumnLayout {
         const name = node?.description || node?.nickname || node?.name || "";
         if (/^Built-in Audio/i.test(name))
             return /hdmi|displayport/i.test(name) ? "HDMI" : node?.isSink ? Translation.tr("Speakers") : Translation.tr("Built-in mic");
-        return name.replace(/\s+((Analog|Digital)\s+)?(Stereo|Mono)\b.*$/i, "") // "… Analog Stereo", "… Mono"
-            .replace(/(\s+(Wireless|Gaming|USB|Receiver|Dongle|Adapter|Audio))+\s*$/i, "") // "… Wireless Gaming Receiver"
-            .replace(/\b[A-Z]{4,}\b/g, word => word[0] + word.slice(1).toLowerCase()); // "CORSAIR VIRTUOSO" → "Corsair Virtuoso"
+        return StringUtils.quietCaps(name.replace(/\s+((Analog|Digital)\s+)?(Stereo|Mono)\b.*$/i, "") // "… Analog Stereo", "… Mono"
+            .replace(/(\s+(Wireless|Gaming|USB|Receiver|Dongle|Adapter|Audio))+\s*$/i, "")); // "… Wireless Gaming Receiver"
     }
     // Where each app plays: the streams linked into each output (a tracker on the output sees them, one on the stream
     // doesn't: a playback stream counts as a sink too). { stream id: output node }
@@ -72,6 +77,7 @@ ColumnLayout {
     // its EQ graph unfolded under it across the card), then the mic. Every row is one line in the same columns (the
     // circle, the name, the control, the end: a device menu, a switch), so the sliders and steps line up
     ContentSection { // The output: its volume and device, then the apps
+        title: Translation.tr("Output and apps")
         VolumeRow { node: Audio.sink; isOutput: true }
         Repeater {
             model: ScriptModel { values: page.playing }
@@ -79,6 +85,7 @@ ColumnLayout {
         }
     }
     ContentSection { // How it sounds: the preset over everything playing (ours, or one from Easy Effects' window), and its curve
+        title: Translation.tr("How it sounds")
         visible: EasyEffects.running
         ControlRow {
             id: presetRow
@@ -148,6 +155,7 @@ ColumnLayout {
         }
     }
     ContentSection { // The mic: its volume and device, its effects in the order they're applied, then the apps listening
+        title: Translation.tr("Mic and effects")
         VolumeRow { node: Audio.source; isOutput: false }
         RowButton { // Easy Effects isn't running: no effects at all
             visible: !EasyEffects.running
@@ -240,26 +248,12 @@ ColumnLayout {
             delegate: AppRow { isOutput: false }
         }
     }
-    RowLayout { // Out to the full apps
-        Layout.leftMargin: 6
-        spacing: 4
-        LinkButton {
-            visible: EasyEffects.running
-            symbol: "graphic_eq"
-            label: Translation.tr("Easy Effects")
-            onClicked: {
-                EasyEffects.showWindow();
-                GlobalStates.controlCenterOpen = false;
-            }
-        }
-        LinkButton {
-            symbol: "tune"
-            label: Translation.tr("Advanced mixer")
-            onClicked: {
-                Quickshell.execDetached(["bash", "-c", `${Config.options.apps.volumeMixer}`]);
-                GlobalStates.controlCenterOpen = false;
-            }
-        }
+    PageLinks { // Out to the full apps
+        links: [
+            { symbol: "graphic_eq", label: Translation.tr("Easy Effects"), shown: EasyEffects.running, run: () => EasyEffects.showWindow() },
+            { symbol: "tune", label: Translation.tr("Advanced mixer"),
+                run: () => Quickshell.execDetached(["bash", "-c", `${Config.options.apps.volumeMixer}`]) }
+        ].filter(link => link.shown ?? true)
     }
     // The mic's level on the gate's slider, while the page is open and the gate on. Its peak in dB, falling back
     // slowly (a meter that jumps with every word can't be read); `active` while there's a level to show.

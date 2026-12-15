@@ -1,5 +1,6 @@
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.functions
 import qs.services
 import QtQuick
 import Quickshell.Bluetooth
@@ -17,19 +18,7 @@ SettingRow {
     readonly property bool disconnecting: device?.state === BluetoothDeviceState.Disconnecting
     property bool pairRequested: false
     // BlueZ's icon name says what it is: [symbol, kind]
-    readonly property var kind: {
-        const icon = device?.icon ?? "";
-        const kinds = [
-            ["audio-headset", "headset_mic", Translation.tr("Headset")], ["audio-headphones", "headphones", Translation.tr("Headphones")],
-            ["audio", "speaker", Translation.tr("Speaker")], ["input-keyboard", "keyboard", Translation.tr("Keyboard")],
-            ["input-mouse", "mouse", Translation.tr("Mouse")], ["input-gaming", "sports_esports", Translation.tr("Controller")],
-            ["input-tablet", "stylus", Translation.tr("Tablet")], ["phone", "smartphone", Translation.tr("Phone")],
-            ["computer", "computer", Translation.tr("Computer")], ["video-display", "tv", Translation.tr("Display")],
-            ["camera", "photo_camera", Translation.tr("Camera")], ["printer", "print", Translation.tr("Printer")],
-        ];
-        const match = kinds.find(k => icon.startsWith(k[0]));
-        return match ? [match[1], match[2]] : ["bluetooth", ""];
-    }
+    readonly property var kind: BluetoothStatus.kindOf(device) ?? ["bluetooth", ""]
     leading: RowSquircle {
         accent: root.device?.connected ?? false
         symbol: root.kind[0]
@@ -43,7 +32,7 @@ SettingRow {
             root.device.connect();
         }
     }
-    text: device?.name || Translation.tr("Unknown device")
+    text: StringUtils.quietCaps(device?.name) || Translation.tr("Unknown device")
     labelColor: device?.connected ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
     description: {
         if (device?.connected) return device?.batteryAvailable
@@ -71,13 +60,7 @@ SettingRow {
                 else { root.pairRequested = true; root.device.pair(); }
             }
         }
-        Rectangle { // Between the links
-            visible: forget.visible
-            anchors.verticalCenter: parent.verticalCenter
-            width: 1
-            height: 16
-            color: Appearance.ink(0.15)
-        }
+        LinkDivider { visible: forget.visible }
         LinkButton {
             id: forget
             visible: root.known && !root.device?.connected

@@ -19,6 +19,8 @@ Item {
     readonly property bool glass: QsWindow.window?.glass ?? Window.window?.glass ?? false
     // `insetLists` (Settings, the control centre): the icon on an accent circle, the name in the main font, a round Close
     readonly property bool inset: glass && (QsWindow.window?.insetLists ?? Window.window?.insetLists ?? false)
+    // A window's `headerIcon: false` (the control centre: its list lights the page already): no icon, the name alone
+    readonly property bool showIcon: QsWindow.window?.headerIcon ?? Window.window?.headerIcon ?? true
     required property var page // { name, group, icon, iconRotation, description }
     property alias searchField: field
     property alias searchBox: searchBox // The results panel hangs just under it
@@ -35,6 +37,7 @@ Item {
         spacing: 16
 
         Rectangle {
+            visible: header.showIcon
             Layout.alignment: header.inset ? Qt.AlignVCenter : Qt.AlignBottom
             Layout.bottomMargin: header.inset ? 0 : 4
             implicitWidth: header.inset ? 44 : 52

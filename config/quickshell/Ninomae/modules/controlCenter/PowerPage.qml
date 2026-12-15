@@ -4,9 +4,11 @@ import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Quickshell.Services.UPower
 
-// Power: the power mode (power-profiles-daemon), the battery, Keep awake and Game mode
+// Power: the power mode (power-profiles-daemon) as one segmented strip, what it does under it, then the battery,
+// Keep awake and Game mode
 ColumnLayout {
     id: page
     spacing: 14
@@ -19,27 +21,34 @@ ColumnLayout {
             description: Translation.tr("Full speed for games, louder fans") },
     ].filter(m => m.profile !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile)
     readonly property var currentMode: modes.find(m => m.profile === PowerProfiles.profile)
-    readonly property string subtitle: [currentMode?.name, Battery.available ? `${Battery.percent} %` : ""].filter(s => s).join(" · ")
+    readonly property real seconds: Battery.isCharging ? Battery.timeToFull : Battery.timeToEmpty
+    readonly property string timeLeft: !Battery.available || Battery.isFullyCharged || seconds <= 60 ? ""
+        : Battery.isCharging ? Translation.tr("full in about %1").arg(Battery.formatTime(seconds))
+        : Translation.tr("about %1 left").arg(Battery.formatTime(seconds))
+    readonly property string subtitle: [currentMode?.name, Battery.available ? `${Battery.percent} %` : "", timeLeft].filter(s => s).join(" · ")
 
     ContentSection {
         title: Translation.tr("Power mode")
-        Repeater {
-            model: page.modes
-            delegate: RowButton {
-                id: modeRow
-                required property var modelData
-                readonly property bool inUse: PowerProfiles.profile === modelData.profile
-                text: modelData.name
-                description: modelData.description
-                current: inUse
-                leading: RowSquircle { symbol: modeRow.modelData.symbol; accent: modeRow.inUse }
-                onClicked: PowerProfiles.profile = modelData.profile
-                MaterialSymbol {
-                    visible: modeRow.inUse
-                    text: "check"
-                    iconSize: 20
-                    color: Appearance.colors.colPrimary
-                }
+        SettingsCard { // The modes in one strip, what the chosen one does under it
+            id: modeCard
+            leftPadding: 12
+            rightPadding: 12
+            verticalPadding: 12
+            spacing: 10
+            ConfigSelectionArray {
+                Layout.fillWidth: false
+                fitWidth: Math.max(0, modeCard.width - 24)
+                options: page.modes.map(m => ({ displayName: m.name, icon: m.symbol, value: m.profile, tip: m.description }))
+                currentValue: PowerProfiles.profile
+                onSelected: value => PowerProfiles.profile = value
+            }
+            StyledText {
+                Layout.fillWidth: true
+                Layout.leftMargin: 4
+                text: page.currentMode?.description ?? ""
+                elide: Text.ElideRight
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                color: Appearance.colors.colSubtextGlass
             }
         }
     }
@@ -47,12 +56,9 @@ ColumnLayout {
         title: Battery.available ? Translation.tr("Battery and staying on") : Translation.tr("Staying on")
         SettingRow { // The charge: its state, the time to go, the percentage in a lit chip
             visible: Battery.available
-            readonly property real seconds: Battery.isCharging ? Battery.timeToFull : Battery.timeToEmpty
             text: Battery.isFullyCharged ? Translation.tr("Full") : Battery.isCharging ? Translation.tr("Charging")
                 : Battery.isPluggedIn ? Translation.tr("Plugged in") : Translation.tr("On battery")
-            description: Battery.isFullyCharged || seconds <= 60 ? ""
-                : Battery.isCharging ? Translation.tr("Full in about %1").arg(Battery.formatTime(seconds))
-                : Translation.tr("About %1 left").arg(Battery.formatTime(seconds))
+            description: page.timeLeft.charAt(0).toUpperCase() + page.timeLeft.slice(1)
             leading: RowSquircle { symbol: Battery.icon; accent: Battery.isPluggedIn }
             Item {
                 implicitWidth: chargeRow.implicitWidth + 24
@@ -94,5 +100,9 @@ ColumnLayout {
             on: GameModeService.active
             onSwitched: on => on ? GameModeService.enable() : GameModeService.disable()
         }
+    }
+    PageLinks {
+        links: [{ symbol: "settings_power", label: Translation.tr("Power settings"),
+            run: () => Quickshell.execDetached([Quickshell.shellPath("scripts/open-settings.sh"), "power"]) }]
     }
 }

@@ -64,6 +64,17 @@ Singleton {
         return title.trim();
     }
     /**
+     * A device's name with its capitals quietened: "CORSAIR VIRTUOSO" → "Corsair Virtuoso". Words of four capitals or
+     * more always; in a name that's all capitals, three too ("VIRTUOSO MAX" → "Virtuoso Max"). Words with digits stay
+     * @param { string } name
+     * @returns { string }
+     */
+    function quietCaps(name) {
+        const text = String(name ?? "");
+        const shouting = !/[a-z]/.test(text);
+        return text.replace(shouting ? /\b[A-Z]{3,}\b/g : /\b[A-Z]{4,}\b/g, word => word[0] + word.slice(1).toLowerCase());
+    }
+    /**
      * Converts seconds to a friendly time string (e.g. 1:23 or 1:02:03).
      * @param { number } seconds
      * @returns { string }

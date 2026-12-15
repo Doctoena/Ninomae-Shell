@@ -9,7 +9,8 @@ import qs.modules.common.widgets
  * A group of settings: its name small above, then its rows, each a card of its own (ConfigSwitch, SettingRow…,
  * or SettingsCard for anything else). In a glass window the rows sit straight on one well instead. `busy` puts a spinning "Searching" at the
  * name's end. In an `insetLists` window (Settings, the control centre: L2, O2) the section is one well (GlassWell, as the sidebar's): its name
- * inside at the top in small accent capitals, the rows flat on it with hairlines between them.
+ * inside at the top in small accent capitals, the rows flat on it with hairlines between them. A window's `namesAbove`
+ * (the control centre) puts the name above the well instead, as it's written.
  */
 ColumnLayout {
     id: root
@@ -17,7 +18,8 @@ ColumnLayout {
     readonly property bool glass: QsWindow.window?.glass ?? Window.window?.glass ?? false
     // `insetLists`: a card, the name inside it, hairlines between the rows
     readonly property bool inset: glass && (QsWindow.window?.insetLists ?? Window.window?.insetLists ?? false)
-    readonly property real insetHead: title === "" ? 4 : 32 // The card's top, over the first row: room for the name
+    readonly property bool namesAbove: inset && (QsWindow.window?.namesAbove ?? Window.window?.namesAbove ?? false)
+    readonly property real insetHead: title === "" || namesAbove ? 4 : 32 // The card's top, over the first row: room for the name
     property string title
     property string icon: "" // Not drawn at present: what the section is about
     property bool busy: false
@@ -28,7 +30,7 @@ ColumnLayout {
     Layout.topMargin: 4
     spacing: 8
     TitleRow { // Above the rows (no glass)
-        visible: root.title.length > 0 && !root.inset
+        visible: root.title.length > 0 && (!root.inset || root.namesAbove)
         Layout.leftMargin: 4
         Layout.rightMargin: 4
     }
@@ -45,7 +47,7 @@ ColumnLayout {
             anchors.fill: parent
             StyledText {
                 id: insetTitle
-                visible: root.title !== ""
+                visible: root.title !== "" && !root.namesAbove
                 x: 16
                 y: 12
                 text: root.title.toUpperCase()
@@ -55,13 +57,13 @@ ColumnLayout {
                 color: Appearance.colors.colPrimary
             }
             Row { // Busy: a spinner and "Searching" across from the name
-                visible: root.busy && root.title !== ""
+                visible: root.busy && root.title !== "" && !root.namesAbove
                 anchors { right: parent.right; rightMargin: 16; verticalCenter: insetTitle.verticalCenter }
                 spacing: 5
                 Spinner {
                     anchors.verticalCenter: parent.verticalCenter
                     iconSize: 13
-                    spinning: root.busy && root.inset
+                    spinning: root.busy && root.inset && !root.namesAbove
                 }
                 StyledText {
                     anchors.verticalCenter: parent.verticalCenter

@@ -1,35 +1,36 @@
-import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Bluetooth
 
-// Bluetooth: what's connected, what's paired, then everything else in range. It searches while the page is open
+// Bluetooth: what's connected, what's paired, then what's in range: the things it knows the kind of (headphones, a
+// mouse, a phone…), the rest (lights, a treadmill) folded under "N more nearby". It searches while the page is open
 ColumnLayout {
     id: page
     spacing: 14
     readonly property var adapter: Bluetooth.defaultAdapter
     readonly property bool on: adapter?.enabled ?? false
     // Named devices only (some just show a MAC address): connected, then paired, then the rest
-    readonly property var devices: [...Bluetooth.devices.values].filter(device => {
-        const macRegex = /^([0-9A-Fa-f]{2}[-:]){5}[0-9A-Fa-f]{2}$/;
-        return !macRegex.test(device.name);
-    }).sort((a, b) => (b.connected - a.connected) || (page.known(b) - page.known(a)) || a.name.localeCompare(b.name))
+    readonly property var devices: [...Bluetooth.devices.values].filter(device => !/^([0-9A-Fa-f]{2}[-:]){5}[0-9A-Fa-f]{2}$/.test(device.name)).sort((a, b) => (b.connected - a.connected) || (page.known(b) - page.known(a)) || a.name.localeCompare(b.name))
     readonly property var connectedDevices: devices.filter(d => d.connected)
     // Paired = remembered by BlueZ: paired, bonded or trusted (a device can be trusted without a pairing)
     function known(d) { return d.paired || d.bonded || d.trusted; }
     readonly property var pairedDevices: devices.filter(d => known(d) && !d.connected)
     readonly property var nearbyDevices: devices.filter(d => !known(d) && !d.connected)
+    readonly property var nearbyKnown: nearbyDevices.filter(d => BluetoothStatus.kindOf(d) !== null)
+    readonly property int othersCount: nearbyDevices.length - nearbyKnown.length
+    property bool showOthers: false
 
     readonly property string subtitle: !adapter ? Translation.tr("No Bluetooth adapter")
         : !on ? Translation.tr("Off")
-        : connectedDevices.length === 1 ? Translation.tr("Connected to %1").arg(connectedDevices[0].name)
+        : connectedDevices.length === 1 ? Translation.tr("Connected to %1").arg(StringUtils.quietCaps(connectedDevices[0].name))
         : connectedDevices.length > 1 ? Translation.tr("%1 devices connected").arg(connectedDevices.length)
         // Nearby says when it's searching; up here, what's paired
-        : pairedDevices.length === 1 ? Translation.tr("%1 isn't connected").arg(pairedDevices[0].name)
+        : pairedDevices.length === 1 ? Translation.tr("%1 isn't connected").arg(StringUtils.quietCaps(pairedDevices[0].name))
         : pairedDevices.length > 1 ? Translation.tr("%1 paired, none connected").arg(pairedDevices.length)
         : Translation.tr("Nothing paired yet")
     readonly property bool hasSwitch: adapter !== null
@@ -60,27 +61,22 @@ ColumnLayout {
     }
     DeviceSection { title: Translation.tr("Connected"); devices: page.connectedDevices }
     DeviceSection { title: Translation.tr("Paired"); devices: page.pairedDevices }
-    DeviceSection { title: Translation.tr("Nearby"); devices: page.nearbyDevices; busy: page.adapter?.discovering ?? false }
-    ContentSection {
-        RowButton {
-            text: Translation.tr("Bluetooth settings")
-            leading: RowSquircle { symbol: "settings_bluetooth" }
-            onClicked: {
-                Quickshell.execDetached(["bash", "-c", `${Config.options.apps.bluetooth}`]);
-                GlobalStates.controlCenterOpen = false;
-            }
-            MaterialSymbol {
-                text: "open_in_new"
-                iconSize: 18
-                color: Appearance.colors.colSubtext
-            }
-        }
+    DeviceSection {
+        title: Translation.tr("Nearby")
+        devices: page.showOthers ? page.nearbyKnown.concat(page.nearbyDevices.filter(d => !page.nearbyKnown.includes(d))) : page.nearbyKnown
+        busy: page.adapter?.discovering ?? false
+        folded: page.othersCount
+    }
+    PageLinks {
+        links: [{ symbol: "settings_bluetooth", label: Translation.tr("Bluetooth settings"),
+            run: () => Quickshell.execDetached(["bash", "-c", `${Config.options.apps.bluetooth}`]) }]
     }
 
     component DeviceSection: ContentSection {
         id: section
         required property var devices
-        visible: page.on && devices.length > 0
+        property int folded: 0 // Nearby: how many it doesn't know the kind of, under a row that shows them
+        visible: page.on && (devices.length > 0 || folded > 0)
         Repeater {
             model: ScriptModel { values: section.devices }
             delegate: ColumnLayout {
@@ -107,6 +103,19 @@ ColumnLayout {
                         onSelected: mode => BluetoothAudio.set(deviceItem.modelData.address, mode)
                     }
                 }
+            }
+        }
+        RowButton { // The rest in range, folded: how many and what they are; clicked, shown above it (or hidden again)
+            visible: section.folded > 0
+            text: page.showOthers ? Translation.tr("Hide %1 other devices").arg(section.folded)
+                : section.folded === 1 ? Translation.tr("1 more nearby") : Translation.tr("%1 more nearby").arg(section.folded)
+            description: page.showOthers ? "" : Translation.tr("Ones that don't say what they are, like lights")
+            leading: RowSquircle { symbol: "bluetooth_searching" }
+            onClicked: page.showOthers = !page.showOthers
+            MaterialSymbol {
+                text: page.showOthers ? "expand_less" : "expand_more"
+                iconSize: 20
+                color: Appearance.colors.colSubtext
             }
         }
     }

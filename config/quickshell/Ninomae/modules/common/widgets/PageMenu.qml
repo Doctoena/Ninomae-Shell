@@ -13,6 +13,8 @@ import QtQuick.Layouts
  * only. `footLinks` and Collapse at the card's foot, after a hairline. Collapsed (kept for next time in `stateFile`)
  * or `narrow`: the icons alone, a hairline between groups.
  *   pages: [{ name, icon, iconRotation?, status?, group? }]   footLinks: [{ symbol, label }]
+ * `statuses` (an array beside `pages`, by index) for lines that change often: `pages` stays put, so its rows aren't
+ * built again with every change (the control centre's volume, battery)
  */
 Item {
     id: nav
@@ -24,6 +26,7 @@ Item {
     property string badgeIcon: "" // Empty: you (Avatar)
     property bool compact: false
     property var footLinks: []
+    property var statuses: []
     property bool narrow: false
     property real expandedWidth: 220
     readonly property bool collapsed: navState.value.navCollapsed ?? false
@@ -214,7 +217,7 @@ Item {
                                         visible: text !== "" && entry.tall
                                         width: parent.width
                                         elide: Text.ElideRight
-                                        text: entry.modelData.status ?? ""
+                                        text: nav.statuses[entry.index] ?? entry.modelData.status ?? ""
                                         font.pixelSize: Appearance.font.pixelSize.smallest
                                         color: entry.open ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass
                                     }

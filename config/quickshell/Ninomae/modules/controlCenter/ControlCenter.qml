@@ -26,6 +26,9 @@ Scope {
         readonly property bool glass: true
         // Its design (L2, Settings too): each section one glass card with its rows flat on it (ContentSection, SettingsHeader)
         readonly property bool insetLists: true
+        // T1: the section names above their cards as written, and no icon by the page's name (the list lights it)
+        readonly property bool namesAbove: true
+        readonly property bool headerIcon: false
         color: Appearance.colors.colWindowGlass
         onClosed: GlobalStates.controlCenterOpen = false // Closed by Hyprland (Super+Q, the killactive bind…)
         ControlCenterContent {

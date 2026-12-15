@@ -21,15 +21,17 @@ Item {
     property bool shown: true // Its page is only built while it's shown: Wi-Fi and Bluetooth search while theirs exists
     onShownChanged: if (shown) forceActiveFocus()
 
+    // The pages, fixed: where each stands is kept apart (`statuses`), so a volume step doesn't build the list again
     readonly property var sections: [
-        { id: "sound", name: Translation.tr("Sound"), icon: "volume_up", page: "SoundPage.qml", status: soundStatus },
-        { id: "wifi", name: Translation.tr("Wi-Fi"), icon: "wifi", page: "WifiPage.qml", status: wifiStatus },
-        { id: "bluetooth", name: Translation.tr("Bluetooth"), icon: "bluetooth", page: "BluetoothPage.qml", status: bluetoothStatus },
-        { id: "display", name: Translation.tr("Display"), icon: "brightness_6", page: "DisplayPage.qml",
-            status: Hyprsunset.active ? Translation.tr("Night light on") : Translation.tr("Night light off") },
-        { id: "power", name: Translation.tr("Power"), icon: "bolt", page: "PowerPage.qml", status: powerStatus },
+        { id: "sound", name: Translation.tr("Sound"), icon: "volume_up", page: "SoundPage.qml" },
+        { id: "wifi", name: Translation.tr("Wi-Fi"), icon: "wifi", page: "WifiPage.qml" },
+        { id: "bluetooth", name: Translation.tr("Bluetooth"), icon: "bluetooth", page: "BluetoothPage.qml" },
+        { id: "display", name: Translation.tr("Display"), icon: "brightness_6", page: "DisplayPage.qml" },
+        { id: "power", name: Translation.tr("Power"), icon: "bolt", page: "PowerPage.qml" },
     ]
     // Where each page stands, under its name in the list
+    readonly property var statuses: [soundStatus, wifiStatus, bluetoothStatus,
+        Hyprsunset.active ? Translation.tr("Night light on") : Translation.tr("Night light off"), powerStatus]
     readonly property string soundStatus: {
         const sink = Audio.sink;
         if (sink?.audio?.muted) return Translation.tr("Muted");
@@ -72,6 +74,7 @@ Item {
 
         PageMenu {
             pages: root.sections
+            statuses: root.statuses
             currentPage: root.currentIndex
             stateFile: `${FileUtils.trimFileProtocol(Directories.state)}/user/control_centre.json`
             narrow: root.width <= 760
