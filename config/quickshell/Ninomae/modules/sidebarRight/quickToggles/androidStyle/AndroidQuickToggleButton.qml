@@ -58,6 +58,7 @@ GroupButton {
     colBackgroundToggled: colBackground
     colBackgroundToggledHover: colBackgroundHover
     colBackgroundToggledActive: colBackgroundActive
+    property bool inUse: toggled // A wide one's disc is solid only while in use, the accent tint while on but idle (A2)
     property color colText: toggled ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
     readonly property bool hasMenu: expandedSize && !!altAction
 
@@ -121,14 +122,16 @@ GroupButton {
             rightMargin: root.hasMenu ? 4 : 9
         }
         Item { visible: !root.expandedSize; Layout.fillWidth: true } // A small one: the icon centred
-        // Wide: the icon on a round, solid accent with a soft glow when on, a light tint when off
+        // Wide: the icon on a round, solid accent with a soft glow in use, the accent tint while on but idle, grey when off
         Rectangle {
             visible: root.expandedSize
             Layout.alignment: Qt.AlignVCenter
             implicitWidth: 38
             implicitHeight: 38
             radius: width / 2
-            color: root.toggled ? Appearance.colors.colPrimary : ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.92)
+            color: root.toggled && root.inUse ? Appearance.colors.colPrimary
+                : root.toggled ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84)
+                : ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.92)
             Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
             Rectangle { // The glow
                 z: -1
@@ -137,14 +140,15 @@ GroupButton {
                 height: width
                 radius: width / 2
                 color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
-                opacity: root.toggled ? 1 : 0
+                opacity: root.toggled && root.inUse ? 1 : 0
                 Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
             }
             MaterialSymbol {
                 anchors.centerIn: parent
                 fill: 1
                 iconSize: 19
-                color: root.toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3
+                color: root.toggled && root.inUse ? Appearance.colors.colOnPrimary
+                    : root.toggled ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
                 text: root.buttonIcon
             }
         }

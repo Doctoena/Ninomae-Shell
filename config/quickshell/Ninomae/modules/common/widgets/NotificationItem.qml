@@ -9,7 +9,9 @@ import Quickshell.Services.Notifications
 // A notification's own part of its card (Q1, see NotificationGroup). Its picture leads, with the app's icon as a badge
 // on its corner; with no picture, the app's icon leads in a disc. The app's line (`line`, from the group) sits over the
 // bold title and the text. A wide picture (a screenshot) is a banner across the top instead, the app's disc leading
-// under it. A title that only repeats the app's name is left out: the text takes its place
+// under it. A title that only repeats the app's name is left out: the text takes its place. In the sidebar (P1,
+// sideStyle) the picture is round in a ring of the app's colour, and the title sits on the app's line (the group puts
+// it there), so only the text is under it
 ColumnLayout {
     id: root
     property var notificationObject
@@ -20,6 +22,7 @@ ColumnLayout {
     property string appIcon: ""
     property string appName: ""
     property bool urgent: false
+    property bool sideStyle: false // The sidebar's look (P1): round picture, the title on the app's line
     default property alias line: lineSlot.data // The app's line, over the title
     spacing: 12
 
@@ -35,7 +38,8 @@ ColumnLayout {
     readonly property string picture: givenPicture !== failedPicture ? givenPicture : ""
     readonly property bool hasPicture: picture !== "" && probe.status === Image.Ready
     readonly property bool wide: hasPicture && probe.implicitWidth > probe.implicitHeight * 1.2
-    readonly property int leadSize: wide ? 40 : 60
+    readonly property int leadSize: wide ? 40 : sideStyle ? 46 : 60
+    readonly property real leadRadius: sideStyle ? leadSize / 2 : Math.round(leadSize * 0.28)
 
     function processNotificationBody(body, appName) {
         // No <img> tags: Qt would load them, and a remote one tells its server you're looking (tracking
@@ -87,7 +91,7 @@ ColumnLayout {
             ClippingRectangle {
                 visible: lead.showPicture
                 anchors.fill: parent
-                radius: Math.round(width * 0.28)
+                radius: root.leadRadius
                 color: "transparent"
                 Image { // Loaded whatever its shape: it also says whether there's a picture and whether it's wide
                     id: probe
@@ -101,12 +105,15 @@ ColumnLayout {
                     cache: false
                 }
             }
-            Rectangle { // Its ring: the accent on the newest
-                visible: lead.showPicture
-                anchors.fill: parent
-                radius: Math.round(width * 0.28)
+            Rectangle { // Its ring: the accent on the newest. The sidebar's stands off it, in the app's colour
+                visible: lead.showPicture || root.sideStyle
+                anchors { fill: parent; margins: root.sideStyle ? -3 : 0 }
+                radius: root.sideStyle ? width / 2 : root.leadRadius
                 color: "transparent"
-                border { width: 2; color: ColorUtils.mix(ColorUtils.transparentize(root.accent, 0.45), Appearance.ink(0.18), root.litness) }
+                border {
+                    width: root.sideStyle ? 1.5 : 2
+                    color: root.sideStyle ? root.accent : ColorUtils.mix(ColorUtils.transparentize(root.accent, 0.45), Appearance.ink(0.18), root.litness)
+                }
             }
             Rectangle { // No picture (or a banner above): the app's icon in a disc, solid accent on the newest
                 visible: !lead.showPicture
@@ -120,15 +127,15 @@ ColumnLayout {
             }
             Rectangle { // The app's badge on the picture's corner
                 visible: lead.showPicture
-                anchors { right: parent.right; bottom: parent.bottom; margins: -5 }
-                width: 26
-                height: 26
-                radius: 13
+                anchors { right: parent.right; bottom: parent.bottom; margins: root.sideStyle ? -4 : -5 }
+                width: root.sideStyle ? 20 : 26
+                height: width
+                radius: width / 2
                 color: ColorUtils.mix(root.accent, Appearance.colors.colLayer3, root.litness)
                 border { width: 2; color: ColorUtils.mix(Appearance.m3colors.m3background, root.accent, 0.75) }
                 AppIcon {
                     anchors.centerIn: parent
-                    implicitSize: 15
+                    implicitSize: root.sideStyle ? 12 : 15
                 }
             }
         }
@@ -141,9 +148,9 @@ ColumnLayout {
                 Layout.fillWidth: true
                 implicitHeight: childrenRect.height
             }
-            StyledText { // The title, or the text when the title only names the app
+            StyledText { // The title, or the text when the title only names the app (the sidebar's title is on the line)
                 Layout.fillWidth: true
-                visible: text !== ""
+                visible: text !== "" && !(root.sideStyle && !root.titleIsApp)
                 text: root.titleIsApp ? root.bodyContent : root.summary
                 textFormat: root.titleIsApp ? Text.StyledText : Text.PlainText // A title is plain text by spec; markup would load <img>
                 wrapMode: Text.Wrap
@@ -162,7 +169,8 @@ ColumnLayout {
                 maximumLineCount: root.bodyLines
                 elide: Text.ElideRight
                 font.pixelSize: Appearance.font.pixelSize.smaller
-                color: Appearance.colors.colOnSurfaceVariant
+                color: root.sideStyle ? ColorUtils.mix(Appearance.colors.colOnSurfaceVariant, Appearance.colors.colOnSurface, 0.5)
+                    : Appearance.colors.colOnSurfaceVariant
                 onLinkActivated: (link) => {
                     StringUtils.openWebLink(link) // Any app's text: only web and email links
                     GlobalStates.sidebarRightOpen = false

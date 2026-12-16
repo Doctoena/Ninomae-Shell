@@ -10,6 +10,7 @@ AndroidQuickToggleButton {
     statusText: !BluetoothStatus.enabled ? Translation.tr("Off")
         : BluetoothStatus.firstActiveDevice ? StringUtils.quietCaps(BluetoothStatus.firstActiveDevice.name) : Translation.tr("Not connected")
     toggled: BluetoothStatus.enabled
+    inUse: BluetoothStatus.connected // Tinted while on with nothing connected
     buttonIcon: BluetoothStatus.connected ? "bluetooth_connected" : BluetoothStatus.enabled ? "bluetooth" : "bluetooth_disabled"
     mainAction: () => {
         if (Bluetooth.defaultAdapter) Bluetooth.defaultAdapter.enabled = !Bluetooth.defaultAdapter.enabled; // None: nothing to switch

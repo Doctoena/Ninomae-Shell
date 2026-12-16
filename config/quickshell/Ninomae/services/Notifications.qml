@@ -157,6 +157,7 @@ Singleton {
         bodyMarkupSupported: true
         bodySupported: true
         imageSupported: true
+        inlineReplySupported: true // The sidebar's cards reply in place (NotificationGroup)
         keepOnReload: false
         persistenceSupported: true
         onNotification: (notification) => {

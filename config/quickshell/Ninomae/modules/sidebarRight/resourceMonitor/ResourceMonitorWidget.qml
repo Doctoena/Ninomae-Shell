@@ -9,10 +9,10 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
 // Your machine in a well (F3a): RAM, CPU and GPU flat on it, hairlines between, each its icon on a disc, the name and
-// figure on one line over a fine bar filled to the level (Asleep: a moon and a dash). Clicking one selects it (the
-// bar's lit capsule) and grows the well to hold its panel: a usage graph of the last couple of minutes with the figure and model on
-// it, a few stats and the temperature, and (CPU and RAM) the apps using the most of it, each with End. Clicking it
-// again (or the panel) closes it
+// figure on one line over the last minute as a soft line (M1a, L1c). An asleep GPU folds to its moon disc after the
+// CPU. Clicking one selects it (the bar's lit capsule) and grows the well to hold its panel (K2a4): the model over one
+// joined card of the last two minutes and the facts with the temperature, and (CPU and RAM) the apps using the most of
+// it, each with End. An asleep GPU's panel is one line saying so. Clicking it again (or the panel) closes it
 Item {
     id: root
     property string selected: "" // "", "ram", "cpu" or "gpu"
@@ -130,9 +130,9 @@ Item {
             usage: ResourceUsage.memoryUsedPercentage,
             warning: ramWarning,
             stats: [
-                { label: Translation.tr("Used"), value: formatKB(ResourceUsage.memoryUsed) },
-                { label: Translation.tr("Available"), value: formatKB(ResourceUsage.memoryFree) },
-                { label: Translation.tr("Swap"), value: ResourceUsage.swapTotal > 0
+                { label: Translation.tr("Used"), icon: "donut_large", value: formatKB(ResourceUsage.memoryUsed) },
+                { label: Translation.tr("Available"), icon: "check_circle", value: formatKB(ResourceUsage.memoryFree) },
+                { label: Translation.tr("Swap"), icon: "swap_horiz", value: ResourceUsage.swapTotal > 0
                     ? usedOfTotal(ResourceUsage.swapUsed / 1048576, ResourceUsage.swapTotal / 1048576)
                     : Translation.tr("Off") }
             ]
@@ -144,11 +144,11 @@ Item {
             warning: gpuWarning,
             asleep: ResourceUsage.gpuAsleep,
             stats: [
-                { label: Translation.tr("VRAM"), value: ResourceUsage.gpuAsleep ? Translation.tr("Off")
+                { label: Translation.tr("VRAM"), icon: "memory_alt", value: ResourceUsage.gpuAsleep ? Translation.tr("Off")
                     : ResourceUsage.vramTotal > 0
                     ? usedOfTotal(ResourceUsage.vramUsed, ResourceUsage.vramTotal) : "—" },
-                { label: Translation.tr("Average"), value: percent(average(gpuHistory)) },
-                { label: Translation.tr("Peak"), value: percent(peak(gpuHistory)) }
+                { label: Translation.tr("Average"), icon: "show_chart", value: percent(average(gpuHistory)) },
+                { label: Translation.tr("Peak"), icon: "arrow_upward", value: percent(peak(gpuHistory)) }
             ]
         };
         default: return {
@@ -157,9 +157,9 @@ Item {
             usage: ResourceUsage.cpuUsage,
             warning: cpuWarning,
             stats: [
-                { label: Translation.tr("Average"), value: percent(average(cpuHistory)) },
-                { label: Translation.tr("Peak"), value: percent(peak(cpuHistory)) },
-                { label: Translation.tr("Load"), value: ResourceUsage.cpuUsage > 0.8 ? Translation.tr("High")
+                { label: Translation.tr("Average"), icon: "show_chart", value: percent(average(cpuHistory)) },
+                { label: Translation.tr("Peak"), icon: "arrow_upward", value: percent(peak(cpuHistory)) },
+                { label: Translation.tr("Load"), icon: "speed", value: ResourceUsage.cpuUsage > 0.8 ? Translation.tr("High")
                     : ResourceUsage.cpuUsage > 0.4 ? Translation.tr("Medium") : Translation.tr("Low") }
             ]
         };
@@ -217,6 +217,7 @@ Item {
                 id: ramTile
                 key: "ram"; label: "RAM"; icon: "memory"
                 usage: ResourceUsage.memoryUsedPercentage; warning: root.ramWarning
+                history: root.ramHistory
                 detail: root.usedOfTotal(ResourceUsage.memoryUsed / 1048576, ResourceUsage.memoryTotal / 1048576)
             }
             RingTile {
@@ -224,12 +225,14 @@ Item {
                 before: ramTile
                 key: "cpu"; label: "CPU"; icon: "developer_board"
                 usage: ResourceUsage.cpuUsage; warning: root.cpuWarning
+                history: root.cpuHistory
                 detail: root.temperature(ResourceUsage.cpuTemp)
             }
             RingTile {
                 before: cpuTile
                 key: "gpu"; label: "GPU"; icon: "stadia_controller"
                 usage: ResourceUsage.gpuUsage; warning: root.gpuWarning
+                history: root.gpuHistory
                 asleep: ResourceUsage.gpuAsleep
                 detail: asleep ? Translation.tr("Asleep") : root.temperature(ResourceUsage.gpuTemp)
                 visible: ResourceUsage.gpuDetected
@@ -273,81 +276,123 @@ Item {
             transform: Translate { id: slide }
             spacing: 10
 
-            Rectangle { // The graph in a box tinted its colour, the figure on it
+            // Asleep, the GPU says so in one line (no graph, no zeros)
+            Rectangle {
+                visible: !!root.shown.asleep
                 Layout.fillWidth: true
-                implicitHeight: 118
-                radius: 22 // The cards' corners, a fine rim of its colour and the edge light along the top
-                color: ColorUtils.transparentize(detail.accent, 0.94)
-                border { width: 1; color: ColorUtils.transparentize(detail.accent, 0.8) }
-                EdgeLight {
-                    anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 30; rightMargin: 30 }
-                    strength: 0.3
-                }
-                LineGraph {
-                    // Inset: clear of the figure and the box's round corners (no clipping layer: a box-sized one hung
-                    // the Intel GPU in the drawers)
-                    anchors { fill: parent; topMargin: 34; leftMargin: 16; rightMargin: 16; bottomMargin: 14 }
-                    guides: false
-                    // Whatever history there is spans the width, so it isn't a stub at the edge right after opening
-                    points: {
-                        const samples = root.shownHistory, last = Math.max(1, samples.length - 1);
-                        return samples.map((v, i) => Qt.point(1 - (samples.length - 1 - i) / last, v));
+                implicitHeight: 48
+                radius: height / 2
+                color: Appearance.ink(0.04)
+                border { width: 1; color: Appearance.ink(0.1) }
+                RowLayout {
+                    anchors { fill: parent; leftMargin: 8; rightMargin: 14 }
+                    spacing: 10
+                    Rectangle {
+                        implicitWidth: 32
+                        implicitHeight: 32
+                        radius: 16
+                        color: Appearance.ink(0.06)
+                        MaterialSymbol {
+                            anchors.centerIn: parent
+                            text: "bedtime"
+                            iconSize: 16
+                            fill: 1
+                            color: Appearance.colors.colSubtextGlass
+                        }
                     }
-                    color: detail.accent
-                    hideLine: !!root.shown.asleep // The GPU is powered down
-                    emptyText: root.shown.asleep ? Translation.tr("Powered down to save battery\nWakes up when an app needs it")
-                        : Translation.tr("Collecting…")
-                }
-                Column {
-                    anchors { left: parent.left; top: parent.top; leftMargin: 16; topMargin: 8 }
-                    spacing: 0
-                    StyledText {
-                        visible: !root.shown.asleep
-                        text: root.percent(root.shown.usage)
-                        font.pixelSize: Appearance.font.pixelSize.huge
-                        font.weight: Font.DemiBold
-                        font.family: Appearance.font.family.numbers
-                        font.variableAxes: ({})
-                        color: detail.accent
-                    }
-                    StyledText {
-                        text: root.shown.subtitle
-                        font.pixelSize: Appearance.font.pixelSize.smallest
-                        color: Appearance.colors.colSubtextGlass
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: -1
+                        StyledText {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            text: Translation.tr("%1 · asleep").arg(root.shown.subtitle)
+                            font.pixelSize: Appearance.font.pixelSize.smallie
+                            font.weight: Font.DemiBold
+                            color: Appearance.colors.colOnLayer3
+                        }
+                        StyledText {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            text: Translation.tr("Saving battery. Wakes when a game or app needs it.")
+                            font.pixelSize: Appearance.font.pixelSize.smallest
+                            color: Appearance.colors.colSubtextGlass
+                        }
                     }
                 }
             }
 
-            // Average, peak, load and the temperature as one glass strip split by hairlines (S3), each figure over its
-            // name (a fixed count: only their text changes per poll)
-            Item {
+            // Awake (K2a4): the model and "last 2 min" as section names, as "Using the most", over one joined card: the
+            // last two minutes as a soft line with the average dashed, a hairline, then the facts with small icons
+            // (the temperature lit: the one thing the strip doesn't show)
+            ColumnLayout {
+                visible: !root.shown.asleep
                 Layout.fillWidth: true
-                implicitHeight: 42
+                spacing: 6
+                RowLayout {
+                    Layout.leftMargin: 8
+                    Layout.rightMargin: 8
+                    spacing: 8
+                    StyledText {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        text: root.shown.subtitle
+                        font.pixelSize: Appearance.font.pixelSize.smallest
+                        font.weight: Font.DemiBold
+                        color: Appearance.colors.colSubtextGlass
+                    }
+                    StyledText {
+                        text: Translation.tr("last 2 min")
+                        font.pixelSize: Appearance.font.pixelSize.smallest - 1
+                        color: Appearance.colors.colSubtext
+                    }
+                }
                 Rectangle {
-                    anchors.fill: parent
-                    radius: height / 2
+                    Layout.fillWidth: true
+                    implicitHeight: 56 + 1 + 42
+                    radius: 22
                     color: Appearance.ink(0.04)
                     border { width: 1; color: Appearance.ink(0.1) }
-                }
-                RowLayout {
-                    anchors.fill: parent
-                    spacing: 0
-                    Repeater {
-                        model: 3
-                        StatCell {
-                            required property int index
-                            readonly property var stat: root.shown.stats[index] ?? { label: "", value: "" }
-                            first: index === 0
-                            value: stat.value
-                            label: stat.label
-                        }
+                    SoftLine {
+                        anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 14; rightMargin: 14; topMargin: 10 }
+                        height: 38
+                        // Two minutes (40 samples at 3 s), ending on the figure now, so it's never empty
+                        samples: root.shownHistory.slice(-39).concat([Math.min(1, Math.max(0, root.shown.usage))])
+                        colour: detail.accent
+                        // CPU and GPU from 0, so a spike reads as one. RAM barely moves: from 0 it was a solid band, so it
+                        // gets the tiles' 30-point window and its changes show
+                        fromFloor: root.shownKey !== "ram"
+                        showAverage: true
+                        averageColour: ColorUtils.transparentize(Appearance.colors.colSubtextGlass, 0.55)
                     }
-                    StatCell {
-                        readonly property bool hot: root.shown.temp >= root.shown.hot
-                        visible: root.shown.temp > 0
-                        value: Math.round(root.shown.temp) + " °C"
-                        label: Translation.tr("Temp")
-                        valueColor: hot ? Appearance.colors.colError : Appearance.colors.colOnLayer3
+                    Rectangle { // Between the graph and the facts
+                        anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 56 }
+                        height: 1
+                        color: Appearance.ink(0.08)
+                    }
+                    RowLayout {
+                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                        height: 42
+                        spacing: 0
+                        Repeater {
+                            model: 3
+                            StatCell {
+                                required property int index
+                                readonly property var stat: root.shown.stats[index] ?? { label: "", value: "", icon: "" }
+                                first: index === 0
+                                value: stat.value
+                                label: stat.label
+                                icon: stat.icon ?? ""
+                            }
+                        }
+                        StatCell {
+                            readonly property bool hot: root.shown.temp >= root.shown.hot
+                            visible: root.shown.temp > 0
+                            value: Math.round(root.shown.temp) + " °C"
+                            label: Translation.tr("Temp")
+                            icon: "thermostat"
+                            valueColor: hot ? Appearance.colors.colError : Appearance.colors.colPrimary
+                        }
                     }
                 }
             }
@@ -440,6 +485,7 @@ Item {
         property string label
         property bool first: false
         property color valueColor: Appearance.colors.colOnLayer3
+        property string icon: "" // A small one before the figure (K2a4)
         Layout.fillWidth: true
         Layout.preferredWidth: 1 // Equal widths whatever the text length
         Layout.fillHeight: true
@@ -453,14 +499,24 @@ Item {
         Column {
             anchors.centerIn: parent
             spacing: -1
-            StyledText {
+            Row {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: cell.value
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                font.weight: Font.DemiBold
-                font.family: Appearance.font.family.numbers
-                font.variableAxes: ({}) // Not Roboto Flex's tuning
-                color: cell.valueColor
+                spacing: 3
+                MaterialSymbol {
+                    visible: cell.icon !== ""
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: cell.icon
+                    iconSize: 12
+                    color: Appearance.colors.colSubtextGlass
+                }
+                StyledText {
+                    text: cell.value
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    font.weight: Font.DemiBold
+                    font.family: Appearance.font.family.numbers
+                    font.variableAxes: ({}) // Not Roboto Flex's tuning
+                    color: cell.valueColor
+                }
             }
             StyledText {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -481,13 +537,16 @@ Item {
         required property real usage
         required property bool warning
         property string detail: "" // Used of total, the temperature: in the tooltip (the panel shows them too)
-        property bool asleep: false // Powered-down GPU: no reading
+        property bool asleep: false // Powered-down GPU: no reading. Folds to its moon disc (Asleep on hover)
+        property var history: [] // Its samples (0–1), the oldest first
+        // The line: the last minute (20 samples at 3 s), ending on the figure shown now
+        readonly property var series: history.slice(-19).concat([Math.min(1, Math.max(0, usage))])
         property Item before: null // The tile before it: the hairline between them, unless either is lit or pointed at
         readonly property bool selected: root.selected === key
         readonly property bool raised: selected || tileMouse.containsMouse
         readonly property color accent: warning ? Appearance.colors.colError : Appearance.colors.colPrimary
-        Layout.fillWidth: true
-        Layout.preferredWidth: 1
+        Layout.fillWidth: !asleep
+        Layout.preferredWidth: asleep ? height : 1 // Asleep: a circle round its disc, RAM and CPU take the room
         Layout.fillHeight: true
         LitCapsule { // Selected: lit
             anchors.fill: parent
@@ -502,7 +561,7 @@ Item {
             Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
         }
         Rectangle { // The hairline before it, in the middle of the gap
-            visible: tile.before !== null && !tile.raised && !tile.before.raised
+            visible: tile.before !== null && !tile.asleep && !tile.raised && !tile.before.raised // Asleep: trails the CPU
             x: -4.5
             anchors.verticalCenter: parent.verticalCenter
             width: 1
@@ -521,7 +580,7 @@ Item {
             text: tile.detail
         }
         RowLayout { // The disc concentric with the round end, the name and figure over the level beside it
-            anchors { fill: parent; leftMargin: (parent.height - 30) / 2; rightMargin: 12 }
+            anchors { fill: parent; leftMargin: (parent.height - 30) / 2; rightMargin: tile.asleep ? (parent.height - 30) / 2 : 12 }
             opacity: tile.asleep && !tile.selected ? 0.6 : 1 // Asleep: a shade quieter, not missing
             spacing: 8
             Rectangle { // Its icon on a round disc, as the toggles': solid accent while its panel is open
@@ -539,10 +598,11 @@ Item {
                 }
             }
             ColumnLayout {
+                visible: !tile.asleep
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
-                Layout.bottomMargin: 2 // The level clear of the edge, as far from it as the disc
-                spacing: 4
+                Layout.bottomMargin: 2 // The line clear of the edge, as far from it as the disc
+                spacing: 3
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 4
@@ -564,41 +624,11 @@ Item {
                         color: tile.warning || tile.selected ? tile.accent : Appearance.colors.colOnLayer3
                     }
                 }
-                StyledText { // Asleep: said under the name, where the level goes
-                    visible: tile.asleep
-                    text: Translation.tr("Asleep")
-                    font.pixelSize: Appearance.font.pixelSize.smallest
-                    color: Appearance.colors.colSubtextGlass
-                }
-                Rectangle { // The level, under the name and figure
-                    visible: !tile.asleep
+                SoftLine { // The last minute (M1a, L1a): steady stays flat, red at a warning
                     Layout.fillWidth: true
-                    implicitHeight: 3
-                    radius: 1.5
-                    color: Appearance.ink(0.08)
-                    Rectangle {
-                        // Glides only for a real jump (an app starting): the figures change every few seconds, and CPU
-                        // jitters past a few percent each time, so the sidebar redrew ~150 frames a poll at 240 Hz
-                        // (a small change snaps, one redraw)
-                        readonly property real level: Math.min(1, tile.usage)
-                        property real shown: level
-                        onLevelChanged: {
-                            glide.enabled = Math.abs(level - shown) > 0.1;
-                            shown = level;
-                        }
-                        width: Math.max(3, parent.width * shown)
-                        height: parent.height
-                        radius: 1.5
-                        Behavior on width {
-                            id: glide
-                            animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
-                        }
-                        gradient: Gradient {
-                            orientation: Gradient.Horizontal
-                            GradientStop { position: 0; color: ColorUtils.transparentize(tile.accent, 0.4) }
-                            GradientStop { position: 1; color: tile.accent }
-                        }
-                    }
+                    implicitHeight: 15
+                    samples: tile.series
+                    colour: tile.accent
                 }
             }
         }

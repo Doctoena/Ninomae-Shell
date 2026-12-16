@@ -8,7 +8,7 @@ import qs.modules.common.functions
 
 /**
  * The sidebar's sliders (F3a6), for the volume, brightness and mic as Settings → Sidebar picks: each the control
- * centre's level row without its name: the solid accent circle (Mute for the volume and the mic, the light tint while
+ * centre's level row without its name: the accent-tinted circle (A2: Mute for the volume and the mic, grey while
  * muted), then the CapsuleSlider (the slim knob slider in a soft capsule, its % joined to the end, typed in on a click).
  * A hairline between the rows. Scrolling a row steps it 5 %. Straight on the controls well, or inside the player's
  * card while music plays (SidebarMedia, withSliders).
@@ -80,27 +80,19 @@ Item {
         RowLayout {
             anchors { fill: parent; leftMargin: 8; rightMargin: 6 }
             spacing: 12
-            Rectangle { // The circle, as the control centre's: solid accent with a soft glow, the light tint while muted
+            Rectangle { // The circle (A2): the accent tint, deeper on hover and press, grey while muted
                 implicitWidth: 34
                 implicitHeight: 34
                 radius: 17
-                color: line.muted ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.86)
-                    : muteArea.containsPress ? Appearance.colors.colPrimaryActive
-                    : muteArea.containsMouse ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary
+                color: ColorUtils.transparentize(line.muted ? Appearance.colors.colOnLayer3 : Appearance.colors.colPrimary,
+                    muteArea.containsPress ? 0.7 : muteArea.containsMouse ? 0.78 : line.muted ? 0.92 : 0.84)
                 Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
-                Rectangle { // The glow
-                    visible: !line.muted
-                    z: -1
-                    anchors { fill: parent; margins: -3 }
-                    radius: width / 2
-                    color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
-                }
                 MaterialSymbol {
                     anchors.centerIn: parent
                     text: line.symbol
                     iconSize: 18
                     fill: 1
-                    color: line.muted ? Appearance.colors.colPrimary : Appearance.colors.colOnPrimary
+                    color: line.muted ? Appearance.colors.colOnLayer3 : Appearance.colors.colPrimary
                 }
                 MouseArea {
                     id: muteArea

@@ -241,16 +241,13 @@ Item {
             }
         }
     }
-    // The session screen, as a solid accent disc (leaving): at the end of your machine's strip, or on its own when
-    // that's off
+    // The session screen, as a tinted disc with an accent icon (P1, quieter than the meters' neighbours): at the end of
+    // your machine's strip, or on its own when that's off
     component PowerDisc: TintedDiscButton {
         symbol: "power_settings_new"
         tip: Translation.tr("Session")
         onClicked: GlobalStates.sessionOpen = true
-        colBackground: Appearance.colors.colPrimary
-        colBackgroundHover: Appearance.colors.colPrimaryHover
-        colRipple: Appearance.colors.colPrimaryActive
-        colSymbol: Appearance.colors.colOnPrimary
+        colSymbol: Appearance.colors.colPrimary
     }
     // A row of the ⋯ menu: its icon on a tinted disc, the name over a dim line. Pointed at, the lit row glides to it
     component MenuRow: MouseArea {
