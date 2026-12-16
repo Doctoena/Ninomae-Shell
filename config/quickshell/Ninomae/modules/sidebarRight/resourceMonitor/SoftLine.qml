@@ -2,13 +2,15 @@ import QtQuick
 
 // A usage history as a soft line (M1a): smoothed through the samples, its fill fading out downwards, a lit dot on the
 // newest. The strip's tiles draw the last minute scaled to at least 30 points (steady stays flat); the panel draws two
-// minutes from the floor up, with the average as a dashed line (K2a4). Repaints only when its samples change
+// minutes from the floor up, with the average as a dashed line (K2a4). areaOnly (the strip's capsules, X4): just a faint
+// area from the floor up to the level, no line, clipped to a capsule. Repaints only when its samples change
 Canvas {
     id: root
     property var samples: [] // 0–1, the oldest first
     property color colour
     property bool fromFloor: false // Scale from 0 (the panel) instead of a 30-point window round the samples (a tile)
     property bool showAverage: false
+    property bool areaOnly: false
     property color averageColour: "transparent"
     onSamplesChanged: requestPaint()
     onColourChanged: requestPaint()
@@ -21,7 +23,10 @@ Canvas {
         if (n === 0 || W <= 0 || H <= 0) return;
         const mn = Math.min(...d), mx = Math.max(...d), span = 0.3;
         let lo, hi;
-        if (fromFloor) {
+        if (areaOnly) {
+            lo = 0;
+            hi = 1;
+        } else if (fromFloor) {
             lo = 0;
             hi = Math.min(1, Math.max(span, mx * 1.15));
         } else if (mx - mn < span) {
@@ -44,6 +49,18 @@ Canvas {
             c.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]);
         };
         const col = a => Qt.rgba(colour.r, colour.g, colour.b, a);
+        if (areaOnly) {
+            c.beginPath();
+            c.roundedRect(0, 0, W, H, H / 2, H / 2);
+            c.clip();
+            path();
+            c.lineTo(W, H);
+            c.lineTo(0, H);
+            c.closePath();
+            c.fillStyle = col(0.17);
+            c.fill();
+            return;
+        }
         path();
         c.lineTo(W, H);
         c.lineTo(0, H);

@@ -8,15 +8,15 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
-// Your machine in a well (F3a): RAM, CPU and GPU flat on it, hairlines between, each its icon on a disc, the name and
-// figure on one line over the last minute as a soft line (M1a, L1c). An asleep GPU folds to its moon disc after the
-// CPU. Clicking one selects it (the bar's lit capsule) and grows the well to hold its panel (K2a4): the model over one
+// Your machine in a well (F3a, X4): RAM, CPU and GPU as slim capsules, 10 px
+// apart, each its icon on a disc, the name and the figure on one line, and the last minute behind them as a faint area
+// up to its level (the capsule is the meter). An asleep GPU folds to a round one with its moon. Clicking one selects it (the bar's lit capsule) and grows the well to hold its panel (K2a4): the model over one
 // joined card of the last two minutes and the facts with the temperature, and (CPU and RAM) the apps using the most of
 // it, each with End. An asleep GPU's panel is one line saying so. Clicking it again (or the panel) closes it
 Item {
     id: root
     property string selected: "" // "", "ram", "cpu" or "gpu"
-    default property alias ends: endSlot.data // At the strip's end after a fine line (the sidebar's power)
+    default property alias ends: endSlot.data // At the strip's end (the sidebar's power)
     readonly property bool hasEnds: endSlot.children.length > 0
     readonly property bool open: selected !== ""
     implicitHeight: tileRow.implicitHeight + (open ? detail.implicitHeight : 0)
@@ -202,34 +202,30 @@ Item {
         }
     }
 
-    // ── One well: the rings, and the open one's panel under them (the well grows to hold it) ──
+    // ── One well: the capsules, and the open one's panel under them (the well grows to hold it) ──
     GlassWell {
         anchors.fill: parent
     }
     Item {
         id: tileRow
         anchors { left: parent.left; right: parent.right; top: parent.top }
-        implicitHeight: 58
+        implicitHeight: 60 // Slim 38 px capsules, 11 px in from the well's edge: as the controls well below
         RowLayout {
-            anchors { fill: parent; margins: 6 }
-            spacing: 8 // A hairline in the middle of each gap (RingTile)
-            RingTile {
-                id: ramTile
+            anchors { fill: parent; leftMargin: 10; rightMargin: 10; topMargin: 11; bottomMargin: 11 }
+            spacing: 10
+            MeterCapsule {
                 key: "ram"; label: "RAM"; icon: "memory"
                 usage: ResourceUsage.memoryUsedPercentage; warning: root.ramWarning
                 history: root.ramHistory
                 detail: root.usedOfTotal(ResourceUsage.memoryUsed / 1048576, ResourceUsage.memoryTotal / 1048576)
             }
-            RingTile {
-                id: cpuTile
-                before: ramTile
+            MeterCapsule {
                 key: "cpu"; label: "CPU"; icon: "developer_board"
                 usage: ResourceUsage.cpuUsage; warning: root.cpuWarning
                 history: root.cpuHistory
                 detail: root.temperature(ResourceUsage.cpuTemp)
             }
-            RingTile {
-                before: cpuTile
+            MeterCapsule {
                 key: "gpu"; label: "GPU"; icon: "stadia_controller"
                 usage: ResourceUsage.gpuUsage; warning: root.gpuWarning
                 history: root.gpuHistory
@@ -237,23 +233,16 @@ Item {
                 detail: asleep ? Translation.tr("Asleep") : root.temperature(ResourceUsage.gpuTemp)
                 visible: ResourceUsage.gpuDetected
             }
-            Rectangle { // Before what's at the end: as the hairlines between the tiles
-                visible: root.hasEnds
-                implicitWidth: 1
-                implicitHeight: 26
-                color: Appearance.ink(0.09)
-            }
             RowLayout {
                 id: endSlot
                 visible: root.hasEnds
-                Layout.rightMargin: 8 // Its disc as far in from the round end as the first tile's from the other
-                spacing: 6
+                spacing: 10
             }
         }
     }
     function temperature(c) { return c > 0 ? Math.round(c) + " °C" : ""; }
 
-    // ── The selected one's panel, in the same well under the rings: the graph in a box tinted its colour, the figure
+    // ── The selected one's panel, in the same well under the capsules: the graph in a box tinted its colour, the figure
     //    big on it with the model under; average, peak, load and the temperature in one strip; the apps using the most ──
     Item {
         id: detail
@@ -527,9 +516,9 @@ Item {
         }
     }
 
-    // A component flat on the well (F3a): its icon on a round disc (red at a warning), the name and the figure beside it
-    // over its level, a hairline before it. A button: a soft card when pointed at, lit while its panel is open
-    component RingTile: Item {
+    // A component as a capsule (X4): its icon on a round disc (red at a warning), the name and the figure beside it, the
+    // last minute behind them up to its level. A button: a shade deeper when pointed at, lit while its panel is open
+    component MeterCapsule: Item {
         id: tile
         required property string key
         required property string label
@@ -541,9 +530,7 @@ Item {
         property var history: [] // Its samples (0–1), the oldest first
         // The line: the last minute (20 samples at 3 s), ending on the figure shown now
         readonly property var series: history.slice(-19).concat([Math.min(1, Math.max(0, usage))])
-        property Item before: null // The tile before it: the hairline between them, unless either is lit or pointed at
         readonly property bool selected: root.selected === key
-        readonly property bool raised: selected || tileMouse.containsMouse
         readonly property color accent: warning ? Appearance.colors.colError : Appearance.colors.colPrimary
         Layout.fillWidth: !asleep
         Layout.preferredWidth: asleep ? height : 1 // Asleep: a circle round its disc, RAM and CPU take the room
@@ -554,19 +541,20 @@ Item {
             opacity: tile.selected ? 1 : 0
             Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
         }
-        Rectangle { // Flat on the well: a soft card when pointed at
+        Rectangle { // The capsule, as the controls' pieces: a shade deeper when pointed at
             anchors.fill: parent
             radius: height / 2
-            color: tileMouse.containsMouse && !tile.selected ? Appearance.ink(0.06) : "transparent"
+            visible: !tile.selected
+            color: Appearance.ink(tileMouse.containsMouse ? 0.08 : 0.04)
+            border { width: 1; color: Appearance.ink(0.09) }
             Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
         }
-        Rectangle { // The hairline before it, in the middle of the gap
-            visible: tile.before !== null && !tile.asleep && !tile.raised && !tile.before.raised // Asleep: trails the CPU
-            x: -4.5
-            anchors.verticalCenter: parent.verticalCenter
-            width: 1
-            height: 26
-            color: Appearance.ink(0.09)
+        SoftLine { // The last minute behind the words, up to its level: red at a warning
+            visible: !tile.asleep
+            anchors.fill: parent
+            areaOnly: true
+            samples: tile.series
+            colour: tile.accent
         }
         MouseArea {
             id: tileMouse
@@ -579,57 +567,42 @@ Item {
             extraVisibleCondition: tile.detail !== "" && tileMouse.containsMouse
             text: tile.detail
         }
-        RowLayout { // The disc concentric with the round end, the name and figure over the level beside it
-            anchors { fill: parent; leftMargin: (parent.height - 30) / 2; rightMargin: tile.asleep ? (parent.height - 30) / 2 : 12 }
+        RowLayout { // The disc concentric with the round end, the name and the figure beside it
+            anchors { fill: parent; leftMargin: (parent.height - 26) / 2; rightMargin: tile.asleep ? (parent.height - 26) / 2 : 14 }
             opacity: tile.asleep && !tile.selected ? 0.6 : 1 // Asleep: a shade quieter, not missing
-            spacing: 8
+            spacing: 10
             Rectangle { // Its icon on a round disc, as the toggles': solid accent while its panel is open
-                implicitWidth: 30
-                implicitHeight: 30
-                radius: 15
+                implicitWidth: 26
+                implicitHeight: 26
+                radius: 13
                 color: tile.asleep ? Appearance.ink(0.06) : tile.selected ? tile.accent : ColorUtils.transparentize(tile.accent, 0.84)
                 Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
                 MaterialSymbol {
                     anchors.centerIn: parent
                     text: tile.asleep ? "bedtime" : tile.icon
-                    iconSize: 16
+                    iconSize: 14
                     fill: 1
                     color: tile.asleep ? Appearance.colors.colSubtextGlass : tile.selected ? Appearance.colors.colOnPrimary : tile.accent
                 }
             }
-            ColumnLayout {
+            StyledText {
                 visible: !tile.asleep
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
-                Layout.bottomMargin: 2 // The line clear of the edge, as far from it as the disc
-                spacing: 3
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 4
-                    StyledText {
-                        Layout.fillWidth: true
-                        Layout.alignment: Qt.AlignBaseline // The name and the figure on one line, not centred on each other
-                        text: tile.label
-                        font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: Appearance.colors.colSubtextGlass
-                    }
-                    StyledText {
-                        visible: !tile.asleep
-                        Layout.alignment: Qt.AlignBaseline
-                        text: root.percent(tile.usage)
-                        font.pixelSize: Appearance.font.pixelSize.smaller
-                        font.weight: Font.DemiBold
-                        font.family: Appearance.font.family.numbers
-                        font.variableAxes: ({}) // Not Roboto Flex's tuning
-                        color: tile.warning || tile.selected ? tile.accent : Appearance.colors.colOnLayer3
-                    }
-                }
-                SoftLine { // The last minute (M1a, L1a): steady stays flat, red at a warning
-                    Layout.fillWidth: true
-                    implicitHeight: 15
-                    samples: tile.series
-                    colour: tile.accent
-                }
+                text: tile.label
+                font.pixelSize: Appearance.font.pixelSize.smallie
+                font.weight: Font.DemiBold
+                color: Appearance.colors.colOnLayer3
+            }
+            StyledText {
+                visible: !tile.asleep
+                Layout.alignment: Qt.AlignVCenter
+                text: root.percent(tile.usage)
+                font.pixelSize: Appearance.font.pixelSize.smallie
+                font.weight: Font.DemiBold
+                font.family: Appearance.font.family.numbers
+                font.variableAxes: ({}) // Not Roboto Flex's tuning
+                color: tile.accent
             }
         }
     }

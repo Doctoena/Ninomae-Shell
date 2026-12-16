@@ -11,7 +11,8 @@ import qs.modules.common.functions
  * centre's level row without its name: the accent-tinted circle (A2: Mute for the volume and the mic, grey while
  * muted), then the CapsuleSlider (the slim knob slider in a soft capsule, its % joined to the end, typed in on a click).
  * A hairline between the rows. Scrolling a row steps it 5 %. Straight on the controls well, or inside the player's
- * card while music plays (SidebarMedia, withSliders).
+ * card while music plays (SidebarMedia, withSliders). compact (on the well): no room above or below the rows, 10 px
+ * between them with the hairline in the middle, so they keep the well's 10 px gaps.
  */
 Item {
     id: root
@@ -19,6 +20,7 @@ Item {
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
     readonly property var options: Config.options.sidebar.quickSliders
     readonly property bool showBrightness: options.showBrightness && !!brightnessMonitor
+    property bool compact: false
     implicitHeight: rows.implicitHeight
 
     ColumnLayout {
@@ -65,7 +67,7 @@ Item {
         property real dragLevel: 0
         readonly property real shownLevel: slider.pressed ? dragLevel : level
         Layout.fillWidth: true
-        implicitHeight: 52
+        implicitHeight: root.compact ? (first ? 34 : 44) : 52
 
         WheelHandler { // Scrolling anywhere on the row steps it
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
@@ -74,11 +76,13 @@ Item {
         Rectangle { // The hairline between rows, from the slider's start
             visible: !line.first
             anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 54; rightMargin: 6 }
+            anchors.topMargin: root.compact ? 4.5 : 0
             height: 1
             color: Appearance.ink(0.08)
         }
         RowLayout {
             anchors { fill: parent; leftMargin: 8; rightMargin: 6 }
+            anchors.topMargin: root.compact && !line.first ? 10 : 0
             spacing: 12
             Rectangle { // The circle (A2): the accent tint, deeper on hover and press, grey while muted
                 implicitWidth: 34
