@@ -59,13 +59,13 @@ Item { // Bar content region
         visible: Config.options.bar.showBackground && width > 0 && opacity > 0
         anchors.verticalCenter: barBackground.verticalCenter
     }
-    BarPiece { // The workspaces' (W2e): their first and last cells concentric with its round ends
+    BarPiece { // The workspaces': their first and last cells concentric with its round ends
         x: barLeftSideMouseArea.x + workspacesWidget.x
         width: workspacesWidget.width
         roundStart: true
         roundEnd: true
     }
-    // The right side (O1b3): the tray, the battery, the status button and the clock as segments 3 px apart, the outer
+    // The right side: the tray, the battery, the status button and the clock as segments 3 px apart, the outer
     // ends round. Each lights while it has something to say: the tray open, charging (red when low), the sidebar
     // open; the clock always
     readonly property real rightX: barRightSideMouseArea.x + rightSectionRowLayout.x
@@ -196,7 +196,7 @@ Item { // Bar content region
                 NumberAnimation { target: middleSection; property: "scale"; to: 0.5; duration: 240; easing.type: Easing.InOutQuad }
             }
         }
-        // Its segments (P2a): the cover's lit in its colour, the ring concentric with its round end, then the words' on glass
+        // Its segments: the cover's lit in its colour, the ring concentric with its round end, then the words' on glass
         BarPiece {
             id: coverPiece
             anchors.verticalCenter: parent.verticalCenter
@@ -237,7 +237,7 @@ Item { // Bar content region
                 GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
             }
         }
-        // The tray, battery, status (opens the sidebar) and clock, each on its segment (O1b3), the accent line under the
+        // The tray, battery, status (opens the sidebar) and clock, each on its segment, the accent line under the
         // one pointed at (HoverLine)
         RowLayout {
             id: rightSectionRowLayout
@@ -357,7 +357,7 @@ Item { // Bar content region
                 visible: Battery.available && Config.options.bar.indicators.battery.show
                 Layout.alignment: Qt.AlignVCenter
             }
-            // === Systray (T1a): folded, an apps disc and how many; open, the icons slide out of it to the left and the
+            // === Systray: folded, an apps disc and how many; open, the icons slide out of it to the left and the
             // disc turns solid with a › to fold them ===
             Item {
                 id: trayPart
@@ -427,7 +427,7 @@ Item { // Bar content region
                     }
                 }
             }
-            // === The next event (G2), a little apart: on its own piece, from half an hour before ===
+            // === The next event, a little apart: on its own piece, from half an hour before ===
             Item {
                 visible: nextEventPart.visible
                 implicitWidth: 4

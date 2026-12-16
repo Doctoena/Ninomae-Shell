@@ -17,7 +17,7 @@ Item {
     property bool editMode: false
     implicitHeight: mainColumn.implicitHeight + mainColumn.anchors.margins * 2
     implicitWidth: Appearance.sizes.sidebarWidth - Appearance.sizes.hyprlandGapsOut * 2
-    // The sidebar (F3a, S1): wells from the top: your machine flat in a slim strip (RAM, CPU, GPU) with power at its
+    // The sidebar: wells from the top: your machine flat in a slim strip (RAM, CPU, GPU) with power at its
     // end; the controls (Internet and Bluetooth as lit capsules, the small toggles as one segmented capsule ending in
     // ⋯ for the rest (opening a strip under them), then the sound: what's playing as a glass piece with the sliders in it, or the sliders alone,
     // each the control centre's level row); the notifications last, so the one list that grows has the room under it
@@ -33,7 +33,7 @@ Item {
             visible: Config.options.sidebar.resourceMonitor.enable
             Layout.fillWidth: true
             Layout.preferredHeight: implicitHeight
-            PowerDisc { // A round piece as tall as the capsules beside it (X4)
+            PowerDisc { // A round piece as tall as the capsules beside it
                 size: 38
                 iconSize: 16
                 colBackground: Appearance.ink(0.04)
@@ -146,7 +146,7 @@ Item {
     }
     onEditModeChanged: if (editMode) GlobalStates.sidebarMoreOpen = false
 
-    // The session screen, as a tinted disc with an accent icon (P1, quieter than the meters' neighbours): at the end of
+    // The session screen, as a tinted disc with an accent icon (quieter than the meters' neighbours): at the end of
     // your machine's strip, or on its own when that's off
     component PowerDisc: TintedDiscButton {
         symbol: "power_settings_new"
@@ -154,7 +154,7 @@ Item {
         onClicked: GlobalStates.sessionOpen = true
         colSymbol: Appearance.colors.colPrimary
     }
-    // ⋯'s strip (C2a): it opens in the controls well under the toggles, pushing the sound down, in four even
+    // ⋯'s strip: it opens in the controls well under the toggles, pushing the sound down, in four even
     // columns: the control centre, Settings and Edit quick toggles as icons over their names, then Reload as two
     // halves, the shell and Hyprland (its settings re-read: the heavier one, in the tertiary colour). The pointed part
     // is tinted. Choosing one closes it

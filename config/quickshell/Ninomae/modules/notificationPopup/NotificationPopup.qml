@@ -9,7 +9,7 @@ import Quickshell.Hyprland
 
 /**
  * Notification popups in a drawer that grows out of the bar's right end with the gooey blob
- * animation (same pieces as the sidebar/media drawers). It is always as tall as its cards (A1b: they slide out from
+ * animation (same pieces as the sidebar/media drawers). It is always as tall as its cards (they slide out from
  * under the bar with a little bounce, see NotificationListView), and retracts into the bar when the last one is gone.
  */
 Scope {
@@ -24,7 +24,7 @@ Scope {
         readonly property real panelWidth: Appearance.sizes.notificationPopupWidth
         readonly property bool hasPopups: Notifications.popupList.length > 0 && !GlobalStates.screenLocked
 
-        // As tall as the cards are right now (A1b): their bottom edge, transitions and all, so the drawer grows on
+        // As tall as the cards are right now: their bottom edge, transitions and all, so the drawer grows on
         // the same bouncy curve the cards come in on and never cuts one off. Growing follows it exactly. Shrinking
         // eases (a card that faded out leaves a sudden gap); a few pixels at a time (the cards closing a gap) follow
         readonly property real wantedHeight: hasPopups && drawerReady && listview.cardsBottom > 0

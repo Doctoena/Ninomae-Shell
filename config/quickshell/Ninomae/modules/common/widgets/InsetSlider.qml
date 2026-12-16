@@ -2,7 +2,7 @@ import qs.modules.common
 import QtQuick
 import QtQuick.Layouts
 /**
- * The control centre's and Settings' slider (L2): a slim track filled in the accent to its level, a round knob ringed in the accent
+ * The control centre's and Settings' slider: a slim track filled in the accent to its level, a round knob ringed in the accent
  * at the fill's end, a little bigger while it's held. Drag or click anywhere on it; every step comes out in moved(),
  * and `pressed` says when a drag ends. `meter` (0–1 of the track, −1 for none) puts a live level on it, a gate's
  * threshold being the knob: the fill to it goes faint (what's cut), the level is lit past it (let through), grey short of it.

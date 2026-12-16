@@ -16,7 +16,7 @@ import Quickshell.Widgets
  * round the latest one's picture, the percentage and the count, and the latest and the rarest you have as chips (the
  * rarest lit in the second colour; each a click away in the list); All / Unlocked / Locked with their counts in a lit
  * glass capsule in its bottom-right corner, close (round) in the top one. Under it, in a well (GlassWell), the
- * achievements as glass capsules in two columns (A1 + A1a): an unlocked one's share of players in a small lit chip (under
+ * achievements as glass capsules in two columns: an unlocked one's share of players in a small lit chip (under
  * 5%: Rare, in the second colour, a diamond); a locked one grey with a lock on its picture and how many have it; a
  * counted one its progress as a lit bar; a hidden one a lock and Reveal (or point at it).
  */

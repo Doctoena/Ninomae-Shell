@@ -12,7 +12,7 @@ import Quickshell.Wayland
 import Quickshell.Widgets
 
 /**
- * The media drawer's player card (V4b): one player at a time, the others a tab away. A card filled with the cover's own
+ * The media drawer's player card: one player at a time, the others a tab away. A card filled with the cover's own
  * colours (the cover decoded tiny and stretched, as the game page's frost: no blur shader), dimmed and fading down into
  * the drawer. On it: the cover as a 2:1 banner (a wide logo, as Stremio gives, shown whole on its colours rather than
  * cropped), the players as glass tabs over its top (the shown one named, the others their covers) and Open at the far

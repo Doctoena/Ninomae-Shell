@@ -1,4 +1,4 @@
-// Ninomae SDDM greeter, the twin of the shell's lock screen (modules/lock/LockSurface.qml, K4a): the wallpaper as
+// Ninomae SDDM greeter, the twin of the shell's lock screen (modules/lock/LockSurface.qml): the wallpaper as
 // it is, and along the foot three frosted glass pieces joined by small inner corners: the time and the day, this
 // machine and its session, you and the password (a lit field, a round accent sign-in). Keyboard, battery and power
 // are one glass strip in the top right. Colors come from theme.conf, which matugen regenerates from the wallpaper.

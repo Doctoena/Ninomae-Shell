@@ -7,12 +7,12 @@ import QtQuick
 import QtQuick.Controls.Basic
 
 /**
- * The calendar window's content (H3e): the header's joined glass pieces, ‹ | the month (a line about it under, a
+ * The calendar window's content: the header's joined glass pieces, ‹ | the month (a line about it under, a
  * picker when clicked) | › and on the right Month | Week | Year, search with the sync in its end joined to +, and Close.
  * Under it the month on one surface (MonthView.qml, today lit) and beside it the chosen day, what's next, the
  * countdowns and the six weeks after it (DayList.qml). New event opens a card over it.
- * Week (W2d): the chosen day's week across the whole window, its hours (WeekView.qml), ‹ › a week at a time; what
- * a search finds shows beside it. Year (G8): the twelve months small (YearView.qml), ‹ › a year at a time, a day clicked
+ * Week: the chosen day's week across the whole window, its hours (WeekView.qml), ‹ › a week at a time; what
+ * a search finds shows beside it. Year: the twelve months small (YearView.qml), ‹ › a year at a time, a day clicked
  * opening in Month.
  */
 Item {
@@ -168,7 +168,7 @@ Item {
         : now - CalendarService.lastSync < 60000 ? Translation.tr("Synced just now")
         : Translation.tr("Synced %1 min ago").arg(Math.round((now - CalendarService.lastSync) / 60000))
 
-    // ═══════ The header (H3e): the shell bar's joined glass pieces. Left, ‹ | the month ⌄ with a line about it | ›
+    // ═══════ The header: the shell bar's joined glass pieces. Left, ‹ | the month ⌄ with a line about it | ›
     // (and Today once you've moved away); the month's piece drops a picker. Right, Month | Week | Year (the chosen
     // lit), search joined to a lit +, and Close ═══════
     readonly property bool here: isToday && (weekly || (yearly || month.getMonth() === today.getMonth()) && month.getFullYear() === today.getFullYear())

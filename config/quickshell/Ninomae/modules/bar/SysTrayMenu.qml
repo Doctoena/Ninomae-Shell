@@ -11,7 +11,7 @@ import Quickshell.Wayland
 import Quickshell.Widgets
 
 // Right-click menu of a tray icon. Drops out of the bar under the icon as a gooey drawer, like the other bar drawers
-// (BarDrawerPopup.qml). W1: three pieces joined 3 px apart, like a notification's card and actions: the app's line in an
+// (BarDrawerPopup.qml). Three pieces joined 3 px apart, like a notification's card and actions: the app's line in an
 // accent tint (its icon on a disc in an accent ring, its name, its status in a solid capsule), its entries on a card with the row
 // you're on solid accent, gliding between them (SysTrayMenuEntry; a few choices as one segmented capsule,
 // SysTrayMenuChoices), then Open (solid accent) and the app's Quit (red) at the foot, always in the same place.
@@ -262,12 +262,11 @@ PanelWindow {
                    && submenu.entries[end].buttonType === QsMenuButtonType.RadioButton && submenu.parts[end] === "") end++;
             return submenu.entries.slice(i, end);
         }
-        // Three pieces joined 3 px apart (W1): the app's line, its entries, then Open and Quit
+        // Three pieces joined 3 px apart: the app's line, its entries, then Open and Quit
         readonly property bool hasHead: submenu.isSubMenu || root.appTitle.length > 0
         readonly property bool hasRows: submenu.parts.some(p => p !== "")
         readonly property bool hasFoot: submenu.canOpen || submenu.quitEntry !== null
         Rectangle { // The app (its icon in a solid accent disc, name, status), or in a submenu Back and where you are
-            id: header
             visible: submenu.hasHead
             Layout.fillWidth: true
             implicitWidth: headRow.implicitWidth + 22

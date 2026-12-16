@@ -5,7 +5,7 @@ import QtQuick
 import Quickshell.Widgets
 
 /**
- * Captures with nothing to show yet (E1): the page as it will be, waiting. The large picture's frame (the game's art
+ * Captures with nothing to show yet: the page as it will be, waiting. The large picture's frame (the game's art
  * faint in it) says how to take one, the key as a chip, and the list's well beside it has empty rows, fading out.
  * Put it over the room under the banner, the same room the large picture and its well take.
  */

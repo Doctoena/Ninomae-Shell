@@ -10,9 +10,9 @@ import Quickshell.Widgets
 /**
  * The game page's Captures: a game's screenshots in a panel growing up out of the launcher (LauncherTopPanel): what the shell's
  * F12 and the overlay saved and the game's own screenshot folders (scripts/game-launcher/find_screenshots.py), newest
- * first. It opens on the newest, large (X1a): as tall as the panel, when it was taken, its size and where it is as chips
+ * first. It opens on the newest, large: as tall as the panel, when it was taken, its size and where it is as chips
  * at its foot, its actions as round glass buttons in its corner (copy, open, its folder, upload, Trash), and the
- * others as a list in a well on its right (D3: a thumb, when it was taken and its size, the one shown lit). There's no
+ * others as a list in a well on its right (a thumb, when it was taken and its size, the one shown lit). There's no
  * grid any more. Keys come from the details page while it's open (handleKey): ←/→ (Home/End) step through, Ctrl+C
  * copies, Delete, pressed twice, moves it to the Trash; Esc closes.
  * What it found is kept per game for the session (GameLauncherService.screenshotsCache), so it opens

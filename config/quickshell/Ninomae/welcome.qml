@@ -17,7 +17,7 @@ import qs.modules.common.functions
 import qs.modules.settings
 import qs.modules.welcome
 
-// First-run setup (W3a): a small desktop on the left that shows what each step sets, live, and the steps, words and
+// First-run setup: a small desktop on the left that shows what each step sets, live, and the steps, words and
 // choices in a well on the right. Opened at login until it's finished or skipped (services/FirstRunExperience.qml),
 // at the step it was left on; and again from Settings → About or `ninomae setup`. Every choice applies straight away
 ApplicationWindow {

@@ -4,7 +4,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import Quickshell
 /**
- * A settings row's text box (T3a): at rest a lit chip like a slider's value chip, an `icon` for what goes in and a
+ * A settings row's text box: at rest a lit chip like a slider's value chip, an `icon` for what goes in and a
  * pencil for typing in. Typing, the chip brightens a little, with a fine accent rim and the switch's glow round it.
  * One line: Enter or Escape finishes (what's typed is applied as it changes, as before). In an `insetLists` window, the
  * controls' capsule instead (InsetCapsule), 32 px as a CapsuleSlider. `well`: a page's own search box (Keybinds, Windows),

@@ -151,7 +151,6 @@ ColumnLayout {
                     visible: tile.inUse
                 }
                 ClippingRectangle { // Rounded without an offscreen layer per tile
-                    id: frame
                     anchors.fill: parent
                     radius: Appearance.rounding.large
                     color: Appearance.colors.colLayer2

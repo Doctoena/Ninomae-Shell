@@ -3,7 +3,7 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 import qs.services
 import QtQuick
-// Bar battery (B2): a tiny upright battery, a fine rim and its cap, filled inside to the level, and the percentage, the
+// Bar battery: a tiny upright battery, a fine rim and its cap, filled inside to the level, and the percentage, the
 // accent line under them while pointed at (which also shows the battery drawer). The accent while charging, red when low,
 // as its segment (BarContent) lights then.
 MouseArea {

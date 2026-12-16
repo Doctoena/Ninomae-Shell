@@ -5,7 +5,7 @@ import QtQuick
 
 /**
  * The grid's Filter: a panel growing up out of the launcher (LauncherTopPanel) from the search's Filter button,
- * as Tags does from its own. Three groups of capsule rows in a glass well (F6c): Launcher and Show with how many
+ * as Tags does from its own. Three groups of capsule rows in a glass well: Launcher and Show with how many
  * games each would show (the tag kept, the search left out: GameLauncherService.countGames, the grid's own rules),
  * Order with what each means. Under them a line says what the grid is showing, in words, with Reset at its end
  * (dim while everything's at its default). Picking applies at once and leaves the panel open; Filter again, or Esc,

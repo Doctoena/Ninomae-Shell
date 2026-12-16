@@ -4,7 +4,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import QtQuick
-// The search field (A1a): a capsule lit in the accent, a light along its top, over the segments and the results
+// The search field: a capsule lit in the accent, a light along its top, over the segments and the results
 Rectangle {
     id: root
     property alias searchInput: searchInput

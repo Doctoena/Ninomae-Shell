@@ -29,7 +29,7 @@ StyledListView { // Scrollable window
     // Where the lowest card's bottom edge is right now, transitions included: the pop-up drawer is this tall
     readonly property real cardsBottom: contentItem.childrenRect.y + contentItem.childrenRect.height
 
-    // Pop-ups (A1b): the newest slides out from under the bar onto the top with a little bounce, pushing the others
+    // Pop-ups: the newest slides out from under the bar onto the top with a little bounce, pushing the others
     // down on the same curve. One that times out fades where it is, and the ones below close the gap a beat later.
     // The last one stays as it is: the drawer closing over it slides it back up under the bar (NotificationPopup).
     // The sidebar keeps StyledListView's transitions

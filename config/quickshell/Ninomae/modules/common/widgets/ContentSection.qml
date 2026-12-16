@@ -8,7 +8,7 @@ import qs.modules.common.widgets
 /**
  * A group of settings: its name small above, then its rows, each a card of its own (ConfigSwitch, SettingRow…,
  * or SettingsCard for anything else). In a glass window the rows sit straight on one well instead. `busy` puts a spinning "Searching" at the
- * name's end. In an `insetLists` window (Settings, the control centre: L2, O2) the section is one well (GlassWell, as the sidebar's): its name
+ * name's end. In an `insetLists` window (Settings, the control centre) the section is one well (GlassWell, as the sidebar's): its name
  * inside at the top in small accent capitals, the rows flat on it with hairlines between them. A window's `namesAbove`
  * (the control centre) puts the name above the well instead, as it's written.
  */

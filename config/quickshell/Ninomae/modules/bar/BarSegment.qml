@@ -3,7 +3,7 @@ import qs.modules.common.functions
 import qs.modules.common.widgets
 import QtQuick
 
-// A piece of the bar's segmented capsules (O1b3): 30 px of glass with a fine light along its top. Its outer ends are
+// A piece of the bar's segmented capsules: 30 px of glass with a fine light along its top. Its outer ends are
 // round (roundStart, roundEnd), the sides it shares with a neighbour 4 px. Lit: a tint and rim of `tone` (the accent,
 // or red for a low battery), lighter on a light theme, whose accent is far stronger (as LitCapsule)
 Rectangle {

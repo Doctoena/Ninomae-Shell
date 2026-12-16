@@ -9,7 +9,7 @@ import Quickshell.Widgets
 import Quickshell.Services.Mpris
 
 /**
- * Bar player (P2a), in the middle of the bar while something plays, on two segments (BarContent): the cover's, lit in
+ * Bar player, in the middle of the bar while something plays, on two segments (BarContent): the cover's, lit in
  * the colour of its cover (CoverTint), and the words', glass. The cover, round, is the play/pause button, a fine ring
  * round it, concentric with its segment's round end, showing how far through the track you are over a faint full
  * circle (quieter while paused); pointed at or paused, the cover darkens with play/pause on it. Then one line: the

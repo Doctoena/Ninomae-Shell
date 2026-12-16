@@ -5,11 +5,11 @@ import QtQuick
 import QtQuick.Layouts
 
 /**
- * A settings row with a number on a slider (W4a): the name and the line about it on the left, the thick capsule slider
+ * A settings row with a number on a slider: the name and the line about it on the left, the thick capsule slider
  * (LitSlider) in the controls' column on the right with the value on it, which can be typed in. Give it
  * `option: "dock.height"` to read and write that option (times `factor`: 100 shows a 0–1 option as a percentage, 0.001 shows milliseconds as seconds), or bind `value` and
  * handle `onValueChanged` yourself. `suffix` is the unit, after the value in its lit chip beside the slider ("7 px"),
- * where it can be typed in too. In an `insetLists` window (O2) the joined capsule slider and figure (CapsuleSlider, G1).
+ * where it can be typed in too. In an `insetLists` window the joined capsule slider and figure (CapsuleSlider).
  * It saves when you let go, not at every step of a drag. (Named for the number box it used to be.)
  */
 SettingsCard {

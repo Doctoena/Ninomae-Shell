@@ -1,8 +1,8 @@
 import QtQuick
 
-// A usage history as a soft line (M1a): smoothed through the samples, its fill fading out downwards, a lit dot on the
+// A usage history as a soft line: smoothed through the samples, its fill fading out downwards, a lit dot on the
 // newest. The strip's tiles draw the last minute scaled to at least 30 points (steady stays flat); the panel draws two
-// minutes from the floor up, with the average as a dashed line (K2a4). areaOnly (the strip's capsules, X4): just a faint
+// minutes from the floor up, with the average as a dashed line. areaOnly (the strip's capsules): just a faint
 // area from the floor up to the level, no line, clipped to a capsule. Repaints only when its samples change
 Canvas {
     id: root

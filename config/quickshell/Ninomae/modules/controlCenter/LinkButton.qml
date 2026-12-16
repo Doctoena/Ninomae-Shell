@@ -2,7 +2,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
 
-// A row's action as a text link (L2): its icon and word in the accent, or red for one that removes something
+// A row's action as a text link: its icon and word in the accent, or red for one that removes something
 // (`danger`: Forget), a soft patch behind it when pointed at
 RippleButton {
     id: root

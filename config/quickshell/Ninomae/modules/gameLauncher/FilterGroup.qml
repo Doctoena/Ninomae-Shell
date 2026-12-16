@@ -2,7 +2,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
 
-// A group of the Filter panel (F6c): its name in the accent, then its choices as capsule rows: an icon disc, the name,
+// A group of the Filter panel: its name in the accent, then its choices as capsule rows: an icon disc, the name,
 // and at the end how many games it shows (a count chip) or what it means (a dim hint). The chosen one is lit, its disc
 // solid. options: [{ value, icon, label, count?, hint? }]
 Column {

@@ -3,7 +3,7 @@ import qs.modules.common.functions
 import QtQuick
 
 /**
- * A control's capsule in an `insetLists` window (O2, G1: Settings, the control centre), as a CapsuleSlider's pieces:
+ * A control's capsule in an `insetLists` window (Settings, the control centre), as a CapsuleSlider's pieces:
  * a soft fill with a fine rim, a shade brighter when `hovered`, tinted in the accent with an accent rim while `active`
  * (a menu open, a box typed in). Behind a dropdown (StyledComboBox) or a text box (ChipField).
  */

@@ -5,7 +5,7 @@ import QtQuick.Layouts
 import Quickshell
 import qs.modules.sidebarRight.quickToggles.androidStyle
 /**
- * The quick toggles, straight on the sidebar's controls well (F3a, W3): the wide ones two to a row as 48 px capsules
+ * The quick toggles, straight on the sidebar's controls well: the wide ones two to a row as 48 px capsules
  * (a round icon, the name over the state, a faded › at the end), then the small ones just their icons, as many to a
  * row as fit (about 60 px apart), ending with ⋯ for the sidebar's menu, each row split into 36 px joined pieces 2 px
  * apart (round at the row's ends, the ones that are on tinted). 10 px between rows, as in the rest of the well. Edit mode

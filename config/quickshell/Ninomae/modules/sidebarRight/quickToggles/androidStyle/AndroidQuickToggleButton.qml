@@ -5,7 +5,7 @@ import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
 /**
- * A quick toggle on the sidebar's controls well (AndroidQuickPanel, W3). Wide: one capsule, a small round icon,
+ * A quick toggle on the sidebar's controls well (AndroidQuickPanel). Wide: one capsule, a small round icon,
  * the name over the state, and a small faded › at its end that opens its page in the control centre. Tinted while in
  * use, its icon on a solid accent with a soft glow; on but idle, the icon on the accent tint; off, grey.
  * Small: the icon alone, one of its row's joined pieces (round at the row's ends), tinted with the icon filled in the
@@ -59,7 +59,7 @@ GroupButton {
     colBackgroundToggled: colBackground
     colBackgroundToggledHover: colBackgroundHover
     colBackgroundToggledActive: colBackgroundActive
-    property bool inUse: toggled // A wide one's disc is solid only while in use, the accent tint while on but idle (A2)
+    property bool inUse: toggled // A wide one's disc is solid only while in use, the accent tint while on but idle
     readonly property bool lit: toggled && (inUse || !expandedSize) // Its piece tinted
     property color colText: toggled ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
     readonly property bool hasMenu: expandedSize && !!altAction

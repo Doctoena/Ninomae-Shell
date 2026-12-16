@@ -10,7 +10,7 @@ import Quickshell
 import Quickshell.Widgets
 
 /**
- * One search result, a row on the results' card (V5a). A plain line (icon, name, description, and what kind it is
+ * One search result, a row on the results' card. A plain line (icon, name, description, and what kind it is
  * in a small capsule when it isn't an app), a hairline above it, and a section's name over it when it starts one.
  * The chosen one is solid accent, a little taller: its description on two lines, the main button on its right, and
  * its actions on a piece of the same accent joined under it (Alt+1–9 runs them, Tab goes into them). Clipboard rows

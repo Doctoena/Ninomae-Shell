@@ -94,9 +94,9 @@ Scope {
             readonly property HyprlandMonitor monitor: Hyprland.monitorFor(root.screen)
             property bool monitorIsFocused: (Hyprland.focusedMonitor?.id == monitor?.id)
             readonly property real scaleFactor: root.screen ? Math.pow(root.screen.height / 1080.0, 0.4) : 1.0
-            readonly property real tileSize: Math.round(192 * scaleFactor) // 192 × 288 at 1080p: a 2:3 cover, filling the well (W1a, compact)
+            readonly property real tileSize: Math.round(192 * scaleFactor) // 192 × 288 at 1080p: a 2:3 cover, filling the well (compact)
             readonly property real tileSpacing: Math.round(14 * scaleFactor)
-            // The well under the covers: lighter glass (W1a), what its edges fade the covers into
+            // The well under the covers: lighter glass, what its edges fade the covers into
             readonly property color wellColor: ColorUtils.transparentize(Appearance.m3colors.m3surfaceContainer, 0.4)
             screen: modelData
 
@@ -400,7 +400,7 @@ Scope {
                 // The screen, not the window: the window sizes itself from this, which made a binding loop
                 implicitWidth: Math.min((root.screen?.width ?? 1920) - 48, Math.round(1800 * root.scaleFactor))
                 // Where the height ends up (targetHeight eases to it)
-                readonly property real restingHeight: root.showingStats ? Math.round(470 * root.scaleFactor) : root.showingDetails ? Math.round(420 * root.scaleFactor) : Math.round(378 * root.scaleFactor) + 22 // 378: the 288 px covers (W1a, compact); +16: hover room inside each tile slot (GameGridItem), so tiles keep their full size; +6: the toolbar (13 + 44 + 13, was 14 + 54 + 3)
+                readonly property real restingHeight: root.showingStats ? Math.round(470 * root.scaleFactor) : root.showingDetails ? Math.round(420 * root.scaleFactor) : Math.round(378 * root.scaleFactor) + 22 // 378: the 288 px covers (compact); +16: hover room inside each tile slot (GameGridItem), so tiles keep their full size; +6: the toolbar (13 + 44 + 13, was 14 + 54 + 3)
                 property real targetHeight: restingHeight
                 implicitHeight: targetHeight
                 Behavior on targetHeight { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
@@ -449,7 +449,7 @@ Scope {
                                 anchors.margins: 16
                                 anchors.topMargin: 13 // The toolbar's capsules as far from the top as from the well under them
                                 spacing: 13
-                                Item { // The toolbar (O1c2b): refresh + Add a game on the left, the search centred (the count,
+                                Item { // The toolbar: refresh + Add a game on the left, the search centred (the count,
                                     // Filter and Tags in it), Downloads + Stats on the right. Filter and Tags open panels out of the top
                                     id: homeToolbar
                                     Layout.fillWidth: true

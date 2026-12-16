@@ -4,8 +4,8 @@ import Quickshell
 import qs.modules.common
 import qs.modules.common.widgets
 
-// A smaller group inside a ContentSection: its name, then its rows (cards of their own). In an `insetLists` window
-// (O2) its name in small capitals with a hairline running after it, and hairlines between its rows
+// A smaller group inside a ContentSection: its name, then its rows (cards of their own). In an `insetLists` window,
+// its name in small capitals with a hairline running after it, and hairlines between its rows
 ColumnLayout {
     id: root
     property string title: ""

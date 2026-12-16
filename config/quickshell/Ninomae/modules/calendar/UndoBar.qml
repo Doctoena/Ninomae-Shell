@@ -86,7 +86,6 @@ Rectangle {
             StyledToolTip { text: Translation.tr("Undo (Ctrl+Z)") }
         }
         RippleButton {
-            id: sendNow
             anchors.verticalCenter: parent.verticalCenter
             implicitWidth: 30
             implicitHeight: 30

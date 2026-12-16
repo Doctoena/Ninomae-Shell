@@ -11,7 +11,7 @@ import "ParticlePresets.js" as Presets
 /**
  * A game's look, in a panel growing up out of the launcher (LauncherTopPanel): its background, cover and
  * logo (from SteamGridDB, or a file) and the particle effect over its page.
- * W3a. On the left, the four parts as art banners (each its own art, what it's set to under its name); the one being
+ * On the left, the four parts as art banners (each its own art, what it's set to under its name); the one being
  * changed opens up to fill the column. Under them one joined piece: Choose file | Reset | close.
  * On the right, one well: the search joined with SteamGridDB's styles for the part (or the effect's sliders), then
  * the art or the effects. The game's own art leads the results. Hover a result or an effect to try it on the game's
@@ -895,7 +895,6 @@ LauncherTopPanel {
             color: Appearance.colors.colOnLayer0
         }
         StyledSlider {
-            id: slider
             Layout.fillWidth: true
             from: effectSlider.from; to: effectSlider.to
             value: effectSlider.value

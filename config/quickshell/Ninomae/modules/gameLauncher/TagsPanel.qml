@@ -7,7 +7,7 @@ import Quickshell.Widgets
 
 /**
  * The grid's tag filter: a panel growing up out of the launcher (LauncherTopPanel) from the Tags button at the
- * search's end. One row of banners in a glass well (T5c), All games first, each the art of its games (TagArt:
+ * search's end. One row of banners in a glass well, All games first, each the art of its games (TagArt:
  * up to three, slanted slices). The one showing (GameLauncherService.selectedTag; All games when none) is open:
  * wide, with ✓ Showing, its games named, their covers, and for a tag Clear and the bin. The rest are slim, the name
  * and how many. Counts and games are what the grid would show (filterGames: the launcher and Show kept). Picking

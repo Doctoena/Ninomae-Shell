@@ -5,7 +5,7 @@ import qs.modules.common.functions
 import QtQuick
 
 /**
- * The week (W2d): a tile a day on top (its number, its name or Today, how many events or Free; today's lit, the chosen
+ * The week: a tile a day on top (its number, its name or Today, how many events or Free; today's lit, the chosen
  * day outlined), the all-day events as the month's bars in a strip under them, then the hours, 7 AM to 10 PM (wider
  * for an event outside them), every event a block from its start to its end in its calendar's colour. Overlapping
  * ones cascade: the later one over the earlier, set in, so both names show. Time gone by is shaded; now is a faint

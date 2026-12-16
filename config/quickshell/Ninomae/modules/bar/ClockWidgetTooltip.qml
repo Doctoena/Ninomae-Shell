@@ -5,7 +5,7 @@ import qs.modules.common.widgets
 import qs.services
 import QtQuick
 import QtQuick.Layouts
-// The bar clock's drawer (M3d3b, balanced as B3), in one well, 444 wide. The centrepiece is a dial of the whole day
+// The bar clock's drawer, in one well, 444 wide. The centrepiece is a dial of the whole day
 // (midnight at the bottom, noon at the top) set into a round seat cut into a long glass bar: by day the daylight lit and
 // the part gone solid, by night the night since sunset; sunrise and sunset as notches, now as a dot; inside, the
 // greeting, the time, the date and what's coming (the first rain or snow in the hours below). The bar's halves read out

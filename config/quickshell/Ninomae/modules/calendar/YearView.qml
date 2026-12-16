@@ -5,7 +5,7 @@ import qs.modules.common.functions
 import QtQuick
 
 /**
- * The year (G8): its twelve months small, four across. Each day's number on a squircle washed in the accent by how
+ * The year: its twelve months small, four across. Each day's number on a squircle washed in the accent by how
  * much is on (one event a little, four or more a lot); today lit, the chosen day outlined. Events over several days and
  * all day ones (holidays, birthdays, trips) as lines under their days in their calendars' colours, joined across the
  * days they span, two at most. Pointed at, a day names what's on in a card beside it; clicked, it opens in Month.

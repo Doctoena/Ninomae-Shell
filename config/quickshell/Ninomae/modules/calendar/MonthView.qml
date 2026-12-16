@@ -5,7 +5,7 @@ import qs.modules.common.functions
 import QtQuick
 
 /**
- * The month (K2 + M1): the days' names (today's in the accent, weekends a shade quieter), then the days on one surface
+ * The month: the days' names (today's in the accent, weekends a shade quieter), then the days on one surface
  * split by hairlines, no tile a day: today alone lit (a tinted squircle, its number on an accent disc), the chosen day
  * outlined, the day under the pointer washed.
  * Under the pointer, + adds an event on that day. Its events as bars in their calendars' colours (a solid block at the
@@ -91,7 +91,7 @@ Item {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.dayChosen(day)
-                Rectangle { // No tile a day: today lit (M1), the chosen day outlined, the one under the pointer washed
+                Rectangle { // No tile a day: today lit, the chosen day outlined, the one under the pointer washed
                     visible: cell.isToday || cell.isPicked || cell.hot
                     anchors { fill: parent; margins: 3 }
                     radius: 12
@@ -231,7 +231,7 @@ Item {
                     && new Date(event.first).getMonth() !== root.month.getMonth()
                 readonly property bool past: event.last < root.today.getTime()
                 readonly property bool lit: root.nextEvent !== null && event.uid === root.nextEvent.uid && event.start === root.nextEvent.start
-                // L1b: a solid block of its calendar's colour at its start and a soft body in it; one day with a time, a
+                // A solid block of its calendar's colour at its start and a soft body in it; one day with a time, a
                 // quiet card with the block. Its ends square where it goes on into the week before or after (› at its end).
                 // The next event's body stronger. Waiting to be sent: its block hollow
                 readonly property bool timed: !event.allDay && modelData.a === modelData.b

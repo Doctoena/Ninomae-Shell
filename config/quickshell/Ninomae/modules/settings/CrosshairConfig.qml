@@ -9,10 +9,10 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 
 /**
- * The crosshair overlay (services/Crosshair.qml in the shell). On the left, fixed, in one well (C1): a big live
+ * The crosshair overlay (services/Crosshair.qml in the shell). On the left, fixed, in one well: a big live
  * preview (on dark, light or the wallpaper, at 1×, 3× or 6×), five styles to start from (a click sets the parts,
  * keeping the colour), the colour as swatches (the accent, six usual crosshair colours, Custom for the full picker)
- * and Show on screen; under it, the games it shows in. On the right, scrolling (R1): the full picker while Custom is
+ * and Show on screen; under it, the games it shows in. On the right, scrolling: the full picker while Custom is
  * open, then the parts (outline, inner lines, outer lines, centre dot, circle) as rows, each with what it's set to
  * in chips and its switch; the open one shows its settings two to a row, names above the sliders. Under them, saved crosshairs: a click on one uses it, the one in use
  * is lit, and after a change to it, it says so with Save to it, Save as new and Undo. Which games it shows in is set

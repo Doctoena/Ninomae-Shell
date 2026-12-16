@@ -1,4 +1,4 @@
-// Lock screen (K4a): the wallpaper sharp, and along the foot three frosted glass pieces joined by small inner corners:
+// Lock screen: the wallpaper sharp, and along the foot three frosted glass pieces joined by small inner corners:
 // the time with the day and weather, what's playing washed in its cover's colour (only while something plays), and
 // you with the password (a lit field, a round accent Unlock, show/hide, Caps Lock, a spinner while checking, red after
 // a wrong password). Only what's behind the pieces is blurred; with Blur on in Settings the whole wallpaper is.
@@ -544,7 +544,6 @@ MouseArea {
                     }
                 }
                 Rectangle { // The field: lit in the accent, red after a wrong password
-                    id: field
                     anchors.verticalCenter: parent.verticalCenter
                     width: 320
                     height: 58

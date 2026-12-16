@@ -6,8 +6,8 @@ import QtQuick.Layouts
 import QtQuick.Shapes
 // A power menu action: a big tile (a round card: icon on a round + label, its key as a chip in the corner) or, with
 // `compact`, a piece of the glass strip under the tiles (the menu sets its corners).
-// Hover or keyboard focus, as the rest of the shell shows "active" (M1): the tile is a lit capsule, its round solid,
-// its name white; lit in the error red for the ones that end the session, whose round is red at rest too (M1a).
+// Hover or keyboard focus, as the rest of the shell shows "active": the tile is a lit capsule, its round solid,
+// its name white; lit in the error red for the ones that end the session, whose round is red at rest too.
 // While `countdown` > 0 the action is about to run: a tile shows the seconds in its badge with a ring running out
 // around it and says what's happening; the strip's piece shows the number and a bar. `dimmed`: another one is
 // counting down

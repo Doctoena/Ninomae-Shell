@@ -3,7 +3,7 @@ import QtQuick
 import QtQuick.Layouts
 
 /**
- * A slider and its figure as joined pieces (G1: Settings, the control centre): the slim knob slider (InsetSlider) in a
+ * A slider and its figure as joined pieces (Settings, the control centre): the slim knob slider (InsetSlider) in a
  * soft capsule, round on the left, and its figure (InsetFigure, typed in on a click) in a pill joined to its end, 3 px
  * apart with 5 px corners where they meet, as the bar's pieces join. The capsule takes what the figure leaves, so rows
  * of one width line up. moved(level) at every step, accepted(figure) for a typed figure (in the figure's own units:

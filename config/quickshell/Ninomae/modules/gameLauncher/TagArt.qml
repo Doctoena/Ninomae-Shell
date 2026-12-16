@@ -3,7 +3,7 @@ import QtQuick
 import Quickshell.Widgets
 
 /**
- * A tag's banner art (the Tags panel, T5c): its games' art side by side, each in an even slice on a slant with a
+ * A tag's banner art (the Tags panel): its games' art side by side, each in an even slice on a slant with a
  * thin light seam, shaded for the text on it. The art decodes at a fixed size, as the banner's width eases
  * between slim and open (a decode size following it flickers).
  */

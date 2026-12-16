@@ -561,7 +561,7 @@ Item {
     // ─── Facts (top-right): capsules of what changes: how it runs (Lutris), an update since you last played,
     // ProtonDB, hours, players (the rating and the update lit in their colours). Not the install status: the Play
     // button says it. ⓘ (pointed at or clicked) opens the rest in a well under them at the same width: last played,
-    // size, where it's from, then About: the score, who made it, when, what it runs on and what it is (F2) ───
+    // size, where it's from, then About: the score, who made it, when, what it runs on and what it is ───
     readonly property var _pillFacts: {
         if (!game) return [];
         const out = [];
@@ -598,7 +598,7 @@ Item {
     function _thousands(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
     property bool factsOpen: false
     Timer { id: factsCloseTimer; interval: 250; onTriggered: root.factsOpen = factsHover.hovered }
-    // ⓘ opens wide, not tall (H4): Details and About in two wells side by side (K1c), the tab growing left from the
+    // ⓘ opens wide, not tall: Details and About in two wells side by side, the tab growing left from the
     // chips' width to theirs
     readonly property real _detailsWidth: Math.min(320, Math.max(240, _extrasNeed + 16)) // The rows and the well past them
     readonly property real _aboutWidth: 282
@@ -609,7 +609,7 @@ Item {
     property real _chipsNeed: 0 // The chips' own widths, the ⓘ and the gaps
     property real _extrasNeed: 0 // The widest detail row's own width (label, value), not the width it's given
     readonly property real _factsGap: 6 // Between the facts' capsules
-    // About the game (the store's or Lutris's details, what it runs on), under the extras behind ⓘ (F2)
+    // About the game (the store's or Lutris's details, what it runs on), under the extras behind ⓘ
     readonly property string _devs: _currentMetadata?.developers?.join(", ") ?? ""
     readonly property string _pubs: _currentMetadata?.publishers?.join(", ") ?? ""
     readonly property bool _isLutrisGame: game?.id?.startsWith("lutris_") ?? false
@@ -783,7 +783,7 @@ Item {
                     required property int index
                     readonly property bool litChip: !!modelData.accent // The rating and an update: lit in their colour
                     readonly property color tone: modelData.accent ?? Appearance.colors.colPrimary
-                    // K1c: a solid disc in its colour at the left end (4 px in), the words after it, 14 px to the end
+                    // A solid disc in its colour at the left end (4 px in), the words after it, 14 px to the end
                     implicitWidth: factChip.implicitWidth + 18
                     onImplicitWidthChanged: Qt.callLater(root._measureFacts)
                     width: implicitWidth
@@ -855,7 +855,7 @@ Item {
                 }
             }
         }
-        Item { // ⓘ (K1c): Details and About in two wells side by side, sliding out from under the chips on the bar
+        Item { // ⓘ: Details and About in two wells side by side, sliding out from under the chips on the bar
             // drawers' curve (and their timing) as the tab widens to them. As tall as the art allows, then it scrolls
             id: extrasDrawer
             property real progress: root.factsOpen ? 1 : 0
@@ -1494,7 +1494,7 @@ Item {
             }
         }
     }
-    SideDrawer { // Tags (T4b): the game's tags in a lit field, typing at the end; your other tags as rows under it, the chosen one lit with Add
+    SideDrawer { // Tags: the game's tags in a lit field, typing at the end; your other tags as rows under it, the chosen one lit with Add
         id: tagMenuPopup
         paneW: 260
         paneH: _tagMenuCol.implicitHeight + 24
@@ -1908,7 +1908,7 @@ Item {
                             font.pixelSize: Appearance.font.pixelSize.smallest
                         }
                     }
-                    Rectangle { // At the right end, a circle mirroring Play's disc (C2): how long is left while it runs,
+                    Rectangle { // At the right end, a circle mirroring Play's disc: how long is left while it runs,
                         // how far it got paused, the figure bold and what it counts under it
                         id: progressChip
                         visible: parent.showProgress
@@ -2026,7 +2026,7 @@ Item {
             actions.push({ icon: "public", label: qsTr("Web"), type: "web" });
             return actions;
         }
-        Item { // The menu (G3): the rows in a well, each its name's glass piece and a slim pill joined after it
+        Item { // The menu: the rows in a well, each its name's glass piece and a slim pill joined after it
             id: railWell
             Layout.fillWidth: true
             implicitHeight: railRows.implicitHeight + 2 * root._wellPad
@@ -2072,7 +2072,7 @@ Item {
                         readonly property bool isProtonDb: modelData.label === "ProtonDB"
                         readonly property string tier: isProtonDb ? (game?.protondbTier ?? "") : ""
                         readonly property color tierColor: root._tierColor(tier)
-                        // Its pill (G3): a figure over a thin bar in what it means, { fig, col, parts: [{ f, c }], gaps },
+                        // Its pill: a figure over a thin bar in what it means, { fig, col, parts: [{ f, c }], gaps },
                         // or null for a row with nothing to count (Web, Lutris): then the name's piece is the whole row
                         readonly property var spec: {
                             const t = modelData.type;
@@ -2541,7 +2541,7 @@ Item {
         onClicked: { if (!game) return; ti.flipped(); tiCell.bounce(); focus = false; }
         StyledToolTip { text: ti.tip }
     }
-    // A piece of the action strip under Play (I1): glass like the rail's rows, 3 px from the next, round at the strip's
+    // A piece of the action strip under Play: glass like the rail's rows, 3 px from the next, round at the strip's
     // ends. On: the accent washed across it, an accent rim, the icon filled. A count (Tags) beside its icon
     component StripCell: Item {
         id: cell
@@ -2624,7 +2624,7 @@ Item {
         }
         Rectangle { anchors.fill: parent; color: ColorUtils.transparentize(root.railTint, 0.2) } // Glass you can see the art through, not a slab
     }
-    // A detail behind the facts' ⓘ (K1c): a glass capsule like the chips, a solid disc at its left end, the name,
+    // A detail behind the facts' ⓘ: a glass capsule like the chips, a solid disc at its left end, the name,
     // the value at the right. A download shows how far it's got along its foot. Hidden without a value. `needed` is
     // its own width, for the Details well to fit the widest
     component FactRow: Item {
@@ -2671,7 +2671,7 @@ Item {
             Rectangle { width: parent.width * Math.min(1, Math.max(0, fr.progress)); height: 2; radius: 1; color: Appearance.colors.colPrimary }
         }
     }
-    // A fact's disc (K1c): solid, in its colour (the accent, the ProtonDB tier's, an update's), the icon cut into it.
+    // A fact's disc: solid, in its colour (the accent, the ProtonDB tier's, an update's), the icon cut into it.
     // Live (players right now): a dot pulsing out of it instead of the icon
     component FactDisc: Rectangle {
         id: fd

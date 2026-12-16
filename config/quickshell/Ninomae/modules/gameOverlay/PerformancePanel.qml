@@ -6,7 +6,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
 
-// The in-game overlay's performance (G2b4): the frame rate as a big dial when MangoHud gives one (full at the screen's
+// The in-game overlay's performance: the frame rate as a big dial when MangoHud gives one (full at the screen's
 // refresh rate), the CPU and GPU smaller at its sides with their memory as a thin arc inside (without a frame rate, the
 // two of them big), and under them the last few minutes as one graph, the frame rate on it dashed. The GPU is the one
 // the game draws on (perf, from game_perf.py): on an integrated one, the game's share of it, and a warning when there's

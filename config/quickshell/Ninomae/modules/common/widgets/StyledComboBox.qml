@@ -8,7 +8,7 @@ import qs.modules.common.functions
 import qs.modules.common.widgets
 
 /**
- * A dropdown (W4a): a glass capsule with ⇕ in the accent, and a list of neutral rows on a raised
+ * A dropdown: a glass capsule with ⇕ in the accent, and a list of neutral rows on a raised
  * surface where the current option is the accent one (its name in accent, a check in an accent squircle),
  * as active items are everywhere else. options: [{ displayName, value }]. value picks the one shown (numbers match within
  * 0.001, so a scale of 1.0 finds 1); fallbackText shows when none matches, e.g. a scale Hyprland rounded.
@@ -144,7 +144,7 @@ ComboBox {
         exit: Transition {
             NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 90 }
         }
-        // As Settings' search menu (S1): glass, the options in a well, the chosen one lit. Near solid: Hyprland's blur is
+        // As Settings' search menu: glass, the options in a well, the chosen one lit. Near solid: Hyprland's blur is
         // behind the window, so what the menu opens over would show through sharp
         background: Rectangle {
             color: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.04)

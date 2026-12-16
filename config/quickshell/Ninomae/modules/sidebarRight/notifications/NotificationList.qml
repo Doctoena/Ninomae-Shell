@@ -7,7 +7,7 @@ import QtQuick.Layouts
 
 // The sidebar's notifications, in its well (SidebarRightContent): a header with "Notifications" and how many in a
 // small lit capsule, Do not disturb and Clear all as tinted discs, then the groups as cards washed in their apps'
-// colours (P1, see NotificationGroup). When there are none (E6ba) the header folds away and the well holds one line:
+// colours (see NotificationGroup). When there are none the header folds away and the well holds one line:
 // the lit tick, All caught up, and Do not disturb on the right
 ColumnLayout {
     id: root

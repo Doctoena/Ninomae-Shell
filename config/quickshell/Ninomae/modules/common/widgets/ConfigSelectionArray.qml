@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import qs.modules.common
 import qs.modules.common.widgets
 /**
- * A row of choices (W4a): one glass capsule split into segments, the chosen one lit; when they wrap onto more lines,
+ * A row of choices: one glass capsule split into segments, the chosen one lit; when they wrap onto more lines,
  * each a capsule of its own. `option: "bar.cornerStyle"` reads and writes that option, with each entry's value as
  * the option's own. `minimumWidth` stretches the segments to fill it (a settings row's control column).
  * `fitWidth` sets its width outright and keeps it on one line: short of room, the segments draw in, then the capsule

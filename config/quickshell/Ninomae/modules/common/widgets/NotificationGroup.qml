@@ -8,14 +8,14 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.Notifications
 /**
- * A group of notifications from the same app, pop-ups and sidebar alike (P1): a card washed across in its app's colour
+ * A group of notifications from the same app, pop-ups and sidebar alike: a card washed across in its app's colour
  * (the app icon's most colourful shade, the accent when it has none, the error colour when urgent), the newest's
  * picture round in a ring of that colour (or the app's icon in a disc), the title beside a lit app · time chip with
  * how many, copy, open and × on the right, then its text, and the older ones as one-line rows under hairlines
  * (pointed at, × dismisses just that one). Clicking the card opens it (its Open action, or the command it brought).
  * Its other actions: in the sidebar, an app that takes replies gets a reply field (Enter or the send disc sends, Mark
  * read as a disc beside it) and the rest are chips under the text. A pop-up can't take typing, so its actions are one
- * capsule across the card split evenly (R1c), the first lit: Reply there opens the sidebar on this card's field.
+ * capsule across the card split evenly, the first lit: Reply there opens the sidebar on this card's field.
  */
 MouseArea { // Notification group area
     id: root
@@ -477,7 +477,7 @@ MouseArea { // Notification group area
                         }
                     }
                 }
-                // ── A pop-up's actions: one capsule across the card, split evenly, the first lit (R1c) ──
+                // ── A pop-up's actions: one capsule across the card, split evenly, the first lit ──
                 Row {
                     id: popupSegments
                     visible: root.popup && root.popupActions.length > 0

@@ -12,7 +12,7 @@ import Quickshell.Widgets
  * and author on it, on a smooth edge (GlassEdge, as Captures'); click it for the whole picture. In its corners, one
  * glass capsule with the newspaper and All / Updates (the feed narrowed to patch notes, offered when it has both, the
  * pick lit), and the post on Steam and close, round. A post without a picture shows its video's thumbnail instead (▶ Watch video
- * on the banner, its kind a lit chip). Under it, each in a well (GlassWell, as Captures'), the posts (L3b: glass capsules
+ * on the banner, its kind a lit chip). Under it, each in a well (GlassWell, as Captures'), the posts (glass capsules
  * with the title, a dot while New, the post's picture or video fading in at the right end; the chosen one its picture
  * across as a banner, its whole title and New · date on it) and the post itself, laid out from blocks
  * (scripts/game-launcher/steam_news.py): its opening paragraph a size up, videos across, headings written in capitals
@@ -403,7 +403,7 @@ LauncherTopPanel {
         visible: root.post !== null
     }
 
-    // ── Posts: one-line glass capsules in their well, the chosen one lit (N1a) ──
+    // ── Posts: one-line glass capsules in their well, the chosen one lit ──
     ListView {
         id: postList
         anchors { fill: listWell; margins: 6 }
@@ -421,7 +421,7 @@ LauncherTopPanel {
             required property int index
             width: postList.width
             spacing: 4
-            Item { // L3b: a glass capsule with its picture fading in at the right end; the chosen one its picture across, as a banner
+            Item { // A glass capsule with its picture fading in at the right end; the chosen one its picture across, as a banner
                 id: postRow
                 readonly property var modelData: postItem.modelData
                 readonly property int index: postItem.index

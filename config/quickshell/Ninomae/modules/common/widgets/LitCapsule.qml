@@ -2,7 +2,7 @@ import qs.modules.common
 import qs.modules.common.functions
 import QtQuick
 
-// A lit capsule (W3, the bar player's first): round ends, its colour strongest at the left end and fading out by its
+// A lit capsule (the bar player's first): round ends, its colour strongest at the left end and fading out by its
 // middle, a fine rim of it. The bar's parts (the player's in its cover's colour, the rest in the accent) and the battery
 // drawer's state
 Rectangle {

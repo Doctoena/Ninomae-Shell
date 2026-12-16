@@ -8,7 +8,7 @@ import Quickshell
 import Quickshell.Hyprland
 
 /**
- * The bar's workspaces (W2e), on a glass segment (BarContent), with a dot for each workspace. Workspaces with windows
+ * The bar's workspaces, on a glass segment (BarContent), with a dot for each workspace. Workspaces with windows
  * share a faintly lit round block with an accent rim (neighbours join up), and the current one sits on a lit pill (an
  * accent tint and rim, as the clock's segment) that stretches toward the next one as it moves, with a soft accent glow
  * round it (no top light: on so small a pill it reads as a stray line); at either end it's concentric with the

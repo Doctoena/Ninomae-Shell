@@ -6,7 +6,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 
 /**
- * New event, over the calendar window (P2 + P2cd): picked, not typed. The name, then When in one well: two weeks of
+ * New event, over the calendar window: picked, not typed. The name, then When in one well: two weeks of
  * days to click (‹ › for others; all day, the first day then the last, the days between tinted; else a click moves
  * it), the time with its length and an All day switch, and an hour ruler under it to drag (its ends, or the middle to
  * move it; 15 minutes a step, 5 with Shift). Then two tiles, Remind me and Repeats (a new one): lit when set, ‹ › to
@@ -803,7 +803,6 @@ Item {
     }
 
     Popover { // Names made before, under the name as it's typed
-        id: suggestionList
         visible: root.suggesting
         readonly property point at: root.suggesting ? nameField.mapToItem(root, 0, nameField.height) : Qt.point(0, 0) // Worked out as it opens
         x: at.x

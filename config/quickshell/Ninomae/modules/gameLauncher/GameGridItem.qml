@@ -17,7 +17,7 @@ Item {
 
     // The ▶ on hover: for an installed game that isn't running (GameLauncherService.quickLaunch)
     readonly property bool _canPlay: stateBadge._state === "installed" && !stateBadge._playing
-    // The favourite's bookmark (F0d): shoulders curving into the tile's top edge, rounded tails and a notch between them
+    // The favourite's bookmark: shoulders curving into the tile's top edge, rounded tails and a notch between them
     // (favButton's sizes). `deepening`: a gradient in place of the plain colour
     component RibbonShape: Shape {
         id: ribbon
@@ -65,7 +65,7 @@ Item {
     // (Replaces a lavender drop-shadow haze that bled onto neighbouring tiles.)
     Item {
         // Room inside the slot so the lifted tile and its ring aren't clipped by the list: 8 = the 4 px lift + the
-        // 4 px ring, and as much under it, so the shelf sits in the middle of the well (L1)
+        // 4 px ring, and as much under it, so the shelf sits in the middle of the well
         anchors { fill: parent; topMargin: 8; bottomMargin: 8 }
         transform: Translate {
             y: root.showHoverEffect ? -4 : 0
@@ -192,7 +192,7 @@ Item {
             showButton: root._canPlay
             onButtonClicked: GameLauncherService.quickLaunch(root.game, () => root.gameLaunched(root.game)) // Asks on its page
         }
-        // State badge (U0b4): playing now, an update waiting, a download running, or mods downloading. A capsule lit in
+        // State badge: playing now, an update waiting, a download running, or mods downloading. A capsule lit in
         // its state's colour, the icon on a solid disc of it, as Play's; a download fills it as it goes, with how far
         // in place of the word. Almost solid, or a cover's logo reads through it
         Rectangle {

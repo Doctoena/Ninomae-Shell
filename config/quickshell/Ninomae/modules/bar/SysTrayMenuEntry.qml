@@ -8,7 +8,7 @@ import Quickshell
 import Quickshell.Widgets
 
 /**
- * One row of a tray icon's menu (W1), on the menu's entries card, 36 px. The row you're on is the menu's gliding solid
+ * One row of a tray icon's menu, on the menu's entries card, 36 px. The row you're on is the menu's gliding solid
  * accent row (SysTrayMenu), its name and arrow in the ink for it; a submenu has a ›. On/off entries are switches, the row lit while
  * it's on; choices radio buttons, on the right. "Quit" / "Exit" are red (in a submenu: the top level's is at the
  * menu's foot). Entries the app greys out stay dim.

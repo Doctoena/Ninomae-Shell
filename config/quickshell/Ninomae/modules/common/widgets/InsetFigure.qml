@@ -4,7 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 
 /**
- * A level's figure in the control centre and Settings (L2): the number with its `unit` small after it, centred in a pill of fixed
+ * A level's figure in the control centre and Settings: the number with its `unit` small after it, centred in a pill of fixed
  * `width`, every digit as wide, so it never moves as the level changes. Pointed at, the pill grows in softly behind
  * it with a fine rim and the number turns the accent; clicked, it's typed in (all selected): the pill tinted in the
  * accent with an accent rim. Enter or clicking away keeps it, Esc doesn't, Up and Down step it. accepted(newValue).
@@ -18,7 +18,7 @@ Item {
     property int decimals: 0
     property string unit: ""
     property bool dimmed: false // Muted
-    // Joined to the slider's capsule before it (G1, Settings): the pill always there, 5 px corners where they meet
+    // Joined to the slider's capsule before it (Settings): the pill always there, 5 px corners where they meet
     property bool joined: false
     readonly property bool typing: field.typing
     readonly property bool pointed: hover.hovered && !typing

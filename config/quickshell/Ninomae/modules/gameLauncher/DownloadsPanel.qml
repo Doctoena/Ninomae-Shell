@@ -8,9 +8,9 @@ import Quickshell.Widgets
 
 /**
  * Steam's downloads, without Steam's window: a panel growing up out of the launcher (LauncherTopPanel),
- * from the toolbar's download button or a game's Play button while it downloads (D8e).
+ * from the toolbar's download button or a game's Play button while it downloads.
  *  - On top, the download that's going (or the one Steam stopped or holds): a banner of its art, the last
- *    minute's speed drawn along its foot over what's done, its state as a lit chip (S3a). On the right the
+ *    minute's speed drawn along its foot over what's done, its state as a lit chip. On the right the
  *    percentage over the speed, pause or resume in a ring that fills as it goes, and beside it, one over the other,
  *    off the queue and Steam's own page. Nothing going: one line says so (and what waits), with the drive and
  *    Steam's page.
@@ -226,7 +226,7 @@ LauncherTopPanel {
                     TapHandler { enabled: !!banner.game; onTapped: root.openGame(banner.game) }
                     HoverHandler { cursorShape: banner.game ? Qt.PointingHandCursor : Qt.ArrowCursor }
 
-                    SpeedGraph { // The foot (S3a): the last minute's speed drawn over what's done, from the very edge
+                    SpeedGraph { // The foot: the last minute's speed drawn over what's done, from the very edge
                         anchors { left: parent.left; bottom: parent.bottom; leftMargin: 1; bottomMargin: 1 }
                         width: Math.max(0, (parent.width - 2) * banner.progress) + 6 // Room for the dot. Not eased: there at once
                         height: 30 // Under the text
@@ -337,7 +337,7 @@ LauncherTopPanel {
                                     ctx.stroke();
                                 }
                             }
-                            ActionButton { id: bannerAction; anchors.centerIn: parent; row: banner.row; size: 48; worded: false }
+                            ActionButton { anchors.centerIn: parent; row: banner.row; size: 48; worded: false }
                         }
                         Column { // Beside the ring, one over the other: off the queue, Steam's own page
                             anchors.verticalCenter: parent.verticalCenter

@@ -7,8 +7,8 @@ import Quickshell
 import qs.modules.common.functions
 
 /**
- * The sidebar's sliders (F3a6), for the volume, brightness and mic as Settings → Sidebar picks: each the control
- * centre's level row without its name: the accent-tinted circle (A2: Mute for the volume and the mic, grey while
+ * The sidebar's sliders, for the volume, brightness and mic as Settings → Sidebar picks: each the control
+ * centre's level row without its name: the accent-tinted circle (Mute for the volume and the mic, grey while
  * muted), then the CapsuleSlider (the slim knob slider in a soft capsule, its % joined to the end, typed in on a click).
  * A hairline between the rows. Scrolling a row steps it 5 %. Straight on the controls well, or inside the player's
  * card while music plays (SidebarMedia, withSliders). compact (on the well): no room above or below the rows, 10 px
@@ -84,7 +84,7 @@ Item {
             anchors { fill: parent; leftMargin: 8; rightMargin: 6 }
             anchors.topMargin: root.compact && !line.first ? 10 : 0
             spacing: 12
-            Rectangle { // The circle (A2): the accent tint, deeper on hover and press, grey while muted
+            Rectangle { // The circle: the accent tint, deeper on hover and press, grey while muted
                 implicitWidth: 34
                 implicitHeight: 34
                 radius: 17

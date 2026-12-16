@@ -11,10 +11,10 @@ import Quickshell.Widgets
 /**
  * The Screenshots sheet's Clips page: the game's saved gameplay clips (services/GameClips.qml puts them
  * in <clips folder>/<game>/), newest first (scripts/clips/list_clips.py lists them and makes the thumbnails, cached).
- * It opens on the newest, large and paused (as the Screenshots page's X1a): as tall as the room, when it was saved and
+ * It opens on the newest, large and paused (as the Screenshots page): as tall as the room, when it was saved and
  * its size as chips and its actions as round glass buttons in its corner (trim, copy, open, back up, Trash), and along
  * its foot play and a lit seek capsule (the time gone on its fill, the time left at its end), all while it's paused or
- * pointed at (or trimming); the other clips as a list in a well on its right (GlassWell; D3: a thumb, when it was
+ * pointed at (or trimming); the other clips as a list in a well on its right (GlassWell: a thumb, when it was
  * saved, its length and size, the one shown lit). There's no grid any more.
  * Keys (from ScreenshotsPanel.handleKey): Space plays/pauses, ←/→ jump 5 s, Page Up/Down go to the previous/next
  * clip; Esc leaves trimming, else closes.
@@ -386,7 +386,6 @@ Item {
     // Play/pause and where it is: a round lit button and a lit seek capsule along the video's foot, then what's being
     // made, what was just made or the trim controls. With its chips and buttons (player.overlay)
     Item {
-        id: controls
         x: player.x + screen.x + 14
         y: player.y + screen.y + screen.height - height - 14
         width: screen.width - 28

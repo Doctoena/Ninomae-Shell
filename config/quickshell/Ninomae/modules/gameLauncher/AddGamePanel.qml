@@ -10,7 +10,7 @@ import Quickshell.Widgets
 /**
  * Add a game: any installed app (a Flatpak, an AppImage with a desktop entry, an emulator) into the
  * library, as Steam's "Add a non-Steam game" does. A panel growing up out of the launcher
- * (LauncherTopPanel) from the toolbar's Add button (A7). Across the top, the chosen app on its banner art: its
+ * (LauncherTopPanel) from the toolbar's Add button. Across the top, the chosen app on its banner art: its
  * cover ringed in the accent (else its icon), its logo (else its name), what it is as chips, and at the right Add to
  * library (a lit capsule built like the game page's Play; art from SteamGridDB, fetched when there's a key, kept in
  * the cache). One that's in shows its own art, time played, its page and a bin. Under it the search, then Games and

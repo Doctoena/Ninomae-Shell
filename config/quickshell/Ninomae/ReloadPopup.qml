@@ -14,7 +14,7 @@ import Quickshell.Hyprland
 // Reload result: a drawer that drops out of the middle of the bar with the gooey blob animation,
 // the same pieces as onScreenDisplay/OnScreenDisplay.qml.
 // - Reloaded: a lit capsule naming the file you saved. The first good reload after a failure says it's fixed, brighter.
-// - Failed (Q1): a well lit red whose title is the error, its icon in a ring that runs out with the time left, the file
+// - Failed: a well lit red whose title is the error, its icon in a ring that runs out with the time left, the file
 //   and line a chip under it; the code around that line, and Open in editor / Copy error / Dismiss in a strip. It stays
 //   while hovered.
 Scope {

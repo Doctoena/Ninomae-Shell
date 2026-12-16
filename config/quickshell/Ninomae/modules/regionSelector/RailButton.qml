@@ -3,7 +3,7 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 import QtQuick
 
-// A round button for the selector (V1d): its icon; the one in use lit in its colour, the icon on a disc. With `label`
+// A round button for the selector: its icon; the one in use lit in its colour, the icon on a disc. With `label`
 // (the action column's), a capsule with its name, lit or soft
 Rectangle {
     id: chip

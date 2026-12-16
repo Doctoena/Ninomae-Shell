@@ -6,7 +6,7 @@ import qs.modules.common.widgets
 RippleButton {
     id: buttonWithIconRoot
     // In a glass window (Settings, the control centre): the soft card with a fine rim and a top
-    // light (GlassFinish, B2)
+    // light (GlassFinish)
     readonly property bool glass: QsWindow.window?.glass ?? Window.window?.glass ?? false
     property string nerdIcon
     property string materialIcon
@@ -22,7 +22,7 @@ RippleButton {
     }
     implicitHeight: glass ? 38 : 35
     horizontalPadding: glass ? 14 : 10
-    // In a glass window (W4a): a glass capsule, the icon in the accent
+    // In a glass window: a glass capsule, the icon in the accent
     buttonRadius: glass ? height / 2 : Appearance.rounding.container
     colBackground: glass ? Appearance.ink(0.04) : Appearance.m3colors.m3surfaceContainerHigh
     colBackgroundHover: glass ? Appearance.ink(0.09) : Appearance.m3colors.m3surfaceContainerHighest

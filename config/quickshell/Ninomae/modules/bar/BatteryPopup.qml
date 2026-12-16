@@ -4,7 +4,7 @@ import qs.modules.common.functions
 import qs.services
 import QtQuick
 import QtQuick.Layouts
-// The bar battery's drawer (G2), in one well:
+// The bar battery's drawer, in one well:
 // - A glass capsule filled to the charge, brightest at its leading edge: the state's icon and the percentage on the
 //   fill, quarter marks on the empty part, and a seat at the far end with the time left or to full and the clock time
 //   it lands on

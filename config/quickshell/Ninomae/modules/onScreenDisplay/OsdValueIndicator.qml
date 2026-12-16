@@ -3,11 +3,11 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
-// One row of the on-screen display (the drawer draws the background). With a level (showBar, O2b): one capsule that
+// One row of the on-screen display (the drawer draws the background). With a level (showBar): one capsule that
 // lights up to the level, as the Downloads banner fills (in the accent while on, quiet while off): the icon on a
 // round, the name · which device it is (detail) on one line, the value at the end (valueText, a percentage by
 // default). Readable at a glance, and not a slider (the pop-up can't be dragged). Past full (a volume boost,
-// value > 1) it turns red. Without a bar (Caps Lock) it's compact (C3): in a well, a ring round the icon, the name,
+// value > 1) it turns red. Without a bar (Caps Lock) it's compact: in a well, a ring round the icon, the name,
 // and the shell's switch for on or off, only as wide as that
 Item {
     id: root

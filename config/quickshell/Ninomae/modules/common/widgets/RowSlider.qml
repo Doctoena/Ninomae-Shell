@@ -3,7 +3,7 @@ import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
 /**
- * A settings row's slider (S2): the choices' sunken capsule, filled to its level in solid accent with the switch's
+ * A settings row's slider: the choices' sunken capsule, filled to its level in solid accent with the switch's
  * glow and a dark knob at the fill's end, as a switch's. Its value is shown beside it (ValueChip). Drag or click
  * anywhere on it; every step comes out in moved(), and `pressed` says when a drag ends.
  */

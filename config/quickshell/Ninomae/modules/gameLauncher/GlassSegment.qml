@@ -6,7 +6,7 @@ import QtQuick
 /**
  * A segment in a GlassPiece (a filter or a page): an icon if it has one, its name, and its count if given (quiet), on
  * the accent squircle while it's the one on. Doesn't take the keys (the page keeps them). picked() on a click.
- * `lit` (in a lit GlassPiece, B2): a capsule lit strongly in the accent with a light on top while on, its count a
+ * `lit` (in a lit GlassPiece): a capsule lit strongly in the accent with a light on top while on, its count a
  * small badge (lit on the one that's on)
  */
 RippleButton {

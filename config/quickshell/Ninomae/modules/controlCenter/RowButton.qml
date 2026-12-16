@@ -5,7 +5,7 @@ import QtQuick
 import QtQuick.Layouts
 
 /**
- * A control centre row you click (a device to use, a network to join, a link out), flat on its section's card (L2),
+ * A control centre row you click (a device to use, a network to join, a link out), flat on its section's card,
  * lit softly while pointed at: the name and the line about it on the left, `trailing` on the right (a check, a lock,
  * a switch), and `below` under it (a password box) while `expanded`, `leading` before the name (RowSquircle).
  * `current` (the network in use) puts its name in the accent.

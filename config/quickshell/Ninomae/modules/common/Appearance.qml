@@ -143,7 +143,7 @@ Singleton {
         // (the bar, the drawers, the windows, the screenshot toolbar): the pieces inside them keep their own shades,
         // which then show over a solid surface
         readonly property bool glassOn: Config.options.appearance.glass
-        // The sidebar's pieces (G2): the card colours partly see-through, over the drawer
+        // The sidebar's pieces: the card colours partly see-through, over the drawer
         property color colGlass: Qt.rgba(colLayer3.r, colLayer3.g, colLayer3.b, 0.55)
         // Secondary text on glass: brighter than colSubtext, which gets lost on a see-through card
         property color colSubtextGlass: m3colors.m3onSurfaceVariant

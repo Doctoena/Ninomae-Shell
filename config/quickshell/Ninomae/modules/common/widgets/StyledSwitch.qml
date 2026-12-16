@@ -4,7 +4,7 @@ import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Controls
 /**
- * The shell's switch (W4a): on, a solid accent track with a soft glow and a light along its top, a dark knob with an
+ * The shell's switch: on, a solid accent track with a soft glow and a light along its top, a dark knob with an
  * accent check; off, a glass track (a faint fill and a fine rim) and a pale knob. `sizeScale` scales it (0.6: 52×30).
  */
 Switch {

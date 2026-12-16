@@ -6,7 +6,7 @@ import QtQuick.Layouts
 import Quickshell.Widgets
 import Quickshell.Services.Notifications
 
-// A notification's own part of its card (P1, see NotificationGroup). Its picture leads, round in a ring of the app's
+// A notification's own part of its card (see NotificationGroup). Its picture leads, round in a ring of the app's
 // colour (the group's accent) with the app's icon as a badge on its corner; with no picture, the app's icon leads in a
 // tinted disc. The title sits on the app's line (`line`, from the group), the text under it. A wide picture (a
 // screenshot) is a banner across the top instead, the app's disc leading under it. A title that only repeats the app's

@@ -6,7 +6,7 @@ import QtQuick
 import QtQuick.Layouts
 
 /**
- * A window's page list (S2: the control centre, Settings): one glass card the window's full height. Its name at the top
+ * A window's page list (the control centre, Settings): one glass card the window's full height. Its name at the top
  * beside a disc (`badgeIcon`, or you: your picture when it's empty), then each page as its icon, its name and its line
  * (`status`); the open one a tinted pill with a fine accent rim, its icon on an accent circle. Pages with a `group`
  * come under its name in small accent capitals. `compact` (a long list): slimmer rows, the line under the open one

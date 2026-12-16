@@ -14,7 +14,7 @@ RippleButton {
     buttonRadius: Appearance.rounding.container
     property color colEnabled: Appearance?.colors.colOnSurfaceVariant ?? "#cbc5ca"
     property color colDisabled: Appearance?.colors.colOutline ?? "#8D8C96"
-    // In a glass window (Settings, the control centre): the soft card with a rim (GlassFinish, B2)
+    // In a glass window (Settings, the control centre): the soft card with a rim (GlassFinish)
     readonly property bool glass: QsWindow.window?.glass ?? Window.window?.glass ?? false
     colBackground: primary ? Appearance.colors.colPrimary : glass ? Appearance.colors.colWellRowHover : Appearance.colors.colLayer2
     colBackgroundHover: primary ? Appearance.colors.colPrimaryHover : glass ? Appearance.colors.colWellRowActive : Appearance.colors.colLayer2Hover

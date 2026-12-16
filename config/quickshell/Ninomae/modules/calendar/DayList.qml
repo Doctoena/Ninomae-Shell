@@ -7,7 +7,7 @@ import QtQuick
 import Quickshell
 
 /**
- * Beside the month (C1): the chosen day as a header on the surface (a big number, its weekday and month, how it stands
+ * Beside the month: the chosen day as a header on the surface (a big number, its weekday and month, how it stands
  * by a dot, its forecast on the right), its events under it. Then what's next, lit in its calendar's colour (when, how
  * long to go; clicked, its day with it open), the nearest countdowns and birthdays as three even tiles, and the six
  * weeks after the day: a week's name, each day a card (its date clicked shows it in the month) with its events as

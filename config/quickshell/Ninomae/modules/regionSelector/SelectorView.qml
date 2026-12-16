@@ -436,7 +436,6 @@ Item {
 
     // Adjusting: what to do with it, at its side (right, else left, else inside its right edge)
     ActionColumn {
-        id: actions
         visible: root.phase === "adjust" && !box.grabbing
         recording: root.kind === RegionSelection.Kind.Record
         withMic: root.withMic

@@ -7,7 +7,7 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 
 /**
- * The password prompt's card, lit (PW1): what's asking in a round well (a shield on a solid round, the action's own
+ * The password prompt's card, lit: what's asking in a round well (a shield on a solid round, the action's own
  * description, its message with the names in bold, Details), the password field a lit capsule (you, the dots, Caps
  * Lock, show/hide), Cancel glass and Authenticate lit, built like the game page's Play. Checking: the dots dim and a
  * spinner turns. Wrong: the shield and the field turn red (Polkit.qml shakes it).

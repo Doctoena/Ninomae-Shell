@@ -8,9 +8,9 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
-// Your machine in a well (F3a, X4): RAM, CPU and GPU as slim capsules, 10 px
+// Your machine in a well: RAM, CPU and GPU as slim capsules, 10 px
 // apart, each its icon on a disc, the name and the figure on one line, and the last minute behind them as a faint area
-// up to its level (the capsule is the meter). An asleep GPU folds to a round one with its moon. Clicking one selects it (the bar's lit capsule) and grows the well to hold its panel (K2a4): the model over one
+// up to its level (the capsule is the meter). An asleep GPU folds to a round one with its moon. Clicking one selects it (the bar's lit capsule) and grows the well to hold its panel: the model over one
 // joined card of the last two minutes and the facts with the temperature, and (CPU and RAM) the apps using the most of
 // it, each with End. An asleep GPU's panel is one line saying so. Clicking it again (or the panel) closes it
 Item {
@@ -311,7 +311,7 @@ Item {
                 }
             }
 
-            // Awake (K2a4): the model and "last 2 min" as section names, as "Using the most", over one joined card: the
+            // Awake: the model and "last 2 min" as section names, as "Using the most", over one joined card: the
             // last two minutes as a soft line with the average dashed, a hairline, then the facts with small icons
             // (the temperature lit: the one thing the strip doesn't show)
             ColumnLayout {
@@ -474,7 +474,7 @@ Item {
         property string label
         property bool first: false
         property color valueColor: Appearance.colors.colOnLayer3
-        property string icon: "" // A small one before the figure (K2a4)
+        property string icon: "" // A small one before the figure
         Layout.fillWidth: true
         Layout.preferredWidth: 1 // Equal widths whatever the text length
         Layout.fillHeight: true
@@ -516,7 +516,7 @@ Item {
         }
     }
 
-    // A component as a capsule (X4): its icon on a round disc (red at a warning), the name and the figure beside it, the
+    // A component as a capsule: its icon on a round disc (red at a warning), the name and the figure beside it, the
     // last minute behind them up to its level. A button: a shade deeper when pointed at, lit while its panel is open
     component MeterCapsule: Item {
         id: tile

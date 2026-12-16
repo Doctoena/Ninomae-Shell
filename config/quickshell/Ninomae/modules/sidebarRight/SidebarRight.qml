@@ -64,7 +64,6 @@ Scope {
         margins.bottom: GlobalStates.barAtBottom ? barBottom : 0 // Or right above it, along the bottom
         mask: Region { item: maskArea }
         HyprlandFocusGrab {
-            id: grab
             windows: [ sidebarRoot ]
             active: GlobalStates.sidebarRightOpen
             onCleared: () => {

@@ -227,7 +227,7 @@ ApplicationWindow {
     width: 1477 // As the window rule "settings-window" floats it
     height: 859
     // Glass (Settings → Appearance → Glass panels): the bar's 80 % over Hyprland's window blur, as the control centre;
-    // the rows (ContentSection, SettingsCard…) read `glass`, and `insetLists` gives it the control centre's look (O2):
+    // the rows (ContentSection, SettingsCard…) read `glass`, and `insetLists` gives it the control centre's look:
     // each group one glass card, its name inside in accent capitals, the rows flat on it with hairlines from `insetIndent`
     readonly property bool glass: true
     readonly property bool insetLists: true
@@ -399,7 +399,7 @@ ApplicationWindow {
                     target: resultsPanel
                     visible: resultsPanel.visible
                 }
-                Rectangle { // Search results, under the search box (S1, as app search): glass, the results in a well, the chosen one lit
+                Rectangle { // Search results, under the search box (as app search): glass, the results in a well, the chosen one lit
                     id: resultsPanel
                     readonly property bool open: root.query !== ""
                     // Unfolds down out of the search box on the drawers' curves (as the tray menu and bar drawers)

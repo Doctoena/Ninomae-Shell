@@ -8,7 +8,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
 
-// Library statistics (C2 + R4). A header: ← Library, the page as a lit capsule (Stats · the hours played), three facts (games played, the last two weeks
+// Library statistics. A header: ← Library, the page as a lit capsule (Stats · the hours played), three facts (games played, the last two weeks
 // lit, ProtonDB; the median and the tiers in their tooltips). Under it, two wells: Recently played (what you've played
 // most lately on its art with its time big, then the latest as rows with when and a bar of their last two weeks) and
 // Most played (seven, ranked, then the rest as one, in two columns: each with its share of all your time and when it
@@ -271,7 +271,7 @@ Item {
 
     // ─── Layout ───────────────────────────────────────────────
     // As the home: the header straight on the launcher, then a block (its edge lit). In the block, Recently played
-    // (R4) and Most played side by side, the drive and the captures in one slim well across the foot (C2)
+    // and Most played side by side, the drive and the captures in one slim well across the foot
     readonly property color _wellColor: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.45)
     ColumnLayout {
         id: page
@@ -437,7 +437,7 @@ Item {
                     visible: !root._showLeftovers // The review takes the page
                     spacing: 8
 
-                    // Recently played (R4): what you've played most lately on its art with its time big, then the latest
+                    // Recently played: what you've played most lately on its art with its time big, then the latest
                     // as rows: when, and a bar of their time in the last two weeks
                     Item {
                         Layout.preferredWidth: Math.round((block.width - 24) * 0.44) // From the block's: the row's own is the layout's, a loop
@@ -489,7 +489,7 @@ Item {
                             interactive: false
                             cellWidth: Math.floor(width / 2)
                             cellHeight: Math.floor(height / 4)
-                            // Seven games, then all the others as one (M2 + M3): each with its share of all your time (its
+                            // Seven games, then all the others as one: each with its share of all your time (its
                             // bar too), when it was last played beside its name, dimmed when that's over a year ago
                             readonly property var rows: {
                                 const top = (root._stats?.mostPlayed ?? []).slice(0, 7);
@@ -518,7 +518,7 @@ Item {
                     }
                 }
 
-                // Storage and Captures in one slim well (C2c + C2d): the drive as a slim bar, each game named under its
+                // Storage and Captures in one slim well: the drive as a slim bar, each game named under its
                 // slice with its cover; captures at the right end. Or the review of what uninstalled games left
                 Item {
                     Layout.fillWidth: true
@@ -902,7 +902,7 @@ Item {
         }
     }
 
-    // Recently played's hero (R4): the game on its art, its name, then the one number that matters big (its time in the
+    // Recently played's hero: the game on its art, its name, then the one number that matters big (its time in the
     // last two weeks, else when) and what that means. Opens the game
     component RecentHero: ArtBanner {
         id: rh

@@ -12,7 +12,7 @@ import Quickshell.Services.Mpris
 import qs.modules.common.functions
 
 // Sound, by where it goes (Sonar's): a card for the output, its sound preset and the apps playing, then one for the
-// mic, its effects and the apps recording. Volumes are rows on one line (P1b) with a menu of devices when there's more than one: the default
+// mic, its effects and the apps recording. Volumes are rows on one line with a menu of devices when there's more than one: the default
 // output and mic, or where an app plays. The effects are Easy Effects' (services/EasyEffects.qml)
 ColumnLayout {
     id: page

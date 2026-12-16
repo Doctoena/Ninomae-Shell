@@ -109,7 +109,7 @@ Item { // Wrapper
             }
         },
     ]
-    // The segments under the field (V5a): what's searched. A typed prefix (";" clipboard, ":" emoji, ">" apps) lights
+    // The segments under the field: what's searched. A typed prefix (";" clipboard, ":" emoji, ">" apps) lights
     // its segment too, so both ways work
     readonly property var modes: [
         { key: "all", name: Translation.tr("All"), symbol: "apps" },
@@ -636,7 +636,7 @@ Item { // Wrapper
                     }
                 }
 
-                Item { // The segments (V5a): one glass capsule, the chosen one solid accent, counts while typing
+                Item { // The segments: one glass capsule, the chosen one solid accent, counts while typing
                     Layout.fillWidth: true
                     Layout.topMargin: 6
                     Layout.bottomMargin: 6
@@ -732,7 +732,7 @@ Item { // Wrapper
                     onLoaded: emojiGrid.target = item
                 }
 
-                Item { // The results, on a card (the control centre's L2)
+                Item { // The results, on a card (as the control centre's)
                     visible: root.listMode && appResults.count > 0
                     Layout.fillWidth: true
                     implicitHeight: appResults.implicitHeight + 12

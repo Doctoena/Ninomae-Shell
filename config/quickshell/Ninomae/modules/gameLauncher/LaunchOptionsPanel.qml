@@ -14,7 +14,7 @@ import Quickshell.Io
  * capsule rows: the tools (GameMode, MangoHud, gamescope), each switching its word in front of %command%; Proton's
  * switches (Wayland, HDR, NTSYNC, a variable each, in the theme's second colour); and Steam's: the Proton version and
  * Updates (once it's installed: the mode lives in the game's appmanifest). Under them, "Starts as": the whole line as
- * Steam will run it, the switches' words as lit chips (O3a + O3b), typed into once clicked, with Undo and Save. Then
+ * Steam will run it, the switches' words as lit chips, typed into once clicked, with Undo and Save. Then
  * a well with the settings of the tools that are on (MangoHud's layout, as MANGOHUD_CONFIG=preset=N;
  * gamescope's screen, refresh rate and mode; the picture (the whole screen, or 16:9 in the middle of an ultrawide)
  * and whether the mouse is locked to the game; FSR upscaling; any other flags).

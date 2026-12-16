@@ -8,7 +8,7 @@ import QtQuick.Layouts
 import Quickshell
 
 /**
- * The search's Emoji segment (V5a): every emoji in a grid on a card, filtered as you type, the chosen one solid
+ * The search's Emoji segment: every emoji in a grid on a card, filtered as you type, the chosen one solid
  * accent and named in a capsule under the card with Copy. With nothing typed, the ones copied lately come first on
  * a Recent line. The keys come from the search field: the arrows walk both as one grid, Enter copies.
  */
