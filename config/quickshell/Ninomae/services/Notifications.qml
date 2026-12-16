@@ -96,6 +96,7 @@ Singleton {
         function isDnd(): bool { return root.silent; }
     }
     property int unread: 0
+    property int replyTo: -1 // A pop-up's Reply: the sidebar card with this id takes the typing (NotificationGroup)
     property var filePath: Directories.notificationsPath
     property list<Notif> list: []
     property var popupList: list.filter((notif) => notif.popup);
