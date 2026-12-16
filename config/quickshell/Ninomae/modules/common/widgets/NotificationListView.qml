@@ -7,13 +7,22 @@ import Quickshell
 StyledListView { // Scrollable window
     id: root
     property bool popup: false
+    // The sidebar shows one app's card open and folds the rest to a line each: the newest, or the one clicked open
+    property string openApp: ""
+    readonly property var names: root.popup ? Notifications.popupAppNameList : Notifications.appNameList
+    readonly property string shownApp: names.includes(openApp) ? openApp : (names[0] ?? "")
+    property string newestApp: ""
+    onNamesChanged: { // Something new arrived: it opens, whichever was clicked open before
+        if ((names[0] ?? "") !== newestApp) openApp = "";
+        newestApp = names[0] ?? "";
+    }
     // A card that grows while a view transition is still moving the cards below it leaves them where its
     // old height put them, overlapping it, until something else changes the list. Cards ask for this when
     // they resize; once things settle, every card is re-placed. A spacing change forces that full layout
     // pass (forceLayout() only applies changes the view already knows about), and the nudge is undone
     // straight away, so only the pass runs. Debounced: a burst of resizes costs one pass
     property real spacingNudge: 0
-    spacing: 6 + spacingNudge // Each group its own card, 6 px apart
+    spacing: (root.popup ? 6 : 2) + spacingNudge // Pop-ups each their own card; the sidebar's join into one stack
     function requestRelayout() {
         relayoutTimer.restart();
     }
@@ -25,7 +34,7 @@ StyledListView { // Scrollable window
             root.spacingNudge = 0;
         }
     }
-    topMargin: root.popup ? 0 : 4 // Below the sidebar's header; a popup drawer's own padding is even all round
+    topMargin: root.popup ? 0 : 2 // Joined under the sidebar's header; a popup drawer's own padding is even all round
     // Where the lowest card's bottom edge is right now, transitions included: the pop-up drawer is this tall
     readonly property real cardsBottom: contentItem.childrenRect.y + contentItem.childrenRect.height
 
@@ -94,12 +103,16 @@ StyledListView { // Scrollable window
         }
     }
     model: ScriptModel {
-        values: root.popup ? Notifications.popupAppNameList : Notifications.appNameList
+        values: root.names
     }
     delegate: NotificationGroup {
         required property int index
         required property var modelData
         popup: root.popup
+        folded: !root.popup && root.names.length > 1 && modelData !== root.shownApp
+        joinedAbove: !root.popup // Under the next card, or the sidebar's header
+        joinedBelow: !root.popup && index < root.names.length - 1
+        onUnfold: root.openApp = modelData
         anchors.left: parent?.left
         anchors.right: parent?.right
         notificationGroup: popup ?

@@ -11,11 +11,14 @@ import Quickshell.Services.Notifications
  * A group of notifications from the same app, pop-ups and sidebar alike: a card washed across in its app's colour
  * (the app icon's most colourful shade, the accent when it has none, the error colour when urgent), the newest's
  * picture round in a ring of that colour (or the app's icon in a disc), the title beside a lit app · time chip with
- * how many, copy, open and × on the right, then its text, and the older ones as one-line rows under hairlines
- * (pointed at, × dismisses just that one). Clicking the card opens it (its Open action, or the command it brought).
- * Its other actions: in the sidebar, an app that takes replies gets a reply field (Enter or the send disc sends, Mark
- * read as a disc beside it) and the rest are chips under the text. A pop-up can't take typing, so its actions are one
- * capsule across the card split evenly, the first lit: Reply there opens the sidebar on this card's field.
+ * how many, copy and × on the right, then its text, and the older ones as one-line rows under hairlines (pointed
+ * at, × dismisses just that one). Clicking the card opens it (its Open action, or the command it brought).
+ * In the sidebar its actions are joined pieces along its foot, Open last: a reply field (Enter or its send disc
+ * sends) with Mark read for an app that takes replies, else the app's own actions. A pop-up can't take typing, so its
+ * actions are one capsule across the card split evenly, the first lit (Reply there opens the sidebar on this card's
+ * field), with Open as a disc by ×. In the sidebar the cards join into one stack 2 px apart under the header (round
+ * only at the bottom), and all but one are folded to a single line: who sent it (their picture, the app's icon in its
+ * corner, else the app's icon), the title and text, how many, the time. Clicking a folded one opens it instead.
  */
 MouseArea { // Notification group area
     id: root
@@ -30,6 +33,10 @@ MouseArea { // Notification group area
     property bool multipleNotifications: notificationCount > 1
     property bool expanded: false
     property bool popup: false
+    property bool folded: false
+    property bool joinedAbove: false // In the sidebar's stack: small corners where it meets the next card
+    property bool joinedBelow: false
+    signal unfold()
     readonly property var newestFirst: notifications.slice().reverse()
     readonly property var newest: newestFirst[0] ?? null
     // The older ones: two rows collapsed, all of them expanded
@@ -80,6 +87,8 @@ MouseArea { // Notification group area
     // What's left once Open is the card itself (and Reply / Mark read are the reply row's)
     readonly property var chipActions: root.newestActions.filter(a => a.identifier !== "default" && a.identifier !== root.openAction?.identifier
         && !(root.hasReply && (root.actionSymbol(a.text) === "reply" || a.identifier === root.markReadAction?.identifier)))
+    // The sidebar's row of action pieces along the foot
+    readonly property bool actionRow: !root.popup && (root.canReply || root.chipActions.length > 0)
     // A pop-up's capsule: Reply (opening the sidebar on it) and Mark read first, then the rest
     readonly property var popupActions: (root.hasReply ? [{ identifier: "", text: Translation.tr("Reply"), reply: true }] : [])
         .concat(root.hasReply && root.markReadAction ? [root.markReadAction] : []).concat(root.chipActions)
@@ -101,7 +110,7 @@ MouseArea { // Notification group area
         id: replyFocus
         interval: 250
         onTriggered: {
-            replyLoader.item?.takeFocus();
+            actionLoader.item?.takeFocus();
             Notifications.replyTo = -1;
         }
     }
@@ -187,9 +196,11 @@ MouseArea { // Notification group area
         onClicked: (mouse) => {
             if (mouse.button === Qt.MiddleButton)
                 root.destroyWithAnimation();
-            // A click opens it (not the end of a swipe)
-            else if (mouse.button === Qt.LeftButton && root.openable && Math.abs(mouse.x - dragManager.startX) < 6)
-                root.openNewest();
+            // A click opens it (not the end of a swipe): a folded card unfolds, an open one opens its notification
+            else if (mouse.button === Qt.LeftButton && Math.abs(mouse.x - dragManager.startX) < 6) {
+                if (root.folded) root.unfold();
+                else if (root.openable) root.openNewest();
+            }
         }
         onDraggingChanged: () => {
             if (dragging) {
@@ -214,7 +225,7 @@ MouseArea { // Notification group area
         anchors.leftMargin: root.xOffset
         width: parent.width
         implicitHeight: card.height
-        HoverHandler { cursorShape: root.openable ? Qt.PointingHandCursor : Qt.ArrowCursor } // It opens
+        HoverHandler { cursorShape: root.openable || root.folded ? Qt.PointingHandCursor : Qt.ArrowCursor } // It opens
         Behavior on anchors.leftMargin {
             enabled: !dragManager.dragging
             NumberAnimation {
@@ -228,26 +239,101 @@ MouseArea { // Notification group area
             id: card
             width: parent.width
             // Sized by its rows, animated both ways and clipped, so expanding reveals the extra rows as it grows
-            height: contentCol.implicitHeight + 28
+            height: root.folded ? 38 : contentCol.implicitHeight + 28
             Behavior on height {
                 animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
             }
             clip: true
-            radius: 22
+            readonly property real topCorners: root.joinedAbove ? 6 : 22
+            readonly property real bottomCorners: root.joinedBelow ? 6 : 22
+            topLeftRadius: topCorners
+            topRightRadius: topCorners
+            bottomLeftRadius: bottomCorners
+            bottomRightRadius: bottomCorners
             color: ColorUtils.mix(root.glass, Appearance.ink(0.04), 0.5)
-            border { width: 1; color: root.washTint(0.62) }
-            Rectangle { // The app's colour, washing across from the picture
+            border { width: 1; color: root.washTint(root.folded ? 0.8 : 0.62) }
+            Rectangle { // The app's colour, washing across from the picture (fainter on a folded one)
                 anchors { fill: parent; margins: 1 }
-                radius: 21
+                topLeftRadius: card.topCorners - 1
+                topRightRadius: card.topCorners - 1
+                bottomLeftRadius: card.bottomCorners - 1
+                bottomRightRadius: card.bottomCorners - 1
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: root.washTint(0.74) }
+                    GradientStop { position: 0; color: root.washTint(root.folded ? 0.88 : 0.74) }
                     GradientStop { position: 1; color: root.washTint(0.94) }
+                }
+            }
+
+            RowLayout { // Folded: one line, who sent it in a ring of the app's colour, the title and text, the time
+                visible: root.folded
+                anchors { fill: parent; leftMargin: 8; rightMargin: 14 }
+                spacing: 10
+                HoverHandler { id: foldedHover }
+                NotificationAppIcon { // Their picture with the app's icon in its corner, else the app's icon
+                    implicitSize: 24
+                    radius: 12
+                    imageRadius: 12
+                    image: root.newest?.image ?? ""
+                    appIcon: root.group?.appIcon || ""
+                    appName: root.group?.appName || ""
+                    summary: root.newest?.summary ?? ""
+                    body: root.newest?.body ?? ""
+                    appIconScale: 0.62
+                    smallAppIconScale: 0.55
+                    symbolColour: root.wash
+                    color: root.washTint(0.82)
+                    Rectangle { // Its ring
+                        anchors { fill: parent; margins: -2.5 }
+                        radius: width / 2
+                        color: "transparent"
+                        border { width: 1.5; color: root.wash }
+                    }
+                }
+                StyledText {
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    readonly property string title: root.newest?.summary || root.group?.appName || ""
+                    readonly property string text2: (root.newest?.body ?? "").replace(/<[^>]*>/g, "").replace(/\n/g, " ")
+                    text: `<b>${StringUtils.escapeHtml(title)}</b>&nbsp;&nbsp;<font color="${Appearance.colors.colSubtext}">${StringUtils.escapeHtml(text2)}</font>`
+                    textFormat: Text.StyledText
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    color: Appearance.colors.colOnSurface
+                }
+                Rectangle { // How many, when there's more than one, in a chip of the app's colour
+                    visible: root.multipleNotifications
+                    implicitWidth: Math.max(18, foldedCount.implicitWidth + 10)
+                    implicitHeight: 16
+                    radius: 8
+                    color: root.washTint(0.8)
+                    StyledText {
+                        id: foldedCount
+                        anchors.centerIn: parent
+                        text: root.notificationCount
+                        font.pixelSize: Appearance.font.pixelSize.smallest
+                        font.weight: Font.DemiBold
+                        color: root.wash
+                    }
+                }
+                LineButton { // Pointed at, the time gives way to dismissing it
+                    visible: foldedHover.hovered
+                    symbol: "close"
+                    tip: Translation.tr("Dismiss")
+                    onClicked: root.destroyWithAnimation()
+                }
+                StyledText {
+                    visible: !foldedHover.hovered
+                    text: NotificationUtils.getFriendlyNotifTimeString(root.group?.time)
+                    font.pixelSize: Appearance.font.pixelSize.smallest
+                    font.family: Appearance.font.family.numbers
+                    font.variableAxes: ({})
+                    color: Appearance.colors.colSubtext
                 }
             }
 
             ColumnLayout {
                 id: contentCol
+                visible: !root.folded
                 x: 14
                 y: 14
                 width: parent.width - 28
@@ -269,6 +355,7 @@ MouseArea { // Notification group area
                             visible: !newestItem.titleIsApp
                             Layout.fillWidth: true
                             Layout.maximumWidth: implicitWidth
+                            Layout.minimumWidth: Math.min(implicitWidth, 140) // A short name never cut for the spacer
                             elide: Text.ElideRight
                             text: newestItem.summary
                             textFormat: Text.PlainText
@@ -315,8 +402,8 @@ MouseArea { // Notification group area
                             }
                             Timer { id: copiedReset; interval: 1500; onTriggered: copyButton.copied = false }
                         }
-                        LineButton { // Open it (the card opens on a click too)
-                            visible: root.openable
+                        LineButton { // Open it (the card opens on a click too): the action row's last piece in the sidebar
+                            visible: root.openable && !root.actionRow
                             symbol: "arrow_outward"
                             tip: Translation.tr("Open")
                             disc: 1
@@ -330,20 +417,27 @@ MouseArea { // Notification group area
                         }
                     }
                 }
-                // ── The sidebar's reply row: the field, then Mark read. Only built for a card that takes replies ──
+                // ── The sidebar's actions, joined pieces along the foot: the reply field and Mark read (an app that takes
+                //    replies) or the app's own actions, then Open. Only built for a card that has some ──
                 Loader {
-                    id: replyLoader
-                    active: root.canReply
+                    id: actionLoader
+                    active: root.actionRow && !root.folded // A folded card doesn't build its pieces
                     visible: active
                     Layout.fillWidth: true
                     sourceComponent: Component {
                         RowLayout {
+                            id: actionPieces
                             function takeFocus() { replyInput.forceActiveFocus(); }
-                            spacing: 6
-                            Rectangle {
+                            readonly property bool showMarkRead: root.canReply && !!root.markReadAction
+                            spacing: 2
+                            Rectangle { // The reply field: the first piece
+                                visible: root.canReply
                                 Layout.fillWidth: true
-                                implicitHeight: 36
-                                radius: 18
+                                implicitHeight: 34
+                                topLeftRadius: 17
+                                bottomLeftRadius: 17
+                                topRightRadius: actionPieces.showMarkRead || root.openable ? 6 : 17
+                                bottomRightRadius: topRightRadius
                                 color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.45)
                                 border {
                                     width: replyInput.activeFocus ? 1.5 : 1
@@ -354,7 +448,7 @@ MouseArea { // Notification group area
                                     anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
                                     text: "reply"
                                     iconSize: 16
-                                    color: replyInput.activeFocus ? root.wash : Appearance.colors.colSubtext
+                                    color: root.wash
                                 }
                                 StyledTextInput {
                                     id: replyInput
@@ -380,99 +474,63 @@ MouseArea { // Notification group area
                                     font.pixelSize: Appearance.font.pixelSize.smaller
                                     color: Appearance.colors.colSubtext
                                 }
-                                RippleButton { // Send: fills once there's something to send
+                                RippleButton { // Send: shows once there's something to send
                                     id: sendButton
                                     readonly property bool ready: replyInput.text.trim() !== ""
                                     anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
-                                    implicitWidth: 28
-                                    implicitHeight: 28
-                                    buttonRadius: 14
+                                    implicitWidth: ready ? 26 : 0
+                                    implicitHeight: 26
+                                    visible: ready
+                                    buttonRadius: 13
                                     padding: 0
-                                    enabled: ready
-                                    colBackground: ready ? root.wash : root.washTint(0.78)
-                                    colBackgroundHover: ready ? ColorUtils.mix(root.wash, Appearance.colors.colOnSurface, 0.85) : root.washTint(0.7)
+                                    colBackground: root.wash
+                                    colBackgroundHover: ColorUtils.mix(root.wash, Appearance.colors.colOnSurface, 0.85)
                                     colRipple: root.washTint(0.5)
                                     onClicked: {
-                                    root.sendReply(replyInput.text.trim());
-                                    replyInput.text = "";
-                                }
+                                        root.sendReply(replyInput.text.trim());
+                                        replyInput.text = "";
+                                    }
                                     contentItem: Item {
                                         MaterialSymbol {
                                             anchors.centerIn: parent
                                             text: "send"
                                             fill: 1
                                             iconSize: 14
-                                            color: sendButton.ready ? Appearance.m3colors.m3background : root.wash
+                                            color: Appearance.m3colors.m3background
                                         }
                                     }
                                     StyledToolTip { text: Translation.tr("Send") }
                                 }
                             }
-                            RippleButton { // Mark read, as a disc
-                                visible: !!root.markReadAction
-                                implicitWidth: 36
-                                implicitHeight: 36
-                                buttonRadius: 18
-                                padding: 0
-                                colBackground: Appearance.ink(0.08)
-                                colBackgroundHover: Appearance.ink(0.16)
-                                colRipple: Appearance.ink(0.2)
-                                onClicked: Notifications.attemptInvokeAction(root.newest?.notificationId, root.markReadAction.identifier)
-                                contentItem: Item {
-                                    MaterialSymbol {
-                                        anchors.centerIn: parent
-                                        text: "done_all"
-                                        iconSize: 17
-                                        color: Appearance.colors.colOnSurfaceVariant
-                                    }
+                            Repeater { // No replies: the app's own actions, the first lit in its colour
+                                model: root.canReply ? [] : root.chipActions
+                                delegate: ActionPiece {
+                                    required property var modelData
+                                    required property int index
+                                    Layout.fillWidth: true
+                                    symbol: root.actionSymbol(modelData.text)
+                                    label: modelData.text
+                                    lit: index === 0
+                                    roundLeft: index === 0
+                                    roundRight: index === root.chipActions.length - 1 && !root.openable
+                                    onClicked: Notifications.attemptInvokeAction(root.newest?.notificationId, modelData.identifier)
                                 }
-                                StyledToolTip { text: root.markReadAction?.text ?? "" }
                             }
-                        }
-                    }
-                }
-                // ── The sidebar's other actions, as chips under the text, the first lit ──
-                Flow {
-                    visible: !root.popup && root.chipActions.length > 0
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 60 // Under the text, past the picture
-                    spacing: 6
-                    Repeater {
-                        model: root.popup ? [] : root.chipActions
-                        delegate: RippleButton {
-                            id: chip
-                            required property var modelData
-                            required property int index
-                            readonly property string symbol: root.actionSymbol(modelData.text)
-                            readonly property bool first: index === 0
-                            implicitHeight: 26
-                            implicitWidth: chipRow.implicitWidth + 20
-                            buttonRadius: 13
-                            padding: 0
-                            colBackground: first ? root.washTint(0.8) : Appearance.ink(0.07)
-                            colBackgroundHover: first ? root.washTint(0.7) : Appearance.ink(0.14)
-                            colRipple: root.washTint(0.6)
-                            onClicked: Notifications.attemptInvokeAction(root.newest?.notificationId, modelData.identifier)
-                            contentItem: Item {
-                                Row {
-                                    id: chipRow
-                                    anchors.centerIn: parent
-                                    spacing: 5
-                                    MaterialSymbol {
-                                        visible: chip.symbol !== ""
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: chip.symbol
-                                        iconSize: 14
-                                        color: chip.first ? root.wash : Appearance.colors.colOnSurfaceVariant
-                                    }
-                                    StyledText {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: chip.modelData.text
-                                        font.pixelSize: Appearance.font.pixelSize.smaller
-                                        font.weight: Font.DemiBold
-                                        color: chip.first ? root.wash : Appearance.colors.colOnSurface
-                                    }
-                                }
+                            ActionPiece {
+                                visible: actionPieces.showMarkRead
+                                implicitWidth: 40
+                                symbol: "done_all"
+                                tip: root.markReadAction?.text ?? ""
+                                roundRight: !root.openable
+                                onClicked: Notifications.attemptInvokeAction(root.newest?.notificationId, root.markReadAction.identifier)
+                            }
+                            ActionPiece {
+                                visible: root.openable
+                                implicitWidth: 40
+                                symbol: "arrow_outward"
+                                tip: Translation.tr("Open")
+                                roundRight: true
+                                onClicked: root.openNewest()
                             }
                         }
                     }
@@ -613,6 +671,55 @@ MouseArea { // Notification group area
                     }
                 }
             }
+        }
+    }
+
+    // A piece of the sidebar's action row: an icon and its label (or just the icon), round at the row's ends, the
+    // first of the app's own actions lit in its colour
+    component ActionPiece: RippleButton {
+        id: actionPiece
+        property string symbol
+        property string label: ""
+        property string tip: ""
+        property bool lit: false
+        property bool roundLeft: false
+        property bool roundRight: false
+        implicitHeight: 34
+        padding: 0
+        buttonRadiusTopLeft: roundLeft ? 17 : 6
+        buttonRadiusBottomLeft: roundLeft ? 17 : 6
+        buttonRadiusTopRight: roundRight ? 17 : 6
+        buttonRadiusBottomRight: roundRight ? 17 : 6
+        colBackground: lit ? root.washTint(0.78) : Appearance.ink(0.07)
+        colBackgroundHover: lit ? root.washTint(0.68) : Appearance.ink(0.13)
+        colRipple: root.washTint(0.55)
+        contentItem: Item {
+            Row {
+                anchors.centerIn: parent
+                spacing: 6
+                MaterialSymbol {
+                    id: pieceIcon
+                    visible: actionPiece.symbol !== ""
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: actionPiece.symbol
+                    iconSize: 16
+                    color: actionPiece.lit ? root.wash : Appearance.colors.colOnSurfaceVariant
+                }
+                StyledText {
+                    visible: actionPiece.label !== ""
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, actionPiece.width - 20 - (pieceIcon.visible ? pieceIcon.width + 6 : 0))
+                    elide: Text.ElideRight
+                    text: actionPiece.label
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    font.weight: Font.DemiBold
+                    color: actionPiece.lit ? root.wash : Appearance.colors.colOnSurface
+                }
+            }
+        }
+        StyledToolTip {
+            extraVisibleCondition: actionPiece.tip !== ""
+            text: actionPiece.tip
         }
     }
 
