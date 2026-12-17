@@ -299,7 +299,10 @@ class Downloads:
                 i["state"], i["delayUntil"] = "scheduled", self.deferred[appid]
             elif appid in self.unscheduled:  # No place in the queue: Steam's Unscheduled
                 i["state"], i["progress"] = "waiting", -1
-            elif appid in self.queue and not (state == "suspended" and self.game):  # In line: paused or queued
+            elif appid in self.queue and not (state == "suspended" and (self.game or self.queue[appid][0] == 0)):
+                # In line: paused or queued. Except a suspended one at the queue's head: the whole queue is paused
+                # (the pause button's EnableAllDownloads), which Steam's list doesn't mark on the game, so it'd read
+                # as queued (and, just after it ran, as downloading again for HOLD)
                 i["state"] = "paused" if self.queue[appid][1] else "queued"
         for appid, to_download in self.unscheduled.items():
             if appid not in from_log and appid in names:
