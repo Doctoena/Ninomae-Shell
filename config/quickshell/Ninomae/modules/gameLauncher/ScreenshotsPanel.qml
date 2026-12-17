@@ -10,8 +10,8 @@ import Quickshell.Widgets
 /**
  * The game page's Captures: a game's screenshots in a panel growing up out of the launcher (LauncherTopPanel): what the shell's
  * F12 and the overlay saved and the game's own screenshot folders (scripts/game-launcher/find_screenshots.py), newest
- * first. It opens on the newest, large: as tall as the panel, when it was taken, its size and where it is as chips
- * at its foot, its actions as round glass buttons in its corner (copy, open, its folder, upload, Trash), and the
+ * first. It opens on the newest, large: as tall as the panel, when it was taken, its size and where it is as joined
+ * dark pieces at its foot (PictureChip), its actions as joined pieces in its corner (PictureButton) (copy, open, its folder, upload, Trash), and the
  * others as a list in a well on its right (a thumb, when it was taken and its size, the one shown lit). There's no
  * grid any more. Keys come from the details page while it's open (handleKey): ←/→ (Home/End) step through, Ctrl+C
  * copies, Delete, pressed twice, moves it to the Trash; Esc closes.
@@ -25,7 +25,7 @@ import Quickshell.Widgets
  * fetches; they can't be trashed from here.
  *
  * A strip of the game's art stays across the top throughout, everything on it in glass capsules (each button names
- * itself on hover): close, the game's logo, the pages in one lit capsule, Screenshots and Clips (ClipsPage.qml:
+ * itself on hover): close, the game's logo, the pages as two joined pieces (the one showing tinted, its count in a solid disc), Screenshots and Clips (ClipsPage.qml:
  * gameplay clips saved with the clip key; Tab flips between them) with their counts; on the right where the shots are
  * (with some of both) and the page's own actions (its folder, the Immich album, upload or back up all of them; one
  * shot's or clip's own are on it).
@@ -356,19 +356,17 @@ LauncherTopPanel {
             font.pixelSize: Appearance.font.pixelSize.large; font.weight: Font.DemiBold
             color: Appearance.colors.colOnArt
         }
-        GlassPiece { // The pages, one lit capsule
-            spacing: 2
-            lit: true
+        Row { // The pages, two joined pieces
             anchors { left: bannerLogo.width > 0 ? bannerLogo.right : bannerName.right; leftMargin: 16; verticalCenter: parent.verticalCenter }
-            GlassSegment {
-                lit: true
-                iconName: "photo_library"; label: Translation.tr("Screenshots"); count: banner.shotCount > 0 ? banner.shotCount : -1
+            spacing: 2
+            PageTab {
+                first: true
+                iconName: "photo_library"; label: Translation.tr("Screenshots"); count: banner.shotCount
                 on: root.onShots
                 onClicked: root.page = "shots"
             }
-            GlassSegment {
-                lit: true
-                iconName: "movie"; label: Translation.tr("Clips"); count: clipsPage.clips.length > 0 ? clipsPage.clips.length : -1
+            PageTab {
+                iconName: "movie"; label: Translation.tr("Clips"); count: clipsPage.clips.length
                 on: !root.onShots
                 onClicked: root.page = "clips"
             }
@@ -613,10 +611,11 @@ LauncherTopPanel {
         Row { // When it was taken, its size, where it is: glass chips at its foot
             id: details
             anchors { left: picture.left; leftMargin: 14; bottom: picture.bottom; bottomMargin: 14; right: shotActions.left; rightMargin: 10 }
-            spacing: 6
+            spacing: 2
             clip: true
             readonly property var info: root._info[root.currentEntry] ?? ({})
-            InfoChip {
+            PictureChip {
+                strong: true
                 icon: "schedule"
                 text: {
                     const t = details.info.time ?? 0;
@@ -626,29 +625,29 @@ LauncherTopPanel {
                     return `${date} · ${root.timeLabel(t)}`;
                 }
             }
-            InfoChip { icon: "aspect_ratio"; text: (details.info.width ?? 0) > 0 ? `${details.info.width} × ${details.info.height}` : "" }
-            InfoChip { icon: details.info.remote ? "cloud" : "computer"; text: details.info.remote ? Translation.tr("Immich") : Translation.tr("This PC") }
+            PictureChip { icon: "aspect_ratio"; text: (details.info.width ?? 0) > 0 ? `${details.info.width} × ${details.info.height}` : "" }
+            PictureChip { icon: details.info.remote ? "cloud" : "computer"; text: details.info.remote ? Translation.tr("Immich") : Translation.tr("This PC") }
         }
-        Row { // What it can do: round glass buttons in its corner
+        Row { // What it can do: joined pieces in its corner
             id: shotActions
             anchors { right: picture.right; rightMargin: 14; bottom: picture.bottom; bottomMargin: 12 }
-            spacing: 6
-            ShotButton {
+            spacing: 2
+            PictureButton {
                 iconName: root.copied ? "check" : "content_copy"
                 tip: root.copied ? Translation.tr("Copied") : Translation.tr("Copy image (Ctrl+C)")
                 onClicked: root.copyCurrent()
             }
-            ShotButton {
+            PictureButton {
                 iconName: "open_in_new"
                 tip: root.currentIsRemote ? Translation.tr("Open in Immich") : Translation.tr("Open in image viewer")
                 onClicked: root.openExternally(root.currentEntry)
             }
-            ShotButton {
+            PictureButton {
                 visible: !root.currentIsRemote
                 iconName: "folder_open"; tip: Translation.tr("Show in its folder")
                 onClicked: Quickshell.execDetached(["xdg-open", root.currentEntry.replace(/\/[^/]*$/, "")])
             }
-            ShotButton {
+            PictureButton {
                 readonly property string uploadState: GameLauncherService.immichUploadState
                 visible: GameLauncherService.immichReady && !root.currentIsRemote
                 enabled: uploadState !== "uploading"
@@ -657,7 +656,7 @@ LauncherTopPanel {
                     : uploadState === "failed" ? Translation.tr("Upload failed") : Translation.tr("Upload to Immich")
                 onClicked: GameLauncherService.uploadToImmich([root.currentEntry], root.game?.name ?? "")
             }
-            ShotButton { // Asked twice
+            PictureButton { // Asked twice
                 visible: !root.currentIsRemote
                 danger: true
                 armed: root.trashArmed
@@ -669,54 +668,68 @@ LauncherTopPanel {
         SheetNavButton { anchors { left: picture.left; leftMargin: 10; verticalCenter: picture.verticalCenter } iconName: "chevron_left"; enabled: root.viewerIndex > 0; onClicked: root.viewerIndex-- }
         SheetNavButton { anchors { right: picture.right; rightMargin: 10; verticalCenter: picture.verticalCenter } iconName: "chevron_right"; enabled: root.viewerIndex < root.paths.length - 1; onClicked: root.viewerIndex++ }
     }
-    // A detail on the picture: a glass chip (hidden without text)
-    component InfoChip: Rectangle {
-        id: chip
-        property string icon
-        property string text
-        visible: text !== ""
-        width: chipRow.implicitWidth + 20
-        height: 26
-        radius: height / 2
-        color: ColorUtils.transparentize("black", 0.45)
-        border { width: 1; color: Qt.rgba(1, 1, 1, 0.14) }
-        Row {
-            id: chipRow
-            anchors.centerIn: parent
-            spacing: 5
-            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: chip.icon; iconSize: 14; color: Appearance.colors.colArtAccent }
-            StyledText {
-                anchors.verticalCenter: parent.verticalCenter
-                text: chip.text
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                color: "white"
-            }
-        }
-    }
-    // An action on the picture: a round glass button, red for Trash (solid once it's armed)
-    component ShotButton: RippleButton {
-        id: sbtn
+    // A page in the banner: a piece joined to the other, round at the row's ends, tinted while it's the one showing,
+    // its count in a disc (solid and glowing on the one showing)
+    component PageTab: RippleButton {
+        id: tab
+        property bool first: false
+        property string label
         property string iconName
-        property string tip
-        property bool danger: false
-        property bool armed: false
-        width: 36; height: 36
-        padding: 0
-        buttonRadius: height / 2
-        colBackground: armed ? Appearance.colors.colError : ColorUtils.transparentize("black", 0.45)
-        colBackgroundHover: armed ? Appearance.colors.colError : danger ? ColorUtils.transparentize(Appearance.colors.colError, 0.6) : ColorUtils.transparentize("black", 0.25)
-        colRipple: Qt.rgba(1, 1, 1, 0.2)
-        focusPolicy: Qt.NoFocus // The page keeps the keys
+        property int count: 0
+        property bool on: false
+        focusPolicy: Qt.NoFocus // The details page keeps the keys
+        implicitWidth: tabRow.implicitWidth + 30
+        implicitHeight: 36
+        padding: 0; horizontalPadding: 0
+        buttonRadius: 5
+        buttonRadiusLeft: first ? height / 2 : 5
+        buttonRadiusRight: first ? 5 : height / 2
+        colBackground: on ? ColorUtils.mix(Appearance.colors.colPrimary, root.glassOverArt, 0.3) : root.glassOverArt
+        colBackgroundHover: on ? ColorUtils.mix(Appearance.colors.colPrimary, root.glassOverArt, 0.38) : root.glassOverArtHover
+        colRipple: Appearance.colors.colLayer3Active
         contentItem: Item {
-            Rectangle { anchors.fill: parent; radius: height / 2; color: "transparent"; border { width: 1; color: Qt.rgba(1, 1, 1, 0.14) } }
-            MaterialSymbol {
+            Row {
+                id: tabRow
                 anchors.centerIn: parent
-                text: sbtn.iconName
-                iconSize: 17
-                color: sbtn.armed ? Appearance.colors.colOnError : sbtn.danger ? Appearance.colors.colArtError : "white"
+                spacing: 8
+                MaterialSymbol {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: tab.iconName; iconSize: 17; fill: 1
+                    color: tab.on ? Appearance.colors.colArtAccent : Appearance.colors.colOnArt
+                }
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: tab.label
+                    font.pixelSize: Appearance.font.pixelSize.small
+                    font.weight: tab.on ? Font.DemiBold : Font.Medium
+                    color: tab.on ? ColorUtils.mix(Appearance.colors.colArtAccent, "white", 0.5) : Appearance.colors.colOnArt
+                }
+                Rectangle {
+                    visible: tab.count > 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(20, countText.implicitWidth + 10); height: 20
+                    radius: height / 2
+                    color: tab.on ? Appearance.colors.colPrimary : Qt.rgba(1, 1, 1, 0.12)
+                    Rectangle { // A soft ring of the accent round it
+                        visible: tab.on
+                        anchors.centerIn: parent
+                        width: parent.width + 6; height: parent.height + 6; radius: height / 2
+                        z: -1
+                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+                    }
+                    StyledText {
+                        id: countText
+                        anchors.centerIn: parent
+                        text: tab.count
+                        font.pixelSize: Appearance.font.pixelSize.smallest
+                        font.family: Appearance.font.family.numbers
+                        font.variableAxes: ({})
+                        font.weight: Font.Bold
+                        color: tab.on ? Appearance.colors.colOnPrimary : Appearance.colors.colSubtextOverArt
+                    }
+                }
             }
         }
-        StyledToolTip { text: sbtn.tip }
     }
     // The others as a list in a well beside it, as tall as the room: each a thumb, when and how big; the one shown lit,
     // kept in sight
@@ -726,13 +739,15 @@ LauncherTopPanel {
         x: viewer.groupLeft + viewer.contentWidth + root.stripGap
         y: stage.y
         Behavior on x { enabled: root.viewing; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-        width: 344
+        width: 350
         height: stage.height // The full height, however many there are
         radius: 22
         ListView {
             id: filmstrip
-            anchors { fill: parent; margins: 8 }
-            spacing: 6
+            anchors { fill: parent; margins: 8; leftMargin: 2 }
+            leftMargin: 12 // Room inside it for the lit edge (outside it, it was clipped)
+            flickableDirection: Flickable.VerticalFlick // That margin mustn't let it drag sideways
+            spacing: 2
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: root.paths
@@ -740,14 +755,17 @@ LauncherTopPanel {
             onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
             layer.enabled: !(atYBeginning && atYEnd)
             layer.effect: ScrollFadeMask { topActive: !filmstrip.atYBeginning; bottomActive: !filmstrip.atYEnd }
-            delegate: ListRow {
+            delegate: CaptureRow {
                 id: shotRow
                 required property string modelData
                 required property int index
                 readonly property var info: root._info[modelData] ?? ({})
-                width: filmstrip.width
+                width: filmstrip.width - filmstrip.leftMargin
                 selected: index === root.viewerIndex
-                title: (info.time ?? 0) > 0 ? `${root.dayLabel(info.time)} · ${root.timeLabel(info.time)}` : Translation.tr("Undated")
+                first: index === 0
+                last: index === root.paths.length - 1
+                title: root.dayLabel(info.time ?? 0)
+                aside: root.timeLabel(info.time ?? 0)
                 detail: [(info.width ?? 0) > 0 ? `${info.width} × ${info.height}` : "", info.remote ? Translation.tr("Immich") : ""]
                     .filter(t => t).join(" · ")
                 onClicked: root.viewerIndex = index
@@ -759,55 +777,6 @@ LauncherTopPanel {
                 }
             }
         }
-    }
-
-    // A row of the list beside the large one: a capsule with its thumb, when and how big; the one shown lit
-    component ListRow: Item {
-        id: lrow
-        property bool selected: false
-        property string title
-        property string detail
-        default property alias thumb: thumbSlot.data
-        signal clicked()
-        height: 64
-        readonly property bool hovered: rowHover.hovered
-        LitCapsule {
-            anchors.fill: parent
-            radius: 18
-            visible: lrow.selected
-            strength: 1.4
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: 18
-            visible: !lrow.selected
-            color: Appearance.ink(rowHover.hovered ? 0.07 : 0.035)
-            border { width: 1; color: Appearance.ink(0.08) }
-            Behavior on color { ColorAnimation { duration: 120 } }
-        }
-        Item { id: thumbSlot; x: 6; y: 6; width: 92; height: 52 }
-        Column {
-            anchors { left: thumbSlot.right; leftMargin: 12; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-            spacing: 3
-            StyledText {
-                width: parent.width
-                elide: Text.ElideRight
-                text: lrow.title
-                font.pixelSize: Appearance.font.pixelSize.smallie
-                font.weight: lrow.selected ? Font.DemiBold : Font.Normal
-                color: lrow.selected ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.5) : Appearance.colors.colOnLayer3
-            }
-            StyledText {
-                width: parent.width
-                elide: Text.ElideRight
-                visible: text !== ""
-                text: lrow.detail
-                font.pixelSize: Appearance.font.pixelSize.smallest
-                color: Appearance.colors.colSubtext
-            }
-        }
-        HoverHandler { id: rowHover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: lrow.clicked() }
     }
 
     // A shot's thumb in the list: rounded, decoded about at its own size, dimmed unless it's the one shown or pointed at

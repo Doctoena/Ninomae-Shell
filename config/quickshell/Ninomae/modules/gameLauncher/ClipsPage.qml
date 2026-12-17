@@ -12,10 +12,10 @@ import Quickshell.Widgets
  * The Screenshots sheet's Clips page: the game's saved gameplay clips (services/GameClips.qml puts them
  * in <clips folder>/<game>/), newest first (scripts/clips/list_clips.py lists them and makes the thumbnails, cached).
  * It opens on the newest, large and paused (as the Screenshots page): as tall as the room, when it was saved and
- * its size as chips and its actions as round glass buttons in its corner (trim, copy, open, back up, Trash), and along
- * its foot play and a lit seek capsule (the time gone on its fill, the time left at its end), all while it's paused or
- * pointed at (or trimming); the other clips as a list in a well on its right (GlassWell: a thumb, when it was
- * saved, its length and size, the one shown lit). There's no grid any more.
+ * its size as joined dark pieces and its actions as joined pieces in its corner (trim, copy, open, back up, Trash),
+ * and along its foot a solid glowing play button and a lit seek capsule (the time gone on its fill, the time left at
+ * its end), all while it's paused or pointed at (or trimming); the other clips as a list in a well on its right (GlassWell: one joined stack of rows,
+ * each a thumb, when it was saved, its length and size, the one shown tinted). There's no grid any more.
  * Keys (from ScreenshotsPanel.handleKey): Space plays/pauses, ←/→ jump 5 s, Page Up/Down go to the previous/next
  * clip; Esc leaves trimming, else closes.
  * Delete (twice) is the panel's: ScreenshotsPanel.requestTrash asks before trashCurrent.
@@ -215,7 +215,8 @@ Item {
         const t = Math.max(0, Math.round(s));
         return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
     }
-    function dateLabel(t) {
+    function dateLabel(t) { return t > 0 ? `${dayLabel(t)} · ${new Date(t * 1000).toLocaleTimeString(Qt.locale(), Locale.ShortFormat)}` : ""; }
+    function dayLabel(t) {
         if (!(t > 0)) return "";
         const d = new Date(t * 1000), now = new Date();
         const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
@@ -223,7 +224,7 @@ Item {
         const when = days === 0 ? Translation.tr("Today") : days === 1 ? Translation.tr("Yesterday")
             : days > 1 && days < 7 ? d.toLocaleDateString(Qt.locale(), "dddd")
             : d.toLocaleDateString(Qt.locale(), d.getFullYear() === now.getFullYear() ? "MMMM d" : "MMMM d, yyyy");
-        return `${when} · ${d.toLocaleTimeString(Qt.locale(), Locale.ShortFormat)}`;
+        return when;
     }
     function sizeLabel(bytes) { return bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + " GB" : Math.round(bytes / 1e6) + " MB"; }
 
@@ -324,38 +325,38 @@ Item {
             || clipActions.hovered || controlsHover.hovered || root.trimming || root.exportKind !== "" || root.status !== ""
         Row { // When it was saved and how big it is: glass chips at its foot
             anchors { left: screen.left; leftMargin: 14; bottom: screen.bottom; bottomMargin: 14 + 40 + 10; right: clipActions.left; rightMargin: 10 }
-            spacing: 6
+            spacing: 2
             clip: true
             opacity: player.overlay ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 180 } }
-            OverlayChip { icon: "schedule"; text: root.dateLabel(root.current?.time ?? 0) }
-            OverlayChip { icon: "save"; text: (root.current?.size ?? 0) > 0 ? root.sizeLabel(root.current.size) : "" }
+            PictureChip { strong: true; icon: "schedule"; text: root.dateLabel(root.current?.time ?? 0) }
+            PictureChip { icon: "save"; text: (root.current?.size ?? 0) > 0 ? root.sizeLabel(root.current.size) : "" }
         }
-        Row { // What it can do: round glass buttons in its corner
+        Row { // What it can do: joined pieces in its corner
             id: clipActions
             readonly property bool hovered: actionsHover.hovered
             anchors { right: screen.right; rightMargin: 14; bottom: screen.bottom; bottomMargin: 12 + 40 + 10 }
-            spacing: 6
+            spacing: 2
             opacity: player.overlay ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: 180 } }
             HoverHandler { id: actionsHover }
-            OverlayButton {
+            PictureButton {
                 enabled: root.exportKind === ""
                 lit: root.trimming
                 iconName: "content_cut"; tip: root.trimming ? Translation.tr("Stop trimming (T)") : Translation.tr("Trim (T)")
                 onClicked: root.toggleTrim()
             }
-            OverlayButton {
+            PictureButton {
                 iconName: root.copied ? "check" : "content_copy"
                 tip: root.copied ? Translation.tr("Copied") : Translation.tr("Copy clip (Ctrl+C)")
                 onClicked: root.copyClip(root.current?.path ?? "")
             }
-            OverlayButton {
+            PictureButton {
                 iconName: "open_in_new"; tip: Translation.tr("Open in video app")
                 onClicked: root.openExternally()
             }
-            OverlayButton {
+            PictureButton {
                 readonly property string uploadState: GameLauncherService.immichUploadState
                 visible: GameLauncherService.immichReady
                 enabled: uploadState !== "uploading"
@@ -364,7 +365,7 @@ Item {
                     : uploadState === "failed" ? Translation.tr("Upload failed") : Translation.tr("Back up to Immich")
                 onClicked: GameLauncherService.uploadToImmich([root.current?.path ?? ""], root.game?.name ?? "")
             }
-            OverlayButton { // Asked twice (the panel's)
+            PictureButton { // Asked twice (the panel's)
                 danger: true
                 armed: root.trashArmed
                 iconName: root.trashArmed ? "delete_forever" : "delete"
@@ -383,7 +384,7 @@ Item {
             onClicked: root.play(root.playerIndex + 1)
         }
     }
-    // Play/pause and where it is: a round lit button and a lit seek capsule along the video's foot, then what's being
+    // Play/pause and where it is: a solid glowing round button and a lit seek capsule along the video's foot, then what's being
     // made, what was just made or the trim controls. With its chips and buttons (player.overlay)
     Item {
         x: player.x + screen.x + 14
@@ -401,17 +402,22 @@ Item {
             buttonRadius: height / 2
             padding: 0
             focusPolicy: Qt.NoFocus
-            colBackground: "transparent"
-            colBackgroundHover: "transparent"
-            colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6)
+            colBackground: Appearance.colors.colPrimary
+            colBackgroundHover: Appearance.colors.colPrimaryHover
+            colRipple: Appearance.colors.colPrimaryActive
             onClicked: root.togglePlay()
+            Rectangle { // A soft ring of the accent round it
+                anchors.centerIn: parent
+                width: parent.width + 8; height: width; radius: width / 2
+                z: -1
+                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+            }
             contentItem: Item {
-                LitCapsule { anchors.fill: parent; strength: playButton.hovered ? 2.6 : 2.2 }
                 MaterialSymbol {
                     anchors.centerIn: parent
                     text: root.video.playbackState === MediaPlayer.PlayingState ? "pause" : "play_arrow"
                     fill: 1; iconSize: 22
-                    color: Appearance.colors.colPrimary
+                    color: Appearance.colors.colOnPrimary
                 }
             }
         }
@@ -619,13 +625,15 @@ Item {
         readonly property real room: root.height - 12 - 16
         x: player.groupLeft + player.contentWidth + root.stripGap
         y: 12
-        width: 344
+        width: 350
         height: room // The full height, however many there are
         radius: 22
         ListView {
             id: clipList
-            anchors { fill: parent; margins: 8 }
-            spacing: 6
+            anchors { fill: parent; margins: 8; leftMargin: 2 }
+            leftMargin: 12 // Room inside it for the lit edge (outside it, it was clipped)
+            flickableDirection: Flickable.VerticalFlick // That margin mustn't let it drag sideways
+            spacing: 2
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             model: root.viewing ? root.clips : [] // Built only while one plays
@@ -633,13 +641,16 @@ Item {
             onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
             layer.enabled: !(atYBeginning && atYEnd)
             layer.effect: ScrollFadeMask { topActive: !clipList.atYBeginning; bottomActive: !clipList.atYEnd }
-            delegate: ListRow {
+            delegate: CaptureRow {
                 id: clipRow
                 required property var modelData
                 required property int index
-                width: clipList.width
+                width: clipList.width - clipList.leftMargin
                 selected: index === root.playerIndex
-                title: root.dateLabel(modelData.time ?? 0)
+                first: index === 0
+                last: index === root.clips.length - 1
+                title: root.dayLabel(modelData.time ?? 0)
+                aside: (modelData.time ?? 0) > 0 ? new Date(modelData.time * 1000).toLocaleTimeString(Qt.locale(), Locale.ShortFormat) : ""
                 detail: [root.durationLabel(modelData.duration ?? 0), (modelData.size ?? 0) > 0 ? root.sizeLabel(modelData.size) : ""]
                     .filter(t => t).join(" · ")
                 onClicked: root.play(index)
@@ -653,105 +664,7 @@ Item {
         }
     }
 
-    // A row of the list beside the large one: a capsule with its thumb, when and how big; the one shown lit
-    component ListRow: Item {
-        id: lrow
-        property bool selected: false
-        property string title
-        property string detail
-        default property alias thumb: thumbSlot.data
-        signal clicked()
-        height: 64
-        readonly property bool hovered: rowHover.hovered
-        LitCapsule {
-            anchors.fill: parent
-            radius: 18
-            visible: lrow.selected
-            strength: 1.4
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: 18
-            visible: !lrow.selected
-            color: Appearance.ink(rowHover.hovered ? 0.07 : 0.035)
-            border { width: 1; color: Appearance.ink(0.08) }
-            Behavior on color { ColorAnimation { duration: 120 } }
-        }
-        Item { id: thumbSlot; x: 6; y: 6; width: 92; height: 52 }
-        Column {
-            anchors { left: thumbSlot.right; leftMargin: 12; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-            spacing: 3
-            StyledText {
-                width: parent.width
-                elide: Text.ElideRight
-                text: lrow.title
-                font.pixelSize: Appearance.font.pixelSize.smallie
-                font.weight: lrow.selected ? Font.DemiBold : Font.Normal
-                color: lrow.selected ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.5) : Appearance.colors.colOnLayer3
-            }
-            StyledText {
-                width: parent.width
-                elide: Text.ElideRight
-                visible: text !== ""
-                text: lrow.detail
-                font.pixelSize: Appearance.font.pixelSize.smallest
-                color: Appearance.colors.colSubtext
-            }
-        }
-        HoverHandler { id: rowHover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: lrow.clicked() }
-    }
-
     // ── Pieces ──
-    // A detail on the video: a glass chip (hidden without text)
-    component OverlayChip: Rectangle {
-        id: oc
-        property string icon
-        property string text
-        visible: text !== ""
-        width: ocRow.implicitWidth + 20
-        height: 26
-        radius: height / 2
-        color: ColorUtils.transparentize("black", 0.45)
-        border { width: 1; color: Qt.rgba(1, 1, 1, 0.14) }
-        Row {
-            id: ocRow
-            anchors.centerIn: parent
-            spacing: 5
-            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: oc.icon; iconSize: 14; color: Appearance.colors.colArtAccent }
-            StyledText { anchors.verticalCenter: parent.verticalCenter; text: oc.text; font.pixelSize: Appearance.font.pixelSize.smaller; color: "white" }
-        }
-    }
-    // An action on the video: a round glass button; lit while on (trimming), red for Trash (solid once it's armed)
-    component OverlayButton: RippleButton {
-        id: ob
-        property string iconName
-        property string tip
-        property bool lit: false
-        property bool danger: false
-        property bool armed: false
-        width: 36; height: 36
-        padding: 0
-        buttonRadius: height / 2
-        opacity: enabled ? 1 : 0.5
-        colBackground: armed ? Appearance.colors.colError : lit ? "transparent" : ColorUtils.transparentize("black", 0.45)
-        colBackgroundHover: armed ? Appearance.colors.colError : lit ? "transparent"
-            : danger ? ColorUtils.transparentize(Appearance.colors.colError, 0.6) : ColorUtils.transparentize("black", 0.25)
-        colRipple: Qt.rgba(1, 1, 1, 0.2)
-        focusPolicy: Qt.NoFocus // The page keeps the keys
-        contentItem: Item {
-            LitCapsule { visible: ob.lit; anchors.fill: parent; strength: 2.2 }
-            Rectangle { visible: !ob.lit; anchors.fill: parent; radius: height / 2; color: "transparent"; border { width: 1; color: Qt.rgba(1, 1, 1, 0.14) } }
-            MaterialSymbol {
-                anchors.centerIn: parent
-                text: ob.iconName
-                iconSize: 17
-                fill: ob.lit ? 1 : 0
-                color: ob.armed ? Appearance.colors.colOnError : ob.lit ? Appearance.colors.colArtAccent : ob.danger ? Appearance.colors.colArtError : "white"
-            }
-        }
-        StyledToolTip { text: ob.tip }
-    }
     // A clip's thumb in the list: rounded, how long it is in its corner, dimmed unless it's the one shown or pointed at
     // (then an accent ring)
     component ClipTile: Item {

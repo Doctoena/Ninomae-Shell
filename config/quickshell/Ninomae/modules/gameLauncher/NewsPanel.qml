@@ -3,7 +3,6 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import QtQuick
-import QtQuick.Effects
 import Quickshell.Widgets
 
 /**
@@ -11,10 +10,11 @@ import Quickshell.Widgets
  * (LauncherTopPanel). Across the top, the selected post's picture (the game's art without one) with its title, date
  * and author on it, on a smooth edge (GlassEdge, as Captures'); click it for the whole picture. In its corners, one
  * glass capsule with the newspaper and All / Updates (the feed narrowed to patch notes, offered when it has both, the
- * pick lit), and the post on Steam and close, round. A post without a picture shows its video's thumbnail instead (▶ Watch video
- * on the banner, its kind a lit chip). Under it, each in a well (GlassWell, as Captures'), the posts (glass capsules
- * with the title, a dot while New, the post's picture or video fading in at the right end; the chosen one its picture
- * across as a banner, its whole title and New · date on it) and the post itself, laid out from blocks
+ * pick lit), and the post on Steam and close, a joined pair. On the banner, an update's kind (tinted, a solid disc),
+ * the date and who wrote it as one capsule of joined pieces. A post without a picture shows its video's thumbnail
+ * instead (▶ Watch video on the banner). Under it, each in a well (GlassWell, as Captures'), the posts as one joined
+ * stack (a post with a picture as a wide art piece, the chosen one lit along its foot; patch notes without one as
+ * slim rows, the chosen one tinted with a lit edge; each with a dot while New and its date) and the post itself, laid out from blocks
  * (scripts/game-launcher/steam_news.py): its opening paragraph a size up, videos across, headings written in capitals
  * drawn in accent small caps. Its videos play in place (YouTubePlayer: yt-dlp + QtMultimedia; the banner's ▶ Watch video
  * puts its video back at the post's start and plays it there). A long post's sections fold out under it: a timeline filled down to the one being read, each a click away (8
@@ -289,31 +289,58 @@ LauncherTopPanel {
             Row {
                 spacing: 8
                 NewDot { visible: (root.post?.date ?? 0) > root.seenAtOpen; color: Appearance.colors.colArtAccent }
-                LitCapsule { // An update: said in a lit chip
-                    visible: root.post?.update ?? false
+                Row { // The kind (an update: tinted, its disc solid), the date and who wrote it: one capsule of joined pieces
+                    id: postFacts
                     anchors.verticalCenter: parent.verticalCenter
-                    width: kindRow.implicitWidth + 16
-                    height: 22
-                    strength: 1.4
-                    Row {
-                        id: kindRow
-                        anchors.centerIn: parent
-                        spacing: 4
-                        MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "build"; iconSize: 12; fill: 1; color: Appearance.colors.colArtAccent }
-                        StyledText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: Translation.tr("Update")
-                            font.pixelSize: Appearance.font.pixelSize.smallest
-                            font.weight: Font.DemiBold
-                            color: ColorUtils.mix(Appearance.colors.colArtAccent, "white", 0.5)
+                    spacing: 2
+                    readonly property bool isUpdate: root.post?.update ?? false
+                    readonly property var words: [root.formatDate(root.post?.date ?? 0), root.post?.author ?? ""].filter(s => s)
+                    Rectangle {
+                        visible: postFacts.isUpdate
+                        width: kindRow.implicitWidth + 16; height: 28
+                        topLeftRadius: height / 2; bottomLeftRadius: height / 2
+                        topRightRadius: postFacts.words.length > 0 ? 5 : height / 2; bottomRightRadius: topRightRadius
+                        color: ColorUtils.transparentize(Appearance.colors.colArtAccent, 0.75)
+                        Row {
+                            id: kindRow
+                            x: 3; anchors.verticalCenter: parent.verticalCenter
+                            spacing: 6
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 22; height: 22; radius: 11
+                                color: Appearance.colors.colArtAccent
+                                Rectangle { anchors.centerIn: parent; width: 28; height: 28; radius: 14; z: -1; color: ColorUtils.transparentize(Appearance.colors.colArtAccent, 0.8) }
+                                MaterialSymbol { anchors.centerIn: parent; text: "build"; iconSize: 13; fill: 1; color: Appearance.colors.colOnPrimary }
+                            }
+                            StyledText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: Translation.tr("Update")
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                font.weight: Font.DemiBold
+                                color: ColorUtils.mix(Appearance.colors.colArtAccent, "white", 0.5)
+                            }
                         }
                     }
-                }
-                StyledText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: [root.formatDate(root.post?.date ?? 0), root.post?.author ?? ""].filter(s => s).join("  ·  ")
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: ColorUtils.transparentize(Appearance.colors.colOnArt, 0.2)
+                    Repeater {
+                        model: postFacts.words
+                        Rectangle { // Dark pieces on the art: the date bold, who wrote it quieter
+                            required property string modelData
+                            required property int index
+                            readonly property real leftR: index === 0 && !postFacts.isUpdate ? height / 2 : 5
+                            readonly property real rightR: index === postFacts.words.length - 1 ? height / 2 : 5
+                            width: factText.implicitWidth + 20; height: 28
+                            topLeftRadius: leftR; bottomLeftRadius: leftR; topRightRadius: rightR; bottomRightRadius: rightR
+                            color: ColorUtils.transparentize("black", 0.55)
+                            StyledText {
+                                id: factText
+                                anchors.centerIn: parent
+                                text: parent.modelData
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                font.weight: parent.index === 0 ? Font.DemiBold : Font.Normal
+                                color: parent.index === 0 ? Appearance.colors.colOnArt : ColorUtils.transparentize(Appearance.colors.colOnArt, 0.2)
+                            }
+                        }
+                    }
                 }
             }
             StyledText {
@@ -367,12 +394,15 @@ LauncherTopPanel {
         GlassSegment { lit: true; label: Translation.tr("Updates"); on: root.updatesOnly; onPicked: Config.options.gameLauncher.newsUpdatesOnly = true }
     }
     // Over its top-right corner: the post on Steam and close
-    Row {
+    Row { // Joined, as dark pieces on the art (as the Downloads banner's)
         anchors { top: postBanner.top; topMargin: 10; right: postBanner.right; rightMargin: 10 }
-        spacing: 6
+        spacing: 2
         SheetIconButton {
+            id: openOnSteam
             grouped: false
+            width: 42; height: 38
             buttonRadius: height / 2
+            buttonRadiusRight: 5
             visible: (root.post?.url ?? "") !== ""
             iconName: "open_in_new"
             tip: Translation.tr("Open on Steam")
@@ -382,7 +412,9 @@ LauncherTopPanel {
         }
         SheetIconButton {
             grouped: false
+            width: 42; height: 38
             buttonRadius: height / 2
+            buttonRadiusLeft: openOnSteam.visible ? 5 : -1
             iconName: "close"
             tip: Translation.tr("Close")
             colBackground: root.glassOverArt
@@ -412,7 +444,7 @@ LauncherTopPanel {
         // Only while it can scroll: a list that fits needs no layer
         layer.enabled: !(atYBeginning && atYEnd)
         layer.effect: ScrollFadeMask { topActive: !postList.atYBeginning; bottomActive: !postList.atYEnd }
-        spacing: 4
+        spacing: 2 // One joined stack, round only at its top and foot
         boundsBehavior: Flickable.StopAtBounds
         model: root.posts
         delegate: Column {
@@ -420,8 +452,8 @@ LauncherTopPanel {
             required property var modelData
             required property int index
             width: postList.width
-            spacing: 4
-            Item { // A glass capsule with its picture fading in at the right end; the chosen one its picture across, as a banner
+            spacing: 2
+            Item { // A piece of the stack: a post with a picture as a wide art piece, the rest (patch notes) slim rows
                 id: postRow
                 readonly property var modelData: postItem.modelData
                 readonly property int index: postItem.index
@@ -431,100 +463,61 @@ LauncherTopPanel {
                 readonly property string art: root.firstImage(modelData)
                 readonly property string picture: art !== "" ? GameLauncherService.newsPicture(art, "large")
                     : root.videoThumb(root.firstVideo(modelData), current ? "hqdefault" : "mqdefault")
+                readonly property bool pictured: picture !== ""
+                readonly property real topR: index === 0 ? 14 : 5
+                readonly property real footR: index === postList.count - 1 && !joined ? 14 : 5
                 width: postList.width
-                height: current ? 92 : 44
-                Behavior on height { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                height: pictured ? 78 : 44
                 HoverHandler { id: postHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: root.selected = postRow.index }
-                Rectangle { // Not chosen: a glass capsule
+                Rectangle { // Slim: plain, the chosen one tinted with a lit edge
+                    visible: !postRow.pictured
                     anchors.fill: parent
-                    radius: height / 2
-                    opacity: postRow.current ? 0 : 1
-                    color: Appearance.ink(postHover.hovered ? 0.07 : 0.035)
-                    border { width: 1; color: Appearance.ink(0.08) }
+                    topLeftRadius: postRow.topR; topRightRadius: postRow.topR
+                    bottomLeftRadius: postRow.footR; bottomRightRadius: postRow.footR
+                    color: postRow.current ? ColorUtils.transparentize(Appearance.colors.colPrimary, postHover.hovered ? 0.74 : 0.8)
+                        : Appearance.ink(postHover.hovered ? 0.09 : 0.05)
                     Behavior on color { ColorAnimation { duration: 120 } }
-                    Behavior on opacity { NumberAnimation { duration: 150 } }
-                }
-                Item { // Its picture at the right end, fading in from the left (a kind icon without one)
-                    visible: !postRow.current
-                    anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
-                    width: 154
-                    Image {
-                        id: endImage
-                        anchors.fill: parent
-                        source: postRow.current ? "" : postRow.picture
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        sourceSize.width: 320 // Fixed: from the web, posts link images up to 4K
-                        visible: false
-                    }
-                    Rectangle { // The fade, and the capsule's round end
-                        id: endMask
-                        anchors.fill: parent
-                        topRightRadius: height / 2; bottomRightRadius: height / 2
-                        visible: false
-                        layer.enabled: true
-                        gradient: Gradient {
-                            orientation: Gradient.Horizontal
-                            GradientStop { position: 0; color: "transparent" }
-                            GradientStop { position: 0.8; color: "black" }
-                        }
-                    }
-                    MultiEffect {
-                        anchors.fill: parent
-                        source: endImage
-                        visible: endImage.status === Image.Ready
-                        opacity: postHover.hovered ? 0.85 : 0.7
-                        maskEnabled: true
-                        maskThresholdMin: 0.5
-                        maskSpreadAtMin: 1.0 // Soft: the mask's alpha ramps the picture's
-                        maskSource: endMask
-                        Behavior on opacity { NumberAnimation { duration: 120 } }
-                    }
-                    MaterialSymbol {
-                        visible: postRow.picture === ""
-                        anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
-                        text: postRow.modelData.update ? "build" : "campaign"
-                        iconSize: 18; fill: 1
-                        color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.6)
+                    Rectangle {
+                        visible: postRow.current
+                        y: 10; width: 3; height: parent.height - 20; radius: 1.5
+                        color: Appearance.colors.colPrimary
                     }
                 }
-                ClippingRectangle { // Chosen: its picture across, darkened under the title
-                    id: postBannerRow
+                ClippingRectangle { // Pictured: its picture across, darkened under the words; the chosen one lit at its foot
+                    visible: postRow.pictured
                     anchors.fill: parent
-                    visible: postRow.current
-                    radius: 16
-                    color: postRow.picture === "" ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : "#100e14"
+                    topLeftRadius: postRow.topR; topRightRadius: postRow.topR
+                    bottomLeftRadius: postRow.footR; bottomRightRadius: postRow.footR
+                    color: "#100e14"
                     Image {
                         anchors.fill: parent
-                        source: postRow.current ? postRow.picture : ""
+                        source: postRow.picture
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
-                        sourceSize.width: 640
-                        opacity: status === Image.Ready ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: 200 } }
-                    }
-                    MaterialSymbol {
-                        visible: postRow.picture === ""
-                        anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
-                        text: postRow.modelData.update ? "build" : "campaign"
-                        iconSize: 44; fill: 1
-                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5)
+                        sourceSize.width: 640 // Fixed: from the web, posts link images up to 4K
+                        opacity: status === Image.Ready ? (postRow.current || postHover.hovered ? 1 : 0.8) : 0
+                        Behavior on opacity { NumberAnimation { duration: 150 } }
                     }
                     Rectangle {
                         anchors.fill: parent
                         gradient: Gradient {
-                            orientation: Gradient.Horizontal
-                            GradientStop { position: 0; color: ColorUtils.transparentize("#0d0b11", 0.1) }
-                            GradientStop { position: 0.7; color: ColorUtils.transparentize("#0d0b11", 0.65) }
-                            GradientStop { position: 1; color: ColorUtils.transparentize("#0d0b11", 1) }
+                            GradientStop { position: 0.1; color: ColorUtils.transparentize("#0d0b11", 0.9) }
+                            GradientStop { position: 1; color: ColorUtils.transparentize("#0d0b11", 0.15) }
                         }
                     }
-                    Rim { radius: postBannerRow.radius }
+                    Rectangle {
+                        visible: postRow.current
+                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                        height: 3
+                        color: Appearance.colors.colPrimary
+                    }
                 }
-                Row { // Not chosen: the title, a dot before it while it's New
-                    visible: !postRow.current
-                    anchors { left: parent.left; leftMargin: 16; right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                Row { // The title, a dot before it while it's New; its date at the right end
+                    anchors { left: parent.left; leftMargin: 14; right: postDate.left; rightMargin: 10 }
+                    anchors.verticalCenter: postRow.pictured ? undefined : parent.verticalCenter
+                    anchors.bottom: postRow.pictured ? parent.bottom : undefined
+                    anchors.bottomMargin: 11
                     spacing: 7
                     Rectangle {
                         visible: postRow.isNew
@@ -535,29 +528,22 @@ LauncherTopPanel {
                     StyledText {
                         width: parent.width - (postRow.isNew ? 13 : 0)
                         text: postRow.modelData.title
-                        font.pixelSize: Appearance.font.pixelSize.smallie
-                        font.weight: Font.Medium
-                        color: Appearance.colors.colOnLayer0
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        font.weight: postRow.current ? Font.DemiBold : Font.Medium
+                        color: postRow.pictured ? "white"
+                            : postRow.current ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.4) : Appearance.colors.colOnLayer0
                         elide: Text.ElideRight
                     }
                 }
-                Column { // Chosen: its whole title (two lines at most), then New · its date
-                    visible: postRow.current
-                    anchors { left: parent.left; leftMargin: 14; right: parent.right; rightMargin: 14; bottom: parent.bottom; bottomMargin: 10 }
-                    spacing: 1
-                    StyledText {
-                        width: parent.width
-                        text: postRow.modelData.title
-                        wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
-                        font.pixelSize: Appearance.font.pixelSize.small
-                        font.weight: Font.DemiBold
-                        color: "white"
-                    }
-                    StyledText {
-                        text: (postRow.isNew ? Translation.tr("New") + " · " : "") + root.formatDate(postRow.modelData.date)
-                        font.pixelSize: Appearance.font.pixelSize.smallest
-                        color: postRow.isNew ? ColorUtils.mix(Appearance.colors.colPrimary, "white", 0.4) : "#c9c2d6"
-                    }
+                StyledText {
+                    id: postDate
+                    anchors { right: parent.right; rightMargin: 12 }
+                    anchors.verticalCenter: postRow.pictured ? undefined : parent.verticalCenter
+                    anchors.bottom: postRow.pictured ? parent.bottom : undefined
+                    anchors.bottomMargin: 12
+                    text: root.formatDate(postRow.modelData.date)
+                    font.pixelSize: Appearance.font.pixelSize.smallest
+                    color: postRow.pictured ? "#c9c2d6" : postRow.current ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
                 }
             }
             Item { // A long post's sections, in a card under it while it's shown: a timeline filled down to the one being read

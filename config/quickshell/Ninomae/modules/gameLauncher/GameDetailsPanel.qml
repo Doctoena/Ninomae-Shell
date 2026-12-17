@@ -521,8 +521,8 @@ Item {
     readonly property Item _sideMenuShown: [moreMenu, launchMenu, webMenu, libraryMenu, tagMenuPopup].find(d => d.visible && d._shown >= 1) ?? null
     readonly property var _rimNone: Array(16).fill(Qt.point(0, 0)) // A side menu's light points while it's tucked away
     readonly property real _railClear: railShape.r + 20 + 14 // How far the side menus keep from the rail's top and foot
-    readonly property real _rowGap: 5 // Between the rail's rows
-    readonly property real _wellPad: 6 // Round the rows, in their well
+    readonly property real _rowGap: 2 // Between the rail's rows: joined
+    readonly property real _wellPad: 0 // Round the rows (straight in the rail's well, as Play and the strip)
     // The rows share out the room between the strip and the rail's foot (at least 44 px each), so the well reaches as far
     // down the rail as Play is from its top
     readonly property real _railRowH: {
@@ -608,7 +608,7 @@ Item {
     // again: with no chips, the tab stayed as narrow as the ⓘ). callLater runs it once for many
     property real _chipsNeed: 0 // The chips' own widths, the ⓘ and the gaps
     property real _extrasNeed: 0 // The widest detail row's own width (label, value), not the width it's given
-    readonly property real _factsGap: 6 // Between the facts' capsules
+    readonly property real _factsGap: 2 // Between the facts' pieces: joined
     // About the game (the store's or Lutris's details, what it runs on), under the extras behind ⓘ
     readonly property string _devs: _currentMetadata?.developers?.join(", ") ?? ""
     readonly property string _pubs: _currentMetadata?.publishers?.join(", ") ?? ""
@@ -625,7 +625,7 @@ Item {
     on_HasMoreChanged: Qt.callLater(_measureFacts)
     function _measureFacts() {
         if (!chipsRepeater || !detailsCol) return; // Called later: the page may be gone (a reload)
-        let c = (root._hasMore ? 34 : -root._factsGap) + 7; // + the row's padding in its well
+        let c = (root._hasMore ? 40 : -root._factsGap) + 7; // + the row's padding in its well
         for (let i = 0; i < chipsRepeater.count; i++) c += (chipsRepeater.itemAt(i)?.implicitWidth ?? 0) + root._factsGap;
         let e = 0;
         for (const row of detailsCol.children) if (row.visible && row.needed !== undefined) e = Math.max(e, row.needed);
@@ -781,38 +781,33 @@ Item {
                     id: factItem
                     required property var modelData
                     required property int index
-                    readonly property bool litChip: !!modelData.accent // The rating and an update: lit in their colour
+                    readonly property bool litChip: !!modelData.accent // The rating and an update: tinted in their colour
                     readonly property color tone: modelData.accent ?? Appearance.colors.colPrimary
-                    // A solid disc in its colour at the left end (4 px in), the words after it, 14 px to the end
+                    // A disc at the left end (4 px in), the words after it, 14 px to the end
                     implicitWidth: factChip.implicitWidth + 18
                     onImplicitWidthChanged: Qt.callLater(root._measureFacts)
                     width: implicitWidth
                     height: 38
-                    LitCapsule {
-                        visible: factItem.litChip
+                    Rectangle { // A piece of one capsule: round only at its ends (the ⓘ is its right end when there)
+                        readonly property real leftR: factItem.index === 0 ? height / 2 : 5
+                        readonly property real rightR: factItem.index === chipsRepeater.count - 1 && !root._hasMore ? height / 2 : 5
                         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                        height: 28
-                        colour: factItem.tone
-                        strength: 1.4
-                    }
-                    Rectangle { // The others: glass capsules
-                        visible: !factItem.litChip
-                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                        height: 28
-                        radius: height / 2
-                        color: Appearance.ink(0.05)
-                        border { width: 1; color: Appearance.ink(0.1) }
+                        height: 32
+                        topLeftRadius: leftR; bottomLeftRadius: leftR; topRightRadius: rightR; bottomRightRadius: rightR
+                        color: factItem.litChip ? ColorUtils.transparentize(factItem.tone, 0.8) : Appearance.ink(0.05)
                     }
                     Row {
                         id: factChip
                         x: 4
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 7
-                        FactDisc {
+                        FactDisc { // Solid in its colour with a glow when lit or live, else quiet
                             anchors.verticalCenter: parent.verticalCenter
                             iconName: factItem.modelData.icon
                             tone: factItem.tone
                             live: !!factItem.modelData.live
+                            quiet: !factItem.litChip && !factItem.modelData.live
+                            glow: !quiet
                         }
                         StyledText {
                             anchors.verticalCenter: parent.verticalCenter
@@ -833,17 +828,29 @@ Item {
                     }
                 }
             }
-            Item { // ⓘ: the last part, a round glass button. Pointed at or clicked, the rest opens; a solid accent disc (×) while it's out
+            Item { // ⓘ: the capsule's right end. Pointed at or clicked, the rest opens; tinted with a solid glowing disc (×) while it's out
                 visible: root._hasMore
-                width: 34; height: 38
+                width: 40; height: 38
                 Rectangle {
-                    anchors.centerIn: parent
-                    width: 28; height: 28; radius: 14
-                    color: root.factsOpen ? Appearance.colors.colPrimary : Appearance.ink(infoTap.pressed ? 0.12 : 0.05)
-                    border { width: root.factsOpen ? 0 : 1; color: Appearance.ink(0.1) }
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width; height: 32
+                    topLeftRadius: chipsRepeater.count > 0 ? 5 : height / 2; bottomLeftRadius: topLeftRadius
+                    topRightRadius: height / 2; bottomRightRadius: height / 2
+                    color: root.factsOpen ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : Appearance.ink(infoTap.pressed ? 0.12 : 0.05)
+                }
+                Rectangle { // The disc's glow while open
+                    anchors { centerIn: parent; horizontalCenterOffset: -2 }
+                    width: 31; height: 31; radius: width / 2
+                    visible: root.factsOpen
+                    color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
+                }
+                Rectangle {
+                    anchors { centerIn: parent; horizontalCenterOffset: -2 }
+                    width: 24; height: 24; radius: 12
+                    color: root.factsOpen ? Appearance.colors.colPrimary : Appearance.ink(0.09)
                 }
                 MaterialSymbol {
-                    anchors.centerIn: parent
+                    anchors { centerIn: parent; horizontalCenterOffset: -2 }
                     text: root.factsOpen ? "close" : "info"
                     iconSize: 16
                     fill: 1
@@ -902,7 +909,7 @@ Item {
                             id: detailsCol
                             x: 8; y: 8
                             width: parent.width - 16
-                            spacing: 4
+                            spacing: 2 // One joined stack: FactRow rounds the first and last shown
                             Repeater {
                                 model: root._extraStats
                                 onItemAdded: Qt.callLater(root._measureFacts)
@@ -944,7 +951,6 @@ Item {
                                     anchors.fill: parent
                                     radius: height / 2
                                     color: Appearance.ink(0.05)
-                                    border { width: 1; color: Appearance.ink(0.1) }
                                 }
                                 Rectangle {
                                     x: 4; anchors.verticalCenter: parent.verticalCenter
@@ -989,19 +995,23 @@ Item {
                                 lineHeight: 1.2
                             }
                         }
-                        Flow { // Its genres, small glass capsules at the well's foot
+                        Flow { // Its genres at the well's foot, joined pieces (round only at the ends)
                             id: genreFlow
                             visible: root._genres.length > 0
                             x: 8; y: parent.height - height - 8
                             width: parent.width - 16
-                            spacing: 5
+                            spacing: 2
                             Repeater {
+                                id: genreRepeater
                                 model: root._genres
                                 Rectangle {
                                     required property string modelData
-                                    width: genreText.implicitWidth + 20; height: 24; radius: 12
+                                    required property int index
+                                    readonly property real leftR: index === 0 ? height / 2 : 5
+                                    readonly property real rightR: index === genreRepeater.count - 1 ? height / 2 : 5
+                                    width: genreText.implicitWidth + 20; height: 26
+                                    topLeftRadius: leftR; bottomLeftRadius: leftR; topRightRadius: rightR; bottomRightRadius: rightR
                                     color: Appearance.ink(0.05)
-                                    border { width: 1; color: Appearance.ink(0.1) }
                                     StyledText {
                                         id: genreText
                                         anchors.centerIn: parent
@@ -1093,22 +1103,6 @@ Item {
             : game.source === "Custom" ? Translation.tr("Added by you") : (game.source || "");
         if (src) rows.push({ icon: "storefront", label: Translation.tr("From"), value: src });
         return rows;
-    }
-    // Play's capsule, behind Play and its arrow: the accent, strongest at its left end, brighter when pointed at, a light on top
-    LitCapsule {
-        x: sidebarContent.x + playRow.x
-        y: sidebarContent.y + playRow.y
-        width: playRow.width
-        height: playRow.height
-        z: 9 // Under the rail's contents
-        colour: Appearance.colors.colPrimary
-        strength: playButton.hovered || playButton.activeFocus || chooserButton.hovered ? 2.9 : 2.4
-        opacity: bannerFrame.opacity * playButton.opacity
-        Behavior on strength { NumberAnimation { duration: 150 } }
-        EdgeLight {
-            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 34; rightMargin: 34; topMargin: 1 }
-            strength: 0.45
-        }
     }
     GlassWell { // Behind the rail's contents: Play, the strip and the rows, down to the rail's foot
         x: sidebarContent.x - 8
@@ -1719,21 +1713,21 @@ Item {
         anchors { left: parent.left; leftMargin: 30; top: sidebarPanel.top; topMargin: 18 } // Play 8 inside the well, the well 10 under the rail's top
         width: 270; z: 10
         spacing: 0
-        RowLayout { // Play, and with a way it always starts, the menu of ways: one lit capsule, its arrow behind a thin divider
+        RowLayout { // Play, and with a way it always starts, the menu of ways joined on: tinted pieces, Play's disc solid with a glow
             id: playRow
             Layout.fillWidth: true
-            spacing: 0
+            spacing: 2
             RippleButton {
                 id: playButton
                 Layout.fillWidth: true
                 Layout.preferredHeight: 56
                 buttonRadius: height / 2
-                buttonRadiusTopRight: chooserButton.visible ? 0 : height / 2
-                buttonRadiusBottomRight: chooserButton.visible ? 0 : height / 2
+                buttonRadiusTopRight: chooserButton.visible ? 5 : height / 2
+                buttonRadiusBottomRight: chooserButton.visible ? 5 : height / 2
                 padding: 0
                 activeFocusOnTab: true
-                colBackground: "transparent" // On the lit capsule behind it (playRow)
-                colBackgroundHover: "transparent"
+                colBackground: ColorUtils.transparentize(Appearance.colors.colPrimary, activeFocus ? 0.72 : 0.8)
+                colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.72)
                 colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6)
                 horizontalPadding: 0
                 enabled: root.installState !== "uninstalling"
@@ -1895,7 +1889,7 @@ Item {
                             width: parent.width
                             elide: Text.ElideRight
                             text: playButton._look.text
-                            color: Appearance.colors.colInk
+                            color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.4)
                             font.pixelSize: Appearance.font.pixelSize.large
                             font.weight: Font.Bold
                         }
@@ -1960,19 +1954,14 @@ Item {
                 Layout.preferredWidth: 48
                 Layout.preferredHeight: playButton.Layout.preferredHeight
                 buttonRadius: height / 2
-                buttonRadiusTopLeft: 0
-                buttonRadiusBottomLeft: 0
-                padding: 0
-                colBackground: "transparent" // On Play's lit capsule
-                colBackgroundHover: "transparent"
+                buttonRadiusTopLeft: 5
+                buttonRadiusBottomLeft: 5
+                padding: 0; horizontalPadding: 0
+                colBackground: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+                colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.72)
                 colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6)
                 onClicked: launchMenu.open = !launchMenu.open
                 contentItem: Item {
-                    Rectangle { // The divider from Play, in the same capsule
-                        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                        width: 1; height: 26
-                        color: Appearance.ink(0.2)
-                    }
                     MaterialSymbol {
                         anchors.centerIn: parent
                         text: "expand_more"
@@ -2026,11 +2015,10 @@ Item {
             actions.push({ icon: "public", label: qsTr("Web"), type: "web" });
             return actions;
         }
-        Item { // The menu: the rows in a well, each one capsule with its value in a disc at its right end
+        Item { // The menu: the rows as one joined stack (round only at its top and foot), each with its value in a disc at its right end
             id: railWell
             Layout.fillWidth: true
             implicitHeight: railRows.implicitHeight + 2 * root._wellPad
-            GlassWell { anchors.fill: parent; radius: 26 }
             ColumnLayout {
                 id: railRows
                 x: root._wellPad; y: root._wellPad
@@ -2049,7 +2037,10 @@ Item {
                         required property int index
                         Layout.fillWidth: true
                         Layout.preferredHeight: root._railRowH
-                        buttonRadius: height / 2
+                        readonly property real outer: Math.min(22, height / 2)
+                        buttonRadius: 5
+                        buttonRadiusTop: index === 0 ? outer : 5
+                        buttonRadiusBottom: index === sidebarRepeater.count - 1 ? outer : 5
                         padding: 0
                         activeFocusOnTab: true
                         colBackground: "transparent"
@@ -2098,13 +2089,13 @@ Item {
                             implicitHeight: actionBtn.Layout.preferredHeight
                             // On, as the sidebar's toggles: its panel open, or something new in it, the row tinted
                             readonly property bool tinted: actionBtn.panelOpen || actionBtn.unread > 0
-                            Rectangle { // The row: one capsule
+                            Rectangle { // The row: a piece of the stack
                                 id: namePiece
                                 anchors.fill: parent
-                                radius: height / 2
+                                topLeftRadius: actionBtn.index === 0 ? actionBtn.outer : 5; topRightRadius: topLeftRadius
+                                bottomLeftRadius: actionBtn.index === sidebarRepeater.count - 1 ? actionBtn.outer : 5; bottomRightRadius: bottomLeftRadius
                                 color: rowBody.tinted ? ColorUtils.transparentize(Appearance.colors.colPrimary, actionBtn.lit ? 0.74 : 0.8)
-                                    : Appearance.ink(actionBtn.lit ? 0.08 : 0.045)
-                                border { width: rowBody.tinted ? 0 : 1; color: Appearance.ink(actionBtn.lit ? 0.14 : 0.09) }
+                                    : Appearance.ink(actionBtn.lit ? 0.09 : 0.05)
                                 Behavior on color { ColorAnimation { duration: 150 } }
                             }
                             Item { // Its circle, which says what's inside: the newest capture, ProtonDB's tier colour; solid
@@ -2586,16 +2577,24 @@ Item {
         readonly property real needed: 33 + frLabel.implicitWidth + 12 + frValue.implicitWidth + 13
         onNeededChanged: Qt.callLater(root._measureFacts)
         onVisibleChanged: Qt.callLater(root._measureFacts)
+        readonly property bool isFactRow: true
         visible: value !== ""
         width: parent?.width ?? 0
         height: 30
+        // The first and last shown in its column (others there may be hidden): round at the stack's ends
+        function _edge(list) {
+            for (const c of list) { if (c === fr) return true; if (c.isFactRow && c.visible) return false; }
+            return true;
+        }
+        readonly property bool first: parent ? _edge(parent.children) : true
+        readonly property bool last: parent ? _edge(Array.from(parent.children).reverse()) : true
         Rectangle {
             anchors.fill: parent
-            radius: height / 2
+            topLeftRadius: fr.first ? 14 : 5; topRightRadius: topLeftRadius
+            bottomLeftRadius: fr.last ? 14 : 5; bottomRightRadius: bottomLeftRadius
             color: Appearance.ink(0.05)
-            border { width: 1; color: Appearance.ink(0.1) }
         }
-        FactDisc { x: 4; anchors.verticalCenter: parent.verticalCenter; iconName: fr.iconName }
+        FactDisc { x: 4; anchors.verticalCenter: parent.verticalCenter; iconName: fr.iconName; quiet: true }
         StyledText {
             id: frLabel
             x: 33; anchors.verticalCenter: parent.verticalCenter
@@ -2610,7 +2609,7 @@ Item {
             elide: Text.ElideRight
             text: fr.value
             font.pixelSize: Appearance.font.pixelSize.smaller
-            font.weight: Font.Medium
+            font.weight: Font.DemiBold
             color: Appearance.colors.colOnLayer3
         }
         Rectangle { // How far a download has got: a hairline along the foot, inside the round ends
@@ -2628,14 +2627,24 @@ Item {
         property string iconName
         property color tone: Appearance.colors.colPrimary
         property bool live: false
+        property bool quiet: false // A plain fact: an ink disc, the icon dim
+        property bool glow: false // Lit: a soft ring of its colour round it
         width: 22; height: 22; radius: 11
-        color: tone
+        color: quiet ? Appearance.ink(0.09) : tone
+        Rectangle {
+            visible: fd.glow
+            anchors.centerIn: parent
+            width: parent.width + 6; height: width; radius: width / 2
+            z: -1
+            color: ColorUtils.transparentize(fd.tone, 0.8)
+        }
         MaterialSymbol {
             visible: !fd.live
             anchors.centerIn: parent
             text: fd.iconName; iconSize: 14; fill: 1
             // On the accent its own "on" colour; on another (the tier's gold) a deep shade of that colour
-            color: Qt.colorEqual(fd.tone, Appearance.colors.colPrimary) ? Appearance.colors.colOnPrimary
+            color: fd.quiet ? Appearance.colors.colSubtext
+                : Qt.colorEqual(fd.tone, Appearance.colors.colPrimary) ? Appearance.colors.colOnPrimary
                 : Appearance.m3colors.darkmode ? Qt.darker(fd.tone, 3.2) : "white"
         }
         Rectangle {
