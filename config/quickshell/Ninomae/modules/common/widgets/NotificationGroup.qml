@@ -355,7 +355,7 @@ MouseArea { // Notification group area
                             visible: !newestItem.titleIsApp
                             Layout.fillWidth: true
                             Layout.maximumWidth: implicitWidth
-                            Layout.minimumWidth: Math.min(implicitWidth, 140) // A short name never cut for the spacer
+                            Layout.minimumWidth: Math.min(implicitWidth, 48) // Gives way before the chip and buttons are pushed off the card
                             elide: Text.ElideRight
                             text: newestItem.summary
                             textFormat: Text.PlainText
