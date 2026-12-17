@@ -1,14 +1,15 @@
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.functions
 import QtQuick
 
 /**
  * The grid's Filter: a panel growing up out of the launcher (LauncherTopPanel) from the search's Filter button,
- * as Tags does from its own. Three groups of capsule rows in a glass well: Launcher and Show with how many
- * games each would show (the tag kept, the search left out: GameLauncherService.countGames, the grid's own rules),
- * Order with what each means. Under them a line says what the grid is showing, in words, with Reset at its end
- * (dim while everything's at its default). Picking applies at once and leaves the panel open; Filter again, or Esc,
+ * as Tags does from its own. Three groups in a glass well, each a stack of joined rows (FilterGroup): Launcher and
+ * Show with how many games each would show (the tag kept, the search left out: GameLauncherService.countGames, the
+ * grid's own rules), Order with an icon for each way. Under them one piece says what the grid is showing, in words,
+ * with Reset joined on as its end (tinted while there's something to reset, dim at the defaults). Picking applies at once and leaves the panel open; Filter again, or Esc,
  * closes it. Tags aren't here: they have their own button and panel.
  */
 LauncherTopPanel {
@@ -60,13 +61,6 @@ LauncherTopPanel {
             .arg(Appearance.colors.colInk).arg(n).arg(what).arg(bits.join(", "));
     }
 
-    component Hairline: Rectangle { // Between the groups
-        anchors.bottom: parent.bottom
-        width: 1
-        height: parent.height - 4
-        color: Appearance.ink(0.08)
-    }
-
     GlassWell {
         anchors { fill: parent; margins: 14 }
     }
@@ -76,10 +70,11 @@ LauncherTopPanel {
         spacing: 14
         Row {
             id: groups
-            spacing: 14
+            spacing: 22 // The gaps part the groups: no hairlines
             FilterGroup {
                 title: Translation.tr("Launcher")
                 current: root.launcher
+                defaultValue: "all"
                 options: [
                     { value: "all", icon: "apps", label: Translation.tr("All"), count: root.count("launcher", "all") },
                     { value: "steam", icon: "cloud", label: "Steam", count: root.count("launcher", "steam") },
@@ -87,10 +82,10 @@ LauncherTopPanel {
                 ]
                 onPicked: value => GameLauncherService.selectedLauncher = value
             }
-            Hairline {}
             FilterGroup {
                 title: Translation.tr("Show")
                 current: root.show
+                defaultValue: "all"
                 options: [
                     { value: "all", icon: "grid_view", label: Translation.tr("Every game"), count: root.count("show", "all") },
                     { value: "favorites", icon: "star", label: Translation.tr("Favorites"), count: root.count("show", "favorites") },
@@ -98,38 +93,42 @@ LauncherTopPanel {
                 ]
                 onPicked: value => GameLauncherService.showOnly = value
             }
-            Hairline {}
             FilterGroup {
                 title: Translation.tr("Order")
                 current: root.order
+                defaultValue: "recency"
                 options: [
-                    { value: "recency", icon: "schedule", label: Translation.tr("Recent"), hint: Translation.tr("last played") },
-                    { value: "playtime", icon: "timer", label: Translation.tr("Most played"), hint: Translation.tr("most hours") },
-                    { value: "name", icon: "sort_by_alpha", label: Translation.tr("A–Z"), hint: Translation.tr("by name") }
+                    { value: "recency", icon: "schedule", label: Translation.tr("Recent"), end: "history", hint: Translation.tr("Last played first") },
+                    { value: "playtime", icon: "timer", label: Translation.tr("Most played"), end: "trending_down", hint: Translation.tr("Most hours first") },
+                    { value: "name", icon: "sort_by_alpha", label: Translation.tr("A–Z"), end: "arrow_downward", hint: Translation.tr("By name") }
                 ]
                 onPicked: value => GameLauncherService.sortOrder = value
             }
         }
-        Item { // The summary line and Reset: its middle 22 below the hairline and 22 above the well's edge (14 of it under this)
+        Row { // What the grid is showing, in one plain piece, with Reset joined on as its round end
             width: groups.width
-            height: 30
+            spacing: 2
             Rectangle {
-                width: parent.width
-                height: 1
-                color: Appearance.ink(0.08)
-            }
-            Row {
-                anchors { left: parent.left; leftMargin: 6; right: reset.left; rightMargin: 12; verticalCenter: parent.verticalCenter; verticalCenterOffset: 4 }
-                spacing: 8
-                MaterialSymbol {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "filter_list"
-                    iconSize: 17
-                    color: Appearance.colors.colSubtext
+                width: parent.width - reset.width - parent.spacing
+                height: 40
+                topLeftRadius: height / 2; bottomLeftRadius: height / 2
+                topRightRadius: 5; bottomRightRadius: 5
+                color: Appearance.ink(0.045)
+                border { width: 1; color: Appearance.ink(0.07) }
+                Rectangle { // Its icon on a disc
+                    id: summaryDisc
+                    x: 6; anchors.verticalCenter: parent.verticalCenter
+                    width: 28; height: 28; radius: 14
+                    color: Appearance.ink(0.08)
+                    MaterialSymbol {
+                        anchors.centerIn: parent
+                        text: "filter_list"
+                        iconSize: 16
+                        color: Appearance.colors.colSubtext
+                    }
                 }
                 StyledText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - 25
+                    anchors { left: summaryDisc.right; leftMargin: 10; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
                     elide: Text.ElideRight
                     textFormat: Text.StyledText
                     text: root.summary
@@ -138,15 +137,16 @@ LauncherTopPanel {
             }
             RippleButton {
                 id: reset
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter; verticalCenterOffset: 4 }
-                implicitWidth: resetRow.implicitWidth + 28
-                implicitHeight: 30
+                implicitWidth: resetRow.implicitWidth + 22
+                implicitHeight: 40
                 padding: 0
-                buttonRadius: height / 2
+                horizontalPadding: 0 // The style adds 2 to padding at the sides
                 enabled: !root.atDefault
-                opacity: enabled ? 1 : 0.45
-                colBackground: Appearance.ink(0.05)
-                colBackgroundHover: Appearance.ink(0.1)
+                opacity: 1 // Dim by its colours at the defaults, not faded
+                buttonRadius: height / 2
+                buttonRadiusLeft: 5
+                colBackground: "transparent" // The piece draws it
+                colBackgroundHover: "transparent"
                 colRipple: Appearance.colors.colLayer3Active
                 onClicked: {
                     GameLauncherService.selectedLauncher = "all";
@@ -154,27 +154,35 @@ LauncherTopPanel {
                     GameLauncherService.sortOrder = "recency";
                 }
                 contentItem: Item {
-                    Rectangle {
+                    Rectangle { // Tinted while there's something to reset
                         anchors.fill: parent
-                        radius: height / 2
-                        color: "transparent"
-                        border { width: 1; color: Appearance.ink(0.1) }
+                        topLeftRadius: 5; bottomLeftRadius: 5
+                        topRightRadius: height / 2; bottomRightRadius: height / 2
+                        color: root.atDefault ? Appearance.ink(0.03)
+                            : ColorUtils.transparentize(Appearance.colors.colPrimary, reset.hovered ? 0.74 : 0.8)
+                        border { width: root.atDefault ? 1 : 0; color: Appearance.ink(0.06) }
+                        Behavior on color { ColorAnimation { duration: 150 } }
                     }
                     Row {
                         id: resetRow
-                        anchors.centerIn: parent
-                        spacing: 5
-                        MaterialSymbol {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "restart_alt"
-                            iconSize: 16
-                            color: Appearance.colors.colInk
+                        x: 6; anchors.verticalCenter: parent.verticalCenter
+                        spacing: 8
+                        Rectangle {
+                            width: 28; height: 28; radius: 14
+                            color: root.atDefault ? Appearance.ink(0.05) : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7)
+                            MaterialSymbol {
+                                anchors.centerIn: parent
+                                text: "restart_alt"
+                                iconSize: 16
+                                color: root.atDefault ? Appearance.colors.colSubtext : Appearance.colors.colPrimary
+                            }
                         }
                         StyledText {
                             anchors.verticalCenter: parent.verticalCenter
                             text: Translation.tr("Reset")
                             font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: Appearance.colors.colInk
+                            font.weight: Font.Medium
+                            color: root.atDefault ? Appearance.colors.colSubtext : Appearance.colors.colPrimary
                         }
                     }
                 }

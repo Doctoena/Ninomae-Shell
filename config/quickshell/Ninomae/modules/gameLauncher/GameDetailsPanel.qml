@@ -1123,7 +1123,7 @@ Item {
         id: topLeftButtons
         x: Math.round(sidebarContent.x + actionRowSlot.x)
         y: Math.round(sidebarContent.y + actionRowSlot.y)
-        spacing: 3; z: 11
+        spacing: 2; z: 11
         opacity: bannerFrame.opacity
         RippleButton { // Back to the library: the strip's first piece, round on the left
             id: backBtn
@@ -1989,7 +1989,7 @@ Item {
             id: actionRowSlot
             Layout.fillWidth: true
             Layout.topMargin: 14; Layout.bottomMargin: 12 // Play's width
-            Layout.preferredHeight: 40
+            Layout.preferredHeight: 36
         }
         readonly property bool _isSteam: game?.id?.startsWith("steam_") ?? false
         readonly property bool _isLutris: game?.id?.startsWith("lutris_") ?? false
@@ -2026,7 +2026,7 @@ Item {
             actions.push({ icon: "public", label: qsTr("Web"), type: "web" });
             return actions;
         }
-        Item { // The menu: the rows in a well, each its name's glass piece and a slim pill joined after it
+        Item { // The menu: the rows in a well, each one capsule with its value in a disc at its right end
             id: railWell
             Layout.fillWidth: true
             implicitHeight: railRows.implicitHeight + 2 * root._wellPad
@@ -2072,71 +2072,56 @@ Item {
                         readonly property bool isProtonDb: modelData.label === "ProtonDB"
                         readonly property string tier: isProtonDb ? (game?.protondbTier ?? "") : ""
                         readonly property color tierColor: root._tierColor(tier)
-                        // Its pill: a figure over a thin bar in what it means, { fig, col, parts: [{ f, c }], gaps },
-                        // or null for a row with nothing to count (Web, Lutris): then the name's piece is the whole row
+                        // Its value, in a disc inside the row's right end (mirroring the icon's at its left): { fig, fresh, ring,
+                        // tier }, or null when there's nothing to say (nothing new and no posts read, no captures, no
+                        // achievements, no tier; Web, Lutris): then the row has no disc
                         readonly property var spec: {
                             const t = modelData.type;
-                            const dim = Appearance.ink(0.12);
-                            const soft = Appearance.colors.colSubtextGlass;
-                            const primary = Appearance.colors.colPrimary;
-                            const slots = lit => [0, 1, 2, 3, 4].map(i => ({ f: 0.2, c: i < lit ? primary : dim }));
-                            const empty = fig => ({ fig: fig, col: soft, parts: [{ f: 1, c: dim }] });
-                            if (t === "news") { // Five slots, the new posts lit; caught up, how long since the last post
-                                if (unread > 0) return { fig: unread > 9 ? "9+" : String(unread), col: primary, parts: slots(unread), gaps: true };
-                                return { fig: newsLoaded && root._newsAge !== "" ? root._newsAge : "–", col: soft, parts: slots(0), gaps: true };
+                            if (t === "news") { // How many are new; caught up, how long since the last post
+                                if (unread > 0) return { fig: unread > 9 ? "9+" : String(unread), fresh: true };
+                                return newsLoaded && root._newsAge !== "" ? { fig: root._newsAge } : null;
                             }
-                            if (t === "screenshots") { // Shots | clips
+                            if (t === "screenshots") { // Shots and clips
                                 const total = root._peekShots + root._peekClips;
-                                if (total === 0) return empty("0");
-                                return { fig: total > 999 ? "999+" : String(total), col: Appearance.colors.colOnLayer3, gaps: true,
-                                         parts: [{ f: root._peekShots / total, c: primary }, { f: root._peekClips / total, c: Appearance.colors.colTertiary }].filter(p => p.f > 0) };
+                                return total > 0 ? { fig: total > 999 ? "999+" : String(total) } : null;
                             }
-                            if (t === "achievements") {
-                                if (!achieved) return empty("–");
-                                return { fig: `${Math.floor(achievedFraction * 100)}%`, col: Appearance.colors.colOnLayer3,
-                                         parts: [{ f: achievedFraction, c: primary }, { f: 1 - achievedFraction, c: dim }].filter(p => p.f > 0) };
-                            }
-                            if (isProtonDb) { // Its tier over five: borked, bronze, silver, gold, platinum
-                                const rank = ["borked", "bronze", "silver", "gold", "platinum"].indexOf(tier) + 1;
-                                if (tier === "") return empty("–");
-                                return { fig: tier.charAt(0).toUpperCase() + tier.slice(1), col: tierColor, gaps: true,
-                                         parts: [0, 1, 2, 3, 4].map(i => ({ f: 0.2, c: i < rank ? tierColor : dim })) };
-                            }
+                            if (t === "achievements") // How far, round a ring
+                                return achieved ? { fig: `${Math.floor(achievedFraction * 100)}%`, ring: true } : null;
+                            if (isProtonDb) // Its tier, ringed in its colour
+                                return tier !== "" ? { fig: tier.charAt(0).toUpperCase() + tier.slice(1), tier: true } : null;
                             if (t === "files" && root._installSize !== "…" && root._installSize !== "")
-                                return { fig: root._installSize, col: Appearance.colors.colOnLayer3, parts: [] };
+                                return { fig: root._installSize };
                             return null;
                         }
                         contentItem: Item {
+                            id: rowBody
                             implicitHeight: actionBtn.Layout.preferredHeight
-                            Rectangle { // The name's piece: lit in the accent while its panel is open
+                            // On, as the sidebar's toggles: its panel open, or something new in it, the row tinted
+                            readonly property bool tinted: actionBtn.panelOpen || actionBtn.unread > 0
+                            Rectangle { // The row: one capsule
                                 id: namePiece
-                                anchors { left: parent.left; top: parent.top; bottom: parent.bottom; right: valuePill.visible ? valuePill.left : parent.right; rightMargin: valuePill.visible ? 3 : 0 }
-                                topLeftRadius: height / 2
-                                bottomLeftRadius: height / 2
-                                topRightRadius: valuePill.visible ? 6 : height / 2
-                                bottomRightRadius: topRightRadius
-                                color: Appearance.ink(actionBtn.lit ? 0.08 : 0.045)
-                                border { width: 1; color: actionBtn.panelOpen ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : Appearance.ink(actionBtn.lit ? 0.14 : 0.09) }
+                                anchors.fill: parent
+                                radius: height / 2
+                                color: rowBody.tinted ? ColorUtils.transparentize(Appearance.colors.colPrimary, actionBtn.lit ? 0.74 : 0.8)
+                                    : Appearance.ink(actionBtn.lit ? 0.08 : 0.045)
+                                border { width: rowBody.tinted ? 0 : 1; color: Appearance.ink(actionBtn.lit ? 0.14 : 0.09) }
                                 Behavior on color { ColorAnimation { duration: 150 } }
-                                Rectangle { // Open: the accent, strongest at the left
-                                    anchors { fill: parent; margins: 1 }
-                                    visible: actionBtn.panelOpen
-                                    topLeftRadius: parent.topLeftRadius - 1; bottomLeftRadius: topLeftRadius
-                                    topRightRadius: Math.max(0, parent.topRightRadius - 1); bottomRightRadius: topRightRadius
-                                    gradient: Gradient {
-                                        orientation: Gradient.Horizontal
-                                        GradientStop { position: 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.68) }
-                                        GradientStop { position: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.86) }
-                                    }
-                                }
                             }
-                            Item { // Its circle, which says what's inside: the newest capture, a ring filled as far as you've got,
-                                // a count of new posts, ProtonDB's tier colour
+                            Item { // Its circle, which says what's inside: the newest capture, ProtonDB's tier colour; solid
+                                // with a glow while its panel is open (in use)
                                 id: actionIcon
                                 x: 8
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 34; height: 34
                                 readonly property bool picture: actionBtn.modelData.type === "screenshots" && root._newestShot !== ""
+                                Rectangle { // The glow
+                                    anchors.centerIn: parent
+                                    width: parent.width + 5; height: width
+                                    radius: width / 2
+                                    color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
+                                    opacity: actionBtn.panelOpen && !actionIcon.picture ? 1 : 0
+                                    Behavior on opacity { NumberAnimation { duration: 150 } }
+                                }
                                 Rectangle {
                                     anchors.fill: parent
                                     radius: width / 2
@@ -2166,15 +2151,6 @@ Item {
                                     color: "transparent"
                                     border { width: 1; color: actionBtn.panelOpen ? Appearance.colors.colPrimary : ColorUtils.transparentize("white", 0.7) }
                                 }
-                                UsageRing { // Achievements: how far
-                                    anchors.centerIn: parent
-                                    visible: actionBtn.achieved !== null
-                                    size: 40
-                                    stroke: 2.5
-                                    fraction: actionBtn.achievedFraction
-                                    trackColour: Appearance.ink(0.12)
-                                    Component.onCompleted: shownFraction = Math.min(1, fraction) // Already read: no glide from 0
-                                }
                                 MaterialSymbol {
                                     anchors.centerIn: parent
                                     visible: !actionIcon.picture
@@ -2185,33 +2161,17 @@ Item {
                                         : actionBtn.tier !== "" ? actionBtn.tierColor
                                         : actionBtn.isLink ? Appearance.colors.colOnLayer3 : Appearance.colors.colPrimary
                                 }
-                                Rectangle { // News: how many are new
-                                    visible: actionBtn.unread > 0
-                                    anchors { right: parent.right; top: parent.top; rightMargin: -5; topMargin: -4 }
-                                    width: Math.max(17, badgeText.implicitWidth + 8); height: 17
-                                    radius: height / 2
-                                    color: actionBtn.panelOpen ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary
-                                    border { width: 2; color: root.railTint }
-                                    StyledText {
-                                        id: badgeText
-                                        anchors.centerIn: parent
-                                        text: actionBtn.unread > 9 ? "9+" : actionBtn.unread
-                                        font.pixelSize: 10
-                                        font.weight: Font.Bold
-                                        color: actionBtn.panelOpen ? Appearance.colors.colPrimary : Appearance.colors.colOnPrimary
-                                    }
-                                }
                             }
                             Row { // The name, and ↗ for a link out
                                 anchors { left: actionIcon.right; leftMargin: 11; verticalCenter: parent.verticalCenter }
                                 spacing: 5
                                 StyledText {
-                                    width: Math.min(implicitWidth, namePiece.width - 64 - (actionBtn.isLink ? 18 : 0))
+                                    width: Math.min(implicitWidth, namePiece.width - 64 - (actionBtn.isLink ? 18 : 0) - (valueDisc.visible ? valueDisc.width + 8 : 0))
                                     elide: Text.ElideRight
                                     text: actionBtn.modelData.label
-                                    color: actionBtn.panelOpen ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
+                                    color: rowBody.tinted ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
                                     font.pixelSize: Appearance.font.pixelSize.smallie
-                                    font.weight: actionBtn.panelOpen ? Font.DemiBold : Font.Medium
+                                    font.weight: rowBody.tinted ? Font.DemiBold : Font.Medium
                                 }
                                 MaterialSymbol {
                                     visible: actionBtn.isLink
@@ -2221,52 +2181,52 @@ Item {
                                     color: Appearance.colors.colSubtextGlass
                                 }
                             }
-                            Rectangle { // The pill: a figure over its bar, tinted while there's something new
-                                id: valuePill
-                                readonly property bool fresh: actionBtn.unread > 0
+                            Item { // The value's disc, as far in from the round end as the icon's: its figure sized to fill it,
+                                // round a ring for how far (achievements) or ringed in the tier's colour (ProtonDB); something
+                                // new solid with a glow (in use). Longer than a disc holds (a Files size): a pill
+                                id: valueDisc
+                                readonly property bool solid: actionBtn.spec?.fresh ?? false
+                                readonly property bool tierRing: actionBtn.spec?.tier ?? false
+                                readonly property string fig: actionBtn.spec?.fig ?? ""
                                 visible: actionBtn.spec !== null
-                                anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
-                                width: 64
-                                topLeftRadius: 6
-                                bottomLeftRadius: 6
-                                topRightRadius: height / 2
-                                bottomRightRadius: height / 2
-                                color: fresh ? ColorUtils.transparentize(Appearance.colors.colPrimary, actionBtn.panelOpen ? 0.78 : 0.86) : Appearance.ink(actionBtn.lit ? 0.08 : 0.045)
-                                border { width: 1; color: fresh || actionBtn.panelOpen ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6) : Appearance.ink(actionBtn.lit ? 0.14 : 0.09) }
-                                Behavior on color { ColorAnimation { duration: 150 } }
-                                // Placed by what you see, not the boxes: the figure's letters and the bar centred as a pair
-                                // (the bar just under the middle, the figure just over it), both 2 px away from the
-                                // round end, which makes the pill look heavier on its square side
+                                anchors { right: parent.right; rightMargin: (parent.height - height) / 2; verticalCenter: parent.verticalCenter }
+                                height: 38
+                                width: fig.length > 4 ? figText.implicitWidth + 18 : height
+                                Rectangle { // The glow
+                                    anchors.centerIn: parent
+                                    width: parent.width + 5; height: parent.height + 5
+                                    radius: height / 2
+                                    color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
+                                    opacity: valueDisc.solid ? 1 : 0
+                                    Behavior on opacity { NumberAnimation { duration: 150 } }
+                                }
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: height / 2
+                                    color: valueDisc.solid ? Appearance.colors.colPrimary
+                                        : valueDisc.tierRing ? ColorUtils.transparentize(actionBtn.tierColor, 0.85) : Appearance.ink(0.07)
+                                    border { width: valueDisc.tierRing ? 2 : 0; color: actionBtn.tierColor }
+                                    Behavior on color { ColorAnimation { duration: 150 } }
+                                }
+                                UsageRing { // Achievements: how far, on a faint track
+                                    anchors.centerIn: parent
+                                    visible: actionBtn.spec?.ring ?? false
+                                    size: 38
+                                    stroke: 2.5
+                                    fraction: actionBtn.achievedFraction
+                                    trackColour: Appearance.ink(0.12)
+                                    Component.onCompleted: shownFraction = Math.min(1, fraction) // Already read: no glide from 0
+                                }
                                 StyledText {
-                                    anchors { horizontalCenter: parent.horizontalCenter; horizontalCenterOffset: -2; verticalCenter: parent.verticalCenter
-                                              verticalCenterOffset: pillBar.visible ? -5 : 0 }
-                                    width: Math.min(implicitWidth, valuePill.width - 12)
-                                    horizontalAlignment: Text.AlignHCenter
-                                    elide: Text.ElideRight
-                                    text: actionBtn.spec?.fig ?? ""
+                                    id: figText
+                                    anchors.centerIn: parent
+                                    text: valueDisc.fig
                                     font.family: Appearance.font.family.numbers
                                     font.variableAxes: ({}) // Not Roboto Flex's tuning
-                                    font.pixelSize: (actionBtn.spec?.fig ?? "").length > 5 ? 12 : 14 // "Platinum", a size: smaller to fit
+                                    font.pixelSize: valueDisc.fig.length <= 2 ? 14 : valueDisc.fig.length === 3 ? 12 : 11
                                     font.weight: Font.Bold
-                                    color: actionBtn.spec?.col ?? Appearance.colors.colOnLayer3
-                                }
-                                Row { // The bar: 40 px, its parts 2 px apart where they're separate things
-                                    id: pillBar
-                                    visible: (actionBtn.spec?.parts ?? []).length > 0
-                                    anchors { horizontalCenter: parent.horizontalCenter; horizontalCenterOffset: -2; top: parent.verticalCenter; topMargin: 6 }
-                                    readonly property var parts: actionBtn.spec?.parts ?? []
-                                    readonly property real gap: actionBtn.spec?.gaps ? 2 : 0
-                                    spacing: gap
-                                    Repeater {
-                                        model: pillBar.parts
-                                        Rectangle {
-                                            required property var modelData
-                                            width: Math.max(2, (40 - pillBar.gap * (pillBar.parts.length - 1)) * modelData.f)
-                                            height: 4
-                                            radius: 2
-                                            color: modelData.c
-                                        }
-                                    }
+                                    color: valueDisc.solid ? Appearance.colors.colOnPrimary
+                                        : valueDisc.tierRing ? actionBtn.tierColor : Appearance.colors.colOnLayer3
                                 }
                             }
                         }
@@ -2293,11 +2253,11 @@ Item {
             }
         }
     }
-    // Back and the five, each a whole number of pixels, 3 px apart (a fractional width put the icons between pixels, a
+    // Back and the five, each a whole number of pixels, 2 px apart (a fractional width put the icons between pixels, a
     // touch off centre). The last (More) takes the pixels left over, so the strip still ends level with Play (split
     // between the ends instead, an odd width put those two icons half a pixel off)
-    readonly property int _stripCell: Math.floor((actionRowSlot.width - 15) / 6)
-    readonly property int _stripLastCell: Math.round(actionRowSlot.width) - 15 - 5 * _stripCell
+    readonly property int _stripCell: Math.floor((actionRowSlot.width - 10) / 6)
+    readonly property int _stripLastCell: Math.round(actionRowSlot.width) - 10 - 5 * _stripCell
     // For the Captures row: how many screenshots (find_screenshots.py, newest first, its folder on the first line)
     // and clips (a last "clips" line) the game has, for its pill: the total over a shots | clips bar
     property var _localShots: [] // Their file names
@@ -2541,8 +2501,9 @@ Item {
         onClicked: { if (!game) return; ti.flipped(); tiCell.bounce(); focus = false; }
         StyledToolTip { text: ti.tip }
     }
-    // A piece of the action strip under Play: glass like the rail's rows, 3 px from the next, round at the strip's
-    // ends. On: the accent washed across it, an accent rim, the icon filled. A count (Tags) beside its icon
+    // A piece of the action strip under Play: glass like the rail's rows, 2 px from the next, round at the strip's
+    // ends. On, as the sidebar's toggles: the piece tinted in the accent (no rim), the icon in it and filled. A count
+    // (Tags) beside its icon
     component StripCell: Item {
         id: cell
         property string iconName
@@ -2554,27 +2515,16 @@ Item {
         property bool roundR: false
         property int count: 0
         function bounce() { cellBounce.start(); }
-        implicitHeight: 40
+        implicitHeight: 36
         Rectangle {
             id: piece
             anchors.fill: parent
-            topLeftRadius: cell.roundL ? height / 2 : 6; bottomLeftRadius: topLeftRadius
-            topRightRadius: cell.roundR ? height / 2 : 6; bottomRightRadius: topRightRadius
-            color: Appearance.ink(cell.pressed ? 0.12 : cell.hot ? 0.08 : 0.045)
-            border { width: 1; color: cell.on ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : Appearance.ink(cell.hot ? 0.14 : 0.09) }
+            topLeftRadius: cell.roundL ? height / 2 : 5; bottomLeftRadius: topLeftRadius
+            topRightRadius: cell.roundR ? height / 2 : 5; bottomRightRadius: topRightRadius
+            color: cell.on ? ColorUtils.transparentize(Appearance.colors.colPrimary, cell.pressed ? 0.68 : cell.hot ? 0.74 : 0.8)
+                : Appearance.ink(cell.pressed ? 0.12 : cell.hot ? 0.08 : 0.045)
+            border { width: cell.on ? 0 : 1; color: Appearance.ink(cell.hot ? 0.14 : 0.09) }
             Behavior on color { ColorAnimation { duration: 150 } }
-            Rectangle { // On: the accent, strongest at its left
-                anchors { fill: parent; margins: 1 }
-                topLeftRadius: piece.topLeftRadius - 1; bottomLeftRadius: topLeftRadius
-                topRightRadius: piece.topRightRadius - 1; bottomRightRadius: topRightRadius
-                opacity: cell.on ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: 150 } }
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.68) }
-                    GradientStop { position: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84) }
-                }
-            }
         }
         Row {
             anchors.centerIn: parent

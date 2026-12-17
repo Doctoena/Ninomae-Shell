@@ -7,10 +7,10 @@ import Quickshell.Widgets
 
 /**
  * The grid's tag filter: a panel growing up out of the launcher (LauncherTopPanel) from the Tags button at the
- * search's end. One row of banners in a glass well, All games first, each the art of its games (TagArt:
- * up to three, slanted slices). The one showing (GameLauncherService.selectedTag; All games when none) is open:
- * wide, with ✓ Showing, its games named, their covers, and for a tag Clear and the bin. The rest are slim, the name
- * and how many. Counts and games are what the grid would show (filterGames: the launcher and Show kept). Picking
+ * search's end. One strip of joined banners in a glass well (2 px apart, round only at its ends), All games first,
+ * each the art of its games (TagArt: up to three, slanted slices). The one showing (GameLauncherService.selectedTag;
+ * All games when none) is open: wide, washed faintly in the accent, with Showing on a solid glowing disc, its games
+ * named, their covers, and for a tag Clear and the bin as a joined pair. The rest are slim, the name and how many. Counts and games are what the grid would show (filterGames: the launcher and Show kept). Picking
  * one opens it, and the panel stays out; the Tags button, or Esc, closes it. The bin (on the one you're over or the
  * open one) takes the tag off every game, on a second click. ←/→ move, Enter picks, Delete (twice) removes.
  * More than fit scroll sideways.
@@ -100,24 +100,24 @@ LauncherTopPanel {
 
     // No header and no close: the Tags button that opened it closes it, as Esc does
 
-    // A round glass button on the art (Clear, the bin)
-    component GlassButton: RippleButton {
+    // A dark piece on the art (Clear, the bin): round at the pair's ends, 5 px where they meet
+    component ArtButton: RippleButton {
         id: gb
         property string iconName
         property bool danger: false
-        implicitWidth: 30; implicitHeight: 30; padding: 0
+        property bool roundLeft: true
+        property bool roundRight: true
+        implicitWidth: 32; implicitHeight: 30
+        padding: 0
+        horizontalPadding: 0 // The style adds 2 to padding at the sides
         focusPolicy: Qt.NoFocus
         buttonRadius: height / 2
-        colBackground: danger ? Appearance.colors.colLayer3Error : ColorUtils.transparentize("black", 0.5)
-        colBackgroundHover: danger ? Appearance.colors.colLayer3ErrorHover : ColorUtils.transparentize("black", 0.3)
+        buttonRadiusLeft: roundLeft ? -1 : 5
+        buttonRadiusRight: roundRight ? -1 : 5
+        colBackground: danger ? Appearance.colors.colLayer3Error : ColorUtils.transparentize("black", 0.45)
+        colBackgroundHover: danger ? Appearance.colors.colLayer3ErrorHover : ColorUtils.transparentize("black", 0.25)
         colRipple: ColorUtils.transparentize(danger ? Appearance.colors.colError : "white", 0.7)
         contentItem: Item {
-            Rectangle { // The glass piece's fine edge
-                anchors.fill: parent
-                radius: height / 2
-                color: "transparent"
-                border { width: 1; color: ColorUtils.transparentize("white", 0.82) }
-            }
             MaterialSymbol {
                 anchors.centerIn: parent
                 text: gb.iconName
@@ -141,7 +141,7 @@ LauncherTopPanel {
         Behavior on contentX { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
         Row {
             id: row
-            spacing: 8
+            spacing: 2 // Joined
             Repeater {
                 id: banners
                 model: root.entries
@@ -154,6 +154,8 @@ LauncherTopPanel {
                     readonly property bool open: GameLauncherService.selectedTag === modelData
                     readonly property bool lit: hover.hovered || (root.keyboardNav && root.currentIndex === index)
                     readonly property bool armed: !all && root.armedTag === modelData
+                    readonly property real radiusLeft: index === 0 ? 18 : 5 // Round only at the strip's ends
+                    readonly property real radiusRight: index === root.entries.length - 1 ? 18 : 5
                     width: open ? root.openWidth : root.slimWidth
                     height: root.bannerHeight
                     Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
@@ -168,8 +170,11 @@ LauncherTopPanel {
                     TagArt {
                         anchors.fill: parent
                         arts: cell.entry.arts
+                        radiusLeft: cell.radiusLeft
+                        radiusRight: cell.radiusRight
+                        washed: cell.open
                         // Lighter while lit: more of the art shows
-                        shadeLeft: cell.open ? 0.85 : (cell.lit ? 0.6 : 0.75)
+                        shadeLeft: cell.open ? 0.8 : (cell.lit ? 0.6 : 0.75)
                         shadeRight: cell.open ? 0.3 : (cell.lit ? 0.15 : 0.35)
                     }
                     MaterialSymbol { // No art at all
@@ -205,22 +210,32 @@ LauncherTopPanel {
                         }
                     }
 
-                    // ── Open: ✓ Showing, the name with its games named, their covers, Clear and the bin ──
+                    // ── Open: Showing, the name with its games named, their covers, Clear and the bin ──
                     Item {
                         anchors.fill: parent
                         visible: opacity > 0
                         opacity: cell.open ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: 200 } }
-                        Item { // ✓ Showing, top left
-                            x: 14; y: 12
-                            width: showingRow.implicitWidth + 20; height: 24
-                            Rectangle { anchors.fill: parent; radius: height / 2; color: ColorUtils.transparentize("black", 0.5) }
-                            LitCapsule { anchors.fill: parent; strength: 2.2; overDark: true }
+                        Rectangle { // Showing, top left: a dark pill, the check on a solid disc with a glow (in use)
+                            x: 12; y: 10
+                            width: showingRow.implicitWidth + 14; height: 28
+                            radius: height / 2
+                            color: ColorUtils.transparentize("black", 0.45)
                             Row {
                                 id: showingRow
-                                anchors.centerIn: parent
-                                spacing: 4
-                                MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "check_circle"; iconSize: 14; fill: 1; color: ColorUtils.mix(Appearance.colors.colArtAccent, "white", 0.4) }
+                                x: 4; anchors.verticalCenter: parent.verticalCenter
+                                spacing: 6
+                                Item {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 20; height: 20
+                                    Rectangle { anchors.centerIn: parent; width: 25; height: 25; radius: width / 2; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.75) }
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: width / 2
+                                        color: Appearance.colors.colPrimary
+                                        MaterialSymbol { anchors.centerIn: parent; text: "check"; iconSize: 14; fill: 1; color: Appearance.colors.colOnPrimary }
+                                    }
+                                }
                                 StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Showing"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold; color: Appearance.colors.colOnArt }
                             }
                         }
@@ -233,7 +248,7 @@ LauncherTopPanel {
                                 text: cell.all ? Translation.tr("All games") : cell.modelData
                                 font.pixelSize: Appearance.font.pixelSize.title
                                 font.weight: Font.DemiBold
-                                color: Appearance.colors.colOnArt
+                                color: ColorUtils.mix(Appearance.colors.colArtAccent, Appearance.colors.colOnArt, 0.35) // The accent's light
                             }
                             StyledText { // Two lines at most: the names wrap under the count
                                 width: parent.width
@@ -270,18 +285,21 @@ LauncherTopPanel {
                         }
                     }
 
-                    // The buttons, top right: Clear on the open one (a tag), the bin on it and on the one you're over
+                    // The buttons, top right, joined: Clear on the open one (a tag), the bin on it and on the one you're over
                     Row {
                         anchors { right: parent.right; top: parent.top; margins: 10 }
-                        spacing: 6
-                        GlassButton {
+                        spacing: 2
+                        ArtButton {
+                            id: clearButton
                             visible: cell.open && !cell.all
+                            roundRight: false
                             iconName: "close"
                             onClicked: root.pick("")
                             StyledToolTip { text: Translation.tr("Show every game") }
                         }
-                        GlassButton {
+                        ArtButton {
                             visible: !cell.all && (cell.open || cell.lit || cell.armed)
+                            roundLeft: !clearButton.visible
                             iconName: cell.armed ? "delete_forever" : "delete"
                             danger: cell.armed || hovered
                             onClicked: root.remove(cell.modelData)
@@ -289,16 +307,18 @@ LauncherTopPanel {
                         }
                     }
 
-                    Rectangle { // The rim: fine, the accent on the open one
+                    Rectangle { // The rim: fine (the open one is washed instead)
                         anchors.fill: parent
-                        radius: 18
+                        topLeftRadius: cell.radiusLeft; bottomLeftRadius: cell.radiusLeft
+                        topRightRadius: cell.radiusRight; bottomRightRadius: cell.radiusRight
                         color: "transparent"
-                        border { width: cell.open ? 2 : 1; color: cell.open ? Appearance.colors.colPrimary : ColorUtils.transparentize("white", 0.86) }
+                        border { width: 1; color: ColorUtils.transparentize("white", 0.86) }
                     }
                     Rectangle { // The keyboard's: a faint edge
                         anchors { fill: parent; margins: -3 }
                         visible: root.keyboardNav && root.currentIndex === cell.index
-                        radius: 21
+                        topLeftRadius: cell.radiusLeft + 3; bottomLeftRadius: topLeftRadius
+                        topRightRadius: cell.radiusRight + 3; bottomRightRadius: topRightRadius
                         color: "transparent"
                         border { width: 2; color: ColorUtils.transparentize(Appearance.colors.colOnArt, 0.5) }
                     }

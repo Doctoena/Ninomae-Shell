@@ -19,6 +19,10 @@ import Quickshell.Widgets
  * achievements as glass capsules in two columns: an unlocked one's share of players in a small lit chip (under
  * 5%: Rare, in the second colour, a diamond); a locked one grey with a lock on its picture and how many have it; a
  * counted one its progress as a lit bar; a hidden one a lock and Reveal (or point at it).
+ *
+ * With none to show (loading, a game without any, a private profile, Steam out of reach) the page keeps its shape, as
+ * Captures' does: the banner with an empty ring and what's wrong where the percentage goes, the well's rows empty and
+ * fading out. A private profile gets Steam's privacy settings where the filter goes.
  */
 LauncherTopPanel {
     id: root
@@ -34,6 +38,17 @@ LauncherTopPanel {
     property string filter: "all" // all | unlocked | locked
     readonly property var visibleAchievements: all.filter(a => filter === "all" || (filter === "unlocked") === a.unlocked)
     readonly property real fraction: total > 0 ? unlockedCount / total : 0
+    // None to show: why. Games that aren't on this PC come from the Steam profile (scripts/game-launcher/steam_achievements.py)
+    readonly property bool loading: GameLauncherService.achievementsLoading
+    readonly property string error: achievementData?.error ?? ""
+    readonly property string emptyTitle: loading ? Translation.tr("Loading achievements…")
+        : error === "private" ? Translation.tr("Achievements are hidden")
+        : error === "offline" ? Translation.tr("Couldn't reach Steam")
+        : Translation.tr("No achievements")
+    readonly property string emptyHint: loading ? ""
+        : error === "private" ? Translation.tr("Your Steam profile's game details are private, and this game isn't on this PC")
+        : error === "offline" ? Translation.tr("This game isn't on this PC, so they come from your Steam profile")
+        : Translation.tr("Steam lists none for %1").arg(game?.name ?? Translation.tr("this game"))
     function percentText(p) { return p < 1 ? p.toFixed(1) : String(Math.round(p)); }
     // The latest one unlocked (the ring's picture) and the rarest you have
     readonly property var latest: all.filter(a => a.unlocked).reduce((best, a) => !best || a.time > best.time ? a : best, null)
@@ -77,7 +92,6 @@ LauncherTopPanel {
         id: banner
         anchors { top: parent.top; topMargin: 12; left: parent.left; leftMargin: 12; right: parent.right; rightMargin: 12 }
         height: 120
-        visible: root.total > 0
         game: root.game
         showCover: false // The ring is there instead
         shadeMid: 0.62; shadeEnd: 0.6
@@ -135,7 +149,21 @@ LauncherTopPanel {
             Column {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 3
+                StyledText { // None to show: what's wrong where the percentage goes
+                    visible: root.total === 0
+                    text: root.emptyTitle
+                    font.pixelSize: 28
+                    font.weight: Font.Medium
+                    color: Appearance.colors.colOnArt
+                }
+                StyledText {
+                    visible: root.total === 0 && text !== ""
+                    text: root.emptyHint
+                    font.pixelSize: Appearance.font.pixelSize.small
+                    color: ColorUtils.transparentize(Appearance.colors.colOnArt, 0.25)
+                }
                 Row {
+                    visible: root.total > 0
                     spacing: 10
                     StyledText {
                         id: percentText
@@ -155,7 +183,7 @@ LauncherTopPanel {
                 Row { // The latest and the rarest you have as chips, each a click away in the list
                     spacing: 6
                     topPadding: 4
-                    visible: root.latest !== null
+                    visible: root.total > 0 && root.latest !== null
                     Highlight { symbol: "history"; label: Translation.tr("Latest"); achievement: root.latest; detail: root.latest ? root.shortDate(root.latest.time) : "" }
                     Highlight {
                         visible: root.rarest !== null && root.rarest.id !== root.latest?.id
@@ -168,6 +196,7 @@ LauncherTopPanel {
         }
         GlassPiece { // All / Unlocked / Locked with their counts, after the trophy: one lit capsule
             anchors { right: parent.right; rightMargin: 12; bottom: parent.bottom; bottomMargin: 12 }
+            visible: root.total > 0
             lit: true
             leadIcon: "emoji_events"
             Repeater {
@@ -186,6 +215,13 @@ LauncherTopPanel {
                 }
             }
         }
+        LitButton { // A private profile: where to change it, where the filter goes
+            anchors { right: parent.right; rightMargin: 12; bottom: parent.bottom; bottomMargin: 12 }
+            visible: root.total === 0 && !root.loading && root.error === "private"
+            symbol: "lock_open"
+            label: Translation.tr("Steam privacy settings")
+            onClicked: Qt.openUrlExternally("https://steamcommunity.com/my/edit/settings")
+        }
         SheetIconButton {
             anchors { top: parent.top; topMargin: 12; right: parent.right; rightMargin: 12 }
             grouped: false
@@ -197,18 +233,53 @@ LauncherTopPanel {
             onClicked: root.closeRequested()
         }
     }
-    GlassEdge { anchors.fill: banner; radius: banner.radius; visible: banner.visible }
+    GlassEdge { anchors.fill: banner; radius: banner.radius }
 
     // ── The achievements, in a well: two columns of rows ──
     GlassWell {
         id: well
         anchors { top: banner.bottom; topMargin: 10; bottom: parent.bottom; bottomMargin: 12; left: parent.left; leftMargin: 12; right: parent.right; rightMargin: 12 }
-        visible: root.total > 0
+    }
+    Grid { // None to show: the rows as they'll be, empty, fading out down the well
+        anchors { fill: well; margins: 6 }
+        visible: root.total === 0
+        columns: 2
+        columnSpacing: 6
+        rowSpacing: 6
+        Repeater {
+            model: 12
+            Rectangle {
+                required property int index
+                readonly property int line: Math.floor(index / 2)
+                width: (well.width - 12 - 6) / 2
+                height: 56
+                radius: 22
+                opacity: Math.max(0, 1 - line * 0.19)
+                color: Appearance.ink(0.035)
+                border { width: 1; color: Appearance.ink(0.08) }
+                Rectangle { // Its picture's place
+                    anchors { left: parent.left; leftMargin: 9; verticalCenter: parent.verticalCenter }
+                    width: 38; height: 38
+                    radius: 11
+                    color: Appearance.ink(0.06)
+                }
+                Rectangle { // Its name's
+                    x: 60; y: 17
+                    width: 140 + (index * 37) % 90; height: 9; radius: 4.5
+                    color: Appearance.ink(0.08)
+                }
+                Rectangle { // Its line's
+                    x: 60; y: 32
+                    width: 240 + (index * 53) % 140; height: 7; radius: 3.5
+                    color: Appearance.ink(0.05)
+                }
+            }
+        }
     }
     GridView {
         id: list
         anchors { fill: well; margins: 6 }
-        visible: well.visible
+        visible: root.total > 0
         cellWidth: Math.floor(width / 2)
         cellHeight: 62 // 56 high, 6 apart
         clip: true
@@ -418,23 +489,10 @@ LauncherTopPanel {
 
     StyledText { // A filter with none under it (a game you have them all of, or none yet)
         anchors.centerIn: well
-        visible: well.visible && root.visibleAchievements.length === 0
+        visible: root.total > 0 && root.visibleAchievements.length === 0
         text: root.filter === "locked" ? Translation.tr("You have every one") : Translation.tr("None unlocked yet")
         font.pixelSize: Appearance.font.pixelSize.small
         color: Appearance.colors.colSubtext
-    }
-
-    SheetEmptyState {
-        anchors.centerIn: parent
-        visible: root.total === 0
-        icon: GameLauncherService.achievementsLoading ? "hourglass_empty" : "emoji_events"
-        text: GameLauncherService.achievementsLoading ? Translation.tr("Loading achievements…") : Translation.tr("No achievements")
-        // Games that aren't on this PC come from the Steam profile (scripts/game-launcher/steam_achievements.py)
-        readonly property string error: root.achievementData?.error ?? ""
-        hint: GameLauncherService.achievementsLoading ? ""
-            : error === "private" ? Translation.tr("Set your Steam profile's game details to public to see these for games that aren't on this PC")
-            : error === "offline" ? Translation.tr("Couldn't reach Steam: this game isn't on this PC, so they come from your profile")
-            : Translation.tr("This game doesn't have any")
     }
 
     // The latest or the rarest on the art as a chip: its symbol, what it is (quiet), its name and a detail; glass, or lit

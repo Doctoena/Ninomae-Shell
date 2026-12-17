@@ -10,9 +10,9 @@ import Quickshell.Widgets
  * Steam's downloads, without Steam's window: a panel growing up out of the launcher (LauncherTopPanel),
  * from the toolbar's download button or a game's Play button while it downloads.
  *  - On top, the download that's going (or the one Steam stopped or holds): a banner of its art, the last
- *    minute's speed drawn along its foot over what's done, its state as a lit chip. On the right the
- *    percentage over the speed, pause or resume in a ring that fills as it goes, and beside it, one over the other,
- *    off the queue and Steam's own page. Nothing going: one line says so (and what waits), with the drive and
+ *    minute's speed drawn along its foot over what's done, its state as a tinted pill. On the right the
+ *    percentage over the speed, then one dark capsule: pause or resume in a ring that fills as it goes (pause solid
+ *    with a glow while it downloads), with off the queue over Steam's own page joined on as its end. Nothing going: one line says so (and what waits), with the drive and
  *    Steam's page.
  *  - Under it, always, one well in two halves: Waiting (the queue in Steam's order with Download now, Steam's
  *    "Move to top"; then stopped ones, in the theme's second colour with their progress, and unscheduled updates) |
@@ -40,7 +40,7 @@ LauncherTopPanel {
         return true;
     }
 
-    readonly property var data: GameLauncherService.steamDownloads
+    readonly property var feed: GameLauncherService.steamDownloads
     readonly property var items: GameLauncherService.downloadItems // The feed's, with what was removed here as waiting
     // The banner's: the one downloading (the feed's current: a game's redistributables can run beside it), else the
     // first Steam stopped or holds, else the queue's head (queued with nothing running before it)
@@ -109,14 +109,14 @@ LauncherTopPanel {
         if (!(row.toDownload > 0)) return "";
         return row.progress >= 0 ? Translation.tr("%1 of %2").arg(size(row.toDownload * row.progress)).arg(size(row.toDownload)) : size(row.toDownload);
     }
-    // A row's state, for its lit chip (and the colour it's lit in), and the rest of what's known as text
+    // A row's state, for its pill (and the colour it's tinted in), and the rest of what's known as text
     function stateWord(row) {
         switch (row.state) {
         case "downloading": return row.installing ? Translation.tr("Installing") : Translation.tr("Updating");
         case "queued": return Translation.tr("Queued");
         case "paused": return Translation.tr("Paused");
         case "error": return Translation.tr("Stopped");
-        case "suspended": return data.gameRunning ? Translation.tr("Held while you play") : Translation.tr("Paused");
+        case "suspended": return root.feed.gameRunning ? Translation.tr("Held while you play") : Translation.tr("Paused");
         case "scheduled": return Translation.tr("Scheduled");
         case "stopped": return Translation.tr("Waiting for Steam");
         }
@@ -135,6 +135,32 @@ LauncherTopPanel {
         }
         return amount(row);
     }
+    function stateIcon(row) {
+        switch (row.state) {
+        case "downloading": return "download";
+        case "paused": case "suspended": return "pause";
+        case "error": return "error";
+        case "scheduled": return "event";
+        case "queued": return "hourglass_top";
+        }
+        return "hourglass_empty";
+    }
+    // The banner's pieces after its state: how much, the time left (and when it'll be done), or why it stopped
+    function factsFor(row) {
+        const facts = [];
+        switch (row.state) {
+        case "error": return [{ icon: "error", words: row.error || Translation.tr("An error"), error: true }];
+        case "scheduled": case "waiting": return [{ words: detailText(row) }];
+        }
+        if (row.toDownload > 0)
+            facts.push(row.progress >= 0
+                ? { icon: "hard_drive", fig: size(row.toDownload * row.progress), words: Translation.tr("of %1").arg(size(row.toDownload)) }
+                : { icon: "hard_drive", fig: size(row.toDownload) });
+        if (row.state === "downloading" && row.eta >= 0)
+            facts.push({ icon: "schedule", fig: duration(row.eta), words: Translation.tr("left"),
+                extra: "· " + Qt.formatTime(new Date((root.now + row.eta) * 1000), Config.options.time.format) });
+        return facts;
+    }
     readonly property color readyColour: Appearance.readable("#7bd88f") // Finished: ready to play
     function ago(at) {
         const secs = root.now - at;
@@ -146,7 +172,7 @@ LauncherTopPanel {
         switch (row?.state) {
         case "downloading": return { verb: "pause-all", icon: "pause", label: Translation.tr("Pause"), tip: Translation.tr("Pause downloads"), primary: false };
         case "suspended":
-            return data.gameRunning ? { verb: "resume", icon: "download", label: Translation.tr("Download now"), tip: Translation.tr("Download now, while you play"), primary: true }
+            return root.feed.gameRunning ? { verb: "resume", icon: "download", label: Translation.tr("Download now"), tip: Translation.tr("Download now, while you play"), primary: true }
                 : { verb: "resume-all", icon: "play_arrow", label: Translation.tr("Resume"), tip: Translation.tr("Resume downloads"), primary: true };
         case "error": return { verb: "resume", icon: "refresh", label: Translation.tr("Try again"), tip: Translation.tr("Try again"), primary: true };
         case "paused": return { verb: "resume", icon: "play_arrow", label: Translation.tr("Resume"), tip: Translation.tr("Resume"), primary: true };
@@ -180,7 +206,7 @@ LauncherTopPanel {
 
             // Steam closed, or without the plugin the buttons can't reach it: say so (and how to get it)
             Rectangle {
-                readonly property bool steamOff: !(root.data.steamRunning ?? false)
+                readonly property bool steamOff: !(root.feed.steamRunning ?? false)
                 width: parent.width
                 height: 44
                 visible: !root.empty && (steamOff || !root.canControl)
@@ -213,7 +239,6 @@ LauncherTopPanel {
                     id: banner
                     readonly property var row: root.featured
                     readonly property bool live: row?.state === "downloading"
-                    readonly property bool failed: row?.state === "error"
                     readonly property real progress: Math.max(0, Math.min(1, row?.progress ?? 0))
                     readonly property color tint: row ? root.stateColour(row) : Appearance.colors.colPrimary
                     game: root.gameFor(row?.appid)
@@ -229,11 +254,11 @@ LauncherTopPanel {
                     SpeedGraph { // The foot: the last minute's speed drawn over what's done, from the very edge
                         anchors { left: parent.left; bottom: parent.bottom; leftMargin: 1; bottomMargin: 1 }
                         width: Math.max(0, (parent.width - 2) * banner.progress) + 6 // Room for the dot. Not eased: there at once
-                        height: 30 // Under the text
+                        height: 22 // Under the facts
                         opacity: 0.9
                         visible: banner.live && (banner.row?.progress ?? -1) >= 0
                         colour: banner.tint
-                        samples: root.data.history ?? []
+                        samples: root.feed.history ?? []
                     }
                     Rectangle { // Its rim, in its colour
                         anchors.fill: parent
@@ -242,28 +267,82 @@ LauncherTopPanel {
                         border { width: 1; color: ColorUtils.transparentize(banner.tint, 0.6) }
                     }
 
-                    Column {
-                        anchors { left: parent.left; leftMargin: 22; right: bannerSide.left; rightMargin: 18; verticalCenter: parent.verticalCenter; verticalCenterOffset: -8 }
-                        spacing: 4
-                        Row {
-                            width: parent.width
-                            spacing: 10
-                            StyledText {
-                                id: bannerName
-                                width: Math.min(implicitWidth, parent.width - bannerState.width - 10)
-                                text: banner.game?.name ?? banner.row?.name ?? ""
-                                elide: Text.ElideRight
-                                font.pixelSize: Appearance.font.pixelSize.huge; font.weight: Font.DemiBold
-                                color: "white"
-                            }
-                            StateChip { id: bannerState; anchors.verticalCenter: bannerName.verticalCenter; row: banner.row }
-                        }
+                    Column { // The name, then what's known as one capsule of joined pieces: the state, then the facts
+                        anchors { left: parent.left; leftMargin: 20; right: bannerSide.left; rightMargin: 18; verticalCenter: parent.verticalCenter }
+                        spacing: 7
                         StyledText {
-                            width: parent.width
-                            text: banner.row ? root.detailText(banner.row) : ""
+                            x: 2
+                            width: Math.min(implicitWidth, parent.width - 2)
+                            text: banner.game?.name ?? banner.row?.name ?? ""
                             elide: Text.ElideRight
-                            font.pixelSize: Appearance.font.pixelSize.small
-                            color: banner.failed ? Appearance.colors.colError : ColorUtils.transparentize("white", 0.2)
+                            font.pixelSize: Appearance.font.pixelSize.huge; font.weight: Font.DemiBold
+                            color: "white"
+                        }
+                        Row {
+                            id: bannerFacts
+                            readonly property var facts: banner.row ? root.factsFor(banner.row) : []
+                            spacing: 2
+                            BannerPiece { // The state: tinted, its disc solid with a glow while it goes
+                                visible: stateText.text !== ""
+                                first: true; last: bannerFacts.facts.length === 0
+                                width: stateRow.implicitWidth + 16
+                                color: ColorUtils.transparentize(banner.tint, 0.72)
+                                Row {
+                                    id: stateRow
+                                    x: 4
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: 7
+                                    Item {
+                                        width: 20; height: 20
+                                        Rectangle { anchors.centerIn: parent; width: 26; height: 26; radius: width / 2; visible: banner.live; color: ColorUtils.transparentize(banner.tint, 0.8) }
+                                        Rectangle {
+                                            anchors.fill: parent
+                                            radius: width / 2
+                                            color: banner.live ? banner.tint : ColorUtils.transparentize("white", 0.8)
+                                            MaterialSymbol {
+                                                anchors.centerIn: parent
+                                                text: banner.row ? root.stateIcon(banner.row) : ""
+                                                iconSize: 13; fill: 1
+                                                color: banner.live ? Appearance.colors.colOnPrimary : "white"
+                                            }
+                                        }
+                                    }
+                                    StyledText {
+                                        id: stateText
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: banner.row ? root.stateWord(banner.row) : ""
+                                        font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.DemiBold
+                                        color: ColorUtils.mix(banner.tint, "white", 0.55)
+                                    }
+                                }
+                            }
+                            Repeater {
+                                model: bannerFacts.facts
+                                BannerPiece {
+                                    required property var modelData
+                                    required property int index
+                                    first: !stateText.text && index === 0; last: index === bannerFacts.facts.length - 1
+                                    width: factRow.implicitWidth + 22
+                                    Row { // Its icon, the figure bold, the words dim, then anything after quieter still
+                                        id: factRow
+                                        anchors.centerIn: parent
+                                        spacing: 5
+                                        MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; visible: !!modelData.icon; text: modelData.icon ?? ""; iconSize: 13
+                                            color: modelData.error ? Appearance.colors.colError : ColorUtils.transparentize("white", 0.4) }
+                                        StyledText { anchors.verticalCenter: parent.verticalCenter; visible: !!modelData.fig; text: modelData.fig ?? ""
+                                            font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.DemiBold
+                                            font.family: Appearance.font.family.numbers; font.variableAxes: ({})
+                                            color: "white" }
+                                        StyledText { anchors.verticalCenter: parent.verticalCenter; visible: !!modelData.words; text: modelData.words ?? ""
+                                            width: Math.min(implicitWidth, 380); elide: Text.ElideRight
+                                            font.pixelSize: Appearance.font.pixelSize.smaller
+                                            color: modelData.error ? Appearance.colors.colError : ColorUtils.transparentize("white", 0.35) }
+                                        StyledText { anchors.verticalCenter: parent.verticalCenter; visible: !!modelData.extra; text: modelData.extra ?? ""
+                                            font.pixelSize: Appearance.font.pixelSize.smaller
+                                            color: ColorUtils.transparentize("white", 0.55) }
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -297,12 +376,12 @@ LauncherTopPanel {
                             }
                             Row {
                                 anchors.right: parent.right
-                                visible: banner.live && root.data.rate > 0
+                                visible: banner.live && root.feed.rate > 0
                                 spacing: 4
                                 MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "south"; iconSize: 13; color: Appearance.colors.colArtAccent }
                                 StyledText {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: root.size(root.data.rate) + "/s"
+                                    text: root.size(root.feed.rate) + "/s"
                                     font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.Medium
                                     font.family: Appearance.font.family.numbers
                                     font.variableAxes: ({})
@@ -310,44 +389,65 @@ LauncherTopPanel {
                                 }
                             }
                         }
-                        Item { // Pause or resume, in a ring that fills as it goes
+                        Row { // One dark capsule: the ring with its button, then × over Steam's page joined on as its end
                             anchors.verticalCenter: parent.verticalCenter
-                            width: 62; height: 62
-                            visible: root.actionFor(banner.row) !== null // (Not the button's own: it reads hidden while this is)
-                            Canvas {
-                                anchors.fill: parent
-                                readonly property real progress: Math.max(0, banner.progress)
-                                readonly property color colour: banner.tint
-                                onProgressChanged: requestPaint()
-                                onColourChanged: requestPaint()
-                                onPaint: {
-                                    const ctx = getContext("2d");
-                                    ctx.reset();
-                                    const r = width / 2 - 2.5;
-                                    ctx.lineWidth = 4;
-                                    ctx.strokeStyle = ColorUtils.transparentize("white", 0.84);
-                                    ctx.beginPath();
-                                    ctx.arc(width / 2, height / 2, r, 0, Math.PI * 2);
-                                    ctx.stroke();
-                                    if (progress <= 0) return;
-                                    ctx.strokeStyle = colour;
-                                    ctx.lineCap = "round";
-                                    ctx.beginPath();
-                                    ctx.arc(width / 2, height / 2, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, progress));
-                                    ctx.stroke();
+                            spacing: 2
+                            Rectangle { // Pause or resume, in a ring that fills as it goes
+                                id: ringPiece
+                                width: 72; height: 72
+                                topLeftRadius: height / 2; bottomLeftRadius: height / 2
+                                topRightRadius: 5; bottomRightRadius: 5
+                                color: ColorUtils.transparentize("black", 0.45)
+                                visible: root.actionFor(banner.row) !== null // (Not the button's own: it reads hidden while this is)
+                                Canvas {
+                                    anchors { fill: parent; margins: 6 }
+                                    readonly property real progress: Math.max(0, banner.progress)
+                                    readonly property color colour: banner.tint
+                                    onProgressChanged: requestPaint()
+                                    onColourChanged: requestPaint()
+                                    onPaint: {
+                                        const ctx = getContext("2d");
+                                        ctx.reset();
+                                        const r = width / 2 - 3;
+                                        ctx.lineWidth = 5;
+                                        ctx.strokeStyle = ColorUtils.transparentize("white", 0.84);
+                                        ctx.beginPath();
+                                        ctx.arc(width / 2, height / 2, r, 0, Math.PI * 2);
+                                        ctx.stroke();
+                                        if (progress <= 0) return;
+                                        ctx.strokeStyle = colour;
+                                        ctx.lineCap = "round";
+                                        ctx.beginPath();
+                                        ctx.arc(width / 2, height / 2, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, progress));
+                                        ctx.stroke();
+                                    }
                                 }
+                                // Downloading is in use: pause solid with a glow. Anything else (resume, retry, download
+                                // now) on a light disc
+                                ActionButton { anchors.centerIn: parent; row: banner.row; size: 42; worded: false; lit: banner.live; dark: !banner.live }
                             }
-                            ActionButton { anchors.centerIn: parent; row: banner.row; size: 48; worded: false }
-                        }
-                        Column { // Beside the ring, one over the other: off the queue, Steam's own page
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: 6
-                            RemoveButton { anchors.verticalCenter: undefined; row: banner.row; headOfQueue: true } // (Its own centring is for rows)
-                            CapsuleButton {
-                                anchors.verticalCenter: undefined
-                                symbol: "open_in_new"
-                                tip: Translation.tr("Open Steam's Downloads page")
-                                onClicked: GameLauncherService.openDownloads()
+                            Column {
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 2
+                                RemoveButton {
+                                    id: bannerRemove
+                                    anchors.verticalCenter: undefined // (Its own centring is for rows)
+                                    implicitWidth: 40
+                                    size: 35
+                                    row: banner.row; headOfQueue: true
+                                    dark: true
+                                    joinLeft: ringPiece.visible; joinBottom: true
+                                }
+                                CapsuleButton { // Alone (no ×), the capsule's whole end
+                                    anchors.verticalCenter: undefined
+                                    implicitWidth: 40
+                                    size: bannerRemove.visible || !ringPiece.visible ? 35 : 72
+                                    dark: true
+                                    joinLeft: ringPiece.visible; joinTop: bannerRemove.visible
+                                    symbol: "open_in_new"
+                                    tip: Translation.tr("Open Steam's Downloads page")
+                                    onClicked: GameLauncherService.openDownloads()
+                                }
                             }
                         }
                     }
@@ -376,11 +476,12 @@ LauncherTopPanel {
                         color: Appearance.colors.colSubtextGlass
                     }
                 }
-                Row {
+                Row { // The drive | Steam's page, joined
                     anchors { right: parent.right; rightMargin: 2; verticalCenter: parent.verticalCenter }
-                    spacing: 8
-                    DriveChip {}
+                    spacing: 2
+                    DriveChip { id: idleDrive; joinRight: true; brief: true; height: 30 }
                     CapsuleButton {
+                        joinLeft: idleDrive.visible
                         symbol: "open_in_new"
                         label: Translation.tr("Steam's Downloads")
                         tip: Translation.tr("Open Steam's Downloads page")
@@ -390,7 +491,8 @@ LauncherTopPanel {
             }
 
             // ── One well, two halves: Waiting (the queue in Steam's order, then stopped and unscheduled ones) | Done
-            //    today. Always there, so the panel keeps its shape as rows come and go ──
+            //    today. Always there, so the panel keeps its shape as rows come and go. Nothing done today: Waiting
+            //    takes the width, and Done today folds to one line, the last of its stack ──
             Item {
                 readonly property real pad: 8
                 width: parent.width
@@ -400,21 +502,25 @@ LauncherTopPanel {
                     id: halves
                     x: parent.pad; y: parent.pad
                     spacing: 10
+                    readonly property bool noneDone: root.finished.length === 0
                     readonly property real half: (parent.width - parent.pad * 2 - spacing * 2 - 1) / 2
                     Half {
-                        width: halves.half
+                        width: halves.noneDone ? parent.parent.width - parent.parent.pad * 2 : halves.half
                         title: Translation.tr("Waiting")
                         icon: "schedule"
                         colour: Appearance.colors.colTertiary
                         rows: root.upNext.concat(root.notInTurn)
+                        foldedDone: halves.noneDone
                     }
                     Rectangle { // Hairline between the halves
+                        visible: !halves.noneDone
                         anchors.bottom: parent.bottom
                         width: 1
                         height: parent.height - 6
                         color: Appearance.ink(0.08)
                     }
                     Half {
+                        visible: !halves.noneDone
                         width: halves.half
                         title: Translation.tr("Done today")
                         icon: "check_circle"
@@ -439,6 +545,8 @@ LauncherTopPanel {
     // Room left where Steam installs: each drive once, how full they are
     component DriveChip: Item {
         id: drive
+        property bool joinRight: false // The first of a joined pair: its right end squared
+        property bool brief: false // Just how much is free (its size in the tooltip)
         readonly property var drives: {
             const seen = {};
             for (const l of GameLauncherService.steamLibraries) seen[`${l.free}:${l.size}`] = l;
@@ -450,7 +558,15 @@ LauncherTopPanel {
         visible: total > 0
         width: visible ? driveRow.implicitWidth + 24 : 0
         height: 28
-        Rectangle { anchors.fill: parent; radius: height / 2; color: Appearance.ink(0.05); border { width: 1; color: Appearance.ink(0.1) } }
+        Rectangle {
+            anchors.fill: parent
+            topLeftRadius: height / 2; bottomLeftRadius: height / 2
+            topRightRadius: drive.joinRight ? 5 : height / 2; bottomRightRadius: topRightRadius
+            color: Appearance.ink(0.05)
+            border { width: 1; color: Appearance.ink(0.1) }
+        }
+        HoverHandler { id: driveHover }
+        StyledToolTip { text: Translation.tr("%1 free of %2").arg(root.size(drive.free)).arg(root.size(drive.total)); extraVisibleCondition: drive.brief && driveHover.hovered }
         Row {
             id: driveRow
             anchors.centerIn: parent
@@ -468,7 +584,7 @@ LauncherTopPanel {
             }
             StyledText {
                 anchors.verticalCenter: parent.verticalCenter
-                text: Translation.tr("%1 free of %2").arg(root.size(drive.free)).arg(root.size(drive.total))
+                text: drive.brief ? Translation.tr("%1 free").arg(root.size(drive.free)) : Translation.tr("%1 free of %2").arg(root.size(drive.free)).arg(root.size(drive.total))
                 font.pixelSize: Appearance.font.pixelSize.smallest
                 font.family: Appearance.font.family.numbers
                 font.variableAxes: ({}) // Not Roboto Flex's tuning
@@ -477,7 +593,9 @@ LauncherTopPanel {
         }
     }
 
-    // A half of the well: its name with an icon in its colour (Clear all on Done today), its one-line rows, or "Nothing"
+    // A half of the well: its name with an icon in its colour (Clear all on Done today), then its one-line rows as one
+    // stack (2 px apart, round only at its top and bottom), or "Nothing yet". foldedDone: nothing done today, so Done
+    // today is one line, the stack's last
     component Half: Column {
         id: half
         property string title
@@ -486,6 +604,7 @@ LauncherTopPanel {
         property var rows: []
         property bool finishedRows: false
         property bool showDrive: false
+        property bool foldedDone: false
         spacing: 4
         Item {
             width: half.width
@@ -525,22 +644,55 @@ LauncherTopPanel {
                 DriveChip { visible: half.showDrive && total > 0; height: 24 }
             }
         }
-        Repeater {
-            model: half.rows
-            delegate: LineRow {
-                required property var modelData
-                width: half.width
-                row: modelData
-                finishedRow: half.finishedRows
+        Column {
+            width: half.width
+            spacing: 2
+            Repeater {
+                model: half.rows
+                delegate: LineRow {
+                    required property var modelData
+                    required property int index
+                    width: half.width
+                    row: modelData
+                    finishedRow: half.finishedRows
+                    first: index === 0
+                    last: index === half.rows.length - 1 && !half.foldedDone
+                }
             }
-        }
-        Item {
-            visible: half.rows.length === 0
-            width: half.width; height: 42
-            StyledText {
-                anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
-                text: Translation.tr("Nothing yet")
-                color: Appearance.colors.colSubtextGlass
+            Item {
+                visible: half.rows.length === 0
+                width: half.width; height: 42
+                StyledText {
+                    anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
+                    text: Translation.tr("Nothing yet")
+                    color: Appearance.colors.colSubtextGlass
+                }
+            }
+            Rectangle { // Nothing done today, folded to a line: the stack's last
+                visible: half.foldedDone
+                width: half.width; height: 34
+                readonly property bool alone: half.rows.length === 0
+                topLeftRadius: alone ? height / 2 : 5; topRightRadius: topLeftRadius
+                bottomLeftRadius: height / 2; bottomRightRadius: height / 2
+                color: Appearance.ink(0.035)
+                border { width: 1; color: Appearance.ink(0.08) }
+                Row {
+                    anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
+                    spacing: 8
+                    MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "check_circle"; iconSize: 15; fill: 1; color: root.readyColour }
+                    StyledText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: Translation.tr("Done today")
+                        font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.DemiBold
+                        color: Appearance.colors.colOnLayer3
+                    }
+                    StyledText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: Translation.tr("Nothing yet")
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        color: Appearance.colors.colSubtextGlass
+                    }
+                }
             }
         }
     }
@@ -551,14 +703,17 @@ LauncherTopPanel {
         id: rowItem
         property var row: ({})
         property bool finishedRow: false
+        property bool first: true // Round at the top: the stack's first
+        property bool last: true // Round at the bottom: its last
         readonly property var game: root.gameFor(row.appid)
         readonly property string cover: GameLauncherService.localArt(game, "boxArt")
         readonly property bool stopped: ["paused", "suspended", "stopped", "error"].includes(row.state)
         readonly property color tint: finishedRow ? root.readyColour : root.stateColour(row)
         height: 42
-        Rectangle { // The capsule
+        Rectangle { // The capsule: a piece of the stack, round only at its ends
             anchors.fill: parent
-            radius: height / 2
+            topLeftRadius: rowItem.first ? height / 2 : 5; topRightRadius: topLeftRadius
+            bottomLeftRadius: rowItem.last ? height / 2 : 5; bottomRightRadius: bottomLeftRadius
             color: rowItem.stopped ? ColorUtils.transparentize(rowItem.tint, rowHover.hovered ? 0.88 : 0.93)
                 : Appearance.ink(rowHover.hovered && rowItem.game ? 0.07 : 0.035)
             border { width: 1; color: rowItem.stopped ? ColorUtils.transparentize(rowItem.tint, 0.7) : Appearance.ink(0.08) }
@@ -628,10 +783,12 @@ LauncherTopPanel {
         Row {
             id: rowSide
             anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
-            spacing: 6
-            ActionButton { visible: !rowItem.finishedRow && act !== null; row: rowItem.row }
+            spacing: 2 // Joined: one split capsule
+            ActionButton { id: rowAction; visible: !rowItem.finishedRow && act !== null; row: rowItem.row; joinRight: rowRemove.visible }
             CapsuleButton {
+                id: rowPlay
                 visible: rowItem.finishedRow && !!rowItem.game?.launchCommand
+                joinRight: true
                 symbol: "play_arrow"
                 label: Translation.tr("Play")
                 lit: true
@@ -641,9 +798,10 @@ LauncherTopPanel {
                     GlobalStates.gameLauncherOpen = false;
                 }
             }
-            RemoveButton { visible: !rowItem.finishedRow && removable; row: rowItem.row }
+            RemoveButton { id: rowRemove; visible: !rowItem.finishedRow && removable; row: rowItem.row; joinLeft: rowAction.visible }
             CapsuleButton { // Off the panel (not Steam's: only the launcher's list)
                 visible: rowItem.finishedRow
+                joinLeft: rowPlay.visible
                 symbol: "close"
                 danger: true
                 tip: Translation.tr("Clear from the list")
@@ -652,27 +810,38 @@ LauncherTopPanel {
         }
     }
 
-    // A row's state as a small lit chip in its colour (finished: Ready, in green)
-    component StateChip: Item {
+    // A row's state as a small pill tinted in its colour (finished: Ready to play, in green)
+    component StateChip: Rectangle {
         id: chip
         property var row: null
         property bool ready: false
         readonly property string word: ready ? Translation.tr("Ready to play") : row ? root.stateWord(row) : ""
         readonly property color colour: ready ? root.readyColour : row ? root.stateColour(row) : Appearance.colors.colPrimary
         visible: word !== ""
-        width: visible ? chipText.implicitWidth + 16 : 0; height: 20
-        LitCapsule { anchors.fill: parent; colour: chip.colour; strength: 1.6 }
+        width: visible ? chipText.implicitWidth + 16 : 0; height: 22
+        radius: height / 2
+        color: ColorUtils.transparentize(chip.colour, 0.78)
         StyledText {
             id: chipText
             anchors.centerIn: parent
             text: chip.word
             font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold
-            color: ColorUtils.mix(chip.colour, Appearance.colors.colInk, 0.5)
+            color: ColorUtils.mix(chip.colour, Appearance.colors.colInk, 0.75)
         }
     }
 
-    // Pause, resume, download now or try again (root.actionFor): worded in a row, round on the banner; lit when it
-    // starts something (in the second colour for a stopped one)
+    // A dark piece of the banner's facts capsule: round only at its ends
+    component BannerPiece: Rectangle {
+        property bool first: false
+        property bool last: false
+        height: 28
+        topLeftRadius: first ? height / 2 : 5; bottomLeftRadius: first ? height / 2 : 5
+        topRightRadius: last ? height / 2 : 5; bottomRightRadius: last ? height / 2 : 5
+        color: ColorUtils.transparentize("black", 0.5)
+    }
+
+    // Pause, resume, download now or try again (root.actionFor): worded in a row, round on the banner; tinted with a
+    // solid disc when it starts something (in the second colour for a stopped one)
     component ActionButton: CapsuleButton {
         property var row: null
         property bool worded: true
@@ -687,54 +856,102 @@ LauncherTopPanel {
         onClicked: GameLauncherService.controlDownload(act.verb, act.verb === "resume" ? row.appid : undefined)
     }
 
-    // A capsule button: glass, or lit in its colour; round without a word; red on hover when it removes
+    // A button piece: plain with its icon on a disc, or tinted in its colour with the disc solid and glowing (lit);
+    // dark on the banner's art. Joined on any side (5 px there, round elsewhere), as split capsules and pairs. A lone
+    // one without a word is round (on the banner, big: solid in its colour when lit). Red on hover when it removes
     component CapsuleButton: RippleButton {
         id: capsule
         property string symbol
         property string label
         property string tip
-        property int size: 30 // Its height (round without a word)
+        property int size: 30 // Its height
         property bool lit: false
         property bool danger: false
+        property bool dark: false // On the banner's art
         property color colour: Appearance.colors.colPrimary
+        property bool joinLeft: false
+        property bool joinRight: false
+        property bool joinTop: false
+        property bool joinBottom: false
+        readonly property bool worded: label !== ""
+        readonly property bool solo: !worded && !(joinLeft || joinRight || joinTop || joinBottom)
+        readonly property bool big: solo && size >= 40 // The banner's, in its ring: no disc, the icon large
+        readonly property real round: Math.min(width, height) / 2 // A tall narrow end (the banner's ↗ alone) too: more than that and none is drawn
+        readonly property real tl: joinLeft || joinTop ? 5 : round
+        readonly property real tr: joinRight || joinTop ? 5 : round
+        readonly property real bl: joinLeft || joinBottom ? 5 : round
+        readonly property real br: joinRight || joinBottom ? 5 : round
         anchors.verticalCenter: parent?.verticalCenter
         implicitHeight: size
-        implicitWidth: label !== "" ? capsuleRow.implicitWidth + 26 : implicitHeight
+        implicitWidth: worded ? capsuleRow.implicitWidth + 16 : solo ? size : size + 4
         padding: 0
-        buttonRadius: height / 2
-        colBackground: lit ? "transparent" : Appearance.ink(0.05)
-        colBackgroundHover: lit ? ColorUtils.transparentize(colour, 0.88)
-            : danger ? ColorUtils.transparentize(Appearance.colors.colError, 0.8) : Appearance.ink(0.1)
+        horizontalPadding: 0 // The style adds 2 to padding at the sides
+        buttonRadius: round
+        buttonRadiusTopLeft: tl; buttonRadiusTopRight: tr
+        buttonRadiusBottomLeft: bl; buttonRadiusBottomRight: br
+        colBackground: "transparent" // The piece draws it
+        colBackgroundHover: "transparent"
         colRipple: danger ? ColorUtils.transparentize(Appearance.colors.colError, 0.7) : ColorUtils.transparentize(lit ? colour : Appearance.colors.colOnLayer3, 0.8)
         contentItem: Item {
-            Rectangle { // The glass one's rim
-                anchors.fill: parent
-                visible: !capsule.lit
-                radius: height / 2
-                color: "transparent"
-                border { width: 1; color: Appearance.ink(0.1) }
+            Rectangle { // The glow, round and lit (in use)
+                anchors.centerIn: parent
+                visible: capsule.big && capsule.lit
+                width: parent.width + 6; height: width; radius: width / 2
+                color: ColorUtils.transparentize(capsule.colour, 0.8)
             }
-            LitCapsule { anchors.fill: parent; visible: capsule.lit; colour: capsule.colour; strength: capsule.hovered ? 2.2 : 1.8 }
+            Rectangle { // The piece
+                anchors.fill: parent
+                topLeftRadius: capsule.tl; topRightRadius: capsule.tr
+                bottomLeftRadius: capsule.bl; bottomRightRadius: capsule.br
+                color: capsule.big && capsule.dark ? ColorUtils.transparentize("white", capsule.hovered ? 0.72 : 0.8) // In the ring's dark capsule
+                    : capsule.dark ? ColorUtils.transparentize("black", capsule.hovered ? 0.3 : 0.45)
+                    : capsule.big && capsule.lit ? capsule.colour
+                    : capsule.lit ? ColorUtils.transparentize(capsule.colour, capsule.hovered ? 0.72 : 0.8)
+                    : capsule.danger && capsule.hovered ? ColorUtils.transparentize(Appearance.colors.colError, 0.8)
+                    : Appearance.ink(capsule.down ? 0.12 : capsule.hovered ? 0.08 : 0.045)
+                border { width: capsule.lit || capsule.dark ? 0 : 1; color: Appearance.ink(0.08) }
+                Behavior on color { ColorAnimation { duration: 120 } }
+            }
             Row {
                 id: capsuleRow
-                anchors.centerIn: parent
-                spacing: 5
-                MaterialSymbol {
+                x: capsule.worded ? 4 : (parent.width - width) / 2
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
+                Item { // The icon on its disc (solid with a glow when lit)
                     anchors.verticalCenter: parent.verticalCenter
-                    text: capsule.symbol
-                    iconSize: capsule.size >= 40 ? Math.round(capsule.size * 0.45) : capsule.size <= 26 ? 14 : 17
-                    fill: 1
-                    color: capsule.lit ? ColorUtils.mix(capsule.colour, Appearance.colors.colInk, 0.4)
-                        : capsule.danger && capsule.hovered ? Appearance.colors.colError : Appearance.colors.colOnLayer3
-                    Behavior on color { ColorAnimation { duration: 120 } }
+                    width: capsule.big ? icon.implicitWidth : 22; height: width
+                    Rectangle {
+                        anchors.centerIn: parent
+                        visible: capsule.lit && !capsule.big
+                        width: 27; height: 27; radius: width / 2
+                        color: ColorUtils.transparentize(capsule.colour, 0.8)
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        visible: !capsule.big
+                        radius: width / 2
+                        color: capsule.lit ? capsule.colour : capsule.dark ? "transparent" : Appearance.ink(0.08)
+                    }
+                    MaterialSymbol {
+                        id: icon
+                        anchors.centerIn: parent
+                        text: capsule.symbol
+                        iconSize: capsule.big ? Math.round(capsule.size * 0.45) : 14
+                        fill: 1
+                        color: capsule.lit ? Appearance.colors.colOnPrimary
+                            : capsule.danger && capsule.hovered ? Appearance.colors.colError
+                            : capsule.dark ? Appearance.colors.colOnArt : Appearance.colors.colOnLayer3
+                        Behavior on color { ColorAnimation { duration: 120 } }
+                    }
                 }
                 StyledText {
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: capsule.label !== ""
+                    visible: capsule.worded
+                    rightPadding: 4
                     text: capsule.label
                     font.pixelSize: Appearance.font.pixelSize.smaller
-                    font.weight: capsule.lit ? Font.DemiBold : Font.Medium
-                    color: capsule.lit ? ColorUtils.mix(capsule.colour, Appearance.colors.colInk, 0.5) : Appearance.colors.colOnLayer3
+                    font.weight: Font.Medium
+                    color: capsule.lit ? ColorUtils.mix(capsule.colour, Appearance.colors.colInk, 0.75) : Appearance.colors.colOnLayer3
                 }
             }
         }
@@ -754,7 +971,7 @@ LauncherTopPanel {
         symbol: "close"
         danger: true
         tip: Translation.tr("Remove from the queue") + (root.canControl ? "" : Translation.tr(" (opens Steam)"))
-        onClicked: GameLauncherService.controlDownload(headOfQueue && root.data.queuePaused ? "remove-and-resume" : "remove", row.appid)
+        onClicked: GameLauncherService.controlDownload(headOfQueue && root.feed.queuePaused ? "remove-and-resume" : "remove", row.appid)
     }
 
     // The last minute's speed (the banner's foot): a smooth line with a soft fill under it and a lit dot at now, drawn to its

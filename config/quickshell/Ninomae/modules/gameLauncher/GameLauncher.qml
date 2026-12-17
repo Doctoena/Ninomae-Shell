@@ -450,16 +450,17 @@ Scope {
                                 anchors.topMargin: 13 // The toolbar's capsules as far from the top as from the well under them
                                 spacing: 13
                                 Item { // The toolbar: refresh + Add a game on the left, the search centred (the count,
-                                    // Filter and Tags in it), Downloads + Stats on the right. Filter and Tags open panels out of the top
+                                    // Filter and Tags discs at its end), Downloads + Stats on the right. Filter and Tags open panels out of the top
                                     id: homeToolbar
                                     Layout.fillWidth: true
-                                    Layout.preferredHeight: 44 // The search's height: the capsules fill it, no slack round them
-                                    Row { // Refresh · Add a game
+                                    Layout.preferredHeight: 38 // The search's height: the capsules fill it, no slack round them
+                                    Row { // Refresh | Add a game, joined
                                         id: toolbarLeft
                                         anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                                        spacing: 8
-                                        ToolbarDisc {
+                                        spacing: 2
+                                        ToolbarCapsule {
                                             iconName: "refresh"
+                                            roundRight: false
                                             spinning: GameLauncherService.loading && root.visible
                                             enabled: !GameLauncherService.loading
                                             onClicked: GameLauncherService.refreshGames()
@@ -468,44 +469,42 @@ Scope {
                                         ToolbarCapsule {
                                             iconName: "library_add"
                                             label: Translation.tr("Add a game")
-                                            lit: root.gridPanel === "addGame"
+                                            roundLeft: false
+                                            on: root.gridPanel === "addGame"
                                             onClicked: root.gridPanel = root.gridPanel === "addGame" ? "" : "addGame"
                                         }
                                     }
-                                    // Centred search: the count and Filter at its end
+                                    // Centred search: the count, then Filter and Tags as discs at its end
                                     Rectangle {
                                         id: searchBarContainer
                                         anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
                                         width: Math.min(Math.round(1040 * root.scaleFactor), parent.width - 2 * Math.max(toolbarLeft.width, toolbarRight.width) - 48)
                                         Behavior on width { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } } // Downloads growing beside it
-                                        height: 44
+                                        height: 38
                                         z: 1
-                                        readonly property bool _focused: searchBarHover.hovered || visibleSearchBar.text.length > 0
+                                        readonly property bool _typed: visibleSearchBar.text.length > 0
+                                        readonly property bool _focused: searchBarHover.hovered || _typed
                                         HoverHandler { id: searchBarHover }
-                                        // A lit capsule (app search's field): brighter while pointed at or typed in
+                                        // A plain piece like the capsules beside it, a shade up while pointed at or typed in
                                         radius: height / 2
-                                        color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.55)
-                                        LitCapsule {
-                                            anchors.fill: parent
-                                            strength: searchBarContainer._focused ? 1.3 : 0.9
-                                            Behavior on strength { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                                        }
-                                        EdgeLight {
-                                            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 60; rightMargin: 60; topMargin: 1 }
-                                            strength: 0.35
-                                        }
+                                        color: Appearance.ink(_focused ? 0.07 : 0.045)
+                                        border { width: 1; color: Appearance.ink(_focused ? 0.14 : 0.09) }
+                                        Behavior on color { ColorAnimation { duration: 150 } }
                                         RowLayout {
-                                            anchors { fill: parent; leftMargin: 16; rightMargin: 7 }
-                                            spacing: 8
+                                            anchors { fill: parent; leftMargin: 15; rightMargin: 5 } // The discs as far from the end as from the top
+                                            spacing: 4
                                             MaterialSymbol {
                                                 Layout.alignment: Qt.AlignVCenter
+                                                Layout.rightMargin: 5
                                                 text: "search"
-                                                iconSize: 21
-                                                color: Appearance.colors.colPrimary
+                                                iconSize: 18
+                                                color: searchBarContainer._typed ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
                                             }
                                             ToolbarTextField {
                                                 id: visibleSearchBar
                                                 Layout.fillWidth: true
+                                                Layout.preferredWidth: 0 // Only what the rest leaves: narrowed, the field gives way, never the discs
+                                                Layout.minimumWidth: 60
                                                 Layout.fillHeight: true
                                                 font.pixelSize: Appearance.font.pixelSize.small
                                                 verticalAlignment: TextInput.AlignVCenter
@@ -536,12 +535,13 @@ Scope {
                                                     }
                                                 }
                                             }
-                                            Rectangle { // Clear: a round glass button
+                                            Rectangle { // Clear: a disc like Filter's and Tags'
                                                 Layout.alignment: Qt.AlignVCenter
-                                                width: 26; height: 26
+                                                implicitWidth: 28; implicitHeight: 28
+                                                Layout.minimumWidth: 28
                                                 radius: width / 2
-                                                visible: visibleSearchBar.text.length > 0
-                                                color: Appearance.ink(clearMouseArea.containsMouse ? 0.12 : 0.06)
+                                                visible: searchBarContainer._typed
+                                                color: Appearance.ink(clearMouseArea.containsMouse ? 0.12 : 0.08)
                                                 Behavior on color { ColorAnimation { duration: 100 } }
                                                 MaterialSymbol {
                                                     anchors.centerIn: parent
@@ -560,14 +560,14 @@ Scope {
                                                     }
                                                 }
                                             }
-                                            Rectangle { // How many games show, in a small glass chip: all of them, or "5 of 617"
+                                            Rectangle { // How many games show, in a soft pill: all of them, or "5 of 617"
                                                 Layout.alignment: Qt.AlignVCenter
                                                 visible: !GameLauncherService.loading
-                                                implicitWidth: countText.implicitWidth + 18
+                                                implicitWidth: countText.implicitWidth + 22
+                                                Layout.minimumWidth: implicitWidth
                                                 implicitHeight: 28
                                                 radius: height / 2
-                                                color: Appearance.ink(0.05)
-                                                border { width: 1; color: Appearance.ink(0.1) }
+                                                color: Appearance.ink(0.06)
                                                 StyledText {
                                                     id: countText
                                                     anchors.centerIn: parent
@@ -582,146 +582,61 @@ Scope {
                                                     color: Appearance.colors.colSubtext
                                                 }
                                             }
-                                            Rectangle { // Filter and Tags, joined in one glass capsule with a hairline between
+                                            SearchChip { // Filter: opens the Filter panel (launcher, show and order). Tinted while
+                                                // open, solid with a glow and how many of launcher and Show are set while any are
+                                                id: filterChip
                                                 Layout.alignment: Qt.AlignVCenter
-                                                implicitWidth: pairRow.implicitWidth + 6
-                                                implicitHeight: 32
-                                                radius: height / 2
-                                                color: "transparent"
-                                                border { width: 1; color: Appearance.ink(0.14) }
-                                                Row {
-                                                    id: pairRow
-                                                    anchors.centerIn: parent
-                                                    spacing: 2
-                                                    SearchChip { // Filter: opens the Filter panel (launcher, show and order); lit, with how many of launcher and Show are set
-                                                    id: filterChip
-                                                        readonly property bool open: root.gridPanel === "filter"
-                                                        iconName: "tune"
-                                                        label: Translation.tr("Filter")
-                                                        badge: (GameLauncherService.selectedLauncher !== "all" ? 1 : 0) + (GameLauncherService.showOnly !== "all" ? 1 : 0) // The order isn't a filter; tags have their own
-                                                        lit: badge > 0 || open
-                                                        strong: open
-                                                        onClicked: root.gridPanel = open ? "" : "filter"
-                                                        StyledToolTip { text: filterChip.open ? Translation.tr("Close") : Translation.tr("Launcher and sort") }
-                                                    }
-                                                    Rectangle { // The hairline between them
-                                                        anchors.verticalCenter: parent.verticalCenter
-                                                        visible: tagsChip.visible
-                                                        width: 1; height: 16
-                                                        color: Appearance.ink(0.12)
-                                                    }
-                                                    SearchChip { // Tags: a small round button that opens the Tags panel (each tag with its games' art). A tag
-                                                        // picked: it grows into a lit chip with the tag's name and an × back to every game
-                                                        id: tagsChip
-                                                        readonly property bool open: root.gridPanel === "tags"
-                                                        readonly property bool picked: GameLauncherService.selectedTag !== ""
-                                                        visible: GameLauncherService.allTags.length > 0
-                                                        iconName: "sell"
-                                                        label: picked ? GameLauncherService.selectedTag : ""
-                                                        closable: picked
-                                                        lit: picked || open
-                                                        strong: open
-                                                        onClicked: root.gridPanel = open ? "" : "tags"
-                                                        onCloseClicked: { GameLauncherService.selectedTag = ""; if (open) root.gridPanel = ""; }
-                                                        StyledToolTip { text: tagsChip.open ? Translation.tr("Close") : Translation.tr("Tags") }
-                                                    }
-                                                }
+                                                readonly property bool open: root.gridPanel === "filter"
+                                                iconName: "tune"
+                                                badge: (GameLauncherService.selectedLauncher !== "all" ? 1 : 0) + (GameLauncherService.showOnly !== "all" ? 1 : 0) // The order isn't a filter; tags have their own
+                                                on: open
+                                                onClicked: root.gridPanel = open ? "" : "filter"
+                                                StyledToolTip { text: filterChip.open ? Translation.tr("Close") : Translation.tr("Filter and order") }
+                                            }
+                                            SearchChip { // Tags: opens the Tags panel (each tag with its games' art). A tag picked: it grows
+                                                // into a tinted capsule with the tag's name and an × back to every game
+                                                id: tagsChip
+                                                Layout.alignment: Qt.AlignVCenter
+                                                readonly property bool open: root.gridPanel === "tags"
+                                                readonly property bool picked: GameLauncherService.selectedTag !== ""
+                                                visible: GameLauncherService.allTags.length > 0
+                                                iconName: "sell"
+                                                label: picked ? GameLauncherService.selectedTag : ""
+                                                closable: picked
+                                                on: picked || open
+                                                onClicked: root.gridPanel = open ? "" : "tags"
+                                                onCloseClicked: { GameLauncherService.selectedTag = ""; if (open) root.gridPanel = ""; }
+                                                StyledToolTip { text: tagsChip.open ? Translation.tr("Close") : Translation.tr("Tags") }
                                             }
                                         }
                                     }
-                                    Row { // Downloads · Stats
+                                    Row { // Downloads | Stats, joined: a name then an icon, mirroring the left pair
                                         id: toolbarRight
                                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                                        spacing: 8
-                                        // Downloads: a disc that opens the Downloads panel. While Steam downloads something (or
-                                        // finished in the last hour) it grows into a capsule with the game and how far, filling
-                                        // with the lit accent from the left
-                                        RippleButton {
+                                        spacing: 2
+                                        // Downloads: opens the Downloads panel. While Steam downloads something it's in use (its
+                                        // disc solid with a glow) and names the game and how far, the piece filling faintly from
+                                        // the left; queued or finished in the last hour, it names the game
+                                        ToolbarCapsule {
                                             id: downloadsContainer
-                                            anchors.verticalCenter: parent.verticalCenter
                                             readonly property bool open: root.gridPanel === "downloads"
                                             readonly property var current: GameLauncherService.activeDownloads.find(i => i.state === "downloading") ?? null
                                             readonly property bool showsProgress: (current?.progress ?? -1) >= 0
-                                            readonly property bool busy: GameLauncherService.activeDownloads.length > 0 || GameLauncherService.recentlyFinished
-                                            implicitWidth: busy ? dlRow.implicitWidth + 30 : 38
-                                            implicitHeight: 38
+                                            readonly property real fraction: Math.max(0, Math.min(1, current?.progress ?? 0))
+                                            iconName: current ? "downloading" : "download"
+                                            label: current?.name ?? Translation.tr("Downloads")
+                                            detail: showsProgress ? `${Math.floor(fraction * 100)}%` : ""
+                                            on: open
+                                            inUse: showsProgress
+                                            progress: showsProgress ? fraction : -1
+                                            roundRight: false
                                             Behavior on implicitWidth { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-                                            padding: 0 // The fill reaches the chip's edges only without the default inset
-                                            buttonRadius: height / 2
-                                            colBackground: Appearance.ink(0.06)
-                                            colBackgroundHover: Appearance.ink(0.1)
-                                            colRipple: Appearance.colors.colLayer3Active
                                             onClicked: root.gridPanel = open ? "" : "downloads"
                                             StyledToolTip { text: downloadsContainer.open ? Translation.tr("Close") : Translation.tr("Downloads") }
-                                            contentItem: Item {
-                                                clip: true
-                                                Rectangle { // The rim
-                                                    anchors.fill: parent
-                                                    radius: height / 2
-                                                    color: "transparent"
-                                                    border { width: 1; color: Appearance.ink(0.1) }
-                                                }
-                                                LitCapsule { // Its panel open (nothing downloading): lit
-                                                    visible: downloadsContainer.open && !downloadsContainer.showsProgress
-                                                    anchors.fill: parent
-                                                    strength: 1.6
-                                                }
-                                                Rectangle { // How far: the capsule fills with the lit accent from the left (as Play does)
-                                                    visible: downloadsContainer.showsProgress
-                                                    readonly property real fraction: Math.max(0, Math.min(1, downloadsContainer.current?.progress ?? 0))
-                                                    x: 3; y: 3
-                                                    height: parent.height - 6
-                                                    width: Math.max(height, (parent.width - 6) * fraction)
-                                                    radius: height / 2
-                                                    gradient: Gradient {
-                                                        orientation: Gradient.Horizontal
-                                                        GradientStop { position: 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.75) }
-                                                        GradientStop { position: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) }
-                                                    }
-                                                    Behavior on width { animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
-                                                }
-                                                MaterialSymbol { // Idle: just the icon
-                                                    anchors.centerIn: parent
-                                                    visible: !downloadsContainer.busy
-                                                    text: "download"
-                                                    iconSize: 18
-                                                    color: downloadsContainer.open ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
-                                                }
-                                                Row {
-                                                    id: dlRow
-                                                    anchors.centerIn: parent
-                                                    visible: downloadsContainer.busy
-                                                    spacing: 8
-                                                    MaterialSymbol {
-                                                        anchors.verticalCenter: parent.verticalCenter
-                                                        text: downloadsContainer.current ? "downloading" : "download"
-                                                        iconSize: 18
-                                                        color: downloadsContainer.showsProgress || downloadsContainer.open ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
-                                                    }
-                                                    StyledText {
-                                                        anchors.verticalCenter: parent.verticalCenter
-                                                        width: Math.min(implicitWidth, 180)
-                                                        elide: Text.ElideRight
-                                                        text: downloadsContainer.current?.name ?? Translation.tr("Downloads")
-                                                        font.pixelSize: Appearance.font.pixelSize.smallie
-                                                        color: downloadsContainer.showsProgress || downloadsContainer.open ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
-                                                    }
-                                                    StyledText {
-                                                        anchors.verticalCenter: parent.verticalCenter
-                                                        visible: downloadsContainer.showsProgress
-                                                        text: `${Math.floor((downloadsContainer.current?.progress ?? 0) * 100)}%`
-                                                        font.pixelSize: Appearance.font.pixelSize.smallie
-                                                        font.family: Appearance.font.family.numbers
-                                                        font.variableAxes: ({}) // Not Roboto Flex's tuning
-                                                        color: Appearance.colors.colPrimary
-                                                    }
-                                                }
-                                            }
                                         }
                                         ToolbarCapsule {
                                             iconName: "bar_chart"
-                                            label: Translation.tr("Stats")
-                                            lit: true // The library's own page: the one lit button, as About's
+                                            roundLeft: false
                                             onClicked: {
                                                 root.showingStats = !root.showingStats;
                                                 if (root.showingStats) { root.showingDetails = false; root.selectedGame = null; }
@@ -1345,130 +1260,177 @@ Scope {
 }
     // ─── Inline Components ────────────────────────────────────
     // The toolbar's round button (refresh, as the sidebar's discs)
-    component ToolbarDisc: RippleButton {
-        id: td
-        property string iconName
-        property bool spinning: false
-        anchors.verticalCenter: parent.verticalCenter
-        implicitWidth: 38
-        implicitHeight: 38
-        padding: 0
-        buttonRadius: height / 2
-        colBackground: Appearance.ink(0.06)
-        colBackgroundHover: Appearance.ink(0.1)
-        colRipple: Appearance.colors.colLayer3Active
-        contentItem: Item {
-            Rectangle {
-                anchors.fill: parent
-                radius: height / 2
-                color: "transparent"
-                border { width: 1; color: Appearance.ink(0.1) }
-            }
-            MaterialSymbol {
-                id: tdIcon
-                anchors.centerIn: parent
-                text: td.iconName
-                iconSize: 18
-                color: Appearance.colors.colOnLayer3
-                RotationAnimation on rotation {
-                    running: td.spinning
-                    from: 0; to: 360
-                    duration: 600
-                    easing.type: Easing.InOutCubic
-                    loops: Animation.Infinite
-                    onStopped: tdIcon.rotation = 0
-                }
-            }
-        }
-    }
-    // A named toolbar button: a disc with its icon, then its name, in a glass capsule; lit (Stats, or its panel
-    // open), a lit capsule with a solid disc (DiscButton's look)
+    // A toolbar piece, joined to its pair (2 px apart, round only at the pair's ends) and as tall as the search: its icon
+    // in a disc, then its name (none: the disc alone). On (its panel open), as the sidebar's toggles: the piece tinted, the
+    // icon in the accent. In use (Downloads while something downloads): the disc solid with a glow, and how far as a
+    // faint area across the piece from the left
     component ToolbarCapsule: RippleButton {
         id: tc
         property string iconName
-        property string label
-        property bool lit: false
+        property string label: ""
+        property string detail: "" // After the name, in the accent (how far)
+        property bool on: false
+        property bool inUse: false
+        property real progress: -1 // 0–1 while there's a how far
+        property bool spinning: false
+        property bool roundLeft: true
+        property bool roundRight: true
+        readonly property bool tinted: on || inUse
+        readonly property real joinRadius: 5
         anchors.verticalCenter: parent.verticalCenter
-        implicitWidth: tcLabel.implicitWidth + 60
         implicitHeight: 38
+        // Icon only: wider than tall, so it reads as the pair's end and not a ring round its disc
+        implicitWidth: label === "" ? implicitHeight + 8 : tcRow.implicitWidth + 5 + 16
         padding: 0
+        horizontalPadding: 0 // The style adds 2 to padding at the sides: the piece would come out 4 px narrow
         buttonRadius: height / 2
-        colBackground: lit ? "transparent" : Appearance.ink(0.04)
-        colBackgroundHover: lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.85) : Appearance.ink(0.08)
+        buttonRadiusLeft: roundLeft ? -1 : joinRadius
+        buttonRadiusRight: roundRight ? -1 : joinRadius
+        colBackground: "transparent" // The piece draws it
+        colBackgroundHover: "transparent"
         colRipple: Appearance.colors.colLayer3Active
         contentItem: Item {
-            Rectangle {
+            Rectangle { // The piece
+                id: tcPiece
                 anchors.fill: parent
-                visible: !tc.lit
-                radius: height / 2
-                color: "transparent"
-                border { width: 1; color: Appearance.ink(0.1) }
+                topLeftRadius: tc.roundLeft ? height / 2 : tc.joinRadius; bottomLeftRadius: topLeftRadius
+                topRightRadius: tc.roundRight ? height / 2 : tc.joinRadius; bottomRightRadius: topRightRadius
+                color: tc.tinted ? ColorUtils.transparentize(Appearance.colors.colPrimary, tc.hovered ? 0.74 : 0.8)
+                    : Appearance.ink(tc.down ? 0.12 : tc.hovered ? 0.08 : 0.045)
+                border { width: tc.tinted ? 0 : 1; color: Appearance.ink(tc.hovered ? 0.14 : 0.09) }
+                Behavior on color { ColorAnimation { duration: 150 } }
             }
-            LitCapsule {
-                anchors.fill: parent
-                visible: tc.lit
-                strength: 2
+            Rectangle { // How far: a faint area from the left
+                visible: tc.progress >= 0
+                height: parent.height
+                width: Math.max(height, parent.width * Math.max(0, tc.progress))
+                topLeftRadius: tcPiece.topLeftRadius; bottomLeftRadius: topLeftRadius
+                topRightRadius: width >= parent.width - 1 ? tcPiece.topRightRadius : tc.joinRadius; bottomRightRadius: topRightRadius
+                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78)
+                Behavior on width { animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
             }
-            Rectangle {
-                x: 4
+            Row {
+                id: tcRow
+                // As far in from the round end as the disc is from the top
+                x: tc.label === "" && !tc.roundLeft ? parent.width - width - (tc.implicitHeight - 28) / 2 : (tc.implicitHeight - 28) / 2
                 anchors.verticalCenter: parent.verticalCenter
-                width: 30; height: 30
-                radius: 15
-                color: tc.lit ? Appearance.colors.colPrimary : Appearance.ink(0.08)
-                MaterialSymbol {
-                    anchors.centerIn: parent
-                    text: tc.iconName
-                    iconSize: 17
-                    fill: tc.lit ? 1 : 0
-                    color: tc.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3
+                spacing: 8
+                Item { // The icon's disc
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 28; height: 28
+                    Rectangle { // The glow, in use
+                        anchors.centerIn: parent
+                        width: parent.width + 5; height: width
+                        radius: width / 2
+                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
+                        opacity: tc.inUse ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: 150 } }
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: width / 2
+                        color: tc.inUse ? Appearance.colors.colPrimary : tc.on ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : Appearance.ink(0.08)
+                        Behavior on color { ColorAnimation { duration: 150 } }
+                    }
+                    MaterialSymbol {
+                        id: tcIcon
+                        anchors.centerIn: parent
+                        text: tc.iconName
+                        iconSize: 16
+                        fill: tc.tinted ? 1 : 0
+                        color: tc.inUse ? Appearance.colors.colOnPrimary : tc.on ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
+                        RotationAnimation on rotation {
+                            running: tc.spinning
+                            from: 0; to: 360
+                            duration: 600
+                            easing.type: Easing.InOutCubic
+                            loops: Animation.Infinite
+                            onStopped: tcIcon.rotation = 0
+                        }
+                    }
                 }
-            }
-            StyledText {
-                id: tcLabel
-                x: 44
-                anchors.verticalCenter: parent.verticalCenter
-                text: tc.label
-                font.pixelSize: Appearance.font.pixelSize.smallie
-                font.weight: Font.Medium
-                color: Appearance.colors.colInk
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: tc.label !== ""
+                    width: Math.min(implicitWidth, 180)
+                    elide: Text.ElideRight
+                    text: tc.label
+                    font.pixelSize: Appearance.font.pixelSize.smallie
+                    font.weight: Font.Medium
+                    color: tc.tinted ? Appearance.colors.colPrimary : Appearance.colors.colInk
+                }
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: tc.detail !== ""
+                    text: tc.detail
+                    font.pixelSize: Appearance.font.pixelSize.smallie
+                    font.family: Appearance.font.family.numbers
+                    font.variableAxes: ({}) // Not Roboto Flex's tuning
+                    font.weight: Font.DemiBold
+                    color: Appearance.colors.colPrimary
+                }
             }
         }
     }
-    // A chip at the search's end (Filter, Tags): its icon, a name if it has one (none: a small round button), a
-    // count, an ×. Lit: a lit capsule, brighter while pointed at or its panel is open (`strong`)
+    // A disc at the search's end (Filter, Tags), 28 px like the toolbar's. On: tinted. A count: solid with a glow
+    // (in use), the number in place of the icon. A name: it grows into a capsule, with an × if closable
     component SearchChip: RippleButton {
         id: sc
         property string iconName
         property string label: ""
         property int badge: 0
-        property bool lit: false
-        property bool strong: false
+        property bool on: false
         property bool closable: false
         signal closeClicked()
-        anchors.verticalCenter: parent.verticalCenter
-        implicitWidth: label === "" ? 26 : scRow.implicitWidth + (closable ? 16 : 24)
-        implicitHeight: 26
+        readonly property bool inUse: badge > 0
+        readonly property bool tinted: on || label !== ""
+        implicitHeight: 28
+        implicitWidth: label === "" ? implicitHeight : scRow.implicitWidth + (closable ? 14 : 22)
+        Layout.minimumWidth: implicitWidth // Round, however narrow the search gets
         padding: 0
+        horizontalPadding: 0 // The style adds 2 to padding at the sides: the piece would come out 4 px narrow
         buttonRadius: height / 2
-        colBackground: "transparent"
-        colBackgroundHover: lit ? "transparent" : Appearance.ink(0.07)
+        colBackground: "transparent" // The disc draws it
+        colBackgroundHover: "transparent"
         colRipple: Appearance.colors.colLayer3Active
         contentItem: Item {
-            LitCapsule {
+            Rectangle { // The glow, in use
+                anchors.centerIn: parent
+                width: parent.width + 5; height: parent.height + 5
+                radius: height / 2
+                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
+                opacity: sc.inUse ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 150 } }
+            }
+            Rectangle {
                 anchors.fill: parent
-                visible: sc.lit
-                strength: sc.hovered || sc.strong ? 2 : 1.8
+                radius: height / 2
+                color: sc.inUse ? Appearance.colors.colPrimary
+                    : sc.tinted ? ColorUtils.transparentize(Appearance.colors.colPrimary, sc.hovered ? 0.72 : 0.8)
+                    : Appearance.ink(sc.down ? 0.16 : sc.hovered ? 0.12 : 0.08)
+                Behavior on color { ColorAnimation { duration: 150 } }
             }
             Row {
                 id: scRow
                 anchors.centerIn: parent
-                spacing: 6
+                anchors.horizontalCenterOffset: sc.closable ? 3 : 0 // The × sits close to the end
+                spacing: 5
                 MaterialSymbol {
                     anchors.verticalCenter: parent.verticalCenter
+                    visible: !sc.inUse || sc.label !== ""
                     text: sc.iconName
                     iconSize: 16
-                    fill: sc.lit ? 1 : 0
-                    color: sc.lit ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
+                    fill: sc.tinted || sc.inUse ? 1 : 0
+                    color: sc.inUse ? Appearance.colors.colOnPrimary : sc.tinted ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
+                }
+                StyledText { // How many are set
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: sc.inUse
+                    text: sc.badge
+                    font.pixelSize: Appearance.font.pixelSize.small
+                    font.family: Appearance.font.family.numbers
+                    font.weight: Font.Bold
+                    color: Appearance.colors.colOnPrimary
                 }
                 StyledText {
                     anchors.verticalCenter: parent.verticalCenter
@@ -1477,20 +1439,8 @@ Scope {
                     elide: Text.ElideRight
                     text: sc.label
                     font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: sc.lit ? Appearance.colors.colInk : Appearance.colors.colOnLayer3
-                }
-                Rectangle { // How many are set
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: sc.badge > 0
-                    width: 18; height: 18; radius: 9
-                    color: Appearance.colors.colPrimary
-                    StyledText {
-                        anchors.centerIn: parent
-                        text: sc.badge
-                        font.pixelSize: Appearance.font.pixelSize.smallest
-                        font.weight: Font.DemiBold
-                        color: Appearance.colors.colOnPrimary
-                    }
+                    font.weight: Font.Medium
+                    color: sc.inUse ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary
                 }
                 Rectangle { // ×
                     anchors.verticalCenter: parent.verticalCenter

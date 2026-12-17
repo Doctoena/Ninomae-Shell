@@ -495,6 +495,35 @@ LauncherTopPanel {
                         value: root.autoUpdate
                         onSelected: v => root.autoUpdate = v
                     }
+                    GlassRow { // The rest of Steam's settings for it (cloud, overlay, betas): its own Properties window
+                        Layout.fillWidth: true
+                        implicitHeight: 44
+                        buttonRadius: height / 2
+                        colBackground: Appearance.ink(0.04)
+                        colBackgroundHover: Appearance.ink(0.08)
+                        onClicked: Qt.openUrlExternally(`steam://gameproperties/${root.appid}`)
+                        Rectangle { // The capsule's rim
+                            anchors.fill: parent
+                            radius: height / 2
+                            color: "transparent"
+                            border { width: 1; color: Appearance.ink(0.09) }
+                        }
+                        contentItem: RowLayout {
+                            anchors { fill: parent; leftMargin: 15; rightMargin: 15 }
+                            spacing: 11
+                            MaterialSymbol { text: "tune"; iconSize: 18; color: Appearance.colors.colPrimary }
+                            StyledText {
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                text: Translation.tr("Properties in Steam")
+                                font.pixelSize: Appearance.font.pixelSize.small
+                                color: Appearance.colors.colOnLayer3
+                            }
+                            MaterialSymbol { text: "arrow_outward"; iconSize: 16; color: Appearance.colors.colSubtextGlass }
+                        }
+                        HoverHandler { id: propertiesHover }
+                        StyledToolTip { text: Translation.tr("Cloud saves, the overlay, betas and the rest"); extraVisibleCondition: propertiesHover.hovered }
+                    }
                 }
             }
             GlassWell { // "Starts as": what Steam runs, as you change it, the switches' words lit; clicked, typed into

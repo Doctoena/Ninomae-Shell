@@ -5,20 +5,25 @@ import Quickshell.Widgets
 /**
  * A tag's banner art (the Tags panel): its games' art side by side, each in an even slice on a slant with a
  * thin light seam, shaded for the text on it. The art decodes at a fixed size, as the banner's width eases
- * between slim and open (a decode size following it flickers).
+ * between slim and open (a decode size following it flickers). Its corners per side, for the joined strip; the
+ * showing one washed faintly in the accent from the bottom (`washed`).
  */
 ClippingRectangle {
     id: root
     property var arts: [] // Paths or URLs, up to three
     property real shadeLeft: 0.85 // The shade's opacity at the left and right edges (the text is on the left)
     property real shadeRight: 0.35
+    property real radiusLeft: 18
+    property real radiusRight: 18
+    property bool washed: false
     readonly property int slices: Math.max(1, arts.length)
     readonly property real slant: 14 // Degrees from upright
     readonly property real _sin: Math.sin(slant * Math.PI / 180)
     readonly property real _cos: Math.cos(slant * Math.PI / 180)
     function _src(a) { return a.startsWith("/") ? "file://" + a : a; }
 
-    radius: 18
+    topLeftRadius: radiusLeft; bottomLeftRadius: radiusLeft
+    topRightRadius: radiusRight; bottomRightRadius: radiusRight
     color: Appearance.colors.colLayer2
 
     Image { // The first game's art under all of it
@@ -79,6 +84,19 @@ ClippingRectangle {
             orientation: Gradient.Horizontal
             GradientStop { position: 0.0; color: Qt.rgba(shade.base.r, shade.base.g, shade.base.b, root.shadeLeft) }
             GradientStop { position: 1.0; color: Qt.rgba(shade.base.r, shade.base.g, shade.base.b, root.shadeRight) }
+        }
+    }
+    Rectangle { // The wash: the accent, faint, from the bottom up, so the art still shows through
+        id: wash
+        anchors.fill: parent
+        opacity: root.washed ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 220 } }
+        readonly property color tint: Appearance.colors.colArtAccent
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: Qt.rgba(wash.tint.r, wash.tint.g, wash.tint.b, 0) }
+            GradientStop { position: 0.45; color: Qt.rgba(wash.tint.r, wash.tint.g, wash.tint.b, 0.04) }
+            GradientStop { position: 1.0; color: Qt.rgba(wash.tint.r, wash.tint.g, wash.tint.b, 0.26) }
         }
     }
 }
