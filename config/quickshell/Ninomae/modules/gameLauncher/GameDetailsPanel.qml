@@ -524,12 +524,14 @@ Item {
     readonly property real _rowGap: 2 // Between the rail's rows: joined
     readonly property real _wellPad: 0 // Round the rows (straight in the rail's well, as Play and the strip)
     // The rows share out the room between the strip and the rail's foot (at least 44 px each), so the well reaches as far
-    // down the rail as Play is from its top
+    // down the rail as Play is from its top. Whole pixels at rest (crisp), but not while the launcher grows into the
+    // page (400 → 420 px from the grid): rounded down, every row stepped a pixel at a time and the lower ones jumped
     readonly property real _railRowH: {
         const n = Math.max(1, sidebarRepeater.count);
         const foot = sidebarPanel.y + sidebarPanel.height - 18 - root._wellPad; // The well's foot, less its padding
         const room = foot - (sidebarContent.y + railWell.y + root._wellPad) - (n - 1) * root._rowGap;
-        return Math.max(44, Math.floor(room / n));
+        const share = room / n;
+        return Math.max(44, Number.isInteger(root.height) ? Math.floor(share) : share); // Moving: a fraction of a pixel
     }
     // What a Lutris game runs with (a game added by hand: only that it's a Flatpak), for the facts and their About
     readonly property string _runnerLabel: {
