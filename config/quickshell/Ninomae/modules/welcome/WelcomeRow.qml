@@ -4,10 +4,13 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 
-// A row in the welcome window's panel: a glass capsule, its icon on a soft round, its name and a line about it, and
-// what it sets on the right. `option` makes it a switch, `keys` a shortcut
+// A row in the welcome window's panel: a piece, the rows of a step one stack 2 px apart (round only at its ends), its
+// icon in a disc, its name and a line about it, and what it sets on the right. `option` makes it a switch: while it's
+// on, the row is tinted and its disc solid with a glow. `keys` a shortcut, as joined keycaps
 Rectangle {
     id: root
+    readonly property bool settingsRow: true // One stack with the rows beside it
+    readonly property bool on: option !== "" && !!Config.get(option)
     property string symbol: ""
     property string text: ""
     property string detail: ""
@@ -17,9 +20,10 @@ Rectangle {
     default property alias trailing: slot.data
     Layout.fillWidth: true
     implicitHeight: Math.max(keys.length > 0 ? 44 : 56, words.implicitHeight + 18)
-    radius: Math.min(28, height / 2)
-    color: Appearance.ink(hovered ? 0.07 : 0.035)
-    border { width: 1; color: Appearance.ink(0.08) }
+    GroupCorners { id: corners; item: root; outer: 16 }
+    topLeftRadius: corners.top; topRightRadius: corners.top
+    bottomLeftRadius: corners.bottom; bottomRightRadius: corners.bottom
+    color: on ? ColorUtils.transparentize(Appearance.colors.colPrimary, hovered ? 0.74 : 0.8) : Appearance.ink(hovered ? 0.08 : 0.045)
     function toggle() { Config.set(root.option, !Config.get(root.option)); }
     HoverHandler { id: hover }
     MouseArea { // Under the switch, so a click on that counts once
@@ -29,15 +33,30 @@ Rectangle {
         onClicked: root.toggle()
     }
     RowLayout {
-        anchors { fill: parent; leftMargin: 8; rightMargin: 14 }
+        anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
         spacing: 12
-        Rectangle {
+        Item { // Its icon in a disc
             visible: root.symbol !== ""
-            implicitWidth: root.keys.length > 0 ? 32 : 40
+            implicitWidth: root.keys.length > 0 ? 30 : 34
             implicitHeight: implicitWidth
-            radius: width / 2
-            color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
-            MaterialSymbol { anchors.centerIn: parent; text: root.symbol; iconSize: 20; color: Appearance.colors.colPrimary }
+            Rectangle { // The glow while it's on
+                anchors.centerIn: parent
+                visible: root.on
+                width: parent.width + 6; height: width; radius: width / 2
+                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.75)
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: width / 2
+                color: root.on ? Appearance.colors.colPrimary : Appearance.ink(0.08)
+                MaterialSymbol {
+                    anchors.centerIn: parent
+                    text: root.symbol
+                    iconSize: Math.round(parent.width * 0.55)
+                    fill: root.on ? 1 : 0
+                    color: root.on ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
+                }
+            }
         }
         ColumnLayout {
             id: words
@@ -47,9 +66,9 @@ Rectangle {
                 Layout.fillWidth: true
                 text: root.text
                 elide: Text.ElideRight
-                font.weight: Font.Medium
+                font.weight: root.on ? Font.DemiBold : Font.Medium
                 font.pixelSize: Appearance.font.pixelSize.small
-                color: Appearance.colors.colOnLayer1
+                color: root.on ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
             }
             StyledText {
                 Layout.fillWidth: true
@@ -60,12 +79,28 @@ Rectangle {
                 color: Appearance.colors.colSubtext
             }
         }
-        Row {
+        Row { // The keys: joined keycaps
             visible: root.keys.length > 0
-            spacing: 4
+            spacing: 2
             Repeater {
                 model: root.keys
-                RoundKey { required property string modelData; key: modelData; implicitHeight: 24 }
+                Rectangle {
+                    required property string modelData
+                    required property int index
+                    readonly property real end: height / 2
+                    width: Math.max(height, keyText.implicitWidth + 16); height: 26
+                    topLeftRadius: index === 0 ? end : 4; bottomLeftRadius: topLeftRadius
+                    topRightRadius: index === root.keys.length - 1 ? end : 4; bottomRightRadius: topRightRadius
+                    color: Appearance.ink(0.07)
+                    StyledText {
+                        id: keyText
+                        anchors.centerIn: parent
+                        text: parent.modelData
+                        font.pixelSize: Appearance.font.pixelSize.smallest
+                        font.weight: Font.DemiBold
+                        color: Appearance.colors.colOnLayer1
+                    }
+                }
             }
         }
         RowLayout { id: slot; spacing: 8; visible: children.length > 0 }

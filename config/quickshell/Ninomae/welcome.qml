@@ -186,69 +186,78 @@ ApplicationWindow {
             width: Math.max(420, Math.min(500, root.width * 0.41))
             radius: 22
 
-            Rectangle { // The steps
+            Row { // The steps: joined pieces 2 px apart, round only at the ends. Done ones a check, this one tinted with
+                // its icon in a solid glowing disc and its name
                 id: stepBar
                 anchors { left: parent.left; top: parent.top; right: close.left; leftMargin: 18; topMargin: 18; rightMargin: 10 }
-                height: 46
-                radius: 23
-                color: Appearance.recess(0.25)
-                border { width: 1; color: Appearance.ink(0.1) }
-                RowLayout {
-                    anchors { fill: parent; margins: 3 }
-                    spacing: 0
-                    Repeater {
-                        model: root.steps
-                        RippleButton {
-                            id: stepButton
-                            required property var modelData
-                            required property int index
-                            readonly property bool here: index === root.current
-                            Layout.fillWidth: !here
-                            Layout.preferredWidth: here ? stepName.implicitWidth + 56 : 30
-                            Layout.fillHeight: true
-                            padding: 0
-                            horizontalPadding: 0
-                            buttonRadius: height / 2
-                            colBackground: "transparent"
-                            colBackgroundHover: Appearance.ink(0.08)
-                            colRipple: Appearance.ink(0.16)
-                            onClicked: root.go(index)
-                            contentItem: Item {
-                                LitCapsule { anchors.fill: parent; visible: stepButton.here; strength: 1.8 }
-                                Row {
-                                    anchors.centerIn: parent
-                                    spacing: 7
-                                    MaterialSymbol {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: stepButton.index < root.current ? "check" : stepButton.modelData.icon
-                                        iconSize: 18
-                                        fill: stepButton.here ? 1 : 0
-                                        color: stepButton.here ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
-                                    }
-                                    StyledText {
-                                        id: stepName
-                                        visible: stepButton.here
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: stepButton.modelData.name
-                                        font.pixelSize: Appearance.font.pixelSize.smallie
-                                        font.weight: Font.Medium
-                                        color: Appearance.colors.colInk
+                height: 40
+                spacing: 2
+                property real hereWidth: 96 // The current step's piece: its icon and name; the others share the rest
+                Repeater {
+                    model: root.steps
+                    RippleButton {
+                        id: stepButton
+                        required property var modelData
+                        required property int index
+                        readonly property bool here: index === root.current
+                        readonly property bool done: index < root.current
+                        readonly property real hereWidth: hereRow.implicitWidth + 22
+                        width: here ? hereWidth : (stepBar.width - (root.steps.length - 1) * stepBar.spacing - stepBar.hereWidth) / (root.steps.length - 1)
+                        Binding { when: stepButton.here; target: stepBar; property: "hereWidth"; value: stepButton.hereWidth }
+                        height: stepBar.height
+                        padding: 0
+                        horizontalPadding: 0
+                        buttonRadiusLeft: index === 0 ? height / 2 : Appearance.rounding.joined
+                        buttonRadiusRight: index === root.steps.length - 1 ? height / 2 : Appearance.rounding.joined
+                        colBackground: here ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : Appearance.ink(0.045)
+                        colBackgroundHover: here ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.74) : Appearance.ink(0.08)
+                        colRipple: Appearance.ink(0.16)
+                        onClicked: root.go(index)
+                        contentItem: Item {
+                            MaterialSymbol {
+                                anchors.centerIn: parent
+                                visible: !stepButton.here
+                                text: stepButton.done ? "check" : stepButton.modelData.icon
+                                iconSize: 18
+                                color: stepButton.done ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+                            }
+                            Row {
+                                id: hereRow
+                                visible: stepButton.here
+                                x: 6
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 8
+                                Item {
+                                    width: 28; height: 28
+                                    Rectangle { anchors.centerIn: parent; width: 34; height: 34; radius: 17; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.75) }
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: 14
+                                        color: Appearance.colors.colPrimary
+                                        MaterialSymbol { anchors.centerIn: parent; text: stepButton.modelData.icon; iconSize: 16; fill: 1; color: Appearance.colors.colOnPrimary }
                                     }
                                 }
+                                StyledText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: stepButton.modelData.name
+                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    font.weight: Font.DemiBold
+                                    color: Appearance.colors.colPrimary
+                                }
                             }
-                            StyledToolTip { extraVisibleCondition: stepButton.hovered && !stepButton.here; text: stepButton.modelData.name }
                         }
+                        StyledToolTip { extraVisibleCondition: stepButton.hovered && !stepButton.here; text: stepButton.modelData.name }
                     }
                 }
             }
             RippleButton {
                 id: close
                 anchors { right: parent.right; rightMargin: 18; verticalCenter: stepBar.verticalCenter }
-                implicitWidth: 36; implicitHeight: 36
+                implicitWidth: 40; implicitHeight: 40
                 padding: 0
-                buttonRadius: 18
-                colBackground: Appearance.ink(0.04)
-                colBackgroundHover: Appearance.ink(0.1)
+                buttonRadius: 20
+                colBackground: Appearance.ink(0.045)
+                colBackgroundHover: Appearance.ink(0.08)
                 colRipple: Appearance.ink(0.16)
                 onClicked: root.leave()
                 contentItem: Item { MaterialSymbol { anchors.centerIn: parent; text: "close"; iconSize: 18; color: Appearance.colors.colOnLayer1 } }
@@ -307,19 +316,19 @@ ApplicationWindow {
                     Step {
                         at: 0
                         sourceComponent: ColumnLayout {
-                            spacing: 10
+                            spacing: 2 // The rows one stack
                             WelcomeRow {
                                 visible: !Network.ethernet && Network.wifiStatus !== "connected"
                                 symbol: "wifi_off"
                                 text: Translation.tr("You're not online")
                                 detail: Translation.tr("The weather and your games need it")
-                                RippleButtonWithIcon { materialIcon: "wifi"; mainText: Translation.tr("Choose Wi-Fi"); onClicked: Quickshell.execDetached(["qs", "-c", "Ninomae", "ipc", "call", "controlCenter", "open", "wifi"]) }
+                                WelcomeButton { materialIcon: "wifi"; mainText: Translation.tr("Choose Wi-Fi"); onClicked: Quickshell.execDetached(["qs", "-c", "Ninomae", "ipc", "call", "controlCenter", "open", "wifi"]) }
                             }
                             WelcomeRow {
                                 symbol: "account_circle"
                                 text: Translation.tr("Your picture")
                                 detail: Translation.tr("On the lock screen, login screen and sidebar")
-                                RippleButtonWithIcon { materialIcon: "edit"; mainText: Translation.tr("Choose"); onClicked: Quickshell.execDetached([Quickshell.shellPath("scripts/set-avatar.sh")]) }
+                                WelcomeButton { materialIcon: "edit"; mainText: Translation.tr("Choose"); onClicked: Quickshell.execDetached([Quickshell.shellPath("scripts/set-avatar.sh")]) }
                             }
                         }
                     }
@@ -328,19 +337,18 @@ ApplicationWindow {
                     Step {
                         at: 1
                         sourceComponent: ColumnLayout {
-                            spacing: 10
+                            spacing: 2 // The rows one stack
                             WelcomeRow {
                                 symbol: "contrast"
                                 text: Translation.tr("Light or dark")
-                                ConfigSelectionArray {
-                                    Layout.fillWidth: false
+                                WelcomeChoice {
                                     currentValue: Appearance.m3colors.darkmode
                                     onSelected: dark => Quickshell.execDetached(["bash", Directories.wallpaperSwitchScriptPath, "--mode", dark ? "dark" : "light", "--noswitch"])
                                     options: [{ displayName: Translation.tr("Light"), icon: "light_mode", value: false }, { displayName: Translation.tr("Dark"), icon: "dark_mode", value: true }]
                                 }
                             }
                             WelcomeRow { symbol: "blur_on"; text: Translation.tr("Glass panels"); detail: Translation.tr("What's behind shows through, blurred"); option: "appearance.glass" }
-                            WallpaperTiles { Layout.fillWidth: true }
+                            WallpaperTiles { Layout.fillWidth: true; Layout.topMargin: 8 }
                         }
                     }
 
@@ -348,26 +356,25 @@ ApplicationWindow {
                     Step {
                         at: 2
                         sourceComponent: ColumnLayout {
-                            spacing: 10
+                            spacing: 2 // The rows one stack
                             WelcomeRow {
                                 symbol: "monitor"
                                 text: Translation.tr("Screens")
                                 detail: Translation.tr("Scale, refresh rate and arrangement")
-                                RippleButtonWithIcon { materialIcon: "tune"; mainText: Translation.tr("Change"); onClicked: root.settings("Display") }
+                                WelcomeButton { materialIcon: "tune"; mainText: Translation.tr("Change"); onClicked: root.settings("Display") }
                             }
                             WelcomeRow {
                                 symbol: "keyboard"
                                 text: Translation.tr("Keyboard layout")
                                 detail: KeyboardLayout.current
-                                RippleButtonWithIcon { materialIcon: "tune"; mainText: Translation.tr("Change"); onClicked: root.settings("Input") }
+                                WelcomeButton { materialIcon: "tune"; mainText: Translation.tr("Change"); onClicked: root.settings("Input") }
                             }
                             WelcomeRow { visible: root.hasTouchpad; symbol: "touchpad_mouse"; text: Translation.tr("Natural scrolling"); detail: Translation.tr("Touchpad: the page follows your fingers"); option: "input.touchpad.naturalScroll" }
                             WelcomeRow { visible: root.hasTouchpad; symbol: "touch_app"; text: Translation.tr("Tap to click"); option: "input.touchpad.tapToClick" }
                             WelcomeRow {
                                 symbol: "mouse"
                                 text: Translation.tr("Mouse acceleration")
-                                ConfigSelectionArray {
-                                    Layout.fillWidth: false
+                                WelcomeChoice {
                                     option: "input.mouse.accelProfile"
                                     options: [{ displayName: Translation.tr("Off"), value: "flat" }, { displayName: Translation.tr("On"), value: "adaptive" }]
                                 }
@@ -375,8 +382,7 @@ ApplicationWindow {
                             WelcomeRow {
                                 symbol: "speed"
                                 text: Translation.tr("Pointer speed")
-                                ConfigSelectionArray {
-                                    Layout.fillWidth: false
+                                WelcomeChoice {
                                     option: "input.mouse.sensitivity"
                                     options: [{ displayName: Translation.tr("Slow"), value: -0.5 }, { displayName: Translation.tr("Normal"), value: 0 }, { displayName: Translation.tr("Fast"), value: 0.5 }]
                                 }
@@ -388,13 +394,12 @@ ApplicationWindow {
                     Step {
                         at: 3
                         sourceComponent: ColumnLayout {
-                            spacing: 10
-                            LayoutTiles { Layout.fillWidth: true }
+                            spacing: 2 // The rows one stack
+                            LayoutTiles { Layout.fillWidth: true; Layout.bottomMargin: 8 }
                             WelcomeRow {
                                 symbol: "toast"
                                 text: Translation.tr("Bar")
-                                ConfigSelectionArray {
-                                    Layout.fillWidth: false
+                                WelcomeChoice {
                                     option: "bar.cornerStyle"
                                     options: [{ displayName: Translation.tr("Hug"), value: 0 }, { displayName: Translation.tr("Float"), value: 1 }, { displayName: Translation.tr("Square"), value: 2 }]
                                 }
@@ -402,8 +407,7 @@ ApplicationWindow {
                             WelcomeRow {
                                 symbol: "swap_vert"
                                 text: Translation.tr("Position")
-                                ConfigSelectionArray {
-                                    Layout.fillWidth: false
+                                WelcomeChoice {
                                     option: "bar.bottom"
                                     options: [{ displayName: Translation.tr("Top"), icon: "arrow_upward", value: false }, { displayName: Translation.tr("Bottom"), icon: "arrow_downward", value: true }]
                                 }
@@ -415,12 +419,11 @@ ApplicationWindow {
                     Step {
                         at: 4
                         sourceComponent: ColumnLayout {
-                            spacing: 10
+                            spacing: 2 // The rows one stack
                             WelcomeRow {
                                 symbol: "schedule"
                                 text: Translation.tr("Clock")
-                                ConfigSelectionArray {
-                                    Layout.fillWidth: false
+                                WelcomeChoice {
                                     option: "time.format"
                                     options: [{ displayName: Translation.tr("12-hour"), value: "h:mm AP" }, { displayName: Translation.tr("24-hour"), value: "HH:mm" }]
                                 }
@@ -428,8 +431,7 @@ ApplicationWindow {
                             WelcomeRow {
                                 symbol: "event"
                                 text: Translation.tr("Date")
-                                ConfigSelectionArray {
-                                    Layout.fillWidth: false
+                                WelcomeChoice {
                                     option: "time.dateFormat"
                                     options: [{ displayName: Translation.tr("Day first"), value: "ddd, dd/MM" }, { displayName: Translation.tr("Month first"), value: "ddd, MM/dd" }]
                                 }
@@ -452,8 +454,7 @@ ApplicationWindow {
                                 visible: Config.options.bar.weather.enable
                                 symbol: "device_thermostat"
                                 text: Translation.tr("Units")
-                                ConfigSelectionArray {
-                                    Layout.fillWidth: false
+                                WelcomeChoice {
                                     option: "bar.weather.useUSCS"
                                     options: [{ displayName: Translation.tr("<b>°C</b>&nbsp; Celsius"), value: false }, { displayName: Translation.tr("<b>°F</b>&nbsp; Fahrenheit"), value: true }]
                                 }
@@ -465,7 +466,7 @@ ApplicationWindow {
                     Step {
                         at: 5
                         sourceComponent: ColumnLayout {
-                            spacing: 10
+                            spacing: 2 // The rows one stack
                             WelcomeRow { symbol: "sports_esports"; text: Translation.tr("Game launcher"); detail: Translation.tr("Covers, playtime, news, achievements"); keys: root.bindFor("Shell", "Toggle game launcher") }
                             WelcomeRow { symbol: "movie"; text: Translation.tr("Gameplay clips"); detail: Translation.tr("While you play, %1 saves the last minute").arg((l => l === "`" ? Translation.tr("the ~ ` key") : l)(Config.options.gameLauncher.clipKeyLabel || "`")); option: "gameLauncher.clipsEnabled" }
                             WelcomeRow { visible: Config.options.gameLauncher.clipsEnabled; symbol: "mic"; text: Translation.tr("Your mic in clips"); detail: Translation.tr("Off: only the game's sound"); option: "gameLauncher.clipMic" }
@@ -474,7 +475,7 @@ ApplicationWindow {
                                 symbol: "login"
                                 text: "Steam"
                                 detail: Translation.tr("Open it once and sign in, then close it. A notification offers to theme it")
-                                RippleButtonWithIcon { materialIcon: "open_in_new"; mainText: Translation.tr("Open"); onClicked: Quickshell.execDetached(["sh", "-c", "command -v steam >/dev/null && exec steam || notify-send -a Ninomae Steam \"It isn't installed\""]) }
+                                WelcomeButton { materialIcon: "open_in_new"; mainText: Translation.tr("Open"); onClicked: Quickshell.execDetached(["sh", "-c", "command -v steam >/dev/null && exec steam || notify-send -a Ninomae Steam \"It isn't installed\""]) }
                             }
                         }
                     }
@@ -483,10 +484,11 @@ ApplicationWindow {
                     Step {
                         at: 6
                         sourceComponent: ColumnLayout {
-                            spacing: 10
-                            ConfigSelectionArray {
+                            spacing: 2 // The rows one stack
+                            WelcomeChoice {
                                 Layout.fillWidth: true
-                                minimumWidth: column.width
+                                Layout.bottomMargin: 8
+                                tall: true
                                 currentValue: root.keysPage
                                 onSelected: page => root.keysPage = page
                                 options: [{ displayName: Translation.tr("Windows"), icon: "select_window", value: 0 }, { displayName: Translation.tr("The shell"), icon: "widgets", value: 1 }]
@@ -537,33 +539,75 @@ ApplicationWindow {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 24; rightMargin: 24; bottomMargin: 18 }
                 height: root.asking ? 92 : 46
                 Behavior on height { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                component Quiet: RippleButton {
-                    id: quiet
+                // A piece of the foot: Back | Next joined at the right. primary: tinted, its icon in a solid glowing disc,
+                // with ↵ beside its word
+                component FootPiece: RippleButton {
+                    id: piece
                     property string label
+                    property string symbol: ""
+                    property bool primary: false
+                    property bool keyed: primary // ↵ does it
+                    property bool first: false
+                    property bool last: false
                     implicitHeight: 44
-                    implicitWidth: quietText.implicitWidth + 28
+                    implicitWidth: Math.max(primary ? 150 : 92, pieceRow.implicitWidth + (primary ? 24 : 36))
                     padding: 0
-                    buttonRadius: 22
-                    colBackground: "transparent"
-                    colBackgroundHover: Appearance.ink(0.07)
-                    colRipple: Appearance.ink(0.14)
-                    contentItem: Item { StyledText { id: quietText; anchors.centerIn: parent; text: quiet.label; color: Appearance.colors.colSubtext } }
+                    horizontalPadding: 0
+                    buttonRadiusLeft: first ? height / 2 : Appearance.rounding.joined
+                    buttonRadiusRight: last ? height / 2 : Appearance.rounding.joined
+                    colBackground: primary ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : Appearance.ink(0.045)
+                    colBackgroundHover: primary ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.72) : Appearance.ink(0.08)
+                    colRipple: ColorUtils.transparentize(primary ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1, 0.8)
+                    contentItem: Item {
+                        Row {
+                            id: pieceRow
+                            x: piece.primary ? 8 : (parent.width - width) / 2
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 10
+                            Item {
+                                visible: piece.primary
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 28; height: 28
+                                Rectangle { anchors.centerIn: parent; width: 34; height: 34; radius: 17; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.75) }
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: 14
+                                    color: Appearance.colors.colPrimary
+                                    MaterialSymbol { anchors.centerIn: parent; text: piece.symbol; iconSize: 17; color: Appearance.colors.colOnPrimary }
+                                }
+                            }
+                            StyledText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: piece.label
+                                font.pixelSize: Appearance.font.pixelSize.small
+                                font.weight: piece.primary ? Font.DemiBold : Font.Normal
+                                color: piece.primary ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
+                            }
+                            Rectangle { // ↵
+                                visible: piece.keyed
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 24; height: 22; radius: 6
+                                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.75)
+                                MaterialSymbol { anchors.centerIn: parent; text: "keyboard_return"; iconSize: 14; color: Appearance.colors.colPrimary }
+                            }
+                        }
+                    }
                 }
-                Item {
+                Row {
                     visible: !root.asking && foot.height < 60
-                    anchors.fill: parent
-                    Quiet {
-                        anchors { left: parent.left; leftMargin: -10; verticalCenter: parent.verticalCenter }
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    spacing: 2
+                    FootPiece {
+                        first: true
                         label: root.current === 0 ? Translation.tr("Skip setup") : Translation.tr("Back")
                         onClicked: root.current === 0 ? root.leave() : root.back()
                     }
-                    DiscButton {
-                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    FootPiece {
                         readonly property bool end: root.current === root.last && root.keysPage === 1
+                        last: true
+                        primary: true
                         symbol: end ? "check" : "arrow_forward"
                         label: root.current === 0 ? Translation.tr("Get started") : end ? Translation.tr("Finish") : Translation.tr("Next")
-                        keyHint: "↵"
-                        implicitWidth: 190
                         onClicked: root.next()
                     }
                 }
@@ -576,9 +620,13 @@ ApplicationWindow {
                         font.pixelSize: Appearance.font.pixelSize.smallie
                         color: Appearance.colors.colOnLayer1
                     }
-                    Quiet { anchors { left: parent.left; leftMargin: -10; bottom: parent.bottom } label: Translation.tr("Keep going"); onClicked: root.asking = false }
-                    Quiet { anchors { right: laterButton.left; rightMargin: 4; bottom: parent.bottom } label: Translation.tr("Skip for good"); onClicked: root.finish() }
-                    DiscButton { id: laterButton; anchors { right: parent.right; bottom: parent.bottom } implicitWidth: 136; symbol: "schedule"; label: Translation.tr("Later"); onClicked: root.later() }
+                    Row {
+                        anchors { right: parent.right; bottom: parent.bottom }
+                        spacing: 2
+                        FootPiece { first: true; label: Translation.tr("Keep going"); onClicked: root.asking = false }
+                        FootPiece { label: Translation.tr("Skip for good"); onClicked: root.finish() }
+                        FootPiece { last: true; primary: true; keyed: false; symbol: "schedule"; label: Translation.tr("Later"); onClicked: root.later() }
+                    }
                 }
             }
         }
