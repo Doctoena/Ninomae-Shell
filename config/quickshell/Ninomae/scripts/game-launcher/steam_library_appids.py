@@ -21,6 +21,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # Also when run with -I
 from steam_appinfo import apps
+from steam_appinfo import exists as appinfo_exists
 
 _UINT32 = struct.Struct("<I")
 
@@ -35,7 +36,7 @@ _LIBRARY_BILLING_TYPES = frozenset((0, 1, 3, 5, 6, 10))
 _FREE_ON_DEMAND = 12
 # Free entries also have to be a game, and not a side build of one: these come along with free licenses
 # (public test servers, trial editions, benchmarks, demos) but don't belong in a game launcher
-_JUNK_NAME = re.compile(r"\b(public test|test server|test|playtest|trial|benchmark|demo|dedicated server|sdk)\b", re.I)
+_JUNK_NAME = re.compile(r"\b(public test|test server|test|playtest|trial|benchmark|demo|dedicated server|sdk)\b", re.IGNORECASE)
 
 
 def read_removed(path):
@@ -135,7 +136,7 @@ def parse_packageinfo(packageinfo_path, output_path, appinfo_path=None, removed_
     # One appinfo pass for both checks: free candidates that are real games, and owned builds Steam hides here
     free_candidates -= appids
     hidden = set()
-    if appinfo_path and os.path.exists(appinfo_path):
+    if appinfo_path and appinfo_exists(appinfo_path):
         for appid, info in apps(appids | free_candidates, appinfo_path).items():
             common = info.get("common") or {}
             oslist = str(common.get("oslist", ""))

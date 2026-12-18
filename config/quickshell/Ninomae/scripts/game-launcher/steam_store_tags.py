@@ -5,10 +5,12 @@ from appcache/appinfo.vdf. They pick a game's particle effect (modules/gameLaunc
   detect_games.sh's JSON list on stdin → the same list, with storeTags, on stdout
   steam_store_tags.py [appinfo.vdf]
 """
-import json, os, sys
+import json
+import os
+import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from steam_appinfo import apps, APPINFO  # noqa: E402
+from steam_appinfo import APPINFO, apps, exists
 
 
 def main():
@@ -16,7 +18,7 @@ def main():
     path = sys.argv[1] if len(sys.argv) > 1 else APPINFO
     ids = [int(g["id"][6:]) for g in games if g.get("id", "").startswith("steam_") and g["id"][6:].isdigit()]
     try:
-        info = apps(ids, path) if ids and os.path.exists(path) else {}
+        info = apps(ids, path) if ids and exists(path) else {}
     except (OSError, ValueError):
         info = {}
     for g in games:

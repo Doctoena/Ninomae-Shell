@@ -1384,7 +1384,10 @@ Singleton {
         command: [Quickshell.shellPath("scripts/game-launcher/detect_games.sh"), root.cacheDir, root.boxArtDir]
         environment: ({ STEAM_API_KEY: root.steamApiKey }) // Not an argument: any process can read those (ps)
         // A scan that started before the keyring handed over the API key misses the API's games: run again
-        onRunningChanged: if (!running && root._rescanForKey) { root._rescanForKey = false; root.refreshGames(); }
+        onRunningChanged: {
+            if (running) root._scanProblem = ""; // Its own warning, if any, comes on stderr
+            else if (root._rescanForKey) { root._rescanForKey = false; root.refreshGames(); }
+        }
         stdout: StdioCollector {
             onStreamFinished: {
                 if (text.length === 0) {
@@ -1402,6 +1405,16 @@ Singleton {
                     // Filter games without box art if configured
                     if (root.hideWithoutBoxArt) {
                         parsedGames = parsedGames.filter(game => game.boxArt || game.source === "Custom");
+                    }
+                    // A scan that couldn't read Steam's app info (it changed format again) leaves games out: keep
+                    // the last full list rather than drop to it, and say why
+                    if (root._scanProblem !== "") {
+                        root._warnScanProblem();
+                        if (root.games.length >= 10 && parsedGames.length < root.games.length * 0.8) {
+                            console.warn(`Game scan found ${parsedGames.length} games, not ${root.games.length}: kept the last list`);
+                            root.loading = false;
+                            return;
+                        }
                     }
                     for (const g of parsedGames) if (g.source === "Custom") root._applySessionTimes(g);
                     // Optimization: Pre-derive hero art paths so UI bindings don't do string ops
@@ -1429,9 +1442,20 @@ Singleton {
         }
         stderr: SplitParser {
             onRead: data => {
+                if (data.startsWith("NINOMAE_PARTIAL ")) root._scanProblem = data.slice(16);
                 console.warn("Game detection stderr:", data);
             }
         }
+    }
+    // What the last scan couldn't read (detect_games.sh's NINOMAE_PARTIAL line), "" when it read everything
+    property string _scanProblem: ""
+    property string _scanProblemShown: "" // Told once a session per problem
+    function _warnScanProblem() {
+        if (root._scanProblemShown === root._scanProblem) return;
+        root._scanProblemShown = root._scanProblem;
+        Quickshell.execDetached(["notify-send", "-a", "Game launcher", "-i", "dialog-warning",
+            Translation.tr("Some game details are missing"),
+            Translation.tr("%1, so games you haven't installed, tags and sizes may be missing. The launcher keeps its last full list.").arg(root._scanProblem)]);
     }
     property string _lastDetectOutput: ""
     property bool _rescanForKey: false

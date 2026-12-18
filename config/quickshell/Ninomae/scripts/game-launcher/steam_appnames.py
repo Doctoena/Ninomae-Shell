@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""Parse Steam's appinfo.vdf (V29 binary format) and output appid\tname for game entries.
+"""Parse Steam's app info cache and output appid\tname for game entries: appinfo.vdf (format 29), or since
+format 42 its shards in appcache/appinfo/ (read through steam_appinfo.py; the old path may be given either way).
 
 Usage: steam_appnames.py <appinfo_path> <output_path>
 Writes a TSV file: appid\tname (one per line, only type=Game/game/application)
 """
+import os
 import struct
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import steam_appinfo
 
 _UINT32 = struct.Struct("<I")
 _UINT64 = struct.Struct("<Q")
@@ -15,7 +20,31 @@ _GAME_TYPES = frozenset(("game", "application"))
 _FIXED_SIZES = {0x02: 4, 0x03: 4, 0x04: 4, 0x06: 4, 0x07: 8, 0x0A: 8}
 
 
+def parse_shards(folder, output_path):
+    """Format 42: every shard, each with its own key table."""
+    problem = steam_appinfo.problem(folder)
+    if problem:
+        sys.exit(problem)
+    lines = []
+    for file in steam_appinfo.shard_files(folder):
+        buf, strings, entries = steam_appinfo.read_shard(file)
+        try:
+            idx_common, idx_name, idx_type = (strings.index(k) for k in ("common", "name", "type"))
+        except ValueError:
+            continue
+        for appid, start, end in entries:
+            # Past the "appinfo" section's own header (type byte + key index): its contents are what's scanned
+            name, app_type = _extract_name_type(buf[start:end], 5, idx_common, idx_name, idx_type)
+            if name and app_type and app_type.lower() in _GAME_TYPES:
+                lines.append(f"{appid}\t{name}")
+    with open(output_path, "w") as out:
+        out.write("\n".join(lines) + "\n" if lines else "")
+
+
 def parse_appinfo(appinfo_path, output_path):
+    folder = steam_appinfo.shard_dir(appinfo_path)
+    if folder is not None:
+        return parse_shards(folder, output_path)
     with open(appinfo_path, "rb") as f:
         blob = f.read()
 

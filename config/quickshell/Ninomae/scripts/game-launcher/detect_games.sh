@@ -43,7 +43,7 @@ _compute_fingerprint() {
     for lib_root in "${STEAM_LIBRARY_PATHS[@]}"; do
         manifests+=("$lib_root"/steamapps/appmanifest_*.acf)
     done
-    files+=("$STEAM_DIR/appcache/appinfo.vdf" "$STEAM_DIR/appcache/packageinfo.vdf"
+    files+=("$STEAM_DIR/appcache/appinfo.vdf" "$STEAM_DIR/appcache/appinfo"/appinfo_*.vdf "$STEAM_DIR/appcache/packageinfo.vdf"
             "$STEAM_DIR"/userdata/*/config/localconfig.vdf
             "$LUTRIS_DATA_DIR/pga.db" "$LUTRIS_DATA_DIR/games"/*.yml "$LUTRIS_DIR/games"/*.yml)
     {
@@ -254,8 +254,19 @@ for _lib in "${STEAM_LIBRARY_PATHS[@]}"; do
     done
 done
 
-# Pre-parse packageinfo.vdf appids so ProtonDB prefetch covers the full library
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Steam's app info: the old single appinfo.vdf, or since format 42 its shards in appcache/appinfo/. The scripts take
+# the old path either way (steam_appinfo.py reads the shards when it's gone). One that can't be read (Steam changed
+# its format again) leaves games out: said on stderr, marked, and the launcher keeps its last full list and tells
+# you (GameLauncherService.qml)
+APPINFO_PRESENT=""
+if [[ -d "$STEAM_DIR/appcache" ]]; then
+    _appinfo_problem=$(python3 "$SCRIPT_DIR/steam_appinfo.py" --check "$STEAM_DIR/appcache/appinfo.vdf" 2>/dev/null || true)
+    if [[ -z "$_appinfo_problem" ]]; then APPINFO_PRESENT=1; else echo "NINOMAE_PARTIAL $_appinfo_problem" >&2; fi
+fi
+
+# Pre-parse packageinfo.vdf appids so ProtonDB prefetch covers the full library
 LIBRARY_APPIDS_CACHE="$CACHE_DIR/steam_library_appids.txt"
 _packageinfo="$STEAM_DIR/appcache/packageinfo.vdf"
 if [[ -f "$_packageinfo" ]]; then
@@ -278,7 +289,7 @@ fi
 # Pre-parse Steam app names (reused by ProtonDB filter + uninstalled games)
 declare -A APP_NAMES=()
 APPNAMES_CACHE="$CACHE_DIR/steam_appnames.tsv"
-if [[ -f "$STEAM_DIR/appcache/appinfo.vdf" ]]; then
+if [[ -n "$APPINFO_PRESENT" ]]; then
     python3 "$SCRIPT_DIR/steam_appnames.py" "$STEAM_DIR/appcache/appinfo.vdf" "$APPNAMES_CACHE" 2>/dev/null || true
     if [[ -f "$APPNAMES_CACHE" ]]; then
         while IFS=$'\t' read -r _aid _aname; do
@@ -412,8 +423,8 @@ detect_steam_games() {
 
 # Detect uninstalled Steam games (owned but not installed)
 detect_uninstalled_steam_games() {
-    [[ -d "$STEAM_DIR" ]] || return
-    [[ ${#APP_NAMES[@]} -gt 0 ]] || return
+    [[ -d "$STEAM_DIR" ]] || return 0 # (A bare return passes on the failed test, and set -e would end the scan)
+    # No names from appinfo isn't the end: the Steam Web API's list carries its own (below)
 
     # Build the set of appids to iterate: Steam Web API (family share) or localconfig fallback
     declare -A UNINSTALLED_CANDIDATES=()
@@ -879,7 +890,7 @@ if [[ -n "${OWN_API_CACHE:-}" && -f "$OWN_API_CACHE" ]]; then
 fi
 
 # Steam's store tags, most voted first: they pick a game's particle effect (GameParticles.qml)
-if [[ -f "$STEAM_DIR/appcache/appinfo.vdf" ]]; then
+if [[ -n "$APPINFO_PRESENT" ]]; then
     _tagged=$(python3 "$SCRIPT_DIR/steam_store_tags.py" "$STEAM_DIR/appcache/appinfo.vdf" <<<"$_output" 2>/dev/null) && _output=$_tagged
 fi
 
