@@ -5,6 +5,7 @@ import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Widgets
 import Quickshell.Io
 
 /**
@@ -28,7 +29,7 @@ LauncherTopPanel {
     required property var game
     panelWidth: 1160
     // As tall as what's in it (the banner, the wells, the tools' settings), up to gamescope's settings without scrolling
-    panelHeight: loaded ? Math.min(640, body.y + bodyColumn.implicitHeight + body.anchors.bottomMargin) : 300
+    panelHeight: loaded ? Math.min(640, bodyClip.y + bodyColumn.implicitHeight + bodyClip.anchors.bottomMargin) : 300
     readonly property string appid: game?.id?.startsWith("steam_") ? game.id.substring(6) : ""
     readonly property string helper: Quickshell.shellPath("scripts/game-launcher/launch_options.py")
 
@@ -264,8 +265,16 @@ LauncherTopPanel {
     ]
 
     // ── Steam's settings, read and written by the helper ──
-    onShownChanged: if (shown && appid) { openedWith = null; load(); }
+    // Read as soon as it's made (made ahead while the page's ⋯ menu is out, it usually has them by the click), and
+    // again for another game. It slides out once it has them, at its full size: shown with the reading state
+    // only when Steam is slow to answer
+    onAppidChanged: { openedWith = null; if (appid) load(); } // Undo goes back to what this game had
+    Component.onCompleted: if (appid) load()
+    ready: loaded || status.startsWith("error:") || _waited
+    property bool _waited: false
+    Timer { running: root.wanted && !root.loaded; interval: 400; onTriggered: root._waited = true }
     function load() {
+        if (getProc.running && getProc.command[3] === appid) return; // Already asking
         if (info?.appid !== appid) info = null; // Don't show the last game's options while this one loads
         status = "loading";
         getProc.command = ["python3", "-I", helper, "get", appid];
@@ -428,299 +437,323 @@ LauncherTopPanel {
 
     // ── Under the banner: Tools, Proton and Steam, each a well of one-line rows (as the side menus'); the settings of
     //    the tools that are on in a well across under them. Scrolls when gamescope's are out ──
-    Flickable {
-        id: body
+    // Rounded at the foot as the rim round it: cut off square, a well scrolled under its corners stuck out past them
+    ClippingRectangle {
+        id: bodyClip
         visible: root.loaded
         anchors { top: banner.bottom; topMargin: 3; left: parent.left; right: parent.right; leftMargin: 20; rightMargin: 20; bottom: parent.bottom; bottomMargin: 16 }
-        contentHeight: bodyColumn.implicitHeight
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        interactive: contentHeight > height
-        ColumnLayout {
-            id: bodyColumn
-            width: body.width
-            spacing: 8
-            RowLayout {
-                Layout.fillWidth: true
+        color: "transparent"
+        topLeftRadius: 0; topRightRadius: 0
+        bottomLeftRadius: Appearance.rounding.normal; bottomRightRadius: Appearance.rounding.normal
+        Flickable {
+            id: body
+            anchors.fill: parent
+            contentHeight: bodyColumn.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            interactive: contentHeight > height
+            ColumnLayout {
+                id: bodyColumn
+                width: body.width
                 spacing: 8
-                Section {
-                    first: true
-                    iconName: "build"; title: Translation.tr("Tools")
-                    ToolRow {
-                        tool: "gamemode"; iconName: "speed"; title: "GameMode"; pkg: "gamemode"
-                        description: Translation.tr("Tunes the CPU and GPU while it runs")
-                    }
-                    ToolRow {
-                        tool: "mangohud"; iconName: "monitoring"; title: "MangoHud"; pkg: "mangohud"
-                        description: Translation.tr("FPS, frame times and temperatures")
-                        setting: root.mangohudSetting
-                    }
-                    ToolRow {
-                        tool: "gamescope"; iconName: "fit_screen"; title: "gamescope"; pkg: "gamescope"
-                        description: Translation.tr("A set size and refresh rate, and upscaling")
-                        setting: root.scopeSetting
-                    }
-                }
-                Section {
-                    iconName: "wine_bar"; title: Translation.tr("Proton")
-                    colour: Appearance.colors.colTertiary // Proton's: its words are variables, apart from the tools'
-                    ToolRow { tool: "wayland"; iconName: "web_asset"; title: Translation.tr("Wayland"); description: Translation.tr("Not through Xwayland"); colour: Appearance.colors.colTertiary }
-                    ToolRow { // Not hdr_on: that's a wide "HDR" wordmark, a smudge at this size
-                        tool: "hdr"; iconName: "contrast"; title: "HDR"; colour: Appearance.colors.colTertiary
-                        description: root.toolsOn.wayland ? Translation.tr("In games that have it") : Translation.tr("Turns Wayland on with it")
-                    }
-                    ToolRow {
-                        tool: "ntsync"; iconName: "sync"; title: "NTSYNC"; colour: Appearance.colors.colTertiary
-                        description: Translation.tr("Faster game threads, through the kernel")
-                        missing: Translation.tr("Needs the kernel's ntsync module")
-                    }
-                }
-                Section { // Which Proton, and when Steam updates it (once it's installed: the mode lives in its appmanifest)
-                    visible: root.hasProton || root.autoUpdate >= 0
-                    last: true
-                    iconName: "cloud"; title: "Steam"
-                    MenuRow {
-                        visible: root.hasProton
-                        iconName: "science"; label: Translation.tr("Version")
-                        options: root.protonOptions
-                        value: root.proton
-                        // A tool Steam has mapped that isn't installed any more: named, so it isn't shown as the default
-                        fallbackText: root.proton
-                        onSelected: v => root.proton = v
-                    }
-                    MenuRow {
-                        visible: root.autoUpdate >= 0
-                        iconName: "update"; label: Translation.tr("Updates")
-                        options: root.updateOptions
-                        value: root.autoUpdate
-                        onSelected: v => root.autoUpdate = v
-                    }
-                    GlassRow { // The rest of Steam's settings for it (cloud, overlay, betas): its own Properties window
-                        Layout.fillWidth: true
-                        implicitHeight: 44
-                        buttonRadius: height / 2
-                        colBackground: Appearance.ink(0.04)
-                        colBackgroundHover: Appearance.ink(0.08)
-                        onClicked: Qt.openUrlExternally(`steam://gameproperties/${root.appid}`)
-                        Rectangle { // The capsule's rim
-                            anchors.fill: parent
-                            radius: height / 2
-                            color: "transparent"
-                            border { width: 1; color: Appearance.ink(0.09) }
-                        }
-                        contentItem: RowLayout {
-                            anchors { fill: parent; leftMargin: 15; rightMargin: 15 }
-                            spacing: 11
-                            MaterialSymbol { text: "tune"; iconSize: 18; color: Appearance.colors.colPrimary }
-                            StyledText {
-                                Layout.fillWidth: true
-                                elide: Text.ElideRight
-                                text: Translation.tr("Properties in Steam")
-                                font.pixelSize: Appearance.font.pixelSize.small
-                                color: Appearance.colors.colOnLayer3
-                            }
-                            MaterialSymbol { text: "arrow_outward"; iconSize: 16; color: Appearance.colors.colSubtextGlass }
-                        }
-                        HoverHandler { id: propertiesHover }
-                        StyledToolTip { text: Translation.tr("Cloud saves, the overlay, betas and the rest"); extraVisibleCondition: propertiesHover.hovered }
-                    }
-                }
-            }
-            GlassWell { // "Starts as": what Steam runs, as you change it, the switches' words lit; clicked, typed into
-                id: commandWell
-                property bool editing: false
-                Layout.fillWidth: true
-                implicitHeight: 52
-                radius: height / 2
                 RowLayout {
-                    anchors { fill: parent; margins: 7; leftMargin: 16 }
+                    Layout.fillWidth: true
                     spacing: 8
-                    MaterialSymbol { text: "terminal"; iconSize: 16; color: Appearance.colors.colPrimary }
-                    StyledText {
-                        text: Translation.tr("Starts as")
-                        font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: Appearance.colors.colSubtext
+                    Section {
+                        first: true
+                        iconName: "build"; title: Translation.tr("Tools")
+                        ToolRow {
+                            tool: "gamemode"; iconName: "speed"; title: "GameMode"; pkg: "gamemode"
+                            description: Translation.tr("Tunes the CPU and GPU while it runs")
+                        }
+                        ToolRow {
+                            tool: "mangohud"; iconName: "monitoring"; title: "MangoHud"; pkg: "mangohud"
+                            description: Translation.tr("FPS, frame times and temperatures")
+                            setting: root.mangohudSetting
+                        }
+                        ToolRow {
+                            tool: "gamescope"; iconName: "fit_screen"; title: "gamescope"; pkg: "gamescope"
+                            description: Translation.tr("A set size and refresh rate, and upscaling")
+                            setting: root.scopeSetting
+                        }
                     }
-                    Item {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        Layout.leftMargin: 6
-                        LitCapsule {
-                            anchors.fill: parent
-                            strength: commandWell.editing ? 1.3 : lineHover.hovered ? 1.1 : 0.9
+                    Section {
+                        iconName: "wine_bar"; title: Translation.tr("Proton")
+                        colour: Appearance.colors.colTertiary // Proton's: its words are variables, apart from the tools'
+                        ToolRow { tool: "wayland"; iconName: "web_asset"; title: Translation.tr("Wayland"); description: Translation.tr("Not through Xwayland"); colour: Appearance.colors.colTertiary }
+                        ToolRow { // Not hdr_on: that's a wide "HDR" wordmark, a smudge at this size
+                            tool: "hdr"; iconName: "contrast"; title: "HDR"; colour: Appearance.colors.colTertiary
+                            description: root.toolsOn.wayland ? Translation.tr("In games that have it") : Translation.tr("Turns Wayland on with it")
                         }
-                        HoverHandler { id: lineHover; cursorShape: commandWell.editing ? Qt.IBeamCursor : Qt.PointingHandCursor }
-                        TapHandler {
-                            enabled: !commandWell.editing
-                            onTapped: { commandWell.editing = true; commandBox.focusField(); }
+                        ToolRow {
+                            tool: "ntsync"; iconName: "sync"; title: "NTSYNC"; colour: Appearance.colors.colTertiary
+                            description: Translation.tr("Faster game threads, through the kernel")
+                            missing: Translation.tr("Needs the kernel's ntsync module")
                         }
-                        Item { // The words
-                            visible: !commandWell.editing
-                            anchors { fill: parent; leftMargin: 6; rightMargin: editHint.width + 22 }
-                            clip: true
-                            Row {
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: 6
-                                Repeater {
-                                    model: root.commandWords
-                                    delegate: Item {
-                                        id: word
-                                        required property var modelData
-                                        readonly property color c: modelData.proton ? Appearance.colors.colTertiary : Appearance.colors.colPrimary
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: wordRow.implicitWidth + 18
-                                        height: 26
-                                        LitCapsule { anchors.fill: parent; colour: word.c; strength: 1.8 }
-                                        Row {
-                                            id: wordRow
-                                            anchors.centerIn: parent
-                                            spacing: 4
-                                            MaterialSymbol {
-                                                visible: word.modelData.symbol !== ""
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                text: word.modelData.symbol; iconSize: 13; fill: 1
-                                                color: word.c
-                                            }
-                                            StyledText {
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                text: word.modelData.text
-                                                font.family: Appearance.font.family.monospace
-                                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                                color: ColorUtils.mix(word.c, Appearance.colors.colInk, 0.5)
+                    }
+                    Section { // Which Proton, and when Steam updates it (once it's installed: the mode lives in its appmanifest)
+                        visible: root.hasProton || root.autoUpdate >= 0
+                        last: true
+                        iconName: "cloud"; title: "Steam"
+                        MenuRow {
+                            visible: root.hasProton
+                            iconName: "science"; label: Translation.tr("Version")
+                            options: root.protonOptions
+                            value: root.proton
+                            // A tool Steam has mapped that isn't installed any more: named, so it isn't shown as the default
+                            fallbackText: root.proton
+                            onSelected: v => root.proton = v
+                        }
+                        MenuRow {
+                            visible: root.autoUpdate >= 0
+                            iconName: "update"; label: Translation.tr("Updates")
+                            options: root.updateOptions
+                            value: root.autoUpdate
+                            onSelected: v => root.autoUpdate = v
+                        }
+                        GlassRow { // The rest of Steam's settings for it (cloud, overlay, betas): its own Properties window
+                            id: propertiesRow
+                            readonly property bool settingsRow: true
+                            GroupCorners { id: propertiesCorners; item: propertiesRow; outer: 14; inner: 5 }
+                            Layout.fillWidth: true
+                            implicitHeight: 44
+                            buttonRadiusTop: propertiesCorners.top
+                            buttonRadiusBottom: propertiesCorners.bottom
+                            colBackground: Appearance.ink(0.045)
+                            colBackgroundHover: Appearance.ink(0.08)
+                            onClicked: Qt.openUrlExternally(`steam://gameproperties/${root.appid}`)
+                            contentItem: RowLayout {
+                                anchors { fill: parent; leftMargin: 8; rightMargin: 15 }
+                                spacing: 10
+                                Rectangle { // A link: a grey disc, as the side menus' link rows
+                                    implicitWidth: 28; implicitHeight: 28; radius: 14
+                                    color: Appearance.ink(0.07)
+                                    MaterialSymbol { anchors.centerIn: parent; text: "tune"; iconSize: 16; fill: 1; color: Appearance.colors.colOnLayer3 }
+                                }
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    elide: Text.ElideRight
+                                    text: Translation.tr("Properties in Steam")
+                                    font.pixelSize: Appearance.font.pixelSize.small
+                                    color: Appearance.colors.colOnLayer3
+                                }
+                                MaterialSymbol { text: "arrow_outward"; iconSize: 16; color: Appearance.colors.colSubtextGlass }
+                            }
+                            HoverHandler { id: propertiesHover }
+                            StyledToolTip { text: Translation.tr("Cloud saves, the overlay, betas and the rest"); extraVisibleCondition: propertiesHover.hovered }
+                        }
+                    }
+                }
+                GlassWell { // "Starts as": what Steam runs, as you change it, the switches' words lit; clicked, typed into
+                    id: commandWell
+                    property bool editing: false
+                    Layout.fillWidth: true
+                    implicitHeight: 52
+                    radius: height / 2
+                    RowLayout {
+                        anchors { fill: parent; margins: 7; leftMargin: 16 }
+                        spacing: 8
+                        MaterialSymbol { text: "terminal"; iconSize: 16; color: Appearance.colors.colPrimary }
+                        StyledText {
+                            text: Translation.tr("Starts as")
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            color: Appearance.colors.colSubtext
+                        }
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.leftMargin: 6
+                            Rectangle { // A piece, its rim in the accent while it's typed into
+                                anchors.fill: parent
+                                radius: height / 2
+                                color: commandWell.editing ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.9) : Appearance.ink(lineHover.hovered ? 0.07 : 0.045)
+                                border { width: commandWell.editing ? 1 : 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) }
+                            }
+                            HoverHandler { id: lineHover; cursorShape: commandWell.editing ? Qt.IBeamCursor : Qt.PointingHandCursor }
+                            TapHandler {
+                                enabled: !commandWell.editing
+                                onTapped: { commandWell.editing = true; commandBox.focusField(); }
+                            }
+                            Item { // The words
+                                visible: !commandWell.editing
+                                anchors { fill: parent; leftMargin: 6; rightMargin: editHint.width + 22 }
+                                clip: true
+                                Row {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: 2
+                                    Repeater {
+                                        id: wordsRepeater
+                                        model: root.commandWords
+                                        delegate: Rectangle { // A joined run of tinted pieces, round only at its ends
+                                            id: word
+                                            required property var modelData
+                                            required property int index
+                                            readonly property color c: modelData.proton ? Appearance.colors.colTertiary : Appearance.colors.colPrimary
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: wordRow.implicitWidth + 20
+                                            height: 28
+                                            topLeftRadius: index === 0 ? 14 : 5; bottomLeftRadius: topLeftRadius
+                                            topRightRadius: index === wordsRepeater.count - 1 ? 14 : 5; bottomRightRadius: topRightRadius
+                                            color: ColorUtils.transparentize(c, 0.78)
+                                            Row {
+                                                id: wordRow
+                                                anchors.centerIn: parent
+                                                spacing: 4
+                                                MaterialSymbol {
+                                                    visible: word.modelData.symbol !== ""
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    text: word.modelData.symbol; iconSize: 13; fill: 1
+                                                    color: word.c
+                                                }
+                                                StyledText {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    text: word.modelData.text
+                                                    font.family: Appearance.font.family.monospace
+                                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                                    color: ColorUtils.mix(word.c, Appearance.colors.colInk, 0.5)
+                                                }
                                             }
                                         }
                                     }
-                                }
-                                StyledText { // %command% (the game) and its own arguments, or what's typed without one
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    readonly property bool wraps: root.options.includes("%command%")
-                                    text: root.options.trim() === "" ? Translation.tr("The game, as it is")
-                                        : [wraps ? "%command%" : "", root.parsed.game].filter(t => t).join(" ")
-                                    font.family: root.options.trim() === "" ? Appearance.font.family.main : Appearance.font.family.monospace
-                                    font.pixelSize: Appearance.font.pixelSize.small
-                                    color: Appearance.colors.colSubtext
+                                    StyledText { // %command% (the game) and its own arguments, or what's typed without one
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        leftPadding: root.commandWords.length > 0 ? 6 : 0
+                                        readonly property bool wraps: root.options.includes("%command%")
+                                        text: root.options.trim() === "" ? Translation.tr("The game, as it is")
+                                            : [wraps ? "%command%" : "", root.parsed.game].filter(t => t).join(" ")
+                                        font.family: root.options.trim() === "" ? Appearance.font.family.main : Appearance.font.family.monospace
+                                        font.pixelSize: Appearance.font.pixelSize.small
+                                        color: Appearance.colors.colSubtext
+                                    }
                                 }
                             }
+                            StyledText {
+                                id: editHint
+                                visible: !commandWell.editing
+                                anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                                text: Translation.tr("Edit")
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                color: lineHover.hovered ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+                            }
+                            OptionBox { // Typed into: the line as text
+                                id: commandBox
+                                visible: commandWell.editing
+                                anchors.fill: parent
+                                color: "transparent"
+                                border.width: 0
+                                text: root.options
+                                placeholder: "gamemoderun %command% -novid"
+                                tip: Translation.tr("What Steam runs. %command% is the game: words before it run it, words after it go to the game")
+                                onEdited: t => root.options = t
+                                onFocusLost: commandWell.editing = false
+                            }
                         }
-                        StyledText {
-                            id: editHint
-                            visible: !commandWell.editing
-                            anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-                            text: Translation.tr("Edit")
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: lineHover.hovered ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+                        FooterButton {
+                            visible: root.live ? root.canUndo : root.changed && !root.busy
+                            symbol: "undo"; label: root.live ? Translation.tr("Undo") : Translation.tr("Revert")
+                            onClicked: root.live ? root.undo() : root.revert()
                         }
-                        OptionBox { // Typed into: the line as text
-                            id: commandBox
-                            visible: commandWell.editing
-                            anchors.fill: parent
-                            color: "transparent"
-                            border.width: 0
-                            text: root.options
-                            placeholder: "gamemoderun %command% -novid"
-                            tip: Translation.tr("What Steam runs. %command% is the game: words before it run it, words after it go to the game")
-                            onEdited: t => root.options = t
-                            onFocusLost: commandWell.editing = false
+                        FooterButton {
+                            visible: !root.live
+                            dim: !primary
+                            primary: root.changed && !root.busy // Lit once there's something to save (save() ignores it otherwise)
+                            symbol: root.restartNeeded ? "restart_alt" : "save"
+                            label: root.restartNeeded ? Translation.tr("Save & restart Steam") : Translation.tr("Save")
+                            onClicked: root.save()
                         }
-                    }
-                    FooterButton {
-                        visible: root.live ? root.canUndo : root.changed && !root.busy
-                        symbol: "undo"; label: root.live ? Translation.tr("Undo") : Translation.tr("Revert")
-                        onClicked: root.live ? root.undo() : root.revert()
-                    }
-                    FooterButton {
-                        visible: !root.live
-                        dim: !primary
-                        primary: root.changed && !root.busy // Lit once there's something to save (save() ignores it otherwise)
-                        symbol: root.restartNeeded ? "restart_alt" : "save"
-                        label: root.restartNeeded ? Translation.tr("Save & restart Steam") : Translation.tr("Save")
-                        onClicked: root.save()
                     }
                 }
-            }
-            GlassWell { // The settings of the tools that are on
-                visible: root.toolsOn.mangohud || root.toolsOn.gamescope
-                Layout.fillWidth: true
-                implicitHeight: settingsColumn.implicitHeight + 24
-                ColumnLayout {
-                    id: settingsColumn
-                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12; leftMargin: 16 }
-                    spacing: 8
-                    SettingRow {
-                        visible: root.toolsOn.mangohud
-                        iconName: "monitoring"; label: Translation.tr("MangoHud layout")
-                        Segmented {
+                GlassWell { // The settings of the tools that are on
+                    visible: root.toolsOn.mangohud || root.toolsOn.gamescope
+                    Layout.fillWidth: true
+                    implicitHeight: settingsColumn.implicitHeight + 24
+                    ColumnLayout {
+                        id: settingsColumn
+                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12; leftMargin: 16 }
+                        spacing: 8
+                        SettingRow {
+                            visible: root.toolsOn.mangohud
+                            iconName: "monitoring"; label: Translation.tr("MangoHud layout")
+                            Segmented {
+                                Layout.fillWidth: true
+                                value: root.mangohudPreset
+                                options: root.mangohudPresets
+                                onPicked: v => root.setMangohudPreset(v)
+                            }
+                        }
+                        SettingRow {
+                            visible: root.toolsOn.gamescope
+                            iconName: "fit_screen"; label: Translation.tr("Screen")
+                            RowLayout { // Size, refresh and mode as joined pieces
                             Layout.fillWidth: true
-                            value: root.mangohudPreset
-                            options: root.mangohudPresets
-                            onPicked: v => root.setMangohudPreset(v)
+                            spacing: 2
+                            StyledComboBox {
+                                Layout.fillWidth: true; Layout.preferredWidth: 4; minimumWidth: 0
+                                piece: true; pieceRightRadius: 5
+                                options: root.sizeOptions
+                                value: root.scope.W ? `${root.scope.W}x${root.scope.H}` : ""
+                                fallbackText: Translation.tr("Size")
+                                onSelected: v => { const [W, H] = v.split("x").map(Number); root.setScope({ W: W, H: H }); }
+                            }
+                            StyledComboBox {
+                                Layout.fillWidth: true; Layout.preferredWidth: 3; minimumWidth: 0
+                                piece: true; pieceLeftRadius: 5; pieceRightRadius: 5
+                                options: root.refreshOptions
+                                value: root.scope.r
+                                fallbackText: Translation.tr("Refresh")
+                                onSelected: v => root.setScope({ r: v })
+                            }
+                            StyledComboBox {
+                                Layout.fillWidth: true; Layout.preferredWidth: 4; minimumWidth: 0
+                                piece: true; pieceLeftRadius: 5
+                                options: root.modeOptions
+                                value: root.scope.mode
+                                onSelected: v => root.setScope({ mode: v })
+                            }
+                            }
                         }
-                    }
-                    SettingRow {
-                        visible: root.toolsOn.gamescope
-                        iconName: "fit_screen"; label: Translation.tr("Screen")
-                        StyledComboBox {
-                            Layout.fillWidth: true; Layout.preferredWidth: 4; minimumWidth: 0
-                            options: root.sizeOptions
-                            value: root.scope.W ? `${root.scope.W}x${root.scope.H}` : ""
-                            fallbackText: Translation.tr("Size")
-                            onSelected: v => { const [W, H] = v.split("x").map(Number); root.setScope({ W: W, H: H }); }
+                        SettingRow { // The picture's shape (only on a screen wider than 16:9) and the mouse
+                            visible: root.toolsOn.gamescope
+                            iconName: root.canNarrow ? "aspect_ratio" : "mouse"
+                            label: root.canNarrow ? Translation.tr("Picture") : Translation.tr("Mouse")
+                            Segmented {
+                                visible: root.canNarrow
+                                Layout.fillWidth: true; Layout.horizontalStretchFactor: 1 // Halves with the mouse's
+                                value: root.gameAspect
+                                options: root.aspectOptions
+                                onPicked: v => root.setPicture(v, root.fsrLevel)
+                            }
+                            // gamescope flips the mouse between the desktop's pointer and the game's own movement as the
+                            // game hides and shows its cursor: inside Hyprland that made aiming catch. Locked, it's the game's
+                            Segmented {
+                                Layout.fillWidth: true; Layout.horizontalStretchFactor: 1
+                                Layout.leftMargin: root.canNarrow ? 6 : 0
+                                value: root.scope.grab ? "grab" : ""
+                                options: root.mouseOptions
+                                onPicked: v => root.setScope({ grab: v === "grab" })
+                            }
                         }
-                        StyledComboBox {
-                            Layout.fillWidth: true; Layout.preferredWidth: 3; minimumWidth: 0
-                            options: root.refreshOptions
-                            value: root.scope.r
-                            fallbackText: Translation.tr("Refresh")
-                            onSelected: v => root.setScope({ r: v })
+                        SettingRow {
+                            visible: root.toolsOn.gamescope
+                            iconName: "open_in_full"; label: Translation.tr("FSR") // (The font has no "upscale": it drew "UP" and a scale)
+                            Segmented {
+                                Layout.fillWidth: true
+                                value: root.fsrLevel
+                                options: root.fsrLevels
+                                onPicked: v => root.setPicture(root.gameAspect, v)
+                            }
                         }
-                        StyledComboBox {
-                            Layout.fillWidth: true; Layout.preferredWidth: 4; minimumWidth: 0
-                            options: root.modeOptions
-                            value: root.scope.mode
-                            onSelected: v => root.setScope({ mode: v })
-                        }
-                    }
-                    SettingRow { // The picture's shape (only on a screen wider than 16:9) and the mouse
-                        visible: root.toolsOn.gamescope
-                        iconName: root.canNarrow ? "aspect_ratio" : "mouse"
-                        label: root.canNarrow ? Translation.tr("Picture") : Translation.tr("Mouse")
-                        Segmented {
-                            visible: root.canNarrow
-                            Layout.fillWidth: true; Layout.horizontalStretchFactor: 1 // Halves with the mouse's
-                            value: root.gameAspect
-                            options: root.aspectOptions
-                            onPicked: v => root.setPicture(v, root.fsrLevel)
-                        }
-                        // gamescope flips the mouse between the desktop's pointer and the game's own movement as the
-                        // game hides and shows its cursor: inside Hyprland that made aiming catch. Locked, it's the game's
-                        Segmented {
-                            Layout.fillWidth: true; Layout.horizontalStretchFactor: 1
-                            Layout.leftMargin: root.canNarrow ? 6 : 0
-                            value: root.scope.grab ? "grab" : ""
-                            options: root.mouseOptions
-                            onPicked: v => root.setScope({ grab: v === "grab" })
-                        }
-                    }
-                    SettingRow {
-                        visible: root.toolsOn.gamescope
-                        iconName: "open_in_full"; label: Translation.tr("FSR") // (The font has no "upscale": it drew "UP" and a scale)
-                        Segmented {
-                            Layout.fillWidth: true
-                            value: root.fsrLevel
-                            options: root.fsrLevels
-                            onPicked: v => root.setPicture(root.gameAspect, v)
-                        }
-                    }
-                    SettingRow {
-                        visible: root.toolsOn.gamescope
-                        iconName: "flag"; label: Translation.tr("Other flags")
-                        OptionBox { // Any other flags, as typed
-                            Layout.fillWidth: true
-                            implicitHeight: 34
-                            followWhileTyping: false
-                            text: root.scope.rest.join(" ")
-                            placeholder: Translation.tr("Other gamescope flags")
-                            onEdited: t => root.setScope({ rest: t.trim().split(/\s+/).filter(x => x) })
+                        SettingRow {
+                            visible: root.toolsOn.gamescope
+                            iconName: "flag"; label: Translation.tr("Other flags")
+                            OptionBox { // Any other flags, as typed
+                                Layout.fillWidth: true
+                                implicitHeight: 34
+                                followWhileTyping: false
+                                text: root.scope.rest.join(" ")
+                                placeholder: Translation.tr("Other gamescope flags")
+                                onEdited: t => root.setScope({ rest: t.trim().split(/\s+/).filter(x => x) })
+                            }
                         }
                     }
                 }
@@ -730,14 +763,14 @@ LauncherTopPanel {
     Rectangle { // The fine edge light round the banner and the wells as one object
         visible: root.loaded
         x: banner.x; y: banner.y; width: banner.width
-        height: Math.min(body.y + bodyColumn.implicitHeight, body.y + body.height) - banner.y
+        height: Math.min(bodyClip.y + bodyColumn.implicitHeight, bodyClip.y + bodyClip.height) - banner.y
         radius: Appearance.rounding.normal
         color: "transparent"
         border { width: 1; color: Appearance.ink(0.16) }
     }
 
-    // A column under the banner: its name in its colour, then a well of capsule rows. The outer two meet the banner's
-    // corners joined
+    // A column under the banner: its name in its colour, then its rows as one stack (2 px apart, round only at its
+    // ends). The outer two meet the banner's corners joined
     component Section: GlassWell {
         id: section
         property string iconName
@@ -749,7 +782,7 @@ LauncherTopPanel {
         Layout.fillWidth: true
         Layout.preferredWidth: 1 // Even widths
         Layout.fillHeight: true // As tall as the tallest
-        implicitHeight: sectionRows.implicitHeight + 50
+        implicitHeight: sectionRows.implicitHeight + 44
         topLeftRadius: first ? root._join : Appearance.rounding.normal
         topRightRadius: last ? root._join : Appearance.rounding.normal
         Row {
@@ -765,8 +798,8 @@ LauncherTopPanel {
         }
         ColumnLayout {
             id: sectionRows
-            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 38; leftMargin: 8; rightMargin: 8 }
-            spacing: 6
+            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 38; leftMargin: 6; rightMargin: 6 }
+            spacing: 2
         }
     }
 
@@ -796,10 +829,10 @@ LauncherTopPanel {
         }
     }
 
-    // A tool or Proton switch as a glass capsule in its well: its word in front of %command%, switched by a click
-    // anywhere on it. Its symbol (in its colour: the accent, Proton's the second colour), its name, what's set on the
-    // right while it's on, its switch; the description (or, missing, how to get it) in its tooltip. Brighter when
-    // pointed at
+    // A tool or Proton switch, a piece of its column's stack: its word in front of %command%, switched by a click
+    // anywhere on it. Its symbol in a disc (the accent, Proton's the second colour), its name, its switch. On: the
+    // piece tinted, the disc solid with a glow, what's set in a disc before the switch. The description (or, missing,
+    // how to get it) in its tooltip
     component ToolRow: GlassRow {
         id: tile
         property color colour: Appearance.colors.colPrimary
@@ -807,50 +840,77 @@ LauncherTopPanel {
         property string iconName
         property string title
         property string description
-        property string setting: "" // While it's on, on the right
+        property string setting: "" // While it's on, in a disc before the switch
         property string pkg: "" // A program to install (the tools); Proton's switches need none
         property string missing: pkg ? Translation.tr("Not installed: sudo dnf install %1").arg(pkg) : ""
         readonly property bool isOn: root.toolsOn[tool]
         readonly property bool available: pkg ? (root.info?.tools?.[tool] ?? false) : tool === "ntsync" ? (root.info?.ntsync ?? false) : true
+        readonly property bool settingsRow: true
+        GroupCorners { id: tileCorners; item: tile; outer: 14; inner: 5 }
         usable: available || isOn // Can always be switched off
         Layout.fillWidth: true
         implicitHeight: 44
-        buttonRadius: height / 2
-        colBackground: Appearance.ink(0.04)
-        colBackgroundHover: usable ? Appearance.ink(0.08) : colBackground
+        buttonRadiusTop: tileCorners.top
+        buttonRadiusBottom: tileCorners.bottom
+        colBackground: isOn ? ColorUtils.transparentize(colour, 0.8) : Appearance.ink(0.045)
+        colBackgroundHover: !usable ? colBackground : isOn ? ColorUtils.transparentize(colour, 0.74) : Appearance.ink(0.08)
         onClicked: if (usable) root.toggle(tool)
-        Rectangle { // The capsule's rim
-            anchors.fill: parent
-            radius: height / 2
-            color: "transparent"
-            border { width: 1; color: Appearance.ink(0.09) }
-        }
         contentItem: RowLayout {
-            anchors { fill: parent; leftMargin: 15; rightMargin: 6 }
-            spacing: 11
-            MaterialSymbol {
-                text: tile.iconName
-                iconSize: 18
-                fill: tile.isOn ? 1 : 0
-                color: tile.colour
+            anchors { fill: parent; leftMargin: 8; rightMargin: 6 }
+            spacing: 10
+            Item {
+                implicitWidth: 28; implicitHeight: 28
                 opacity: tile.usable ? 1 : 0.5
+                Rectangle { // On: a soft ring of its colour round the solid disc
+                    visible: tile.isOn
+                    anchors.centerIn: parent
+                    width: 34; height: 34; radius: 17
+                    color: ColorUtils.transparentize(tile.colour, 0.75)
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 14
+                    color: tile.isOn ? tile.colour : ColorUtils.transparentize(tile.colour, 0.78)
+                    Behavior on color { ColorAnimation { duration: 150 } }
+                    MaterialSymbol {
+                        anchors.centerIn: parent
+                        text: tile.iconName; iconSize: 16; fill: 1
+                        color: tile.isOn ? Appearance.colors.colOnPrimary : tile.colour
+                    }
+                }
             }
             StyledText {
                 Layout.fillWidth: true
                 elide: Text.ElideRight
                 text: tile.title
                 font.pixelSize: Appearance.font.pixelSize.small
+                font.weight: tile.isOn ? Font.DemiBold : Font.Normal
                 color: !tile.usable ? Appearance.colors.colSubtext : Appearance.colors.colOnLayer3
             }
-            StyledText { // What's set, or that it can't be had
-                Layout.maximumWidth: 150
-                elide: Text.ElideRight
-                visible: text !== ""
-                text: !tile.available ? Translation.tr("Not installed") : tile.isOn ? tile.setting : ""
+            StyledText { // That it can't be had
+                visible: !tile.available
+                text: Translation.tr("Not installed")
                 font.pixelSize: Appearance.font.pixelSize.smaller
-                font.family: Appearance.font.family.numbers
-                font.variableAxes: ({})
-                color: tile.available ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
+                color: Appearance.colors.colSubtext
+            }
+            Rectangle { // What's set, while it's on: in a solid disc of its colour
+                visible: tile.available && tile.isOn && tile.setting !== ""
+                Layout.maximumWidth: 160
+                implicitWidth: Math.min(160, settingText.implicitWidth + 20); implicitHeight: 28
+                radius: 14
+                color: tile.colour
+                StyledText {
+                    id: settingText
+                    anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
+                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                    text: tile.setting
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    font.family: Appearance.font.family.numbers
+                    font.variableAxes: ({})
+                    font.weight: Font.Bold
+                    color: Appearance.colors.colOnPrimary
+                }
             }
             StyledSwitch {
                 checked: tile.isOn
@@ -880,8 +940,8 @@ LauncherTopPanel {
         }
     }
 
-    // A choice as a glass capsule in its well: its symbol in the accent, its name, the menu on the right
-    component MenuRow: Item {
+    // A choice, a piece of its column's stack: its symbol in a disc, its name, the menu on the right
+    component MenuRow: Rectangle {
         id: menuRow
         property string iconName
         property string label
@@ -889,44 +949,43 @@ LauncherTopPanel {
         property alias value: menu.value
         property alias fallbackText: menu.fallbackText
         signal selected(var v)
+        readonly property bool settingsRow: true
+        GroupCorners { id: menuCorners; item: menuRow; outer: 14; inner: 5 }
         Layout.fillWidth: true
         implicitHeight: 44
-        Rectangle {
-            anchors.fill: parent
-            radius: height / 2
-            color: Appearance.ink(0.04)
-            border { width: 1; color: Appearance.ink(0.09) }
-        }
+        topLeftRadius: menuCorners.top; topRightRadius: menuCorners.top
+        bottomLeftRadius: menuCorners.bottom; bottomRightRadius: menuCorners.bottom
+        color: Appearance.ink(0.045)
         RowLayout {
-            anchors { fill: parent; leftMargin: 15; rightMargin: 5 }
-            spacing: 11
-            MaterialSymbol { text: menuRow.iconName; iconSize: 18; color: Appearance.colors.colPrimary }
+            anchors { fill: parent; leftMargin: 8; rightMargin: 6 }
+            spacing: 10
+            Rectangle {
+                implicitWidth: 28; implicitHeight: 28; radius: 14
+                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78)
+                MaterialSymbol { anchors.centerIn: parent; text: menuRow.iconName; iconSize: 16; fill: 1; color: Appearance.colors.colPrimary }
+            }
             StyledText { text: menuRow.label; font.pixelSize: Appearance.font.pixelSize.small; color: Appearance.colors.colOnLayer3 }
             StyledComboBox {
                 id: menu
                 Layout.fillWidth: true
+                implicitHeight: 32
                 minimumWidth: 0
+                piece: true
                 onSelected: v => menuRow.selected(v)
             }
         }
     }
 
-    // A row of choices, one picked (a value not among them, as "custom", picks none): one glass capsule, the picked
-    // part lit in the accent
+    // A row of choices, one picked (a value not among them, as "custom", picks none): joined pieces 2 px apart, round
+    // only at the row's ends, the picked one tinted with its words in the accent
     component Segmented: Item {
         id: seg
         property var options: []
         property string value
         signal picked(string v)
         implicitHeight: 36
-        Rectangle {
-            anchors.fill: parent
-            radius: height / 2
-            color: Appearance.ink(0.04)
-            border { width: 1; color: Appearance.ink(0.09) }
-        }
         RowLayout {
-            anchors { fill: parent; margins: 3 }
+            anchors.fill: parent
             spacing: 2
             Repeater {
                 model: seg.options
@@ -937,21 +996,17 @@ LauncherTopPanel {
                     readonly property bool active: seg.value === modelData.value
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    radius: height / 2
-                    // The picked one lit, a soft capsule when pointed at
-                    color: !active && segMa.containsMouse ? Appearance.ink(0.07) : "transparent"
+                    topLeftRadius: index === 0 ? height / 2 : 5; bottomLeftRadius: topLeftRadius
+                    topRightRadius: index === seg.options.length - 1 ? height / 2 : 5; bottomRightRadius: topRightRadius
+                    color: active ? ColorUtils.transparentize(Appearance.colors.colPrimary, segMa.containsMouse ? 0.7 : 0.76)
+                        : Appearance.ink(segMa.containsMouse ? 0.08 : 0.045)
                     Behavior on color { ColorAnimation { duration: 120 } }
-                    LitCapsule {
-                        anchors.fill: parent
-                        visible: segItem.active
-                        strength: 1.8
-                    }
                     StyledText {
                         anchors.centerIn: parent
                         text: segItem.modelData.label
                         font.pixelSize: Appearance.font.pixelSize.smaller
                         font.weight: segItem.active ? Font.DemiBold : Font.Normal
-                        color: segItem.active ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.45) : Appearance.colors.colOnLayer3
+                        color: segItem.active ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
                     }
                     MouseArea {
                         id: segMa
@@ -984,10 +1039,10 @@ LauncherTopPanel {
         function focusField() { field.forceActiveFocus(); field.selectAll(); }
         implicitHeight: 42
         radius: height / 2
-        // Glass: a darker field with a fine rim (on the banner: a glass piece), as the launcher's search
-        color: root.glassOverArt
-        border.width: field.activeFocus ? 2 : 1
-        border.color: field.activeFocus ? Appearance.colors.colPrimary : ColorUtils.transparentize(Appearance.colors.colInk, 0.9)
+        // A piece, as the rows', its rim in the accent while it's typed into
+        color: field.activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.9) : Appearance.ink(boxHover.hovered ? 0.07 : 0.045)
+        border.width: field.activeFocus ? 1 : 0
+        border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45)
         HoverHandler { id: boxHover }
         MaterialSymbol {
             visible: box.icon !== ""

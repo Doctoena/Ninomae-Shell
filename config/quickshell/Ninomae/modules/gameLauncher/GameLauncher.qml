@@ -305,6 +305,13 @@ Scope {
             property var _topPanelGame: null    // Kept while the launcher closes (selectedGame is cleared at once)
             // The game first: the panel is made as _topPanelLoaded changes, and loads for its game right away
             onWantedTopPanelChanged: if (wantedTopPanel !== "") { _topPanelGame = root.selectedGame; _topPanelLoaded = wantedTopPanel; }
+            // A panel the page is about to open (Launch options, while its ⋯ menu is out): made ahead, hidden, in slices
+            // (asynchronous, below), so its opening slide doesn't stall on making it (~100 ms in one go)
+            readonly property string _soonTopPanel: root.showingDetails ? (detailsLoader.item?.soonPanel ?? "") : ""
+            on_SoonTopPanelChanged: if (_soonTopPanel !== "" && _topPanelLoaded === "" && wantedTopPanel === "") {
+                _topPanelGame = root.selectedGame;
+                _topPanelLoaded = _soonTopPanel;
+            }
             // Back to the grid, search cleared, once the drawer has slid away (not while it's closing)
             function resetView() {
                 visibleSearchBar.text = "";
@@ -331,6 +338,8 @@ Scope {
                     // Reaches overlap px behind the launcher's top edge (see LauncherTopPanel)
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: -(item?.overlap ?? 0) }
                     active: root._topPanelLoaded !== ""
+                    // Made ahead in slices; once it's wanted, the rest in one go (as the game page)
+                    asynchronous: root._topPanelLoaded !== root.wantedTopPanel
                     sourceComponent: ({ screenshots: screenshotsPanelComp, achievements: achievementsPanelComp, news: newsPanelComp,
                                        customize: customizePanelComp, launchOptions: launchOptionsPanelComp,
                                        addGame: addGamePanelComp, tags: tagsPanelComp, filter: filterPanelComp, downloads: downloadsPanelComp })[root._topPanelLoaded] ?? null
@@ -342,8 +351,10 @@ Scope {
                         // Made hidden, then shown, so it grows out. When the launcher closes it retracts into
                         // it while riding its slide: it sits above the launcher, so riding alone would leave it
                         // on screen after the launcher has gone
-                        item.shown = Qt.binding(() => root._topPanelLoaded !== "" && root.wantedTopPanel === root._topPanelLoaded
+                        item.wanted = Qt.binding(() => root._topPanelLoaded !== "" && root.wantedTopPanel === root._topPanelLoaded
                             && GlobalStates.gameLauncherOpen);
+                        const panel = item; // The Loader's item goes null on unload
+                        item.shown = Qt.binding(() => panel.wanted && panel.ready);
                     }
                 }
                 Connections {

@@ -1220,11 +1220,11 @@ Item {
         anchorCenterY: topLeftButtons.y + moreBtn.y + moreBtn.height / 2
         opener: moreBtn; exclusive: true
         Item {
-            implicitHeight: moreCol.implicitHeight + 24
-            MenuWell { anchors { fill: moreCol; margins: -4 } }
+            implicitHeight: moreCol.implicitHeight + 36
+            MenuWell { anchors { fill: moreCol; margins: -6 } }
             Column {
                 id: moreCol
-                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 }
                 spacing: 2
                 MoreItem {
                     iconName: "folder_open"; label: Translation.tr("Open game folder")
@@ -1240,10 +1240,6 @@ Item {
                 MoreItem { // The game's art and particle effect: a panel out of the launcher's top (CustomizePanel)
                     iconName: "palette"; label: Translation.tr("Customize")
                     onTriggered: { moreMenu.open = false; root.openPanel = "customize"; }
-                }
-                Item { // A gap: the destructive one apart
-                    visible: uninstallItem.visible || removeItem.visible
-                    width: parent.width; height: 6
                 }
                 MoreItem {
                     // Asks here instead of in Steam: the first click arms it, a second one uninstalls. Steam games
@@ -1362,11 +1358,11 @@ Item {
         anchorCenterY: sidebarContent.y + playRow.y + playRow.height / 2
         opener: chooserButton.visible ? chooserButton : playButton; exclusive: true
         Item {
-            implicitHeight: launchCol.implicitHeight + 24
-            MenuWell { anchors { fill: launchCol; margins: -4 } }
+            implicitHeight: launchCol.implicitHeight + 36
+            MenuWell { anchors { fill: launchCol; margins: -6 } }
             Column {
                 id: launchCol
-                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 }
                 spacing: 2
                 Repeater {
                     model: root.launchChoices
@@ -1378,7 +1374,6 @@ Item {
                         filled: modelData.index === (root.launchDefault >= 0 ? root.launchDefault : 0)
                         label: modelData.label || (modelData.index === 0 ? Translation.tr("Play") : Translation.tr("Option %1").arg(modelData.index + 1))
                         value: modelData.index === root.launchDefault ? Translation.tr("Default") : ""
-                        valueColor: Appearance.colors.colPrimary
                         onTriggered: {
                             if (alwaysSwitch.checked) root.setLaunchDefault(modelData.index);
                             launchMenu.open = false;
@@ -1386,16 +1381,22 @@ Item {
                         }
                     }
                 }
-                Item { // As Steam's default launch option: Play then starts the one picked without asking. A row as the others
-                    width: parent.width; height: 46
+                Rectangle { // As Steam's default launch option: Play then starts the one picked without asking. A piece of the stack
+                    id: alwaysRow
+                    readonly property bool settingsRow: true
+                    GroupCorners { id: alwaysCorners; item: alwaysRow; outer: 13; inner: 5 }
+                    width: parent.width; height: 44
+                    topLeftRadius: alwaysCorners.top; topRightRadius: alwaysCorners.top
+                    bottomLeftRadius: alwaysCorners.bottom; bottomRightRadius: alwaysCorners.bottom
+                    color: Appearance.ink(0.045)
                     Rectangle {
                         x: 8; anchors.verticalCenter: parent.verticalCenter
-                        width: 30; height: 30; radius: 10
-                        color: Appearance.colors.colLayer4
-                        MaterialSymbol { anchors.centerIn: parent; text: "push_pin"; iconSize: 17; color: Appearance.colors.colOnLayer3 }
+                        width: 28; height: 28; radius: 14
+                        color: Appearance.ink(0.07)
+                        MaterialSymbol { anchors.centerIn: parent; text: "push_pin"; iconSize: 16; fill: 1; color: Appearance.colors.colOnLayer3 }
                     }
                     StyledText {
-                        anchors { left: parent.left; leftMargin: 50; right: alwaysSwitch.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                        anchors { left: parent.left; leftMargin: 46; right: alwaysSwitch.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
                         elide: Text.ElideRight
                         text: Translation.tr("Always start this way")
                         font.pixelSize: Appearance.font.pixelSize.smallie
@@ -1461,11 +1462,11 @@ Item {
         anchorCenterY: root._webRowCenter
         opener: root._webRow; exclusive: true
         Item {
-            implicitHeight: webCol.implicitHeight + 24
-            MenuWell { anchors { fill: webCol; margins: -4 } }
+            implicitHeight: webCol.implicitHeight + 36
+            MenuWell { anchors { fill: webCol; margins: -6 } }
             Column {
                 id: webCol
-                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 }
                 spacing: 2
                 Repeater {
                     model: root._webLinks
@@ -1486,11 +1487,11 @@ Item {
         anchorCenterY: sidebarContent.y + playRow.y + playRow.height / 2
         opener: playButton; exclusive: true
         Item {
-            implicitHeight: libraryCol.implicitHeight + 24
-            MenuWell { anchors { fill: libraryCol; margins: -4 } }
+            implicitHeight: libraryCol.implicitHeight + 36
+            MenuWell { anchors { fill: libraryCol; margins: -6 } }
             Column {
                 id: libraryCol
-                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 }
                 spacing: 2
                 Repeater {
                     model: GameLauncherService.steamLibraries
@@ -1510,7 +1511,7 @@ Item {
             }
         }
     }
-    SideDrawer { // Tags: the game's tags in a lit field, typing at the end; your other tags as rows under it, the chosen one lit with Add
+    SideDrawer { // Tags: a field lit while typing, the game's tags in a well under it, then your other tags as rows, the chosen one with Add
         id: tagMenuPopup
         paneW: 260
         anchorCenterY: topLeftButtons.y + tagIconBtn.y + tagIconBtn.height / 2
@@ -1535,12 +1536,14 @@ Item {
         readonly property bool offerNew: typed !== "" && !GameLauncherService.allTags.some(t => GameLauncherService._tagOrder(t, typed) === 0)
         readonly property var rows: (offerNew ? [{ name: typed, isNew: true }] : []).concat(matches.map(t => ({ name: t, isNew: false })))
         property int chosen: -1 // The row Enter adds: the first match while typing, the hovered one, none otherwise
-        onRowsChanged: chosen = typed === "" ? -1 : (offerNew && matches.length > 0 ? 1 : 0) // (Also once the tags have loaded)
+        // At rest (nothing pointed at): none while nothing's typed, else the first match, what Enter adds
+        readonly property int restingChoice: typed === "" ? -1 : (offerNew && matches.length > 0 ? 1 : 0)
+        onRowsChanged: chosen = restingChoice // (Also once the tags have loaded)
         onChosenChanged: { // Arrowed past the well's edge: bring it into view
-            const top = chosen * 38, f = bodyItem?.flick;
+            const top = chosen * 40, f = bodyItem?.flick;
             if (chosen < 0 || !f) return;
             if (top < f.contentY) f.contentY = top;
-            else if (top + 36 > f.contentY + f.height) f.contentY = top + 36 - f.height;
+            else if (top + 38 > f.contentY + f.height) f.contentY = top + 38 - f.height;
         }
         function add(i) {
             const row = rows[i];
@@ -1568,167 +1571,193 @@ Item {
                 id: _tagMenuCol
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
                 spacing: 8
-                Item { // The field: the game's tags as lit capsules, the typing at the end
-                    width: parent.width; height: _tagFieldFlow.implicitHeight + 16
-                    LitCapsule { anchors.fill: parent; radius: 20; strength: tagInputField.activeFocus ? 0.9 : 0.55 }
+                Rectangle { // The field: lit while it has the keys (its disc solid, an accent rim), as the sidebar's in-use parts
+                    readonly property bool lit: tagInputField.activeFocus
+                    width: parent.width; height: 40; radius: 20
+                    color: lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.9) : Appearance.ink(0.045)
+                    border { width: 1; color: lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) : Appearance.ink(0.09) }
+                    Behavior on color { ColorAnimation { duration: 150 } }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onClicked: tagInputField.forceActiveFocus() }
-                    Flow {
-                        id: _tagFieldFlow
-                        x: 8; y: 8; width: parent.width - 16; spacing: 5
-                        Repeater {
-                            model: tagIconBtn.gameTags
-                            Item { // One of the game's tags: hovered it turns red, a click takes it off
-                                id: _tagChip
-                                required property string modelData
-                                readonly property bool hot: _tagChipMa.containsMouse
-                                width: Math.min(_tagFieldFlow.width, _tagChipRow.implicitWidth + 24); height: 28
-                                LitCapsule { anchors.fill: parent; strength: 1; colour: _tagChip.hot ? Appearance.colors.colError : Appearance.colors.colPrimary }
-                                Row {
-                                    id: _tagChipRow
-                                    anchors.centerIn: parent; spacing: 5
+                    Rectangle {
+                        id: _tagFieldDisc
+                        x: 6; anchors.verticalCenter: parent.verticalCenter
+                        width: 28; height: 28; radius: 14
+                        color: parent.lit ? Appearance.colors.colPrimary : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+                        Behavior on color { ColorAnimation { duration: 150 } }
+                        MaterialSymbol { anchors.centerIn: parent; text: "sell"; iconSize: 15; fill: 1; color: parent.parent.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary }
+                    }
+                    TextInput {
+                        id: tagInputField
+                        anchors { left: _tagFieldDisc.right; leftMargin: 10; right: parent.right; rightMargin: 14; top: parent.top; bottom: parent.bottom }
+                        verticalAlignment: TextInput.AlignVCenter
+                        font.pixelSize: Appearance.font.pixelSize.smallie
+                        font.family: Appearance.font.family.main
+                        color: Appearance.colors.colOnLayer1
+                        clip: true; maximumLength: 30; selectByMouse: true
+                        selectedTextColor: Appearance.colors.colOnPrimary
+                        selectionColor: Appearance.colors.colPrimary
+                        Keys.onPressed: event => {
+                            const pop = tagMenuPopup;
+                            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                if (pop.chosen >= 0 && pop.chosen < pop.rows.length) pop.add(pop.chosen);
+                                else if (pop.typed !== "" && root.game) { GameLauncherService.addTag(root.game.id, pop.typed); text = ""; }
+                            } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) {
+                                pop.chosen = Math.min(pop.rows.length - 1, pop.chosen + 1);
+                            } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) {
+                                pop.chosen = Math.max(0, pop.chosen - 1);
+                            } else if (event.key === Qt.Key_Backspace && text === "" && tagIconBtn.hasTags) { // Takes off the last tag
+                                if (root.game) GameLauncherService.removeTag(root.game.id, tagIconBtn.gameTags[tagIconBtn.gameTags.length - 1]);
+                            } else if (event.key === Qt.Key_Escape) {
+                                pop.open = false;
+                                text = "";
+                                root.forceActiveFocus();
+                            } else return;
+                            event.accepted = true;
+                        }
+                        StyledText {
+                            anchors.fill: parent
+                            verticalAlignment: Text.AlignVCenter
+                            visible: tagInputField.text.length === 0
+                            text: Translation.tr("Add a tag")
+                            font.pixelSize: Appearance.font.pixelSize.smallie
+                            color: Appearance.colors.colSubtextGlass
+                        }
+                    }
+                }
+                Column { // The game's tags and the rest, two wells joined as one stack (round only at its ends)
+                    width: parent.width
+                    spacing: 2
+                    MenuWell { // The game's tags: a joined run of tinted pieces, × to take one off (it turns red when pointed at)
+                        id: _tagsWell
+                        visible: tagIconBtn.hasTags
+                        width: parent.width
+                        bottomLeftRadius: _rowsWell.visible ? 5 : radius; bottomRightRadius: bottomLeftRadius
+                        height: _tagFieldFlow.implicitHeight + 12
+                        Flow {
+                            id: _tagFieldFlow
+                            x: 6; y: 6; width: parent.width - 12; spacing: 2
+                            Repeater {
+                                model: tagIconBtn.gameTags
+                                Rectangle {
+                                    id: _tagChip
+                                    required property string modelData
+                                    required property int index
+                                    readonly property bool hot: _tagChipMa.containsMouse
+                                    width: Math.min(_tagFieldFlow.width, _tagChipName.implicitWidth + 46); height: 30
+                                    // Round only at the run's ends
+                                    topLeftRadius: index === 0 ? 15 : 5; bottomLeftRadius: topLeftRadius
+                                    topRightRadius: index === tagIconBtn.gameTags.length - 1 ? 15 : 5; bottomRightRadius: topRightRadius
+                                    color: ColorUtils.transparentize(hot ? Appearance.colors.colError : Appearance.colors.colPrimary, hot ? 0.82 : 0.8)
+                                    Behavior on color { ColorAnimation { duration: 120 } }
                                     StyledText {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: Math.min(implicitWidth, _tagFieldFlow.width - 43); elide: Text.ElideRight
+                                        id: _tagChipName
+                                        x: 12; anchors.verticalCenter: parent.verticalCenter
+                                        width: Math.min(implicitWidth, _tagFieldFlow.width - 46); elide: Text.ElideRight
                                         text: _tagChip.modelData
                                         font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.DemiBold
                                         color: _tagChip.hot ? Appearance.colors.colError : Appearance.colors.colOnLayer1
                                     }
-                                    MaterialSymbol {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: "close"; iconSize: 14
-                                        color: _tagChip.hot ? Appearance.colors.colError : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.3)
+                                    Rectangle {
+                                        anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
+                                        width: 22; height: 22; radius: 11
+                                        color: _tagChip.hot ? ColorUtils.transparentize(Appearance.colors.colError, 0.75) : Appearance.ink(0.1)
+                                        MaterialSymbol { anchors.centerIn: parent; text: "close"; iconSize: 14; color: _tagChip.hot ? Appearance.colors.colError : Appearance.colors.colOnLayer1 }
                                     }
-                                }
-                                MouseArea {
-                                    id: _tagChipMa
-                                    anchors.fill: parent; hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: if (root.game) GameLauncherService.removeTag(root.game.id, _tagChip.modelData)
-                                }
-                                StyledToolTip { text: Translation.tr("Take it off"); visible: _tagChip.hot }
-                            }
-                        }
-                        Item { // The typing: the whole line while there are no tags, after them when there are
-                            width: tagIconBtn.hasTags ? Math.min(_tagFieldFlow.width, Math.max(70, tagInputField.contentWidth + 16)) : _tagFieldFlow.width
-                            height: 28
-                            MaterialSymbol {
-                                id: _tagFieldIcon
-                                visible: !tagIconBtn.hasTags
-                                x: 6; anchors.verticalCenter: parent.verticalCenter
-                                text: "sell"; iconSize: 16; fill: 1
-                                color: Appearance.colors.colPrimary
-                            }
-                            TextInput {
-                                id: tagInputField
-                                anchors { left: tagIconBtn.hasTags ? parent.left : _tagFieldIcon.right; leftMargin: tagIconBtn.hasTags ? 6 : 8; right: parent.right; rightMargin: 6; top: parent.top; bottom: parent.bottom }
-                                verticalAlignment: TextInput.AlignVCenter
-                                font.pixelSize: Appearance.font.pixelSize.smallie
-                                font.family: Appearance.font.family.main
-                                color: Appearance.colors.colOnLayer1
-                                clip: true; maximumLength: 30; selectByMouse: true
-                                selectedTextColor: Appearance.colors.colOnPrimary
-                                selectionColor: Appearance.colors.colPrimary
-                                Keys.onPressed: event => {
-                                    const pop = tagMenuPopup;
-                                    if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                        if (pop.chosen >= 0 && pop.chosen < pop.rows.length) pop.add(pop.chosen);
-                                        else if (pop.typed !== "" && root.game) { GameLauncherService.addTag(root.game.id, pop.typed); text = ""; }
-                                    } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) {
-                                        pop.chosen = Math.min(pop.rows.length - 1, pop.chosen + 1);
-                                    } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) {
-                                        pop.chosen = Math.max(0, pop.chosen - 1);
-                                    } else if (event.key === Qt.Key_Backspace && text === "" && tagIconBtn.hasTags) { // Takes off the last tag
-                                        if (root.game) GameLauncherService.removeTag(root.game.id, tagIconBtn.gameTags[tagIconBtn.gameTags.length - 1]);
-                                    } else if (event.key === Qt.Key_Escape) {
-                                        pop.open = false;
-                                        text = "";
-                                        root.forceActiveFocus();
-                                    } else return;
-                                    event.accepted = true;
-                                }
-                                StyledText {
-                                    anchors.fill: parent
-                                    verticalAlignment: Text.AlignVCenter
-                                    visible: tagInputField.text.length === 0 && !tagIconBtn.hasTags
-                                    text: Translation.tr("Add a tag")
-                                    font.pixelSize: Appearance.font.pixelSize.smallie
-                                    color: Appearance.colors.colSubtext
+                                    MouseArea {
+                                        id: _tagChipMa
+                                        anchors.fill: parent; hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: if (root.game) GameLauncherService.removeTag(root.game.id, _tagChip.modelData)
+                                    }
+                                    StyledToolTip { text: Translation.tr("Take it off"); visible: _tagChip.hot }
                                 }
                             }
                         }
                     }
-                }
-                MenuWell { // Your other tags, and a new one: the chosen row lit, with Add
-                    visible: tagMenuPopup.rows.length > 0
-                    width: parent.width
-                    height: Math.min(_tagRowsCol.implicitHeight, 6 * 38 - 2) + 12 // Six rows, then it scrolls
-                    Flickable {
-                        id: _tagRowsFlick
-                        anchors { fill: parent; margins: 6 }
-                        contentHeight: _tagRowsCol.implicitHeight
-                        clip: true; boundsBehavior: Flickable.StopAtBounds
-                        interactive: contentHeight > height
-                        Column {
-                            id: _tagRowsCol
-                            width: parent.width; spacing: 2
-                            Repeater {
-                                model: tagMenuPopup.rows
-                                Item {
-                                    id: _tagRow
-                                    required property var modelData
-                                    required property int index
-                                    readonly property bool chosen: index === tagMenuPopup.chosen
-                                    readonly property int count: tagMenuPopup.counts[modelData.name] ?? 0
-                                    width: parent.width; height: 36
-                                    LitCapsule {
-                                        anchors.fill: parent; radius: 12; strength: 0.9
-                                        opacity: _tagRow.chosen ? 1 : 0
-                                        Behavior on opacity { NumberAnimation { duration: 120 } }
-                                    }
-                                    MaterialSymbol {
-                                        id: _tagRowIcon
-                                        x: 10; anchors.verticalCenter: parent.verticalCenter
-                                        text: _tagRow.modelData.isNew ? "new_label" : "add"; iconSize: 16
-                                        color: Appearance.colors.colPrimary
-                                    }
-                                    StyledText {
-                                        anchors { left: _tagRowIcon.right; leftMargin: 8; right: _tagRowEnd.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                                        textFormat: Text.StyledText; elide: Text.ElideRight
-                                        text: _tagRow.modelData.isNew ? Translation.tr("New tag “%1”").arg("<b>" + StringUtils.escapeHtml(_tagRow.modelData.name) + "</b>")
-                                            : tagMenuPopup.marked(_tagRow.modelData.name)
-                                        font.pixelSize: Appearance.font.pixelSize.smaller
-                                        font.weight: _tagRow.chosen ? Font.DemiBold : Font.Normal
-                                        color: Appearance.colors.colOnLayer1
-                                    }
-                                    Row {
-                                        id: _tagRowEnd
-                                        anchors { right: parent.right; rightMargin: _tagRow.chosen ? 5 : 10; verticalCenter: parent.verticalCenter }
-                                        spacing: 8
-                                        StyledText {
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            visible: !_tagRow.modelData.isNew
-                                            text: _tagRow.count === 1 ? Translation.tr("1 game") : Translation.tr("%1 games").arg(_tagRow.count)
-                                            font.pixelSize: Appearance.font.pixelSize.smallest
-                                            color: Appearance.colors.colSubtext
-                                        }
-                                        Rectangle { // Add: what Enter does
+                    MenuWell { // Your other tags, and a new one: one stack, only the chosen row in the accent (its disc and Add)
+                        id: _rowsWell
+                        visible: tagMenuPopup.rows.length > 0
+                        width: parent.width
+                        topLeftRadius: _tagsWell.visible ? 5 : radius; topRightRadius: topLeftRadius
+                        height: Math.min(_tagRowsCol.implicitHeight, 6 * 40 - 2) + 12 // Six rows, then it scrolls
+                        Flickable {
+                            id: _tagRowsFlick
+                            anchors { fill: parent; margins: 6 }
+                            contentHeight: _tagRowsCol.implicitHeight
+                            clip: true; boundsBehavior: Flickable.StopAtBounds
+                            interactive: contentHeight > height
+                            Column {
+                                id: _tagRowsCol
+                                width: parent.width; spacing: 2
+                                Repeater {
+                                    model: tagMenuPopup.rows
+                                    Rectangle {
+                                        id: _tagRow
+                                        required property var modelData
+                                        required property int index
+                                        readonly property bool chosen: index === tagMenuPopup.chosen
+                                        readonly property int count: tagMenuPopup.counts[modelData.name] ?? 0
+                                        width: parent.width; height: 38
+                                        topLeftRadius: index === 0 && !_tagsWell.visible ? 13 : 5; topRightRadius: topLeftRadius // Under the tags' well: square, as the well's top
+                                        bottomLeftRadius: index === tagMenuPopup.rows.length - 1 ? 13 : 5; bottomRightRadius: bottomLeftRadius
+                                        color: chosen ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : Appearance.ink(0.045)
+                                        Behavior on color { ColorAnimation { duration: 120 } }
+                                        Rectangle { // The chosen one's disc: solid, in a soft ring of the accent
                                             visible: _tagRow.chosen
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            width: _tagAddRow.implicitWidth + 18; height: 26; radius: 13
+                                            anchors.centerIn: _tagRowDisc
+                                            width: 34; height: 34; radius: 17
+                                            color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.75)
+                                        }
+                                        Rectangle {
+                                            id: _tagRowDisc
+                                            visible: _tagRow.chosen
+                                            x: 5; anchors.verticalCenter: parent.verticalCenter
+                                            width: 28; height: 28; radius: 14
                                             color: Appearance.colors.colPrimary
-                                            Row {
-                                                id: _tagAddRow
-                                                anchors.centerIn: parent; spacing: 3
-                                                MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "keyboard_return"; iconSize: 13; color: Appearance.colors.colOnPrimary }
-                                                StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Add"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold; color: Appearance.colors.colOnPrimary }
+                                            MaterialSymbol { anchors.centerIn: parent; text: _tagRow.modelData.isNew ? "new_label" : "add"; iconSize: 16; fill: 1; color: Appearance.colors.colOnPrimary }
+                                        }
+                                        StyledText {
+                                            anchors { left: parent.left; leftMargin: _tagRow.chosen ? 42 : 14; right: _tagRowEnd.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                                            textFormat: Text.StyledText; elide: Text.ElideRight
+                                            text: _tagRow.modelData.isNew ? Translation.tr("New tag “%1”").arg("<b>" + StringUtils.escapeHtml(_tagRow.modelData.name) + "</b>")
+                                                : tagMenuPopup.marked(_tagRow.modelData.name)
+                                            font.pixelSize: Appearance.font.pixelSize.smaller
+                                            font.weight: _tagRow.chosen ? Font.DemiBold : Font.Normal
+                                            color: Appearance.colors.colOnLayer1
+                                        }
+                                        Item {
+                                            id: _tagRowEnd
+                                            anchors { right: parent.right; rightMargin: 5; verticalCenter: parent.verticalCenter }
+                                            width: _tagRow.chosen ? _tagAdd.width : _tagCount.implicitWidth + 9; height: 28
+                                            StyledText {
+                                                id: _tagCount
+                                                anchors { right: parent.right; rightMargin: 9; verticalCenter: parent.verticalCenter }
+                                                visible: !_tagRow.chosen && !_tagRow.modelData.isNew
+                                                text: _tagRow.count === 1 ? Translation.tr("1 game") : Translation.tr("%1 games").arg(_tagRow.count)
+                                                font.pixelSize: Appearance.font.pixelSize.smallest
+                                                color: Appearance.colors.colSubtextGlass
+                                            }
+                                            Rectangle { // Add: what Enter does
+                                                id: _tagAdd
+                                                visible: _tagRow.chosen
+                                                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                                width: _tagAddRow.implicitWidth + 18; height: 28; radius: 14
+                                                color: Appearance.colors.colPrimary
+                                                Row {
+                                                    id: _tagAddRow
+                                                    anchors.centerIn: parent; spacing: 3
+                                                    MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "keyboard_return"; iconSize: 13; color: Appearance.colors.colOnPrimary }
+                                                    StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Add"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold; color: Appearance.colors.colOnPrimary }
+                                                }
                                             }
                                         }
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent; hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onEntered: tagMenuPopup.chosen = _tagRow.index
-                                        onClicked: tagMenuPopup.add(_tagRow.index)
+                                        MouseArea {
+                                            anchors.fill: parent; hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onEntered: tagMenuPopup.chosen = _tagRow.index
+                                            onExited: if (tagMenuPopup.chosen === _tagRow.index) tagMenuPopup.chosen = tagMenuPopup.restingChoice
+                                            onClicked: tagMenuPopup.add(_tagRow.index)
+                                        }
                                     }
                                 }
                             }
@@ -2324,6 +2353,8 @@ Item {
     // keys while it's open. The buttons and the launcher's show… IPC calls set it
     readonly property var panelTypes: ["screenshots", "achievements", "news", "customize", "launchOptions"]
     property string openPanel: ""     // One of panelTypes, "" when none
+    // The panel likely next, for the launcher to make ahead: Launch options while the ⋯ menu that opens it is out
+    readonly property string soonPanel: moreMenu.open && (game?.id?.startsWith("steam_") ?? false) ? "launchOptions" : ""
     property Item topPanelItem: null
     // ─── Inline Components ────────────────────────────────────
     // A menu that grows out of the rail's right edge on the bar drawers' blob + curves (⋯, tags, install where,
@@ -2729,59 +2760,82 @@ Item {
         property string iconName
         property string label
         property string detail: "" // A second, smaller line, only for something passing (Uninstall's confirm note)
-        property string value: "" // What it is, on the right (Default, a size, the space free), as the rail's rows
-        property color valueColor: danger ? Appearance.colors.colError : Appearance.colors.colSubtextGlass
-        property bool filled: false // Solid square behind the icon: armed/active
-        property bool link: false // Opens the browser: a grey squircle and ↗, as the rail's link rows
+        property string value: "" // What it is, at the end in a disc (Default, a size, the space free), as the rail's rows
+        property bool filled: false // On or in use (armed, the default): the piece tinted, its disc solid with a glow
+        property bool link: false // Opens the browser: a grey disc and ↗, as the rail's link rows
         property bool closesMenu: true
         property bool danger: false
         signal triggered()
         readonly property color accent: danger ? Appearance.colors.colError : Appearance.colors.colPrimary
         width: parent ? parent.width : 200
-        height: visible ? 46 : 0 // Never changes: a taller item would resize and move the open menu
+        height: visible ? 44 : 0 // Never changes: a taller item would resize and move the open menu
+        // One stack with the rows beside it in the menu's well, 2 px apart, round only at its ends
         readonly property bool settingsRow: true
-        // In the menu's well, rounded all round, a soft card fading in when pointed at (red-tinted for a
-        // destructive one), as the rail's rows
-        buttonRadius: 14
+        GroupCorners { id: miCorners; item: mi; outer: 13; inner: 5 }
         padding: 0
-        colBackground: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 1)
-        colBackgroundHover: ColorUtils.transparentize(danger ? Appearance.colors.colError : Appearance.colors.colOnLayer3, danger ? 0.9 : 0.94)
+        buttonRadiusTop: miCorners.top
+        buttonRadiusBottom: miCorners.bottom
+        colBackground: filled ? ColorUtils.transparentize(accent, 0.8)
+            : danger ? ColorUtils.transparentize(Appearance.colors.colError, 0.9) : Appearance.ink(0.045)
+        colBackgroundHover: filled ? ColorUtils.transparentize(accent, 0.74)
+            : danger ? ColorUtils.transparentize(Appearance.colors.colError, 0.84) : Appearance.ink(0.08)
         colRipple: ColorUtils.transparentize(accent, 0.8)
         onClicked: { const close = closesMenu; if (game) mi.triggered(); if (close) moreMenu.open = false; }
         contentItem: Item {
+            Rectangle { // In use: a soft ring of the accent round the solid disc
+                visible: mi.filled
+                anchors.centerIn: miIcon
+                width: 34; height: 34; radius: 17
+                color: ColorUtils.transparentize(mi.accent, 0.75)
+            }
             Rectangle {
                 id: miIcon
                 x: 8; anchors.verticalCenter: parent.verticalCenter
-                width: 30; height: 30; radius: 10
-                color: mi.filled ? mi.accent : mi.danger ? Appearance.colors.colLayer3Error : mi.link ? Appearance.colors.colLayer4 : Appearance.colors.colLayer3Accent
+                width: 28; height: 28; radius: 14
+                color: mi.filled ? mi.accent : mi.link ? Appearance.ink(0.07) : ColorUtils.transparentize(mi.accent, mi.danger ? 0.75 : 0.78)
                 Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
                 MaterialSymbol {
-                    anchors.centerIn: parent; text: mi.iconName; iconSize: 17
+                    anchors.centerIn: parent; text: mi.iconName; iconSize: 16; fill: 1
                     color: mi.filled ? (mi.danger ? Appearance.m3colors.m3onError : Appearance.colors.colOnPrimary)
                         : mi.link ? Appearance.colors.colOnLayer3 : mi.accent
                 }
             }
             Column {
-                anchors { left: miIcon.right; leftMargin: 12; right: miEnd.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                StyledText { width: parent.width; elide: Text.ElideRight; text: mi.label; font.pixelSize: Appearance.font.pixelSize.smallie; color: mi.danger ? Appearance.colors.colError : Appearance.colors.colOnLayer3 }
+                anchors { left: miIcon.right; leftMargin: 10; right: miEnd.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                StyledText {
+                    width: parent.width; elide: Text.ElideRight; text: mi.label
+                    font.pixelSize: Appearance.font.pixelSize.smallie; font.weight: mi.filled ? Font.DemiBold : Font.Normal
+                    color: mi.danger ? Appearance.colors.colError : Appearance.colors.colOnLayer3
+                }
                 StyledText { width: parent.width; elide: Text.ElideRight; visible: mi.detail !== ""; text: mi.detail; font.pixelSize: Appearance.font.pixelSize.smallest; color: Appearance.colors.colSubtext }
             }
-            Row {
+            Item {
                 id: miEnd
-                anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                spacing: 6
-                StyledText {
-                    anchors.verticalCenter: parent.verticalCenter
+                anchors { right: parent.right; rightMargin: mi.link ? 12 : 8; verticalCenter: parent.verticalCenter }
+                width: mi.link ? miLink.width : mi.value !== "" ? miValue.width : 0
+                height: 28
+                Rectangle { // The value in a disc: solid on the row that's in use
+                    id: miValue
                     visible: mi.value !== ""
-                    text: mi.value
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    font.family: Appearance.font.family.numbers
-                    font.variableAxes: ({}) // Not Roboto Flex's tuning
-                    color: mi.valueColor
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    width: miValueText.implicitWidth + 20; height: 28; radius: 14
+                    color: mi.filled ? mi.accent : mi.danger ? ColorUtils.transparentize(Appearance.colors.colError, 0.8) : Appearance.ink(0.07)
+                    StyledText {
+                        id: miValueText
+                        anchors.centerIn: parent
+                        text: mi.value
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        font.family: Appearance.font.family.numbers
+                        font.variableAxes: ({}) // Not Roboto Flex's tuning
+                        font.weight: Font.Bold
+                        color: mi.filled ? (mi.danger ? Appearance.m3colors.m3onError : Appearance.colors.colOnPrimary)
+                            : mi.danger ? Appearance.colors.colError : Appearance.colors.colSubtextGlass
+                    }
                 }
                 MaterialSymbol {
-                    anchors.verticalCenter: parent.verticalCenter
+                    id: miLink
                     visible: mi.link
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     text: "open_in_new"; iconSize: 15
                     color: Appearance.colors.colSubtext
                 }

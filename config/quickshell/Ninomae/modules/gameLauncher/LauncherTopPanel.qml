@@ -15,6 +15,9 @@ import QtQuick
 Item {
     id: root
     property bool shown: false
+    property bool wanted: false // Asked for (shown once ready); false while it's only made ahead
+    // Shown only once it's ready: one still reading what it shows waits, so it doesn't grow mid-slide
+    property bool ready: true
     signal closeRequested()
     property real panelWidth: 1200   // Wanted size, capped by the room the launcher gives (max…)
     property real panelHeight: 640

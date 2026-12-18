@@ -26,6 +26,10 @@ ComboBox {
     property bool glow: true // With `lit`: false is a quiet glass capsule till it's opened (an app on the default output)
     property bool accentText: false // With `lit`: its icon and name in the accent (an app sent to another output)
     property bool iconOnly: false // With `lit` and `icon`: a round button of just its icon, its list as wide as ever
+    // A piece (the launcher's lit look): no rim, joined to the pieces beside it (their sides 5 px round, -1 for round)
+    property bool piece: false
+    property real pieceLeftRadius: -1
+    property real pieceRightRadius: -1
     readonly property bool open: popup.visible
     readonly property bool inset: lit && (QsWindow.window?.glass ?? Window.window?.glass ?? false)
         && (QsWindow.window?.insetLists ?? Window.window?.insetLists ?? false)
@@ -118,8 +122,11 @@ ComboBox {
         id: glassBackground
         visible: !root.lit
         radius: height / 2
-        color: Appearance.ink(root.down || root.popup.visible || root.hovered ? 0.08 : 0.04)
-        border { width: 1; color: root.popup.visible ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : Appearance.ink(0.1) }
+        topLeftRadius: root.pieceLeftRadius >= 0 ? root.pieceLeftRadius : radius; bottomLeftRadius: topLeftRadius
+        topRightRadius: root.pieceRightRadius >= 0 ? root.pieceRightRadius : radius; bottomRightRadius: topRightRadius
+        color: root.piece ? (root.popup.visible ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : Appearance.ink(root.down || root.hovered ? 0.08 : 0.045))
+            : Appearance.ink(root.down || root.popup.visible || root.hovered ? 0.08 : 0.04)
+        border { width: root.piece ? 0 : 1; color: root.popup.visible ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : Appearance.ink(0.1) }
         Behavior on color {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
         }
