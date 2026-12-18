@@ -383,15 +383,20 @@ LauncherTopPanel {
         }
     }
     GlassEdge { anchors.fill: postBanner; radius: postBanner.radius; visible: postBanner.visible }
-    // Over its top-left corner, when the feed has both kinds: the newspaper, then All / Updates, in one lit capsule
-    // (on its own, the newspaper was only a decoration over the art)
-    GlassPiece {
+    // Over its top-left corner, when the feed has both kinds: the newspaper, then All / Updates, joined as the pieces
+    // on the art's other corner (on its own, the newspaper was only a decoration over the art)
+    Row {
         anchors { top: postBanner.top; topMargin: 10; left: postBanner.left; leftMargin: 10 }
         visible: postBanner.visible && root.canFilter
-        lit: true
-        leadIcon: "newspaper"
-        GlassSegment { lit: true; label: Translation.tr("All"); on: !root.updatesOnly; onPicked: Config.options.gameLauncher.newsUpdatesOnly = false }
-        GlassSegment { lit: true; label: Translation.tr("Updates"); on: root.updatesOnly; onPicked: Config.options.gameLauncher.newsUpdatesOnly = true }
+        spacing: 2
+        Rectangle {
+            width: 42; height: 38
+            topLeftRadius: height / 2; bottomLeftRadius: height / 2; topRightRadius: 5; bottomRightRadius: 5
+            color: root.glassOverArt
+            MaterialSymbol { anchors.centerIn: parent; text: "newspaper"; iconSize: 19; fill: 1; color: Appearance.colors.colOnLayer0 }
+        }
+        FilterTab { label: Translation.tr("All"); on: !root.updatesOnly; onClicked: Config.options.gameLauncher.newsUpdatesOnly = false }
+        FilterTab { last: true; label: Translation.tr("Updates"); on: root.updatesOnly; onClicked: Config.options.gameLauncher.newsUpdatesOnly = true }
     }
     // Over its top-right corner: the post on Steam and close
     Row { // Joined, as dark pieces on the art (as the Downloads banner's)
@@ -920,5 +925,30 @@ LauncherTopPanel {
         lineHeight: 1.25
         onLinkActivated: link => StringUtils.openWebLink(link)
         HoverHandler { cursorShape: parent.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
+    }
+    // All / Updates over the art: a joined piece, tinted in the accent while it's the one showing
+    component FilterTab: RippleButton {
+        id: tab
+        property bool last: false
+        property string label
+        property bool on: false
+        focusPolicy: Qt.NoFocus // The page keeps the keys
+        implicitWidth: tabText.implicitWidth + 30
+        implicitHeight: 38
+        padding: 0; horizontalPadding: 0
+        buttonRadius: 5
+        buttonRadiusRight: last ? height / 2 : 5
+        colBackground: on ? ColorUtils.mix(Appearance.colors.colPrimary, root.glassOverArt, 0.36) : root.glassOverArt
+        colBackgroundHover: on ? ColorUtils.mix(Appearance.colors.colPrimary, root.glassOverArt, 0.44) : root.glassOverArtHover
+        colRipple: Appearance.colors.colLayer3Active
+        contentItem: StyledText {
+            id: tabText
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            text: tab.label
+            font.pixelSize: Appearance.font.pixelSize.small
+            font.weight: tab.on ? Font.DemiBold : Font.Medium
+            color: tab.on ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
+        }
     }
 }
