@@ -626,11 +626,12 @@ Item {
     readonly property bool _hasMore: _hasDetails || _hasBlurb // ⓘ shows, and opens something
     on_HasMoreChanged: Qt.callLater(_measureFacts)
     function _measureFacts() {
-        if (!chipsRepeater || !detailsCol) return; // Called later: the page may be gone (a reload)
+        if (!chipsRepeater) return; // Called later: the page may be gone (a reload)
         let c = (root._hasMore ? 40 : -root._factsGap) + 7; // + the row's padding in its well
         for (let i = 0; i < chipsRepeater.count; i++) c += (chipsRepeater.itemAt(i)?.implicitWidth ?? 0) + root._factsGap;
         let e = 0;
-        for (const row of detailsCol.children) if (row.visible && row.needed !== undefined) e = Math.max(e, row.needed);
+        const detailsCol = extrasLoader.item?.details; // Made once ⓘ opens, measured then
+        for (const row of detailsCol?.children ?? []) if (row.visible && row.needed !== undefined) e = Math.max(e, row.needed);
         root._chipsNeed = c;
         root._extrasNeed = e;
     }
@@ -877,149 +878,157 @@ Item {
             }
             readonly property real _p: Math.min(1, progress)
             readonly property real maxHeight: Math.max(120, bannerFrame.height - 38 - 5 - factsPiece.padY * 2 - 24)
-            readonly property real fullHeight: Math.min(extrasRow.implicitHeight, maxHeight)
+            readonly property real fullHeight: Math.min(extrasLoader.item?.contentHeight ?? 0, maxHeight)
             width: root._chipsNeed + (root._openWidth - root._chipsNeed) * _p
             height: fullHeight * _p
             visible: progress > 0
             clip: true
-            Flickable {
-                id: extrasFlick
-                x: parent.width - width // Pinned right, as the chips
-                width: root._openWidth
-                height: extrasDrawer.fullHeight
-                y: extrasDrawer.fullHeight * (extrasDrawer._p - 1)
-                contentHeight: extrasRow.implicitHeight
-                interactive: contentHeight > height
-                boundsBehavior: Flickable.StopAtBounds
-                clip: true
-                // Its edges fade while there's more to scroll to (only then: no layer when it fits)
-                layer.enabled: !(atYBeginning && atYEnd)
-                layer.effect: ScrollFadeMask { topActive: !extrasFlick.atYBeginning; bottomActive: !extrasFlick.atYEnd }
-                Row {
-                    id: extrasRow
-                    x: parent.width - width
-                    spacing: 8
-                    // Both wells as tall as the taller one's contents
-                    readonly property real wellHeight: Math.max(root._hasDetails ? detailsCol.implicitHeight : 0,
-                        root._hasBlurb ? aboutCol.implicitHeight + (genreFlow.visible ? genreFlow.height + 10 : 0) : 0) + 16
-                    GlassWell { // Details: what's yours (last played, size, where from), then what the store knows
-                        visible: root._hasDetails
-                        radius: 22
-                        width: root._detailsWidth
-                        height: extrasRow.wellHeight
-                        Column {
-                            id: detailsCol
-                            x: 8; y: 8
-                            width: parent.width - 16
-                            spacing: 2 // One joined stack: FactRow rounds the first and last shown
-                            Repeater {
-                                model: root._extraStats
-                                onItemAdded: Qt.callLater(root._measureFacts)
-                                onItemRemoved: Qt.callLater(root._measureFacts) // (Its count also decides the ⓘ)
-                                FactRow {
-                                    required property var modelData
-                                    iconName: modelData.icon
-                                    label: modelData.label
-                                    value: modelData.value
-                                    progress: modelData.progress ?? -1
-                                }
-                            }
-                            // Who made it: one row when the developer is the publisher too
-                            FactRow { iconName: "code"; label: root._devs === root._pubs ? Translation.tr("Made by") : Translation.tr("Developer"); value: root._devs }
-                            FactRow { iconName: "storefront"; label: Translation.tr("Publisher"); value: root._pubs !== root._devs ? root._pubs : "" }
-                            FactRow { iconName: "calendar_month"; label: Translation.tr("Released"); value: root._releaseDate }
-                            // Lutris games: what the Lutris database knows (Steam games have the store's details above)
-                            FactRow { iconName: "devices"; label: Translation.tr("Platforms"); value: root._isLutrisGame ? (root._currentMetadata?.platforms ?? []).join(", ") : "" }
-                            FactRow { iconName: root._runsNatively ? "terminal" : "wine_bar"; label: Translation.tr("Runs on"); value: root._runnerLabel }
-                        }
-                    }
-                    GlassWell { // About: the score, what it is, its genres at the foot
-                        visible: root._hasBlurb
-                        radius: 22
-                        width: root._aboutWidth
-                        height: extrasRow.wellHeight
-                        Column {
-                            id: aboutCol
-                            x: 8; y: 8
-                            width: parent.width - 16
-                            spacing: 8
-                            Item { // Metacritic: a capsule, the score in a solid accent disc, what it means beside it
-                                id: scorePiece
-                                readonly property int score: root._currentMetadata?.metacritic ?? 0
-                                visible: root._currentMetadata?.metacritic != null
-                                width: parent.width
-                                height: 44
-                                Rectangle {
-                                    anchors.fill: parent
-                                    radius: height / 2
-                                    color: Appearance.ink(0.05)
-                                }
-                                Rectangle {
-                                    x: 4; anchors.verticalCenter: parent.verticalCenter
-                                    width: 36; height: 36; radius: 18
-                                    color: Appearance.colors.colPrimary
-                                    StyledText {
-                                        anchors.centerIn: parent
-                                        text: scorePiece.score
-                                        font.pixelSize: Appearance.font.pixelSize.small
-                                        font.family: Appearance.font.family.numbers
-                                        font.variableAxes: ({}) // Not Roboto Flex's tuning
-                                        font.weight: Font.Bold
-                                        color: Appearance.colors.colOnPrimary
+            Loader { // Made the first time ⓘ opens (most pages never open it), then kept
+                id: extrasLoader
+                property bool made: false
+                active: made || root.factsOpen
+                onLoaded: root._measureFacts() // Measured before it draws: the tab widens to the rows
+                Connections { target: root; function onFactsOpenChanged() { if (root.factsOpen) extrasLoader.made = true; } }
+                sourceComponent: Flickable {
+                    id: extrasFlick
+                    readonly property Item details: detailsCol // For _measureFacts
+                    x: extrasDrawer.width - width // Pinned right, as the chips
+                    width: root._openWidth
+                    height: extrasDrawer.fullHeight
+                    y: extrasDrawer.fullHeight * (extrasDrawer._p - 1)
+                    contentHeight: extrasRow.implicitHeight
+                    interactive: contentHeight > height
+                    boundsBehavior: Flickable.StopAtBounds
+                    clip: true
+                    // Its edges fade while there's more to scroll to (only then: no layer when it fits)
+                    layer.enabled: !(atYBeginning && atYEnd)
+                    layer.effect: ScrollFadeMask { topActive: !extrasFlick.atYBeginning; bottomActive: !extrasFlick.atYEnd }
+                    Row {
+                        id: extrasRow
+                        x: parent.width - width
+                        spacing: 8
+                        // Both wells as tall as the taller one's contents
+                        readonly property real wellHeight: Math.max(root._hasDetails ? detailsCol.implicitHeight : 0,
+                            root._hasBlurb ? aboutCol.implicitHeight + (genreFlow.visible ? genreFlow.height + 10 : 0) : 0) + 16
+                        GlassWell { // Details: what's yours (last played, size, where from), then what the store knows
+                            visible: root._hasDetails
+                            radius: 22
+                            width: root._detailsWidth
+                            height: extrasRow.wellHeight
+                            Column {
+                                id: detailsCol
+                                x: 8; y: 8
+                                width: parent.width - 16
+                                spacing: 2 // One joined stack: FactRow rounds the first and last shown
+                                Repeater {
+                                    model: root._extraStats
+                                    onItemAdded: Qt.callLater(root._measureFacts)
+                                    onItemRemoved: Qt.callLater(root._measureFacts) // (Its count also decides the ⓘ)
+                                    FactRow {
+                                        required property var modelData
+                                        iconName: modelData.icon
+                                        label: modelData.label
+                                        value: modelData.value
+                                        progress: modelData.progress ?? -1
                                     }
                                 }
-                                Column {
-                                    x: 50; anchors.verticalCenter: parent.verticalCenter
-                                    spacing: 1
-                                    StyledText {
-                                        text: scorePiece.score >= 75 ? Translation.tr("Favorable reviews")
-                                            : scorePiece.score >= 50 ? Translation.tr("Mixed reviews") : Translation.tr("Unfavorable reviews")
-                                        font.pixelSize: Appearance.font.pixelSize.smaller
-                                        font.weight: Font.Medium
-                                        color: Appearance.colors.colOnLayer3
-                                    }
-                                    StyledText {
-                                        text: "Metacritic"
-                                        font.pixelSize: Appearance.font.pixelSize.smallest
-                                        color: Appearance.colors.colSubtext
-                                    }
-                                }
-                            }
-                            StyledText { // What it is
-                                visible: text !== ""
-                                width: parent.width
-                                leftPadding: 6; rightPadding: 6
-                                text: GameLauncherService.decodeEntities(root._currentMetadata?.description ?? "")
-                                textFormat: Text.PlainText // Store text, never markup
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                color: Appearance.colors.colSubtext
-                                wrapMode: Text.Wrap
-                                lineHeight: 1.2
+                                // Who made it: one row when the developer is the publisher too
+                                FactRow { iconName: "code"; label: root._devs === root._pubs ? Translation.tr("Made by") : Translation.tr("Developer"); value: root._devs }
+                                FactRow { iconName: "storefront"; label: Translation.tr("Publisher"); value: root._pubs !== root._devs ? root._pubs : "" }
+                                FactRow { iconName: "calendar_month"; label: Translation.tr("Released"); value: root._releaseDate }
+                                // Lutris games: what the Lutris database knows (Steam games have the store's details above)
+                                FactRow { iconName: "devices"; label: Translation.tr("Platforms"); value: root._isLutrisGame ? (root._currentMetadata?.platforms ?? []).join(", ") : "" }
+                                FactRow { iconName: root._runsNatively ? "terminal" : "wine_bar"; label: Translation.tr("Runs on"); value: root._runnerLabel }
                             }
                         }
-                        Flow { // Its genres at the well's foot, joined pieces (round only at the ends)
-                            id: genreFlow
-                            visible: root._genres.length > 0
-                            x: 8; y: parent.height - height - 8
-                            width: parent.width - 16
-                            spacing: 2
-                            Repeater {
-                                id: genreRepeater
-                                model: root._genres
-                                Rectangle {
-                                    required property string modelData
-                                    required property int index
-                                    readonly property real leftR: index === 0 ? height / 2 : 5
-                                    readonly property real rightR: index === genreRepeater.count - 1 ? height / 2 : 5
-                                    width: genreText.implicitWidth + 20; height: 26
-                                    topLeftRadius: leftR; bottomLeftRadius: leftR; topRightRadius: rightR; bottomRightRadius: rightR
-                                    color: Appearance.ink(0.05)
-                                    StyledText {
-                                        id: genreText
-                                        anchors.centerIn: parent
-                                        text: parent.modelData
-                                        font.pixelSize: Appearance.font.pixelSize.smallest
-                                        color: Appearance.colors.colOnLayer3
+                        GlassWell { // About: the score, what it is, its genres at the foot
+                            visible: root._hasBlurb
+                            radius: 22
+                            width: root._aboutWidth
+                            height: extrasRow.wellHeight
+                            Column {
+                                id: aboutCol
+                                x: 8; y: 8
+                                width: parent.width - 16
+                                spacing: 8
+                                Item { // Metacritic: a capsule, the score in a solid accent disc, what it means beside it
+                                    id: scorePiece
+                                    readonly property int score: root._currentMetadata?.metacritic ?? 0
+                                    visible: root._currentMetadata?.metacritic != null
+                                    width: parent.width
+                                    height: 44
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: height / 2
+                                        color: Appearance.ink(0.05)
+                                    }
+                                    Rectangle {
+                                        x: 4; anchors.verticalCenter: parent.verticalCenter
+                                        width: 36; height: 36; radius: 18
+                                        color: Appearance.colors.colPrimary
+                                        StyledText {
+                                            anchors.centerIn: parent
+                                            text: scorePiece.score
+                                            font.pixelSize: Appearance.font.pixelSize.small
+                                            font.family: Appearance.font.family.numbers
+                                            font.variableAxes: ({}) // Not Roboto Flex's tuning
+                                            font.weight: Font.Bold
+                                            color: Appearance.colors.colOnPrimary
+                                        }
+                                    }
+                                    Column {
+                                        x: 50; anchors.verticalCenter: parent.verticalCenter
+                                        spacing: 1
+                                        StyledText {
+                                            text: scorePiece.score >= 75 ? Translation.tr("Favorable reviews")
+                                                : scorePiece.score >= 50 ? Translation.tr("Mixed reviews") : Translation.tr("Unfavorable reviews")
+                                            font.pixelSize: Appearance.font.pixelSize.smaller
+                                            font.weight: Font.Medium
+                                            color: Appearance.colors.colOnLayer3
+                                        }
+                                        StyledText {
+                                            text: "Metacritic"
+                                            font.pixelSize: Appearance.font.pixelSize.smallest
+                                            color: Appearance.colors.colSubtext
+                                        }
+                                    }
+                                }
+                                StyledText { // What it is
+                                    visible: text !== ""
+                                    width: parent.width
+                                    leftPadding: 6; rightPadding: 6
+                                    text: GameLauncherService.decodeEntities(root._currentMetadata?.description ?? "")
+                                    textFormat: Text.PlainText // Store text, never markup
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    color: Appearance.colors.colSubtext
+                                    wrapMode: Text.Wrap
+                                    lineHeight: 1.2
+                                }
+                            }
+                            Flow { // Its genres at the well's foot, joined pieces (round only at the ends)
+                                id: genreFlow
+                                visible: root._genres.length > 0
+                                x: 8; y: parent.height - height - 8
+                                width: parent.width - 16
+                                spacing: 2
+                                Repeater {
+                                    id: genreRepeater
+                                    model: root._genres
+                                    Rectangle {
+                                        required property string modelData
+                                        required property int index
+                                        readonly property real leftR: index === 0 ? height / 2 : 5
+                                        readonly property real rightR: index === genreRepeater.count - 1 ? height / 2 : 5
+                                        width: genreText.implicitWidth + 20; height: 26
+                                        topLeftRadius: leftR; bottomLeftRadius: leftR; topRightRadius: rightR; bottomRightRadius: rightR
+                                        color: Appearance.ink(0.05)
+                                        StyledText {
+                                            id: genreText
+                                            anchors.centerIn: parent
+                                            text: parent.modelData
+                                            font.pixelSize: Appearance.font.pixelSize.smallest
+                                            color: Appearance.colors.colOnLayer3
+                                        }
                                     }
                                 }
                             }
@@ -1171,7 +1180,7 @@ Item {
                 pressed: tagIconBtn.down
                 count: tagIconBtn.gameTags.length
             }
-            onClicked: { tagMenuPopup.open = !tagMenuPopup.open; if (tagMenuPopup.open) tagInputField.forceActiveFocus(); else focus = false; }
+            onClicked: { tagMenuPopup.open = !tagMenuPopup.open; if (!tagMenuPopup.open) focus = false; } // (Open, the menu takes the typing)
             StyledToolTip { text: Translation.tr("Tags"); visible: !tagMenuPopup.open && tagIconBtn.hovered }
         }
         ToggleIcon { // The crosshair overlay in this game (services/Crosshair.qml)
@@ -1208,99 +1217,102 @@ Item {
     SideDrawer {
         id: moreMenu
         paneW: 260 // Same as the tags menu; room for Uninstall's confirm note
-        paneH: moreCol.implicitHeight + 24
         anchorCenterY: topLeftButtons.y + moreBtn.y + moreBtn.height / 2
         opener: moreBtn; exclusive: true
-        MenuWell { anchors { fill: moreCol; margins: -4 } }
-        Column {
-            id: moreCol
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
-            spacing: 2
-            MoreItem {
-                iconName: "folder_open"; label: Translation.tr("Open game folder")
-                // Not when the menu has a Files row (Lutris games without a Steam id, games added by hand)
-                visible: (game?.gameDir ?? "") !== "" && (game.id.startsWith("steam_") || root._lutrisSteamId !== "")
-                onTriggered: Quickshell.execDetached(["xdg-open", game.gameDir])
-            }
-            MoreItem {
-                iconName: "tune"; label: Translation.tr("Launch options")
-                visible: game?.id?.startsWith("steam_") ?? false
-                onTriggered: { moreMenu.open = false; root.openPanel = "launchOptions"; }
-            }
-            MoreItem { // The game's art and particle effect: a panel out of the launcher's top (CustomizePanel)
-                iconName: "palette"; label: Translation.tr("Customize")
-                onTriggered: { moreMenu.open = false; root.openPanel = "customize"; }
-            }
-            Item { // A gap: the destructive one apart
-                visible: uninstallItem.visible || removeItem.visible
-                width: parent.width; height: 6
-            }
-            MoreItem {
-                // Asks here instead of in Steam: the first click arms it, a second one uninstalls. Steam games
-                // go without opening Steam: straight to it through the shell's Millennium plugin, else it
-                // restarts in the tray if it's open; Lutris still asks itself
-                id: uninstallItem
-                property bool armed: false
-                property bool steamOpen: false
-                readonly property bool isSteam: (game?.source ?? "").toLowerCase() === "steam"
-                // Mid-install it cancels it: the same uninstall stops the download and deletes what's been
-                // downloaded
-                readonly property bool cancels: root._installing
-                iconName: cancels ? "cancel" : "delete_forever"
-                label: armed ? Translation.tr("Click to confirm") : cancels ? Translation.tr("Cancel install") : Translation.tr("Uninstall")
-                value: armed || cancels ? "" : (root._installSize.split("  ·  ")[0].replace("…", "")) // What it frees
-                detail: !armed || !isSteam ? ""
-                    : cancels ? Translation.tr("Stops the download · deletes it")
-                    : steamOpen && !GameLauncherService.canControlDownloads ? Translation.tr("Restarts Steam · keeps saves")
-                    : Translation.tr("Deletes files · keeps saves")
-                filled: armed
-                danger: true
-                closesMenu: armed
-                // Steam games mid-install or mid-update too (Lutris only uninstalls installed games)
-                visible: (["installed", "updateRequired", "updatePaused", "updateQueued"].includes(root.installState)
-                          || (isSteam && (root._installing || root.installState === "updating")))
-                    && !GameLauncherService.isCustomGame(game?.id)
-                onTriggered: {
-                    if (!armed) {
-                        armed = true;
-                        disarmTimer.restart();
-                        return;
+        Item {
+            implicitHeight: moreCol.implicitHeight + 24
+            MenuWell { anchors { fill: moreCol; margins: -4 } }
+            Column {
+                id: moreCol
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                spacing: 2
+                MoreItem {
+                    iconName: "folder_open"; label: Translation.tr("Open game folder")
+                    // Not when the menu has a Files row (Lutris games without a Steam id, games added by hand)
+                    visible: (game?.gameDir ?? "") !== "" && (game.id.startsWith("steam_") || root._lutrisSteamId !== "")
+                    onTriggered: Quickshell.execDetached(["xdg-open", game.gameDir])
+                }
+                MoreItem {
+                    iconName: "tune"; label: Translation.tr("Launch options")
+                    visible: game?.id?.startsWith("steam_") ?? false
+                    onTriggered: { moreMenu.open = false; root.openPanel = "launchOptions"; }
+                }
+                MoreItem { // The game's art and particle effect: a panel out of the launcher's top (CustomizePanel)
+                    iconName: "palette"; label: Translation.tr("Customize")
+                    onTriggered: { moreMenu.open = false; root.openPanel = "customize"; }
+                }
+                Item { // A gap: the destructive one apart
+                    visible: uninstallItem.visible || removeItem.visible
+                    width: parent.width; height: 6
+                }
+                MoreItem {
+                    // Asks here instead of in Steam: the first click arms it, a second one uninstalls. Steam games
+                    // go without opening Steam: straight to it through the shell's Millennium plugin, else it
+                    // restarts in the tray if it's open; Lutris still asks itself
+                    id: uninstallItem
+                    property bool armed: false
+                    property bool steamOpen: false
+                    readonly property bool isSteam: (game?.source ?? "").toLowerCase() === "steam"
+                    // Mid-install it cancels it: the same uninstall stops the download and deletes what's been
+                    // downloaded
+                    readonly property bool cancels: root._installing
+                    iconName: cancels ? "cancel" : "delete_forever"
+                    label: armed ? Translation.tr("Click to confirm") : cancels ? Translation.tr("Cancel install") : Translation.tr("Uninstall")
+                    value: armed || cancels ? "" : (root._installSize.split("  ·  ")[0].replace("…", "")) // What it frees
+                    detail: !armed || !isSteam ? ""
+                        : cancels ? Translation.tr("Stops the download · deletes it")
+                        : steamOpen && !GameLauncherService.canControlDownloads ? Translation.tr("Restarts Steam · keeps saves")
+                        : Translation.tr("Deletes files · keeps saves")
+                    filled: armed
+                    danger: true
+                    closesMenu: armed
+                    // Steam games mid-install or mid-update too (Lutris only uninstalls installed games)
+                    visible: (["installed", "updateRequired", "updatePaused", "updateQueued"].includes(root.installState)
+                              || (isSteam && (root._installing || root.installState === "updating")))
+                        && !GameLauncherService.isCustomGame(game?.id)
+                    onTriggered: {
+                        if (!armed) {
+                            armed = true;
+                            disarmTimer.restart();
+                            return;
+                        }
+                        armed = false;
+                        GameLauncherService.uninstallGame(game);
                     }
-                    armed = false;
-                    GameLauncherService.uninstallGame(game);
-                }
-                Timer { id: disarmTimer; interval: 5000; onTriggered: uninstallItem.armed = false }
-                Connections { // Checked when the menu opens, so the note is right before it shows
-                    target: moreMenu
-                    function onOpenChanged() {
-                        if (!moreMenu.open) uninstallItem.armed = false;
-                        else if (uninstallItem.isSteam) steamCheck.running = true;
+                    Timer { id: disarmTimer; interval: 5000; onTriggered: uninstallItem.armed = false }
+                    Connections { // Checked when the menu opens, so the note is right before it shows
+                        target: moreMenu
+                        function onOpenChanged() {
+                            if (!moreMenu.open) uninstallItem.armed = false;
+                            else if (uninstallItem.isSteam) steamCheck.running = true;
+                        }
+                    }
+                    Component.onCompleted: if (moreMenu.open && isSteam) steamCheck.running = true // The first open: made after its signal
+                    Process {
+                        id: steamCheck
+                        command: ["pgrep", "-x", "steam"]
+                        onExited: (exitCode) => uninstallItem.steamOpen = exitCode === 0
                     }
                 }
-                Process {
-                    id: steamCheck
-                    command: ["pgrep", "-x", "steam"]
-                    onExited: (exitCode) => uninstallItem.steamOpen = exitCode === 0
+                MoreItem { // A game added by hand: out of the launcher (the app itself stays installed). Click twice, as Uninstall
+                    id: removeItem
+                    property bool armed: false
+                    iconName: "playlist_remove"
+                    label: armed ? Translation.tr("Click to confirm") : Translation.tr("Remove from launcher")
+                    detail: armed ? Translation.tr("The app stays installed") : ""
+                    filled: armed
+                    danger: true
+                    closesMenu: armed
+                    visible: GameLauncherService.isCustomGame(game?.id)
+                    onTriggered: {
+                        if (!armed) { armed = true; removeDisarm.restart(); return; }
+                        armed = false;
+                        GameLauncherService.removeCustomGame(game.id);
+                        root.backPressed(); // Its page is gone with it
+                    }
+                    Timer { id: removeDisarm; interval: 5000; onTriggered: removeItem.armed = false }
+                    Connections { target: moreMenu; function onOpenChanged() { if (!moreMenu.open) removeItem.armed = false; } }
                 }
-            }
-            MoreItem { // A game added by hand: out of the launcher (the app itself stays installed). Click twice, as Uninstall
-                id: removeItem
-                property bool armed: false
-                iconName: "playlist_remove"
-                label: armed ? Translation.tr("Click to confirm") : Translation.tr("Remove from launcher")
-                detail: armed ? Translation.tr("The app stays installed") : ""
-                filled: armed
-                danger: true
-                closesMenu: armed
-                visible: GameLauncherService.isCustomGame(game?.id)
-                onTriggered: {
-                    if (!armed) { armed = true; removeDisarm.restart(); return; }
-                    armed = false;
-                    GameLauncherService.removeCustomGame(game.id);
-                    root.backPressed(); // Its page is gone with it
-                }
-                Timer { id: removeDisarm; interval: 5000; onTriggered: removeItem.armed = false }
-                Connections { target: moreMenu; function onOpenChanged() { if (!moreMenu.open) removeItem.armed = false; } }
             }
         }
     }
@@ -1347,55 +1359,59 @@ Item {
     SideDrawer { // Which way to start it: one row per launch option, as Steam's dialog but here
         id: launchMenu
         paneW: 280
-        paneH: launchCol.implicitHeight + 24
         anchorCenterY: sidebarContent.y + playRow.y + playRow.height / 2
         opener: chooserButton.visible ? chooserButton : playButton; exclusive: true
-        // The switch as this game has it each time (a click on it ends its binding, and the page is reused)
-        onOpenChanged: if (open) alwaysSwitch.checked = root.launchDefault >= 0
-        MenuWell { anchors { fill: launchCol; margins: -4 } }
-        Column {
-            id: launchCol
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
-            spacing: 2
-            Repeater {
-                model: root.launchChoices
-                MoreItem {
-                    required property var modelData
-                    // The first, unnamed one is the game itself; the others say what they are. The one Play
-                    // always uses is filled (else the game itself)
-                    iconName: modelData.index === 0 ? "play_arrow" : "tune"
-                    filled: modelData.index === (root.launchDefault >= 0 ? root.launchDefault : 0)
-                    label: modelData.label || (modelData.index === 0 ? Translation.tr("Play") : Translation.tr("Option %1").arg(modelData.index + 1))
-                    value: modelData.index === root.launchDefault ? Translation.tr("Default") : ""
-                    valueColor: Appearance.colors.colPrimary
-                    onTriggered: {
-                        if (alwaysSwitch.checked) root.setLaunchDefault(modelData.index);
-                        launchMenu.open = false;
-                        root.playPressed(root.game, modelData.index);
+        Item {
+            implicitHeight: launchCol.implicitHeight + 24
+            MenuWell { anchors { fill: launchCol; margins: -4 } }
+            Column {
+                id: launchCol
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                spacing: 2
+                Repeater {
+                    model: root.launchChoices
+                    MoreItem {
+                        required property var modelData
+                        // The first, unnamed one is the game itself; the others say what they are. The one Play
+                        // always uses is filled (else the game itself)
+                        iconName: modelData.index === 0 ? "play_arrow" : "tune"
+                        filled: modelData.index === (root.launchDefault >= 0 ? root.launchDefault : 0)
+                        label: modelData.label || (modelData.index === 0 ? Translation.tr("Play") : Translation.tr("Option %1").arg(modelData.index + 1))
+                        value: modelData.index === root.launchDefault ? Translation.tr("Default") : ""
+                        valueColor: Appearance.colors.colPrimary
+                        onTriggered: {
+                            if (alwaysSwitch.checked) root.setLaunchDefault(modelData.index);
+                            launchMenu.open = false;
+                            root.playPressed(root.game, modelData.index);
+                        }
                     }
                 }
-            }
-            Item { // As Steam's default launch option: Play then starts the one picked without asking. A row as the others
-                width: parent.width; height: 46
-                Rectangle {
-                    x: 8; anchors.verticalCenter: parent.verticalCenter
-                    width: 30; height: 30; radius: 10
-                    color: Appearance.colors.colLayer4
-                    MaterialSymbol { anchors.centerIn: parent; text: "push_pin"; iconSize: 17; color: Appearance.colors.colOnLayer3 }
-                }
-                StyledText {
-                    anchors { left: parent.left; leftMargin: 50; right: alwaysSwitch.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                    elide: Text.ElideRight
-                    text: Translation.tr("Always start this way")
-                    font.pixelSize: Appearance.font.pixelSize.smallie
-                    color: Appearance.colors.colOnLayer3
-                }
-                StyledSwitch {
-                    id: alwaysSwitch
-                    anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
-                    scale: 0.8
-                    // Off: Play asks again. On: the next pick is remembered (until then, Play still asks)
-                    onClicked: if (!checked) root.setLaunchDefault(-1)
+                Item { // As Steam's default launch option: Play then starts the one picked without asking. A row as the others
+                    width: parent.width; height: 46
+                    Rectangle {
+                        x: 8; anchors.verticalCenter: parent.verticalCenter
+                        width: 30; height: 30; radius: 10
+                        color: Appearance.colors.colLayer4
+                        MaterialSymbol { anchors.centerIn: parent; text: "push_pin"; iconSize: 17; color: Appearance.colors.colOnLayer3 }
+                    }
+                    StyledText {
+                        anchors { left: parent.left; leftMargin: 50; right: alwaysSwitch.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                        elide: Text.ElideRight
+                        text: Translation.tr("Always start this way")
+                        font.pixelSize: Appearance.font.pixelSize.smallie
+                        color: Appearance.colors.colOnLayer3
+                    }
+                    StyledSwitch {
+                        id: alwaysSwitch
+                        anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
+                        scale: 0.8
+                        // Off: Play asks again. On: the next pick is remembered (until then, Play still asks)
+                        onClicked: if (!checked) root.setLaunchDefault(-1)
+                        // As this game has it each time the menu opens (a click ends a binding, and the page is reused)
+                        function sync() { checked = root.launchDefault >= 0; }
+                        Component.onCompleted: sync() // Made as the menu first opens, after that open's signal
+                        Connections { target: launchMenu; function onOpenChanged() { if (launchMenu.open) alwaysSwitch.sync(); } }
+                    }
                 }
             }
         }
@@ -1442,22 +1458,24 @@ Item {
     SideDrawer {
         id: webMenu
         paneW: 260
-        paneH: webCol.implicitHeight + 24
         anchorCenterY: root._webRowCenter
         opener: root._webRow; exclusive: true
-        MenuWell { anchors { fill: webCol; margins: -4 } }
-        Column {
-            id: webCol
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
-            spacing: 2
-            Repeater {
-                model: root._webLinks
-                MoreItem {
-                    required property var modelData
-                    iconName: modelData.icon
-                    label: modelData.label
-                    link: true
-                    onTriggered: { webMenu.open = false; Quickshell.execDetached(["xdg-open", modelData.url]); }
+        Item {
+            implicitHeight: webCol.implicitHeight + 24
+            MenuWell { anchors { fill: webCol; margins: -4 } }
+            Column {
+                id: webCol
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                spacing: 2
+                Repeater {
+                    model: root._webLinks
+                    MoreItem {
+                        required property var modelData
+                        iconName: modelData.icon
+                        label: modelData.label
+                        link: true
+                        onTriggered: { webMenu.open = false; Quickshell.execDetached(["xdg-open", modelData.url]); }
+                    }
                 }
             }
         }
@@ -1465,27 +1483,29 @@ Item {
     SideDrawer { // Install where? One row per Steam library, with its free space
         id: libraryMenu
         paneW: 260
-        paneH: libraryCol.implicitHeight + 24
         anchorCenterY: sidebarContent.y + playRow.y + playRow.height / 2
         opener: playButton; exclusive: true
-        MenuWell { anchors { fill: libraryCol; margins: -4 } }
-        Column {
-            id: libraryCol
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
-            spacing: 2
-            Repeater {
-                model: GameLauncherService.steamLibraries
-                MoreItem {
-                    required property var modelData
-                    required property int index
-                    // Named by its folder (two on one drive said the same "Home folder"): Steam's own, else the folder,
-                    // or the one holding it when it's a "SteamLibrary"/"Steam" folder
-                    readonly property var parts: modelData.path.split("/").filter(p => p !== "")
-                    iconName: index === 0 ? "hard_drive" : "folder"
-                    label: index === 0 ? "Steam"
-                         : (/^steam(library)?$/i.test(parts[parts.length - 1] ?? "") && parts.length > 1 ? parts[parts.length - 2] : parts[parts.length - 1] ?? "/")
-                    value: Translation.tr("%1 GB free").arg(Math.floor(modelData.free / 1e9))
-                    onTriggered: { libraryMenu.open = false; GameLauncherService.installGame(game, modelData.path); }
+        Item {
+            implicitHeight: libraryCol.implicitHeight + 24
+            MenuWell { anchors { fill: libraryCol; margins: -4 } }
+            Column {
+                id: libraryCol
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                spacing: 2
+                Repeater {
+                    model: GameLauncherService.steamLibraries
+                    MoreItem {
+                        required property var modelData
+                        required property int index
+                        // Named by its folder (two on one drive said the same "Home folder"): Steam's own, else the folder,
+                        // or the one holding it when it's a "SteamLibrary"/"Steam" folder
+                        readonly property var parts: modelData.path.split("/").filter(p => p !== "")
+                        iconName: index === 0 ? "hard_drive" : "folder"
+                        label: index === 0 ? "Steam"
+                             : (/^steam(library)?$/i.test(parts[parts.length - 1] ?? "") && parts.length > 1 ? parts[parts.length - 2] : parts[parts.length - 1] ?? "/")
+                        value: Translation.tr("%1 GB free").arg(Math.floor(modelData.free / 1e9))
+                        onTriggered: { libraryMenu.open = false; GameLauncherService.installGame(game, modelData.path); }
+                    }
                 }
             }
         }
@@ -1493,10 +1513,9 @@ Item {
     SideDrawer { // Tags: the game's tags in a lit field, typing at the end; your other tags as rows under it, the chosen one lit with Add
         id: tagMenuPopup
         paneW: 260
-        paneH: _tagMenuCol.implicitHeight + 24
         anchorCenterY: topLeftButtons.y + tagIconBtn.y + tagIconBtn.height / 2
         exclusive: true // No opener: it has a text field, so it stays while the pointer is away (a click outside closes it)
-        readonly property string typed: tagInputField.text.trim()
+        readonly property string typed: (bodyItem?.field.text ?? "").trim()
         // How many games in the library have each tag
         readonly property var counts: {
             const _ = GameLauncherService.tagsRevision;
@@ -1518,8 +1537,8 @@ Item {
         property int chosen: -1 // The row Enter adds: the first match while typing, the hovered one, none otherwise
         onRowsChanged: chosen = typed === "" ? -1 : (offerNew && matches.length > 0 ? 1 : 0) // (Also once the tags have loaded)
         onChosenChanged: { // Arrowed past the well's edge: bring it into view
-            const top = chosen * 38, f = _tagRowsFlick;
-            if (chosen < 0) return;
+            const top = chosen * 38, f = bodyItem?.flick;
+            if (chosen < 0 || !f) return;
             if (top < f.contentY) f.contentY = top;
             else if (top + 36 > f.contentY + f.height) f.contentY = top + 36 - f.height;
         }
@@ -1527,7 +1546,7 @@ Item {
             const row = rows[i];
             if (!row || !root.game) return;
             const gameId = root.game.id, name = row.name; // Taken first: adding it takes its row out of the list
-            tagInputField.text = "";
+            bodyItem.field.text = "";
             GameLauncherService.addTag(gameId, name);
         }
         function marked(name) { // The typed letters lit in the accent
@@ -1536,172 +1555,181 @@ Item {
             return StringUtils.escapeHtml(name.slice(0, at)) + "<font color='" + Appearance.colors.colPrimary + "'>"
                 + StringUtils.escapeHtml(name.slice(at, at + q.length)) + "</font>" + StringUtils.escapeHtml(name.slice(at + q.length));
         }
-        MouseArea { anchors.fill: parent } // Keep clicks inside the card
-        Column {
-            id: _tagMenuCol
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
-            spacing: 8
-            Item { // The field: the game's tags as lit capsules, the typing at the end
-                width: parent.width; height: _tagFieldFlow.implicitHeight + 16
-                LitCapsule { anchors.fill: parent; radius: 20; strength: tagInputField.activeFocus ? 0.9 : 0.55 }
-                MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onClicked: tagInputField.forceActiveFocus() }
-                Flow {
-                    id: _tagFieldFlow
-                    x: 8; y: 8; width: parent.width - 16; spacing: 5
-                    Repeater {
-                        model: tagIconBtn.gameTags
-                        Item { // One of the game's tags: hovered it turns red, a click takes it off
-                            id: _tagChip
-                            required property string modelData
-                            readonly property bool hot: _tagChipMa.containsMouse
-                            width: Math.min(_tagFieldFlow.width, _tagChipRow.implicitWidth + 24); height: 28
-                            LitCapsule { anchors.fill: parent; strength: 1; colour: _tagChip.hot ? Appearance.colors.colError : Appearance.colors.colPrimary }
-                            Row {
-                                id: _tagChipRow
-                                anchors.centerIn: parent; spacing: 5
-                                StyledText {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: Math.min(implicitWidth, _tagFieldFlow.width - 43); elide: Text.ElideRight
-                                    text: _tagChip.modelData
-                                    font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.DemiBold
-                                    color: _tagChip.hot ? Appearance.colors.colError : Appearance.colors.colOnLayer1
+        Item {
+            implicitHeight: _tagMenuCol.implicitHeight + 24
+            readonly property Item field: tagInputField
+            readonly property Item flick: _tagRowsFlick
+            // Typing goes straight in as it opens (the first time, it's made after the click that opened it)
+            function focusField() { if (tagMenuPopup.open) tagInputField.forceActiveFocus(); }
+            Component.onCompleted: focusField()
+            Connections { target: tagMenuPopup; function onOpenChanged() { focusField(); } }
+            MouseArea { anchors.fill: parent } // Keep clicks inside the card
+            Column {
+                id: _tagMenuCol
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                spacing: 8
+                Item { // The field: the game's tags as lit capsules, the typing at the end
+                    width: parent.width; height: _tagFieldFlow.implicitHeight + 16
+                    LitCapsule { anchors.fill: parent; radius: 20; strength: tagInputField.activeFocus ? 0.9 : 0.55 }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onClicked: tagInputField.forceActiveFocus() }
+                    Flow {
+                        id: _tagFieldFlow
+                        x: 8; y: 8; width: parent.width - 16; spacing: 5
+                        Repeater {
+                            model: tagIconBtn.gameTags
+                            Item { // One of the game's tags: hovered it turns red, a click takes it off
+                                id: _tagChip
+                                required property string modelData
+                                readonly property bool hot: _tagChipMa.containsMouse
+                                width: Math.min(_tagFieldFlow.width, _tagChipRow.implicitWidth + 24); height: 28
+                                LitCapsule { anchors.fill: parent; strength: 1; colour: _tagChip.hot ? Appearance.colors.colError : Appearance.colors.colPrimary }
+                                Row {
+                                    id: _tagChipRow
+                                    anchors.centerIn: parent; spacing: 5
+                                    StyledText {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: Math.min(implicitWidth, _tagFieldFlow.width - 43); elide: Text.ElideRight
+                                        text: _tagChip.modelData
+                                        font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.DemiBold
+                                        color: _tagChip.hot ? Appearance.colors.colError : Appearance.colors.colOnLayer1
+                                    }
+                                    MaterialSymbol {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: "close"; iconSize: 14
+                                        color: _tagChip.hot ? Appearance.colors.colError : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.3)
+                                    }
                                 }
-                                MaterialSymbol {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "close"; iconSize: 14
-                                    color: _tagChip.hot ? Appearance.colors.colError : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.3)
+                                MouseArea {
+                                    id: _tagChipMa
+                                    anchors.fill: parent; hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: if (root.game) GameLauncherService.removeTag(root.game.id, _tagChip.modelData)
                                 }
+                                StyledToolTip { text: Translation.tr("Take it off"); visible: _tagChip.hot }
                             }
-                            MouseArea {
-                                id: _tagChipMa
-                                anchors.fill: parent; hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: if (root.game) GameLauncherService.removeTag(root.game.id, _tagChip.modelData)
-                            }
-                            StyledToolTip { text: Translation.tr("Take it off"); visible: _tagChip.hot }
                         }
-                    }
-                    Item { // The typing: the whole line while there are no tags, after them when there are
-                        width: tagIconBtn.hasTags ? Math.min(_tagFieldFlow.width, Math.max(70, tagInputField.contentWidth + 16)) : _tagFieldFlow.width
-                        height: 28
-                        MaterialSymbol {
-                            id: _tagFieldIcon
-                            visible: !tagIconBtn.hasTags
-                            x: 6; anchors.verticalCenter: parent.verticalCenter
-                            text: "sell"; iconSize: 16; fill: 1
-                            color: Appearance.colors.colPrimary
-                        }
-                        TextInput {
-                            id: tagInputField
-                            anchors { left: tagIconBtn.hasTags ? parent.left : _tagFieldIcon.right; leftMargin: tagIconBtn.hasTags ? 6 : 8; right: parent.right; rightMargin: 6; top: parent.top; bottom: parent.bottom }
-                            verticalAlignment: TextInput.AlignVCenter
-                            font.pixelSize: Appearance.font.pixelSize.smallie
-                            font.family: Appearance.font.family.main
-                            color: Appearance.colors.colOnLayer1
-                            clip: true; maximumLength: 30; selectByMouse: true
-                            selectedTextColor: Appearance.colors.colOnPrimary
-                            selectionColor: Appearance.colors.colPrimary
-                            Keys.onPressed: event => {
-                                const pop = tagMenuPopup;
-                                if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                    if (pop.chosen >= 0 && pop.chosen < pop.rows.length) pop.add(pop.chosen);
-                                    else if (pop.typed !== "" && root.game) { GameLauncherService.addTag(root.game.id, pop.typed); text = ""; }
-                                } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) {
-                                    pop.chosen = Math.min(pop.rows.length - 1, pop.chosen + 1);
-                                } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) {
-                                    pop.chosen = Math.max(0, pop.chosen - 1);
-                                } else if (event.key === Qt.Key_Backspace && text === "" && tagIconBtn.hasTags) { // Takes off the last tag
-                                    if (root.game) GameLauncherService.removeTag(root.game.id, tagIconBtn.gameTags[tagIconBtn.gameTags.length - 1]);
-                                } else if (event.key === Qt.Key_Escape) {
-                                    pop.open = false;
-                                    text = "";
-                                    root.forceActiveFocus();
-                                } else return;
-                                event.accepted = true;
+                        Item { // The typing: the whole line while there are no tags, after them when there are
+                            width: tagIconBtn.hasTags ? Math.min(_tagFieldFlow.width, Math.max(70, tagInputField.contentWidth + 16)) : _tagFieldFlow.width
+                            height: 28
+                            MaterialSymbol {
+                                id: _tagFieldIcon
+                                visible: !tagIconBtn.hasTags
+                                x: 6; anchors.verticalCenter: parent.verticalCenter
+                                text: "sell"; iconSize: 16; fill: 1
+                                color: Appearance.colors.colPrimary
                             }
-                            StyledText {
-                                anchors.fill: parent
-                                verticalAlignment: Text.AlignVCenter
-                                visible: tagInputField.text.length === 0 && !tagIconBtn.hasTags
-                                text: Translation.tr("Add a tag")
+                            TextInput {
+                                id: tagInputField
+                                anchors { left: tagIconBtn.hasTags ? parent.left : _tagFieldIcon.right; leftMargin: tagIconBtn.hasTags ? 6 : 8; right: parent.right; rightMargin: 6; top: parent.top; bottom: parent.bottom }
+                                verticalAlignment: TextInput.AlignVCenter
                                 font.pixelSize: Appearance.font.pixelSize.smallie
-                                color: Appearance.colors.colSubtext
+                                font.family: Appearance.font.family.main
+                                color: Appearance.colors.colOnLayer1
+                                clip: true; maximumLength: 30; selectByMouse: true
+                                selectedTextColor: Appearance.colors.colOnPrimary
+                                selectionColor: Appearance.colors.colPrimary
+                                Keys.onPressed: event => {
+                                    const pop = tagMenuPopup;
+                                    if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                        if (pop.chosen >= 0 && pop.chosen < pop.rows.length) pop.add(pop.chosen);
+                                        else if (pop.typed !== "" && root.game) { GameLauncherService.addTag(root.game.id, pop.typed); text = ""; }
+                                    } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) {
+                                        pop.chosen = Math.min(pop.rows.length - 1, pop.chosen + 1);
+                                    } else if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) {
+                                        pop.chosen = Math.max(0, pop.chosen - 1);
+                                    } else if (event.key === Qt.Key_Backspace && text === "" && tagIconBtn.hasTags) { // Takes off the last tag
+                                        if (root.game) GameLauncherService.removeTag(root.game.id, tagIconBtn.gameTags[tagIconBtn.gameTags.length - 1]);
+                                    } else if (event.key === Qt.Key_Escape) {
+                                        pop.open = false;
+                                        text = "";
+                                        root.forceActiveFocus();
+                                    } else return;
+                                    event.accepted = true;
+                                }
+                                StyledText {
+                                    anchors.fill: parent
+                                    verticalAlignment: Text.AlignVCenter
+                                    visible: tagInputField.text.length === 0 && !tagIconBtn.hasTags
+                                    text: Translation.tr("Add a tag")
+                                    font.pixelSize: Appearance.font.pixelSize.smallie
+                                    color: Appearance.colors.colSubtext
+                                }
                             }
                         }
                     }
                 }
-            }
-            MenuWell { // Your other tags, and a new one: the chosen row lit, with Add
-                visible: tagMenuPopup.rows.length > 0
-                width: parent.width
-                height: Math.min(_tagRowsCol.implicitHeight, 6 * 38 - 2) + 12 // Six rows, then it scrolls
-                Flickable {
-                    id: _tagRowsFlick
-                    anchors { fill: parent; margins: 6 }
-                    contentHeight: _tagRowsCol.implicitHeight
-                    clip: true; boundsBehavior: Flickable.StopAtBounds
-                    interactive: contentHeight > height
-                    Column {
-                        id: _tagRowsCol
-                        width: parent.width; spacing: 2
-                        Repeater {
-                            model: tagMenuPopup.rows
-                            Item {
-                                id: _tagRow
-                                required property var modelData
-                                required property int index
-                                readonly property bool chosen: index === tagMenuPopup.chosen
-                                readonly property int count: tagMenuPopup.counts[modelData.name] ?? 0
-                                width: parent.width; height: 36
-                                LitCapsule {
-                                    anchors.fill: parent; radius: 12; strength: 0.9
-                                    opacity: _tagRow.chosen ? 1 : 0
-                                    Behavior on opacity { NumberAnimation { duration: 120 } }
-                                }
-                                MaterialSymbol {
-                                    id: _tagRowIcon
-                                    x: 10; anchors.verticalCenter: parent.verticalCenter
-                                    text: _tagRow.modelData.isNew ? "new_label" : "add"; iconSize: 16
-                                    color: Appearance.colors.colPrimary
-                                }
-                                StyledText {
-                                    anchors { left: _tagRowIcon.right; leftMargin: 8; right: _tagRowEnd.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                                    textFormat: Text.StyledText; elide: Text.ElideRight
-                                    text: _tagRow.modelData.isNew ? Translation.tr("New tag “%1”").arg("<b>" + StringUtils.escapeHtml(_tagRow.modelData.name) + "</b>")
-                                        : tagMenuPopup.marked(_tagRow.modelData.name)
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
-                                    font.weight: _tagRow.chosen ? Font.DemiBold : Font.Normal
-                                    color: Appearance.colors.colOnLayer1
-                                }
-                                Row {
-                                    id: _tagRowEnd
-                                    anchors { right: parent.right; rightMargin: _tagRow.chosen ? 5 : 10; verticalCenter: parent.verticalCenter }
-                                    spacing: 8
-                                    StyledText {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        visible: !_tagRow.modelData.isNew
-                                        text: _tagRow.count === 1 ? Translation.tr("1 game") : Translation.tr("%1 games").arg(_tagRow.count)
-                                        font.pixelSize: Appearance.font.pixelSize.smallest
-                                        color: Appearance.colors.colSubtext
+                MenuWell { // Your other tags, and a new one: the chosen row lit, with Add
+                    visible: tagMenuPopup.rows.length > 0
+                    width: parent.width
+                    height: Math.min(_tagRowsCol.implicitHeight, 6 * 38 - 2) + 12 // Six rows, then it scrolls
+                    Flickable {
+                        id: _tagRowsFlick
+                        anchors { fill: parent; margins: 6 }
+                        contentHeight: _tagRowsCol.implicitHeight
+                        clip: true; boundsBehavior: Flickable.StopAtBounds
+                        interactive: contentHeight > height
+                        Column {
+                            id: _tagRowsCol
+                            width: parent.width; spacing: 2
+                            Repeater {
+                                model: tagMenuPopup.rows
+                                Item {
+                                    id: _tagRow
+                                    required property var modelData
+                                    required property int index
+                                    readonly property bool chosen: index === tagMenuPopup.chosen
+                                    readonly property int count: tagMenuPopup.counts[modelData.name] ?? 0
+                                    width: parent.width; height: 36
+                                    LitCapsule {
+                                        anchors.fill: parent; radius: 12; strength: 0.9
+                                        opacity: _tagRow.chosen ? 1 : 0
+                                        Behavior on opacity { NumberAnimation { duration: 120 } }
                                     }
-                                    Rectangle { // Add: what Enter does
-                                        visible: _tagRow.chosen
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: _tagAddRow.implicitWidth + 18; height: 26; radius: 13
+                                    MaterialSymbol {
+                                        id: _tagRowIcon
+                                        x: 10; anchors.verticalCenter: parent.verticalCenter
+                                        text: _tagRow.modelData.isNew ? "new_label" : "add"; iconSize: 16
                                         color: Appearance.colors.colPrimary
-                                        Row {
-                                            id: _tagAddRow
-                                            anchors.centerIn: parent; spacing: 3
-                                            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "keyboard_return"; iconSize: 13; color: Appearance.colors.colOnPrimary }
-                                            StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Add"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold; color: Appearance.colors.colOnPrimary }
+                                    }
+                                    StyledText {
+                                        anchors { left: _tagRowIcon.right; leftMargin: 8; right: _tagRowEnd.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                                        textFormat: Text.StyledText; elide: Text.ElideRight
+                                        text: _tagRow.modelData.isNew ? Translation.tr("New tag “%1”").arg("<b>" + StringUtils.escapeHtml(_tagRow.modelData.name) + "</b>")
+                                            : tagMenuPopup.marked(_tagRow.modelData.name)
+                                        font.pixelSize: Appearance.font.pixelSize.smaller
+                                        font.weight: _tagRow.chosen ? Font.DemiBold : Font.Normal
+                                        color: Appearance.colors.colOnLayer1
+                                    }
+                                    Row {
+                                        id: _tagRowEnd
+                                        anchors { right: parent.right; rightMargin: _tagRow.chosen ? 5 : 10; verticalCenter: parent.verticalCenter }
+                                        spacing: 8
+                                        StyledText {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            visible: !_tagRow.modelData.isNew
+                                            text: _tagRow.count === 1 ? Translation.tr("1 game") : Translation.tr("%1 games").arg(_tagRow.count)
+                                            font.pixelSize: Appearance.font.pixelSize.smallest
+                                            color: Appearance.colors.colSubtext
+                                        }
+                                        Rectangle { // Add: what Enter does
+                                            visible: _tagRow.chosen
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: _tagAddRow.implicitWidth + 18; height: 26; radius: 13
+                                            color: Appearance.colors.colPrimary
+                                            Row {
+                                                id: _tagAddRow
+                                                anchors.centerIn: parent; spacing: 3
+                                                MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "keyboard_return"; iconSize: 13; color: Appearance.colors.colOnPrimary }
+                                                StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Add"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold; color: Appearance.colors.colOnPrimary }
+                                            }
                                         }
                                     }
-                                }
-                                MouseArea {
-                                    anchors.fill: parent; hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onEntered: tagMenuPopup.chosen = _tagRow.index
-                                    onClicked: tagMenuPopup.add(_tagRow.index)
+                                    MouseArea {
+                                        anchors.fill: parent; hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onEntered: tagMenuPopup.chosen = _tagRow.index
+                                        onClicked: tagMenuPopup.add(_tagRow.index)
+                                    }
                                 }
                             }
                         }
@@ -2305,8 +2333,11 @@ Item {
         property bool open: false
         property real anchorCenterY: 0 // In panel coordinates
         property real paneW: 230
-        property real paneH: 0
-        default property alias content: pane.data
+        // What's in it, made the first time it opens (most pages never open their menus), then kept. As tall as it asks
+        default property Component body
+        readonly property Item bodyItem: bodyLoader.item
+        property real paneH: bodyItem?.implicitHeight ?? 0
+        property bool _made: false // Opened once: its frost and contents are made, and stay
         property Item opener: null // The button that opens it (see the pane's HoverHandler)
         property bool exclusive: false // One of the side menus: opening it closes the others
         property real offset: (open && root.animationReady) ? 0 : 1 // 0 = out, 1 = tucked in
@@ -2331,88 +2362,100 @@ Item {
         width: paneW + 40
         z: 30; clip: true
         visible: offset < 1
-        Item { // The blob, rotated -90° so its "bar" edge is the menu's right edge
-            id: stage
-            readonly property real along: sd.height
-            readonly property real out: sd.width
-            width: along; height: out
-            x: (out - along) / 2; y: (along - out) / 2
-            rotation: -90
-            clip: true
-            Loader {
-                id: blobLoader
-                anchors.fill: parent
-                active: sd.visible
-                source: Qt.resolvedUrl("../overview/BlobDrawerBackground.qml")
-                onLoaded: {
-                    item.barBottom = 0;
-                    item.barHeight = 40;
-                    item.barRadius = 0;
-                    // Glass: not drawn at all, the frost (below) is the menu's whole shape: its outline only approximates the
-                    // blob's gooey curve, and the blob peeked out along it as a thin dark edge. It still drives the wobble
-                    item.fillColor = Appearance.m3colors.m3background;
-                    item.fillOpacity = Qt.binding(() => Appearance.colors.glassOn ? 0 : 1.0);
-                    // Rotated: the stage's x runs up the screen
-                    item.drawerX = Qt.binding(() => stage.along - sd.menuTop - sd.paneH);
-                    item.drawerY = Qt.binding(() => sd._y);
-                    item.drawerWidth = Qt.binding(() => sd.paneH);
-                    item.drawerHeight = Qt.binding(() => sd._len);
-                    item.drawerRadius = Qt.binding(() => Math.min(Appearance.rounding.large, sd._shown / 2));
-                }
-            }
-            Item { // The frost wobbles with the blob: its squash and stretch, in the blob's own (rotated) frame
-                anchors.fill: parent
-                transform: Matrix4x4 { matrix: blobLoader.item?.deformMatrix ?? Qt.matrix4x4() }
-                Item { // Turned back upright, laid over the menu as the stage is
-                    id: upright
-                    x: (stage.width - sd.width) / 2; y: (stage.height - sd.height) / 2
-                    width: sd.width; height: sd.height
-                    rotation: 90
-                    Item { // Glass: the rail's frosted art under its tint, as the rail, cut to the menu's outline (frostShape)
-                        id: frost
-                        visible: Appearance.colors.glassOn
-                        x: -frostShape.bleed; width: sd.width + frostShape.bleed; height: sd.height // Reaching under the rail, see bleed
-                        opacity: bannerFrame.opacity
-                        layer.enabled: visible
-                        layer.effect: MultiEffect {
-                            maskEnabled: true
-                            maskSource: frostShape
-                            maskThresholdMin: 0.5
-                            maskSpreadAtMin: 1.0 // Keeps the edge antialiased
-                        }
-                        // Where it sits on the art, worked out again as the panel moves (mapToItem alone isn't re-run)
-                        readonly property point _origin: { void sd.x; void sd.y; void bannerFrame.width; return frost.mapToItem(bannerFrame, 0, 0); }
-                        FrostArt { artX: -frost._origin.x; artY: -frost._origin.y }
+        Loader { // The frost and its blob, made on the first open as the contents are
+            id: stageLoader
+            active: sd._made || sd.open
+            sourceComponent: stageComponent
+        }
+        readonly property Item _upright: stageLoader.item?.upright ?? null
+        readonly property var _deform: stageLoader.item?.deform
+        Component {
+            id: stageComponent
+            Item { // The blob, rotated -90° so its "bar" edge is the menu's right edge
+                id: stage
+                readonly property Item upright: upright
+                readonly property var deform: blobLoader.item?.deformMatrix
+                readonly property real along: sd.height
+                readonly property real out: sd.width
+                width: along; height: out
+                x: (out - along) / 2; y: (along - out) / 2
+                rotation: -90
+                clip: true
+                Loader {
+                    id: blobLoader
+                    anchors.fill: parent
+                    active: sd.visible
+                    source: Qt.resolvedUrl("../overview/BlobDrawerBackground.qml")
+                    onLoaded: {
+                        item.barBottom = 0;
+                        item.barHeight = 40;
+                        item.barRadius = 0;
+                        // Glass: not drawn at all, the frost (below) is the menu's whole shape: its outline only approximates the
+                        // blob's gooey curve, and the blob peeked out along it as a thin dark edge. It still drives the wobble
+                        item.fillColor = Appearance.m3colors.m3background;
+                        item.fillOpacity = Qt.binding(() => Appearance.colors.glassOn ? 0 : 1.0);
+                        // Rotated: the stage's x runs up the screen
+                        item.drawerX = Qt.binding(() => stage.along - sd.menuTop - sd.paneH);
+                        item.drawerY = Qt.binding(() => sd._y);
+                        item.drawerWidth = Qt.binding(() => sd.paneH);
+                        item.drawerHeight = Qt.binding(() => sd._len);
+                        item.drawerRadius = Qt.binding(() => Math.min(Appearance.rounding.large, sd._shown / 2));
                     }
-                    Shape { // The menu's outline, as the blob draws it: square along the rail, curving in where it leaves it
-                        // (the blob's smoothing, 20 px), rounded at its far end
-                        id: frostShape
-                        visible: false
-                        layer.enabled: true
-                        x: -frostShape.bleed; width: sd.width + frostShape.bleed; height: sd.height // Reaching under the rail, see bleed
-                        preferredRendererType: Shape.CurveRenderer
-                        readonly property real r: sd.joinR
-                        // Past the rail's edge (clipped there): the cut's soft edge lands under the rail, not as a line on the join,
-                        // and the wobble's stretch (about its middle) can't pull it off the rail mid-slide
-                        readonly property real bleed: 40
-                        readonly property real rr: Math.min(Appearance.rounding.large, sd._shown / 2)
-                        readonly property real yTop: sd.menuTop
-                        readonly property real yBottom: sd.menuTop + sd.paneH
-                        readonly property real len: Math.max(0, sd._shown)
-                        ShapePath {
-                            fillColor: "white"
-                            strokeWidth: -1
-                            startX: 0; startY: frostShape.yTop - frostShape.r
-                            PathLine { x: frostShape.bleed; y: frostShape.yTop - frostShape.r }
-                            PathArc { x: frostShape.bleed + frostShape.r; y: frostShape.yTop; radiusX: frostShape.r; radiusY: frostShape.r; direction: PathArc.Counterclockwise }
-                            PathLine { x: frostShape.bleed + frostShape.len - frostShape.rr; y: frostShape.yTop }
-                            PathArc { x: frostShape.bleed + frostShape.len; y: frostShape.yTop + frostShape.rr; radiusX: frostShape.rr; radiusY: frostShape.rr }
-                            PathLine { x: frostShape.bleed + frostShape.len; y: frostShape.yBottom - frostShape.rr }
-                            PathArc { x: frostShape.bleed + frostShape.len - frostShape.rr; y: frostShape.yBottom; radiusX: frostShape.rr; radiusY: frostShape.rr }
-                            PathLine { x: frostShape.bleed + frostShape.r; y: frostShape.yBottom }
-                            PathArc { x: frostShape.bleed; y: frostShape.yBottom + frostShape.r; radiusX: frostShape.r; radiusY: frostShape.r; direction: PathArc.Counterclockwise }
-                            PathLine { x: 0; y: frostShape.yBottom + frostShape.r }
-                            PathLine { x: 0; y: frostShape.yTop - frostShape.r }
+                }
+                Item { // The frost wobbles with the blob: its squash and stretch, in the blob's own (rotated) frame
+                    anchors.fill: parent
+                    transform: Matrix4x4 { matrix: blobLoader.item?.deformMatrix ?? Qt.matrix4x4() }
+                    Item { // Turned back upright, laid over the menu as the stage is
+                        id: upright
+                        x: (stage.width - sd.width) / 2; y: (stage.height - sd.height) / 2
+                        width: sd.width; height: sd.height
+                        rotation: 90
+                        Item { // Glass: the rail's frosted art under its tint, as the rail, cut to the menu's outline (frostShape)
+                            id: frost
+                            visible: Appearance.colors.glassOn
+                            x: -frostShape.bleed; width: sd.width + frostShape.bleed; height: sd.height // Reaching under the rail, see bleed
+                            opacity: bannerFrame.opacity
+                            layer.enabled: visible
+                            layer.effect: MultiEffect {
+                                maskEnabled: true
+                                maskSource: frostShape
+                                maskThresholdMin: 0.5
+                                maskSpreadAtMin: 1.0 // Keeps the edge antialiased
+                            }
+                            // Where it sits on the art, worked out again as the panel moves (mapToItem alone isn't re-run)
+                            readonly property point _origin: { void sd.x; void sd.y; void bannerFrame.width; return frost.mapToItem(bannerFrame, 0, 0); }
+                            FrostArt { artX: -frost._origin.x; artY: -frost._origin.y }
+                        }
+                        Shape { // The menu's outline, as the blob draws it: square along the rail, curving in where it leaves it
+                            // (the blob's smoothing, 20 px), rounded at its far end
+                            id: frostShape
+                            visible: false
+                            layer.enabled: true
+                            x: -frostShape.bleed; width: sd.width + frostShape.bleed; height: sd.height // Reaching under the rail, see bleed
+                            preferredRendererType: Shape.CurveRenderer
+                            readonly property real r: sd.joinR
+                            // Past the rail's edge (clipped there): the cut's soft edge lands under the rail, not as a line on the join,
+                            // and the wobble's stretch (about its middle) can't pull it off the rail mid-slide
+                            readonly property real bleed: 40
+                            readonly property real rr: Math.min(Appearance.rounding.large, sd._shown / 2)
+                            readonly property real yTop: sd.menuTop
+                            readonly property real yBottom: sd.menuTop + sd.paneH
+                            readonly property real len: Math.max(0, sd._shown)
+                            ShapePath {
+                                fillColor: "white"
+                                strokeWidth: -1
+                                startX: 0; startY: frostShape.yTop - frostShape.r
+                                PathLine { x: frostShape.bleed; y: frostShape.yTop - frostShape.r }
+                                PathArc { x: frostShape.bleed + frostShape.r; y: frostShape.yTop; radiusX: frostShape.r; radiusY: frostShape.r; direction: PathArc.Counterclockwise }
+                                PathLine { x: frostShape.bleed + frostShape.len - frostShape.rr; y: frostShape.yTop }
+                                PathArc { x: frostShape.bleed + frostShape.len; y: frostShape.yTop + frostShape.rr; radiusX: frostShape.rr; radiusY: frostShape.rr }
+                                PathLine { x: frostShape.bleed + frostShape.len; y: frostShape.yBottom - frostShape.rr }
+                                PathArc { x: frostShape.bleed + frostShape.len - frostShape.rr; y: frostShape.yBottom; radiusX: frostShape.rr; radiusY: frostShape.rr }
+                                PathLine { x: frostShape.bleed + frostShape.r; y: frostShape.yBottom }
+                                PathArc { x: frostShape.bleed; y: frostShape.yBottom + frostShape.r; radiusX: frostShape.r; radiusY: frostShape.r; direction: PathArc.Counterclockwise }
+                                PathLine { x: 0; y: frostShape.yBottom + frostShape.r }
+                                PathLine { x: 0; y: frostShape.yTop - frostShape.r }
+                            }
                         }
                     }
                 }
@@ -2422,8 +2465,8 @@ Item {
         // outside the wobble, from the outline's points each put through it, so it follows the menu's squash and stretch
         // exactly, but its two ends stay on the rail's edge, where the rail's light meets them (inside the wobble they slid off)
         readonly property var _rim: {
-            if (_shown < 1) return root._rimNone; // Tucked away (most of the time): nothing drawn, nothing worked out
-            void (blobLoader.item?.deformMatrix); void menuTop; void paneH; void width; void height;
+            if (_shown < 1 || !_upright) return root._rimNone; // Tucked away (most of the time): nothing drawn, nothing worked out
+            void _deform; void menuTop; void paneH; void width; void height;
             const k = 0.5523; // A quarter circle as a cubic
             const x0 = 0.5, r = Math.max(0, joinR - 0.5), rr = Math.max(0, Math.min(Appearance.rounding.large, _shown / 2) - 0.5);
             const t = menuTop + 0.5, bt = menuTop + paneH - 0.5, e = Math.max(0.5, _shown - 0.5); // Never past the rail's edge (tucking away, it lies on it)
@@ -2438,7 +2481,7 @@ Item {
                 [x0 + r, bt],                                       // 12
                 [x0 + r - k * r, bt], [x0, y1 - k * r], [x0, y1]    // 13-15 the bottom join, back on the rail
             ];
-            const pts = raw.map(q => upright.mapToItem(sd, q[0], q[1]));
+            const pts = raw.map(q => sd._upright.mapToItem(sd, q[0], q[1]));
             for (const n of [0, 1, 14, 15]) pts[n] = Qt.point(0.5, pts[n].y); // The ends pinned to the edge, leaving it square
             return pts;
         }
@@ -2465,11 +2508,20 @@ Item {
             width: sd.paneW
             height: sd.paneH
             opacity: 1 - sd.offset
+            Loader {
+                id: bodyLoader
+                anchors.fill: parent
+                active: sd._made || sd.open
+                sourceComponent: sd.body
+            }
             // With an opener, the menu closes shortly after the pointer leaves both it and its button
             HoverHandler { id: sdHover; enabled: sd.opener !== null; onHoveredChanged: if (!hovered) sdCloseTimer.restart(); else sdCloseTimer.stop() }
         }
         Timer { id: sdCloseTimer; interval: 600; onTriggered: if (!sdHover.hovered && !(sd.opener?.hovered ?? false)) sd.open = false }
-        onOpenChanged: if (open && exclusive) root._sideMenuOpened(sd)
+        onOpenChanged: {
+            if (open) _made = true;
+            if (open && exclusive) root._sideMenuOpened(sd);
+        }
     }
     // A switch of the strip under Play (favourite, completed, crosshair): a StripCell, lit while it's on, a bounce
     // when clicked; its name in its tooltip
