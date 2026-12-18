@@ -11,6 +11,7 @@ Item {
     id: root
     required property var game
     signal gameLaunched(var game)
+    signal gamePressed(var game) // Mouse down: its page can start being made before the click lands
     property bool hovered: mouseArea.containsMouse || favMouseArea.containsMouse || stateHoverHandler.hovered || hoverInfoBar.buttonHovered
     property bool _debouncedHover: false
     property bool showHoverEffect: _debouncedHover || activeFocus
@@ -102,6 +103,7 @@ Item {
             hoverEnabled: true
             z: 1
             acceptedButtons: Qt.LeftButton
+            onPressed: root.gamePressed(game)
             onClicked: root.gameLaunched(game)
             cursorShape: Qt.PointingHandCursor
         }

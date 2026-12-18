@@ -83,6 +83,8 @@ Scope {
             readonly property bool _prebuilding: GlobalStates.gameLauncherOpen && !showingDetails && !showingStats
             property var _prebuildWant: null
             function prebuild(g) { _prebuildWant = g; prebuildTimer.restart(); }
+            // Pressed: no wait. A click lands ~100 ms later, with the page that far along
+            function prebuildNow(g) { prebuildTimer.stop(); if (root._prebuilding) root._useDetailsGame(g); }
             Timer { // Not every tile a sweep across the row crosses
                 id: prebuildTimer
                 interval: 150
@@ -925,6 +927,7 @@ Scope {
                                             }
                                             activeFocusOnTab: true
                                             onGameLaunched: (game) => gamesListView.openGame(game)
+                                            onGamePressed: (game) => root.prebuildNow(game)
                                             Keys.onPressed: event => {
                                                 if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                                                     gamesListView.openGame(game);
@@ -1166,7 +1169,9 @@ Scope {
                             anchors.fill: parent
                             // Kept while the page fades out after Back
                             active: root._detailsGame !== null && !root._detailsRestart && (root.showingDetails || detailsView.visible || root._prebuilding)
-                            asynchronous: true
+                            // Built ahead in slices (the grid doesn't stutter while a hovered tile's page is made), but
+                            // once it's wanted, in one go: ~20 ms, where slices over frames took ~200 ms after a quick click
+                            asynchronous: !root.showingDetails
                             sourceComponent: GameDetailsPanel {
                                 anchors.fill: parent
                                 game: root._detailsGame
