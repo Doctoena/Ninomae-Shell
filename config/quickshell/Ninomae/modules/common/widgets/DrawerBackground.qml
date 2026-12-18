@@ -69,8 +69,7 @@ Item {
         }
     }
     // ── The edge light ──
-    // Where the stand-in bar ends (as BlobDrawerBackground clamps it): a join curve only flares where there's bar
-    // beside the drawer; at the bar's rounded end the side just runs up to it
+    // Where the stand-in bar ends (as BlobDrawerBackground clamps it)
     readonly property real _barGap: Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0
     readonly property real _barLeft: screenWidth > 0 ? _barGap - windowScreenX : -1e6
     readonly property real _barRight: screenWidth > 0 ? screenWidth - _barGap - windowScreenX : 1e6
@@ -85,22 +84,40 @@ Item {
             const t = Math.max(0, Math.min(1, bottomEdge / k));
             return Math.max(Math.min(root.drawerRadius, root.drawerWidth / 2) * t * t * (3 - 2 * t), 2);
         }
-        readonly property var leftSide: side(root.drawerX, -1, root.drawerX - k >= root._barLeft + root.barRadius)
-        readonly property var rightSide: side(root.drawerX + root.drawerWidth, 1,
-            root.drawerX + root.drawerWidth + k <= root._barRight - root.barRadius)
-        // edge: the side's x. out: -1 left, 1 right. curve: a join flares there (there's bar beside it). The join's
-        // arc is centred k below the bar and r + k from the corner's centre, and meets the corner (or the side, when
-        // there's room for one) on the line between them
-        function side(edge, out, curve) {
+        readonly property var leftSide: side(root.drawerX, -1, root._barLeft)
+        readonly property var rightSide: side(root.drawerX + root.drawerWidth, 1, root._barRight)
+        // edge: the side's x. out: -1 left, 1 right. barEnd: where the bar ends on that side. The join's arc is
+        // centred k from the drawer and k from the bar: k below the bar's flat bottom, or R + k from the centre of
+        // its rounded end when the drawer is near that end (the sidebar). It meets the corner (or the side, when
+        // there's room for one) on the line between them. No bar within reach: the side runs straight up
+        function side(edge, out, barEnd) {
             const inner = edge - out * 0.5;
             const cx = edge - out * corner, cy = bottomEdge - corner; // The corner's centre
-            if (!curve)
-                return { startX: inner, joinX: inner, joinY: -0.5, sideX: inner, sideY: cy, cornerX: cx };
-            const dy = Math.max(0, k - cy);
-            const fx = cx + out * Math.sqrt((corner + k) * (corner + k) - dy * dy);
+            const R = root.barRadius, ccx = barEnd - out * R; // The centre of the bar's rounded end (at y -R)
+            const straight = { startX: inner, startY: -0.5, joinX: inner, joinY: -0.5, sideX: inner, sideY: cy, cornerX: cx };
+            // How far below the bar the arc's centre sits, k out from the drawer at x
+            function below(x) {
+                const dx = out * (x - ccx);
+                if (dx <= 0) return k; // Under the bar's flat bottom
+                const h2 = (R + k) * (R + k) - dx * dx;
+                return h2 > 0 ? Math.sqrt(h2) - R : -1;
+            }
+            const firstY = below(edge + out * k);
+            if (firstY <= 0.5) return straight;
+            const dy0 = Math.max(0, firstY - cy);
+            const fx = cx + out * Math.sqrt((corner + k) * (corner + k) - dy0 * dy0);
+            const fy = below(fx);
+            if (fy <= 0.5) return straight;
+            const dy = Math.max(0, fy - cy);
             const f = (k + 0.5) / (corner + k);
-            const joinX = fx + (cx - fx) * f, joinY = k - dy * f;
-            return { startX: fx, joinX, joinY, sideX: joinX, sideY: Math.max(cy, joinY), cornerX: cx };
+            const joinX = fx + (cx - fx) * f, joinY = fy - dy * f;
+            // Where the arc leaves the bar: straight above it, or on the rounded end towards it
+            let startX = fx, startY = -0.5;
+            if (out * (fx - ccx) > 0) {
+                const ux = fx - ccx, uy = fy + R, len = Math.sqrt(ux * ux + uy * uy), r = Math.max(R - 0.5, 0);
+                startX = ccx + ux / len * r; startY = -R + uy / len * r;
+            }
+            return { startX, startY, joinX, joinY, sideX: joinX, sideY: Math.max(cy, joinY), cornerX: cx };
         }
         visible: root.edgeLight && root.active && root.attached && blobLoader.status === Loader.Ready && bottomEdge > 1
         anchors.fill: parent
@@ -112,7 +129,7 @@ Item {
             fillColor: "transparent"
             capStyle: ShapePath.FlatCap
             startX: edgeLight.leftSide.startX
-            startY: -0.5
+            startY: edgeLight.leftSide.startY
             PathArc { // Out of the bar, round the join curve into the drawer's side
                 x: edgeLight.leftSide.joinX; y: edgeLight.leftSide.joinY
                 radiusX: edgeLight.k + 0.5; radiusY: edgeLight.k + 0.5
@@ -132,7 +149,7 @@ Item {
             }
             PathLine { x: edgeLight.rightSide.joinX; y: edgeLight.rightSide.joinY }
             PathArc { // And back into the bar
-                x: edgeLight.rightSide.startX; y: -0.5
+                x: edgeLight.rightSide.startX; y: edgeLight.rightSide.startY
                 radiusX: edgeLight.k + 0.5; radiusY: edgeLight.k + 0.5
                 direction: PathArc.Clockwise
             }
