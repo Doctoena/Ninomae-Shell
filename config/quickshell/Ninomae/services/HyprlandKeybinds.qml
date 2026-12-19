@@ -22,6 +22,66 @@ Singleton {
     property var keybinds: ({ "children": [] })
     property var codes: ({}) // Description → keycode, for binds made with "code:NN"
     property var raw: [] // Every bind as hyprctl gives it, hidden ones too: Settings checks a new shortcut against these
+    // How a key shows on a key chip (Settings: the Keybinds page, the search's results)
+    readonly property var keySubstitutions: ({
+        "Super": "󰖳",
+        "mouse_up": "Scroll ↓",
+        "mouse_down": "Scroll ↑",
+        "mouse:272": "Left",
+        "mouse:273": "Right",
+        "mouse:275": "MouseBack",
+        "Slash": "/",
+        "Hash": "#",
+        "Return": "Enter",
+        "Period": ".",
+        "Escape": "Esc",
+        "Minus": "-",
+        "Equal": "=",
+        "grave": "`",
+        "mouse:274": "Middle",
+        "Left": "←",
+        "Right": "→",
+        "Up": "↑",
+        "Down": "↓",
+        "BracketLeft": "[",
+        "BracketRight": "]",
+        "Semicolon": ";",
+        "Apostrophe": "'",
+        "Space": "Space",
+        // Media keys, by what's printed on them (they show as their icon: keyIcons)
+        "XF86AudioRaiseVolume": "Volume up",
+        "XF86AudioLowerVolume": "Volume down",
+        "XF86AudioMute": "Mute",
+        "XF86AudioMicMute": "Mic mute",
+        "XF86AudioPlay": "Play",
+        "XF86AudioPause": "Pause",
+        "XF86AudioStop": "Stop",
+        "XF86AudioNext": "Next",
+        "XF86AudioPrev": "Previous",
+        "XF86MonBrightnessUp": "Brightness up",
+        "XF86MonBrightnessDown": "Brightness down",
+    })
+    // Keys drawn as an icon: [icon, shown with its name too]. Media keys alone (the icon is what's on the key), mouse
+    // buttons with the button's name
+    readonly property var keyIcons: ({
+        "XF86AudioRaiseVolume": ["volume_up", false],
+        "XF86AudioLowerVolume": ["volume_down", false],
+        "XF86AudioMute": ["volume_off", false],
+        "XF86AudioMicMute": ["mic_off", false],
+        "XF86AudioPlay": ["play_pause", false],
+        "XF86AudioPause": ["pause", false],
+        "XF86AudioStop": ["stop", false],
+        "XF86AudioNext": ["skip_next", false],
+        "XF86AudioPrev": ["skip_previous", false],
+        "XF86MonBrightnessUp": ["brightness_high", false],
+        "XF86MonBrightnessDown": ["brightness_low", false],
+        "mouse:272": ["mouse", true],
+        "mouse:273": ["mouse", true],
+        "mouse:274": ["mouse", true],
+    })
+    // A key's chip: its text ("" for one drawn as its icon alone) and its icon
+    function chipText(key) { return root.keyIcons[key] && !root.keyIcons[key][1] ? "" : root.keySubstitutions[key] ?? key; }
+    function chipIcon(key) { return root.keyIcons[key]?.[0] ?? ""; }
 
     function modsFromMask(mask) {
         const mods = []

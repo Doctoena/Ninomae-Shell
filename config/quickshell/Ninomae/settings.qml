@@ -123,16 +123,34 @@ ApplicationWindow {
     }
     readonly property string query: headerBar.searchField.text
     property string shownQuery: "" // What the results panel shows: the last query, kept while the panel folds away
-    readonly property var shownResults: search.results(shownQuery)
+    // The results by page, each page where its best result ranks, and in that order the list Up, Down and Enter go through
+    readonly property var shownGroups: {
+        const groups = [];
+        let at = 0;
+        for (const r of search.results(shownQuery)) {
+            let g = groups.find(x => x.page === r.page);
+            if (!g) { g = { page: r.page, items: [] }; groups.push(g); }
+            g.items.push(r);
+        }
+        for (const g of groups) {
+            g.first = at;
+            at += g.items.length;
+            // The same name twice on a page: its section tells them apart
+            for (const r of g.items) r.twice = g.items.some(o => o !== r && o.label === r.label);
+        }
+        return groups;
+    }
+    readonly property var shownResults: [].concat(...shownGroups.map(g => g.items)) // No flatMap in this JS engine
     readonly property var results: query !== "" ? shownResults : [] // What Up, Down and Enter act on
     property int selectedResult: 0
-    // A result's name with what you typed in bold (its first place, any case), as rich text
+    // A result's name with what you typed in bold accent (its first place, any case), as rich text
     function marked(label, query) {
         const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         const q = query.trim();
         const at = q ? label.toLowerCase().indexOf(q.toLowerCase()) : -1;
         if (at < 0) return esc(label);
-        return esc(label.slice(0, at)) + "<b>" + esc(label.slice(at, at + q.length)) + "</b>" + esc(label.slice(at + q.length));
+        return esc(label.slice(0, at)) + `<font color="${Appearance.colors.colPrimary}"><b>` + esc(label.slice(at, at + q.length))
+            + "</b></font>" + esc(label.slice(at + q.length));
     }
     onQueryChanged: {
         if (query === "") return; // Folding away: the panel keeps its rows and highlight
@@ -399,7 +417,7 @@ ApplicationWindow {
                     target: resultsPanel
                     visible: resultsPanel.visible
                 }
-                Rectangle { // Search results, under the search box (as app search): glass, the results in a well, the chosen one lit
+                Rectangle { // Search results, under the search box: glass, the results in a well by page, the chosen one tinted
                     id: resultsPanel
                     readonly property bool open: root.query !== ""
                     // Unfolds down out of the search box on the drawers' curves (as the tray menu and bar drawers)
@@ -442,7 +460,7 @@ ApplicationWindow {
                         ColumnLayout {
                             id: resultColumn
                             width: parent.width
-                            spacing: 2
+                            spacing: 0
                             StyledText {
                                 visible: root.shownResults.length === 0
                                 Layout.fillWidth: true
@@ -452,87 +470,124 @@ ApplicationWindow {
                                 font.pixelSize: Appearance.font.pixelSize.small
                                 color: Appearance.colors.colSubtextGlass
                             }
-                            Repeater {
-                                model: root.shownResults
-                                delegate: RippleButton {
-                                    id: resultButton
-                                    required property int index
+                            Repeater { // A page: its name in small accent capitals, its results joined in one piece under it
+                                model: root.shownGroups
+                                delegate: ColumnLayout {
+                                    id: group
                                     required property var modelData
-                                    readonly property bool lit: root.selectedResult === index
+                                    required property int index
+                                    readonly property var page: root.pages[modelData.page]
                                     Layout.fillWidth: true
-                                    implicitHeight: 46
-                                    buttonRadius: Appearance.rounding.inWell
-                                    toggled: lit
-                                    onToggledChanged: if (toggled) { // Up / Down past the edge: scroll it into view
-                                        const top = y, bottom = y + height;
-                                        if (top < resultsList.contentY) resultsList.contentY = top;
-                                        else if (bottom > resultsList.contentY + resultsList.height) resultsList.contentY = bottom - resultsList.height;
+                                    Layout.topMargin: index > 0 ? 8 : 0
+                                    spacing: 4
+                                    RowLayout {
+                                        Layout.leftMargin: 8
+                                        spacing: 6
+                                        MaterialSymbol {
+                                            text: group.page.icon
+                                            rotation: group.page.iconRotation || 0
+                                            iconSize: 14
+                                            color: Appearance.colors.colPrimary
+                                        }
+                                        StyledText {
+                                            text: group.page.name.toUpperCase()
+                                            font.pixelSize: 10
+                                            font.weight: Font.Bold
+                                            font.letterSpacing: 1.2
+                                            color: Appearance.colors.colPrimary
+                                        }
                                     }
-                                    colBackground: "transparent"
-                                    colBackgroundHover: Appearance.colors.colWellRowHover
-                                    colRipple: Appearance.colors.colWellRowActive
-                                    colBackgroundToggled: Appearance.colors.colPrimary
-                                    colBackgroundToggledHover: Appearance.colors.colPrimaryHover
-                                    colRippleToggled: Appearance.colors.colPrimaryActive
-                                    onClicked: root.openResult(modelData)
-                                    contentItem: RowLayout {
-                                        spacing: 10
-                                        Rectangle { // The page's icon (a keyboard for a keybind) on a disc
-                                            Layout.leftMargin: 4
-                                            implicitWidth: 30
-                                            implicitHeight: 30
-                                            radius: 15
-                                            color: resultButton.lit ? CF.ColorUtils.transparentize(Appearance.colors.colOnPrimary, 0.85) : Appearance.ink(0.06)
-                                            MaterialSymbol {
-                                                anchors.centerIn: parent
-                                                text: resultButton.modelData.keybind ? "keyboard" : root.pages[resultButton.modelData.page].icon
-                                                rotation: resultButton.modelData.keybind ? 0 : (root.pages[resultButton.modelData.page].iconRotation || 0)
-                                                iconSize: Appearance.font.pixelSize.normal
-                                                color: resultButton.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
-                                            }
-                                        }
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        implicitHeight: groupRows.implicitHeight + 4
+                                        radius: 14
+                                        color: Appearance.ink(0.04)
                                         ColumnLayout {
-                                            Layout.fillWidth: true
+                                            id: groupRows
+                                            x: 2
+                                            y: 2
+                                            width: parent.width - 4
                                             spacing: 0
-                                            StyledText { // What you typed in bold
-                                                Layout.fillWidth: true
-                                                textFormat: Text.StyledText
-                                                text: root.marked(resultButton.modelData.label, root.shownQuery)
-                                                elide: Text.ElideRight
-                                                font.pixelSize: Appearance.font.pixelSize.small
-                                                color: resultButton.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
-                                            }
-                                            StyledText {
-                                                Layout.fillWidth: true
-                                                text: resultButton.modelData.where
-                                                elide: Text.ElideRight
-                                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                                color: resultButton.lit ? CF.ColorUtils.transparentize(Appearance.colors.colOnPrimary, 0.25) : Appearance.colors.colSubtextGlass
-                                            }
-                                        }
-                                        Rectangle { // Enter opens the chosen one
-                                            visible: resultButton.lit
-                                            Layout.rightMargin: 6
-                                            implicitWidth: openRow.implicitWidth + 20
-                                            implicitHeight: 24
-                                            radius: 12
-                                            color: Appearance.colors.colOnPrimary
-                                            Row {
-                                                id: openRow
-                                                anchors.centerIn: parent
-                                                spacing: 4
-                                                StyledText {
-                                                    anchors.verticalCenter: parent.verticalCenter
-                                                    text: Translation.tr("Open")
-                                                    font.pixelSize: Appearance.font.pixelSize.smaller
-                                                    font.weight: Font.DemiBold
-                                                    color: Appearance.colors.colPrimary
-                                                }
-                                                MaterialSymbol {
-                                                    anchors.verticalCenter: parent.verticalCenter
-                                                    text: "keyboard_return"
-                                                    iconSize: Appearance.font.pixelSize.small
-                                                    color: Appearance.colors.colPrimary
+                                            Repeater {
+                                                model: group.modelData.items
+                                                delegate: RippleButton {
+                                                    id: resultButton
+                                                    required property int index
+                                                    required property var modelData
+                                                    readonly property bool lit: root.selectedResult === group.modelData.first + index
+                                                    Layout.fillWidth: true
+                                                    implicitHeight: 36
+                                                    buttonRadius: 12
+                                                    toggled: lit
+                                                    onToggledChanged: if (toggled) { // Up / Down past the edge: scroll it into view
+                                                        const top = mapToItem(resultColumn, 0, 0).y, bottom = top + height;
+                                                        if (top < resultsList.contentY) resultsList.contentY = top;
+                                                        else if (bottom > resultsList.contentY + resultsList.height) resultsList.contentY = bottom - resultsList.height;
+                                                    }
+                                                    colBackground: "transparent"
+                                                    colBackgroundHover: Appearance.colors.colWellRowHover
+                                                    colRipple: Appearance.colors.colWellRowActive
+                                                    colBackgroundToggled: CF.ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
+                                                    colBackgroundToggledHover: CF.ColorUtils.transparentize(Appearance.colors.colPrimary, 0.76)
+                                                    colRippleToggled: CF.ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7)
+                                                    onClicked: root.openResult(modelData)
+                                                    contentItem: RowLayout {
+                                                        spacing: 8
+                                                        StyledText { // What you typed in the accent
+                                                            Layout.fillWidth: true
+                                                            Layout.leftMargin: 10
+                                                            textFormat: Text.StyledText
+                                                            text: root.marked(resultButton.modelData.label, root.shownQuery)
+                                                            elide: Text.ElideRight
+                                                            font.pixelSize: Appearance.font.pixelSize.small
+                                                            color: Appearance.colors.colOnLayer1
+                                                        }
+                                                        StyledText {
+                                                            visible: resultButton.modelData.twice && !resultButton.modelData.keybind && resultButton.modelData.section !== ""
+                                                            text: resultButton.modelData.section
+                                                            font.pixelSize: Appearance.font.pixelSize.smaller
+                                                            color: Appearance.colors.colSubtextGlass
+                                                        }
+                                                        Row { // A keybind's keys
+                                                            visible: resultButton.modelData.keybind
+                                                            spacing: 3
+                                                            Repeater {
+                                                                model: resultButton.modelData.keys ?? []
+                                                                delegate: KeyChip {
+                                                                    required property string modelData
+                                                                    implicitHeight: 22
+                                                                    key: HyprlandKeybinds.chipText(modelData)
+                                                                    symbol: HyprlandKeybinds.chipIcon(modelData)
+                                                                }
+                                                            }
+                                                        }
+                                                        Rectangle { // Enter opens the chosen one
+                                                            visible: resultButton.lit
+                                                            Layout.rightMargin: 6
+                                                            implicitWidth: openRow.implicitWidth + 18
+                                                            implicitHeight: 24
+                                                            radius: 12
+                                                            color: CF.ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+                                                            Row {
+                                                                id: openRow
+                                                                anchors.centerIn: parent
+                                                                spacing: 4
+                                                                StyledText {
+                                                                    anchors.verticalCenter: parent.verticalCenter
+                                                                    text: Translation.tr("Open")
+                                                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                                                    font.weight: Font.DemiBold
+                                                                    color: Appearance.colors.colPrimary
+                                                                }
+                                                                MaterialSymbol {
+                                                                    anchors.verticalCenter: parent.verticalCenter
+                                                                    text: "keyboard_return"
+                                                                    iconSize: Appearance.font.pixelSize.small
+                                                                    color: Appearance.colors.colPrimary
+                                                                }
+                                                            }
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }

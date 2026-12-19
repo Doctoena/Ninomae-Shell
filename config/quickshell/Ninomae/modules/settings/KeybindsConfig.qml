@@ -14,62 +14,6 @@ ContentPage {
     property string query: ""
     // Settings search opens this page on a keybind: fill the search with it
     function applyQuery(text) { searchField.text = text; }
-    readonly property var keySubstitutions: ({
-        "Super": "󰖳",
-        "mouse_up": "Scroll ↓",
-        "mouse_down": "Scroll ↑",
-        "mouse:272": "Left",
-        "mouse:273": "Right",
-        "mouse:275": "MouseBack",
-        "Slash": "/",
-        "Hash": "#",
-        "Return": "Enter",
-        "Period": ".",
-        "Escape": "Esc",
-        "Minus": "-",
-        "Equal": "=",
-        "grave": "`",
-        "mouse:274": "Middle",
-        "Left": "←",
-        "Right": "→",
-        "Up": "↑",
-        "Down": "↓",
-        "BracketLeft": "[",
-        "BracketRight": "]",
-        "Semicolon": ";",
-        "Apostrophe": "'",
-        "Space": "Space",
-        // Media keys, by what's printed on them (they show as their icon: keyIcons)
-        "XF86AudioRaiseVolume": "Volume up",
-        "XF86AudioLowerVolume": "Volume down",
-        "XF86AudioMute": "Mute",
-        "XF86AudioMicMute": "Mic mute",
-        "XF86AudioPlay": "Play",
-        "XF86AudioPause": "Pause",
-        "XF86AudioStop": "Stop",
-        "XF86AudioNext": "Next",
-        "XF86AudioPrev": "Previous",
-        "XF86MonBrightnessUp": "Brightness up",
-        "XF86MonBrightnessDown": "Brightness down",
-    })
-    // Keys drawn as an icon: [icon, shown with its name too]. Media keys alone (the icon is what's on the key), mouse
-    // buttons with the button's name
-    readonly property var keyIcons: ({
-        "XF86AudioRaiseVolume": ["volume_up", false],
-        "XF86AudioLowerVolume": ["volume_down", false],
-        "XF86AudioMute": ["volume_off", false],
-        "XF86AudioMicMute": ["mic_off", false],
-        "XF86AudioPlay": ["play_pause", false],
-        "XF86AudioPause": ["pause", false],
-        "XF86AudioStop": ["stop", false],
-        "XF86AudioNext": ["skip_next", false],
-        "XF86AudioPrev": ["skip_previous", false],
-        "XF86MonBrightnessUp": ["brightness_high", false],
-        "XF86MonBrightnessDown": ["brightness_low", false],
-        "mouse:272": ["mouse", true],
-        "mouse:273": ["mouse", true],
-        "mouse:274": ["mouse", true],
-    })
     // Shorter names for some binds, here only: the descriptions in keybinds.lua stay as they are, as your changed keys
     // (keybinds.json) and the welcome window find binds by them
     readonly property var shortNames: ({
@@ -207,7 +151,7 @@ ContentPage {
         if (!found) return "";
         return (found.description ?? "").replace(/^\[hidden\]\s*/, "") || Translation.tr("another shortcut");
     }
-    function pretty(mods, key) { return [...mods.map(m => m === "SUPER" ? "Super" : m === "CTRL" ? "Ctrl" : m === "ALT" ? "Alt" : "Shift"), page.keySubstitutions[key] ?? key].join("+"); }
+    function pretty(mods, key) { return [...mods.map(m => m === "SUPER" ? "Super" : m === "CTRL" ? "Ctrl" : m === "ALT" ? "Alt" : "Shift"), HyprlandKeybinds.keySubstitutions[key] ?? key].join("+"); }
     // What's held down while recording, as the key chips show it, so you see the shortcut build up
     property var previewKeys: []
     function updatePreview(event, released) {
@@ -278,8 +222,8 @@ ContentPage {
             model: page.previewKeys
             delegate: KeyChip {
                 required property string modelData
-                key: page.keyIcons[modelData] && !page.keyIcons[modelData][1] ? "" : page.keySubstitutions[modelData] ?? modelData
-                symbol: page.keyIcons[modelData]?.[0] ?? ""
+                key: HyprlandKeybinds.chipText(modelData)
+                symbol: HyprlandKeybinds.chipIcon(modelData)
             }
         }
     }
@@ -514,10 +458,10 @@ ContentPage {
                                             model: combo.modelData
                                             delegate: KeyChip {
                                                 required property string modelData
-                                                key: page.keyIcons[modelData] && !page.keyIcons[modelData][1] ? "" : page.keySubstitutions[modelData] ?? modelData
-                                                symbol: page.keyIcons[modelData]?.[0] ?? ""
+                                                key: HyprlandKeybinds.chipText(modelData)
+                                                symbol: HyprlandKeybinds.chipIcon(modelData)
                                                 StyledToolTip { // An icon alone: its name on hover
-                                                    text: page.keySubstitutions[parent.modelData] ?? ""
+                                                    text: HyprlandKeybinds.keySubstitutions[parent.modelData] ?? ""
                                                     extraVisibleCondition: parent.key === "" && text !== ""
                                                 }
                                             }
