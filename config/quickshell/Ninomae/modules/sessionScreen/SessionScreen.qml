@@ -155,7 +155,7 @@ Scope {
                 dimmed: sessionRoot.pending !== "" && sessionRoot.pending !== actionName
                 onClicked: { forceActiveFocus(); sessionRoot.trigger(actionName); }
             }
-            // A note under the actions: a warning, or the countdown's (with the apps that close): a red lit capsule
+            // A note under the actions: a warning, or the countdown's (with the apps that close): a flat red piece
             component Note: Item {
                 id: note
                 property string symbol
@@ -166,7 +166,7 @@ Scope {
                 visible: wanted
                 Layout.fillWidth: true
                 implicitHeight: 44
-                LitCapsule { anchors.fill: parent; colour: Appearance.colors.colError; strength: 1.4 }
+                Rectangle { anchors.fill: parent; radius: height / 2; color: ColorUtils.transparentize(Appearance.colors.colError, 0.82) }
                 RowLayout {
                     anchors { fill: parent; leftMargin: 16; rightMargin: 16 }
                     spacing: 6
@@ -196,25 +196,17 @@ Scope {
             }
             // The main four, as tiles: counting down one of them, the note takes the strip's place
             readonly property bool tileCounting: ["reboot", "poweroff"].includes(sessionRoot.pending)
-            component ExtraAction: Action { // A piece of the glass strip under the tiles: round at its ends, a hairline between
-                id: extraAction
+            component ExtraAction: Action { // A flat piece of the strip under the tiles: round at its ends, joined between
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 compact: true
                 readonly property bool firstShown: extraRow.shown[0] === this
                 readonly property bool lastShown: extraRow.shown[extraRow.shown.length - 1] === this
-                buttonRadiusTopLeft: firstShown ? height / 2 : 0
+                buttonRadiusTopLeft: firstShown ? height / 2 : 6
                 buttonRadiusBottomLeft: buttonRadiusTopLeft
-                buttonRadiusTopRight: lastShown ? height / 2 : 0
+                buttonRadiusTopRight: lastShown ? height / 2 : 6
                 buttonRadiusBottomRight: buttonRadiusTopRight
                 scale: 1 // The pieces stay put when pressed: they're one strip
-                Rectangle {
-                    visible: !extraAction.firstShown
-                    anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                    width: 1
-                    height: 22
-                    color: ColorUtils.transparentize(Appearance.colors.colOnLayer1, 0.9)
-                }
             }
             Connections { // Closed in any way (Esc, a click outside, the shortcut, the lock screen): nothing runs
                 target: GlobalStates
@@ -334,8 +326,7 @@ Scope {
                             Layout.fillWidth: true
                             implicitHeight: 64
                             radius: height / 2
-                            color: ColorUtils.mix(Appearance.colors.colLayer3, Appearance.colors.colPrimary, 0.92)
-                            border { width: 1; color: Appearance.ink(0.08) }
+                            color: Appearance.ink(0.07)
                             readonly property bool showWeather: Weather.enabled && (Weather.data.temp ?? "") !== ""
                             readonly property int battery: Math.round(Battery.percentage * 100)
                             Halo { // Behind your picture
@@ -441,21 +432,15 @@ Scope {
                             }
                         }
 
-                        // Less common actions, as wide as the tiles above: one glass capsule, the first and last round its ends
+                        // Less common actions, as wide as the tiles above: joined flat pieces, the first and last round its ends
                         Item {
                             Layout.fillWidth: true
                             implicitHeight: extraRow.implicitHeight
                             visible: !sessionRoot.tileCounting // A tile counting down: the note takes its place
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: height / 2
-                                color: Appearance.ink(0.05)
-                                border { width: 1; color: Appearance.ink(0.1) }
-                            }
                             RowLayout {
                                 id: extraRow
                                 anchors.fill: parent
-                                spacing: 0
+                                spacing: 3
                                 readonly property var shown: [sessionLogout, sessionHibernate, sessionTaskManager, sessionFirmwareReboot].filter(b => b.visible)
                                 ExtraAction {
                                     id: sessionLogout
