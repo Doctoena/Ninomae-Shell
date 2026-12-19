@@ -25,8 +25,8 @@ Item { // Bar content region
         opacity: Appearance.colors.glassOn ? 0.8 : 0.92 // Glass: over Hyprland's blur (GlassBlur)
         radius: Config.options.bar.cornerStyle === 1 ? Appearance.rounding.windowRounding : 0
         border.width: Config.options.bar.cornerStyle === 1 ? 1 : 0
-        // Glass: no border; the edge light below instead (as the launcher's GlassEdge): none along the bottom, where the
-        // drawers hang and carry the light on round themselves (DrawerBackground)
+        // Glass: no border; the edge light below instead (as the launcher's GlassEdge), broken along the bottom where
+        // the drawers hang and carry the light on round themselves (DrawerBackground)
         border.color: "transparent"
         Item { // Glass: the light round the top and down the rounded ends to halfway (a rim clipped to the top half)
             visible: barBackground.border.width > 0 && !GlobalStates.barAtBottom
@@ -39,6 +39,79 @@ Item { // Bar content region
                 radius: barBackground.radius
                 color: "transparent"
                 border { width: 1; color: Appearance.ink(0.12) }
+            }
+        }
+        // Glass: the rim on round the bottom half too, broken where a drawer joins (GlobalStates.drawerJoinSources): the
+        // drawer's own light leaves the bar there and comes back, so the two meet
+        Item {
+            id: bottomRim
+            visible: barBackground.border.width > 0 && !GlobalStates.barAtBottom
+            anchors.fill: parent
+            readonly property real r: Math.min(barBackground.radius, height / 2)
+            readonly property color ink: Appearance.ink(0.12)
+            // The joins on this screen, in the bar's own x (it spans the screen, set in by its margin): where each
+            // drawer's light crosses the bar's edge, so this line runs on to meet it
+            readonly property var gaps: !visible ? [] : GlobalStates.drawerJoinSources
+                .map(source => source?.barJoin)
+                .filter(j => j && j.screen === (root.screen?.name ?? ""))
+                .map(j => [j.left - barBackground.x, j.right - barBackground.x])
+                .sort((a, b) => a[0] - b[0])
+            // The straight run along the bottom, between the rounded ends, less the joins
+            readonly property var runs: {
+                let out = [], from = r;
+                for (const [l, rt] of gaps) {
+                    if (rt <= from || l >= width - r) continue;
+                    if (l > from) out.push([from, l]);
+                    from = Math.max(from, rt);
+                }
+                if (from < width - r) out.push([from, width - r]);
+                return out;
+            }
+            // Where each rounded end is cut off by a join reaching into it (none: the left from 0, the right to r)
+            readonly property real leftCut: Math.min(r, Math.max(0, ...gaps.filter(g => g[0] < r).map(g => g[1])))
+            readonly property real rightCut: Math.max(0, Math.min(r, ...gaps.filter(g => g[1] > width - r).map(g => g[0] - (width - r))))
+            Item { // The left end's lower quarter
+                x: bottomRim.leftCut
+                y: parent.height / 2
+                width: bottomRim.r - bottomRim.leftCut
+                height: parent.height / 2
+                clip: true
+                Rectangle {
+                    x: -bottomRim.leftCut
+                    y: -parent.y
+                    width: bottomRim.width
+                    height: bottomRim.height
+                    radius: barBackground.radius
+                    color: "transparent"
+                    border { width: 1; color: bottomRim.ink }
+                }
+            }
+            Item { // The right end's lower quarter
+                x: bottomRim.width - bottomRim.r
+                y: parent.height / 2
+                width: bottomRim.rightCut
+                height: parent.height / 2
+                clip: true
+                Rectangle {
+                    x: -parent.x
+                    y: -parent.y
+                    width: bottomRim.width
+                    height: bottomRim.height
+                    radius: barBackground.radius
+                    color: "transparent"
+                    border { width: 1; color: bottomRim.ink }
+                }
+            }
+            Repeater {
+                model: bottomRim.runs
+                Rectangle {
+                    required property var modelData
+                    x: modelData[0]
+                    y: bottomRim.height - 1
+                    width: modelData[1] - modelData[0]
+                    height: 1
+                    color: bottomRim.ink
+                }
             }
         }
         Rectangle { // Glass: the light along the top, brightest in the middle (not with the bar along the bottom: the

@@ -77,15 +77,19 @@ Item {
         id: edgeLight
         // Half a pixel inside the blob's edge, with its curves worked out as blob.frag's: each join is an arc of
         // radius `smoothing` touching the bar and the drawer, and the bottom corners square off near the bar
-        // (BlobRect::squareCorners). While the drawer is short there's no straight side: the join meets the corner
+        // (BlobRect::squareCorners). While the drawer is short there's no straight side: the join meets the corner.
+        // It wobbles as the fill does: the drawer's sides and bottom squash and stretch (deformMatrix), but the joins
+        // stay where they meet the bar, since the fill reaches up under the bar and only its sides move there
         readonly property real k: root.smoothing
-        readonly property real bottomEdge: root.drawerY + root.drawerHeight // Below the bar's edge (y 0)
+        readonly property matrix4x4 wobble: root.deformMatrix
+        function wobbleX(x) { return wobble.m11 * x + wobble.m14; }
+        readonly property real bottomEdge: wobble.m22 * (root.drawerY + root.drawerHeight) + wobble.m24 // Below the bar's edge (y 0)
         readonly property real corner: {
             const t = Math.max(0, Math.min(1, bottomEdge / k));
-            return Math.max(Math.min(root.drawerRadius, root.drawerWidth / 2) * t * t * (3 - 2 * t), 2);
+            return Math.max(Math.min(root.drawerRadius, root.drawerWidth * wobble.m11 / 2) * t * t * (3 - 2 * t), 2);
         }
-        readonly property var leftSide: side(root.drawerX, -1, root._barLeft)
-        readonly property var rightSide: side(root.drawerX + root.drawerWidth, 1, root._barRight)
+        readonly property var leftSide: side(wobbleX(root.drawerX), -1, root._barLeft)
+        readonly property var rightSide: side(wobbleX(root.drawerX + root.drawerWidth), 1, root._barRight)
         // edge: the side's x. out: -1 left, 1 right. barEnd: where the bar ends on that side. The join's arc is
         // centred k from the drawer and k from the bar: k below the bar's flat bottom, or R + k from the centre of
         // its rounded end when the drawer is near that end (the sidebar). It meets the corner (or the side, when
@@ -117,11 +121,10 @@ Item {
                 const ux = fx - ccx, uy = fy + R, len = Math.sqrt(ux * ux + uy * uy), r = Math.max(R - 0.5, 0);
                 startX = ccx + ux / len * r; startY = -R + uy / len * r;
             }
-            return { startX, startY, joinX, joinY, sideX: joinX, sideY: Math.max(cy, joinY), cornerX: cx };
+            return { startX, startY, joinX, joinY, sideX: joinX, sideY: Math.max(cy, joinY), cornerX: cx, arcX: fx, arcY: fy };
         }
         visible: root.edgeLight && root.active && root.attached && blobLoader.status === Loader.Ready && bottomEdge > 1
         anchors.fill: parent
-        transform: Matrix4x4 { matrix: root.deformMatrix } // It wobbles with the blob
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeColor: Appearance.ink(0.1) // The bar's rim (white 12 % under its 80 % glass)
@@ -155,6 +158,67 @@ Item {
             }
         }
     }
+
+    // Tells the bar where this drawer joins it (GlobalStates.drawerJoinSources): its bottom rim stops there and
+    // meets the light's two ends. A centred window's place on its screen is worked out from the widths
+    readonly property real _windowX: screenWidth > 0 ? windowScreenX
+        : ((root.QsWindow.window?.screen?.width ?? 0) - (root.QsWindow.window?.width ?? 0)) / 2
+    // Where the light starts showing below the bar's edge: it starts half a pixel above it (y -0.5) and, a pixel
+    // wide, shows clearly in the drawer's first row once it has dropped a little (to y -0.3, about 3 px along a
+    // flat join). The bar's line runs on to there, so the two meet without overlapping
+    function _meetX(side) {
+        const edge = -0.3;
+        if (side.arcX === undefined || side.startY >= edge) return side.startX; // Straight up: no curve
+        const r = Math.hypot(side.startX - side.arcX, side.startY - side.arcY);
+        const a0 = Math.atan2(side.startY - side.arcY, side.startX - side.arcX);
+        let da = Math.atan2(side.joinY - side.arcY, side.joinX - side.arcX) - a0; // The short way round
+        if (da > Math.PI) da -= 2 * Math.PI;
+        if (da < -Math.PI) da += 2 * Math.PI;
+        let prev = Qt.point(side.startX, side.startY);
+        for (let i = 1; i <= 64; i++) { // Fine steps: the crossing is near the flat start
+            const a = a0 + da * i / 64;
+            const p = Qt.point(side.arcX + r * Math.cos(a), side.arcY + r * Math.sin(a));
+            if (p.y >= edge) return prev.x + (p.x - prev.x) * (edge - prev.y) / (p.y - prev.y);
+            prev = p;
+        }
+        return prev.x;
+    }
+    readonly property var _meet: !edgeLight.visible || GlobalStates.barAtBottom ? null
+        : [_meetX(edgeLight.leftSide) + _windowX, _meetX(edgeLight.rightSide) + _windowX]
+    // The bar draws in its own window and can show a frame behind this one: while a join moves outwards (the
+    // settle as the drawer opens), its line would poke past the light for that frame. So, only then, the bar is
+    // told where the join is heading, 50 ms on (6 px at most), and pulls its line back a moment early instead of
+    // late. Back to the exact place once it stops (leadRest)
+    property real _leadLeft: 0
+    property real _leadRight: 0
+    property var _lastMeet: null
+    property real _lastMeetTime: 0
+    on_MeetChanged: {
+        const now = Date.now(), last = _lastMeet, dt = now - _lastMeetTime;
+        if (_meet && last && dt > 0 && dt < 100) {
+            const lead = v => Math.max(-6, Math.min(6, v / dt * 50));
+            _leadLeft = Math.min(0, lead(_meet[0] - last[0])); // Left end moving left
+            _leadRight = Math.max(0, lead(_meet[1] - last[1])); // Right end moving right
+            leadRest.restart();
+        } else {
+            _leadLeft = 0;
+            _leadRight = 0;
+        }
+        _lastMeet = _meet;
+        _lastMeetTime = now;
+    }
+    Timer {
+        id: leadRest
+        interval: 60
+        onTriggered: { root._leadLeft = 0; root._leadRight = 0; }
+    }
+    readonly property var barJoin: !_meet ? null : {
+        screen: root.QsWindow.window?.screen?.name ?? "",
+        left: _meet[0] + _leadLeft,
+        right: _meet[1] + _leadRight
+    }
+    Component.onCompleted: GlobalStates.addDrawerJoin(root)
+    Component.onDestruction: GlobalStates.removeDrawerJoin(root)
 
     Rectangle { // No bar to join: a card where the drawer is
         visible: root.active && !root.attached && root.drawerHeight > 0

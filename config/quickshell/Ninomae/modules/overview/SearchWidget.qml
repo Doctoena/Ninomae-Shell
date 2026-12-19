@@ -531,6 +531,17 @@ Item { // Wrapper
     implicitWidth: panelWidth + sideMargin * 2
     implicitHeight: fullHeight
 
+    // Tells the bar where the drawer joins it (GlobalStates.drawerJoinSources), gooey joins and all, so its bottom
+    // rim stops there. The window spans the screen with this centred in it
+    readonly property var barJoin: {
+        const win = root.QsWindow.window;
+        if (!win || !barAttached || visibleHeight <= 0 || GlobalStates.barAtBottom) return null;
+        const left = (win.width - width) / 2 + sideMargin;
+        return { screen: win.screen?.name ?? "", left: left - 20, right: left + panelWidth + 20 };
+    }
+    Component.onCompleted: GlobalStates.addDrawerJoin(root)
+    Component.onDestruction: GlobalStates.removeDrawerJoin(root)
+
     Item { // Clips everything above the bar's bottom edge, so the drawer emerges from under it
         id: clipper
         anchors.fill: parent

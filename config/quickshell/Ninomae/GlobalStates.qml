@@ -28,6 +28,16 @@ Singleton {
     // Where a drawer's top goes: right below the bar, or near the screen's top edge while there's none
     readonly property real barBottom: Appearance.sizes.barHeight - (Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0)
     function drawerTopOn(screen) { return barShownOn(screen) ? barBottom : 10; }
+    // The drawers that join the bar (DrawerBackground, app search): each has a `barJoin`, { screen (name), left,
+    // right } in screen pixels or null, and the bar's bottom rim leaves room for each so their edge light runs on into
+    // it. The drawers themselves are kept, not their numbers, so one that goes (a reload) takes its join with it
+    property var drawerJoinSources: []
+    function addDrawerJoin(source) {
+        drawerJoinSources = drawerJoinSources.filter(s => s && s !== source).concat([source]);
+    }
+    function removeDrawerJoin(source) {
+        drawerJoinSources = drawerJoinSources.filter(s => s && s !== source);
+    }
     // Theme change (modules/themeTransition): the wallpaper keeps its look while true, and where the new look
     // opens from, the cursor (global coordinates)
     property bool themeHold: false
