@@ -177,6 +177,10 @@ Item { // Wrapper
         // And on the first result: the text may have been empty already, so nothing else resets it
         appResults.currentIndex = 0;
         appResults.positionViewAtBeginning();
+        // Open at the empty search's height straight away, not the last search's growing into it
+        appResults.snapHeight = true;
+        appResults.fitHeight = appResults.restFitHeight > 0 ? appResults.restFitHeight : appResults.maxHeight;
+        fitTimer.restart();
     }
     function setSearchingText(text) {
         searchBar.searchInput.text = text;
@@ -755,6 +759,8 @@ Item { // Wrapper
                         // The chosen result's row and up to maxShown rows under it, ending on a whole row (fitHeight)
                         readonly property real maxHeight: 110 + (root.itemHeight + spacing) * root.maxShown
                         property real fitHeight: maxHeight
+                        property real restFitHeight: 0 // The empty search's fitted height, which reopening starts at
+                        property bool snapHeight: false // Reopening: no resize animation until the rows have been fitted
                         implicitHeight: Math.min(contentHeight, fitHeight)
                         function fit() { // The rows from the top that fit whole (the chosen one grown)
                             let h = 0;
@@ -764,6 +770,8 @@ Item { // Wrapper
                                 h += item.height;
                             }
                             fitHeight = h > 0 ? h : maxHeight;
+                            if (!root.typing && root.mode === "all") restFitHeight = fitHeight;
+                            snapHeight = false;
                         }
                         Timer { // Once the chosen row has grown
                             id: fitTimer
@@ -771,7 +779,7 @@ Item { // Wrapper
                             onTriggered: appResults.fit()
                         }
                         Behavior on implicitHeight { // The drawer resizes smoothly as results come and go
-                            enabled: GlobalStates.overviewOpen && root.windowReady
+                            enabled: GlobalStates.overviewOpen && root.windowReady && !appResults.snapHeight
                             NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel }
                         }
                         clip: true
