@@ -1,28 +1,27 @@
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.services
+import qs.modules.common.functions
 import QtQuick
 
 /**
  * A magnifier: 15 × 15 of the frozen frame's pixels at nearly 10 times, a fine grid, the pixel at `at` framed, and
- * under them where it is (the image's pixels) and, when known, its colour as hex and RGB
+ * under them where it is (the image's pixels)
  */
 Item {
     id: root
     property string source // The frame, as a file URL
     property point at // In the screen's points
     property real pixelRatio: 1
-    property string hex: ""
     readonly property int px: Math.round(at.x * pixelRatio)
     readonly property int py: Math.round(at.y * pixelRatio)
     readonly property real cell: 144 / 15
     width: 160
-    height: hex !== "" ? 216 : 194
+    height: 186
     Rectangle {
         anchors.fill: parent
         radius: 22
-        color: Appearance.colors.colGlassUnblurred
-        border { width: 1; color: Appearance.colors.colGlassFieldRim }
+        color: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.04)
+        border { width: 1; color: Appearance.ink(0.1) }
     }
     Item {
         x: 8
@@ -45,45 +44,16 @@ Item {
         Rectangle { x: 7 * root.cell - 1; y: 7 * root.cell - 1; width: root.cell + 2; height: root.cell + 2; color: "transparent"; border { width: 2; color: "white" } }
     }
     Rectangle { x: 8; y: 8; width: 144; height: 144; radius: 16; color: "transparent"; border { width: 1; color: Appearance.ink(0.18) } }
-    Row {
-        x: 12
-        y: 160
-        spacing: 7
-        Rectangle {
-            visible: root.hex !== ""
-            anchors.verticalCenter: parent.verticalCenter
-            width: 14
-            height: 14
-            radius: 7
-            color: root.hex !== "" ? root.hex : "transparent"
-            border { width: 1; color: Appearance.ink(0.3) }
-        }
-        StyledText {
-            anchors.verticalCenter: parent.verticalCenter
-            text: `${root.px}, ${root.py}`
-            font.family: Appearance.font.family.numbers
-            font.features: { "tnum": 1 }
-            font.pixelSize: Appearance.font.pixelSize.smaller
-            font.weight: Font.DemiBold
-            color: Appearance.colors.colInk
-        }
-        StyledText {
-            visible: root.hex !== ""
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.hex
-            font.pixelSize: Appearance.font.pixelSize.smaller
-            color: Appearance.colors.colSubtextGlass
-        }
-    }
-    StyledText { // The colour as RGB, under the hex
-        visible: root.hex !== ""
-        x: 33
-        y: 186
-        text: root.hex === "" ? "" : Translation.tr("RGB %1, %2, %3").arg(parseInt(root.hex.slice(1, 3), 16))
-            .arg(parseInt(root.hex.slice(3, 5), 16)).arg(parseInt(root.hex.slice(5, 7), 16))
+    StyledText { // Where it is
+        x: 0
+        width: root.width
+        y: 158
+        horizontalAlignment: Text.AlignHCenter
+        text: `${root.px}, ${root.py}`
         font.family: Appearance.font.family.numbers
         font.features: { "tnum": 1 }
         font.pixelSize: Appearance.font.pixelSize.smaller
-        color: Appearance.colors.colSubtextGlass
+        font.weight: Font.DemiBold
+        color: Appearance.colors.colInk
     }
 }

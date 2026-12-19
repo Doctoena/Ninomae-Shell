@@ -17,7 +17,7 @@ Rectangle {
     width: 36
     height: width
     radius: width / 2
-    color: mouse.containsMouse && !on ? Appearance.colors.colWellRowHover : "transparent"
+    color: mouse.containsMouse && !on ? Appearance.ink(0.11) : "transparent"
     border { width: on ? 2 : 0; color: root.ring }
     Rectangle {
         visible: root.dot.a > 0

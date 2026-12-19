@@ -1,11 +1,8 @@
 pragma Singleton
-import qs.modules.common
-import qs.modules.common.functions
 import QtQuick
 import Quickshell
 Singleton {
     id: root
-    function inkOn(colour) { return Appearance.m3colors.darkmode ? ColorUtils.mix("black", colour, 0.78) : "white"; }
     function intersectionOverUnion(regionA, regionB) {
         // region: { at: [x, y], size: [w, h] }
         const ax1 = regionA.at[0], ay1 = regionA.at[1];

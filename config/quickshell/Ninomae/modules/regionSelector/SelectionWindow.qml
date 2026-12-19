@@ -8,10 +8,10 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 
 /**
- * One screen's region selector: its frozen frame (grim), with what's shown over it in SelectorView. What's
- * picked goes to snip.sh (copy, save as, text, search; a marked-up picture), up to RegionSelector (record, colour),
- * or up as a change of what to make or how (actionRequested, kindRequested, shapeRequested), kept there for every
- * screen, with the area used and the colour copied. Given a saved picture (picturePath), it marks that up instead.
+ * One screen's screenshot tool: its frozen frame (grim), with what's shown over it in SelectorView. What's
+ * picked goes to snip.sh (copy, save, save as, text, search; a marked-up picture). A change of how to pick goes up
+ * to RegionSelector, kept there for every screen, with the area used. Given a saved picture (picturePath), it
+ * marks that up instead.
  */
 PanelWindow {
     id: root
@@ -28,19 +28,12 @@ PanelWindow {
         bottom: true
     }
     property var quick: null
-    property var kind: RegionSelection.Kind.Shot
     property var selectionMode: RegionSelection.SelectionMode.RectCorners
-    property bool withMic: false
     property string picturePath: "" // A saved picture to mark up (the notification's Edit)
     property var lastArea: null
-    property var recentColours: []
     signal areaUsed(rect area)
-    signal colourCopied(string hex)
-    signal kindRequested(var kind)
     signal selectionModeRequested(var mode)
     signal timerRequested(int seconds)
-    signal micToggled()
-    signal recordRequested(var screen, rect box)
     signal dismiss()
     property string screenshotDir: Directories.screenshotTemp
     property string imageSearchEngineBaseUrl: Config.options.search.imageSearch.imageSearchEngineBaseUrl
@@ -143,17 +136,13 @@ PanelWindow {
             case "saveas": snip("saveas", root.screenshotPath, g, Config.options.regionSelector.saveDir); break;
             case "text": snip("ocr", root.screenshotPath, g); break;
             case "search": snip("search", root.screenshotPath, g, root.imageSearchEngineBaseUrl); break;
-            case "record": // The live screen from here on: the frame goes with the selector
-                root.recordRequested(root.screen, Qt.rect(Math.max(0, x), Math.max(0, y), Math.min(w, root.screen.width - x), Math.min(h, root.screen.height - y)));
-                root.dismiss();
-                break;
         }
     }
 
     Item {
         anchors.fill: parent
-        // The frame grim took, shown as it is: what you see is what's cropped. One copy of it, which the loupe,
-        // markup and colour picking share
+        // The frame grim took, shown as it is: what you see is what's cropped. One copy of it, which the loupe and
+        // markup share
         Image {
             anchors.fill: parent
             source: root.frameUrl
@@ -167,20 +156,15 @@ PanelWindow {
             picture: root.pictureUrl
             pictureName: root.picturePath.split("/").pop()
             lastArea: root.lastArea
-            recentColours: root.recentColours
             exportPath: root.markupPath
             pixelRatio: root.monitorScale
-            kind: root.kind
             shape: root.selectionMode
             quick: root.quick
-            withMic: root.withMic
             windowRegions: root.windowRegions
             layerRegions: root.layerRegions
             imageRegions: root.imageRegions
-            onKindRequested: k => root.kindRequested(k)
             onShapeRequested: s => root.selectionModeRequested(s)
             onTimerRequested: s => root.timerRequested(s)
-            onMicToggled: root.micToggled()
             onDismiss: root.dismiss()
             onAct: (what, x, y, w, h) => root.act(what, x, y, w, h)
             // The drawing written out: snip.sh copies or saves it (a saved picture: over itself, or beside it), then
@@ -193,11 +177,6 @@ PanelWindow {
                     how === "copy" ? "" : picture.slice(0, picture.lastIndexOf("/")));
                 else root.snip({ copy: "file", save: "filesave", saveas: "filesaveas" }[how], root.markupPath,
                     root.screenshotPath, how === "copy" ? root.keepDir : Config.options.regionSelector.saveDir);
-            }
-            onColourPicked: hex => {
-                root.colourCopied(hex);
-                Quickshell.execDetached(["sh", "-c", 'printf %s "$1" | wl-copy && notify-send -a Screenshot -i color-select-symbolic "Colour copied" "$1"', "colour", hex]);
-                root.dismiss();
             }
         }
     }

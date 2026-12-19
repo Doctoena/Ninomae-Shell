@@ -246,7 +246,7 @@ drivers, which clips need on AMD. **Steam** gets themed once you've signed in: a
 | **App search** | `Super+E` | Apps, settings, clipboard, emoji, maths, the web |
 | **Game launcher** | `Super+Shift+O` | Steam, Lutris and added games |
 | **In-game overlay** | `Super+Shift+G` | Clips, screenshots, crosshair, performance and sound |
-| **Screenshot** | `Super+Shift+A` | Area, window, screen or circle. Mark it up, search it, copy its text, record it, pick a colour |
+| **Screenshot** | `Super+Shift+A` | Area, window or screen, from a dock at the foot. Copy, save, mark it up, search it, copy its text |
 | **Settings** | `Super+I` | Every option, your own shortcuts and window rules |
 | **Keybinds** | `Super+/` | Every shortcut, searchable and editable |
 | **Lock** | `Super+L` | Also locks after 5 minutes idle |

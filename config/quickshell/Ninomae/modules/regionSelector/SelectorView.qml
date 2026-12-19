@@ -9,28 +9,25 @@ import Quickshell
 
 /**
  * What the selector shows over one screen's frozen frame, in three steps:
- * - pick: drag an area, or click a window or a picture in one (Area); click a window (Window); the screen (Screen);
- *   circle round it (Circle). The last area used shows dashed, to take again with a click or L. Record picks the
- *   same way; Colour copies the colour clicked, a loupe following, the last ones picked on the rail.
+ * - pick: drag an area, or click a window or a picture in one (Area); click a window (Window); the screen (Screen).
+ *   The last area used shows dashed, to take again with a click or L. Image search can circle round it instead.
  * - adjust: the box stays, to fit with its handles, drag about or nudge with the arrow keys (a loupe while a handle's
- *   in hand), its size on top and what to do with it in a column at its side: Copy (Enter), Save, Save as…, Markup,
- *   Text, Search, Record.
- * - markup: drawing on it, the rail turned to tools, Save, Save as… and Copy at the box's corner. Select picks a
- *   drawing up, with a chip by it to recolour, resize or delete it.
+ *   in hand), its size over its corner and what to do with it in a row under it: Copy (Enter), Save, Save as,
+ *   Markup, Text, Search.
+ * - markup: drawing on it, the dock turned to tools, Copy, Save and Save as under the box. Select picks a drawing
+ *   up, with a chip by it to recolour, resize or delete it.
  * Given a saved picture (`picture`, the notification's Edit), it goes straight to marking that up, centred on the
  * frozen screen, its name over it; Save writes over it.
- * Opened to do one thing (`quick`: Search, Text, Markup from their keys) it does it on letting go, as before.
- * A right-button release goes straight to markup. The rail (SideRail) sits out of the left edge throughout.
- * It asks its window (SelectionWindow) to do things through act() and exported().
+ * Opened to do one thing (`quick`: Search, Text, Markup from their keys) it does it on letting go.
+ * A right-button release goes straight to markup. The dock sits at the foot of the screen throughout (at the top
+ * when the box would meet it). It asks its window (SelectionWindow) to do things through act() and exported().
  */
 Item {
     id: root
-    property string source // The frozen frame, a file URL (for the loupe, markup and colours)
+    property string source // The frozen frame, a file URL (for the loupe and markup)
     property real pixelRatio: 1
-    property var kind: RegionSelection.Kind.Shot
     property var shape: RegionSelection.SelectionMode.RectCorners
     property var quick: null // A RegionSelection.SnipAction to do on letting go, or null
-    property bool withMic: false
     property var windowRegions: []
     property var layerRegions: []
     property var imageRegions: []
@@ -42,22 +39,17 @@ Item {
     property string pictureName: ""
     readonly property bool editing: picture !== ""
     property var lastArea: null // The box last used on this screen (a rect), or null
-    property var recentColours: [] // The last colours picked, newest first
-    signal kindRequested(var kind)
     signal shapeRequested(var shape)
     signal timerRequested(int seconds)
-    signal micToggled()
     signal dismiss()
-    signal act(string what, real x, real y, real w, real h) // copy, save, saveas, text, search, record
+    signal act(string what, real x, real y, real w, real h) // copy, save, saveas, text, search
     signal exported(string how) // Markup written out (exportPath): copy, save or saveas
-    signal colourPicked(string hex)
     property string exportPath: ""
 
     property string phase: "pick"
     readonly property color overlayColor: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.35)
-    readonly property bool isColour: kind === RegionSelection.Kind.Colour
     readonly property bool isCircle: shape === RegionSelection.SelectionMode.Circle
-    readonly property color boxColour: kind === RegionSelection.Kind.Record ? Appearance.colors.colError : Appearance.colors.colPrimary
+    readonly property color boxColour: Appearance.colors.colPrimary
 
     // The box: being dragged, or to adjust
     property real boxX: 0
@@ -92,7 +84,7 @@ Item {
     }
 
     // The last area, dashed while picking with nothing drawn: a click inside it (or L) takes it again
-    readonly property bool lastShown: lastArea !== null && phase === "pick" && !isColour && !draggedAway
+    readonly property bool lastShown: lastArea !== null && phase === "pick" && !draggedAway
         && shape === RegionSelection.SelectionMode.RectCorners
     function inLast(x, y) {
         return lastShown && x >= lastArea.x && x <= lastArea.x + lastArea.width && y >= lastArea.y && y <= lastArea.y + lastArea.height;
@@ -110,9 +102,12 @@ Item {
         source: root.picture
         onStatusChanged: if (status === Image.Ready) Qt.callLater(root.showPicture)
     }
+    // The window may not have its size yet when a local picture loads: fitted once both are known
+    onWidthChanged: if (editing && phase !== "markup" && pictureProbe.status === Image.Ready) Qt.callLater(showPicture)
     function showPicture() {
+        if (width <= 0 || height <= 0) return;
         const w = pictureProbe.implicitWidth / pixelRatio, h = pictureProbe.implicitHeight / pixelRatio;
-        const fit = Math.min(1, (width - 280) / w, (height - 220) / h);
+        const fit = Math.min(1, (width - 160) / w, (height - 300) / h);
         const fw = Math.round(w * fit), fh = Math.round(h * fit);
         setBox(Math.round((width - fw) / 2), Math.round((height - fh) / 2), fw, fh);
         phase = "markup";
@@ -128,7 +123,7 @@ Item {
     // Picked: on to adjusting it, or, opened to do one thing, done
     function picked() {
         if (!hasBox) { reset(); return; }
-        if (quick === RegionSelection.SnipAction.Edit || (button === Qt.RightButton && quick === null && kind === RegionSelection.Kind.Shot)) {
+        if (quick === RegionSelection.SnipAction.Edit || (button === Qt.RightButton && quick === null)) {
             phase = "markup";
             return;
         }
@@ -149,49 +144,20 @@ Item {
     function nudge(dx, dy) { // Kept on the screen
         setBox(Math.max(0, Math.min(width - boxWidth, boxX + dx)), Math.max(0, Math.min(height - boxHeight, boxY + dy)), boxWidth, boxHeight);
     }
-    function primary() { doAction(kind === RegionSelection.Kind.Record ? "record" : "copy"); }
     function finishMarkup(how) {
         if (exportPath === "") return;
         markup.exportTo(exportPath, ok => { if (ok) root.exported(how); });
     }
-    // The rail changing what to make or how to pick: back to picking (Screen takes the screen at once)
+    // The dock changing how to pick: back to picking (Screen takes the screen at once)
     onShapeChanged: {
         if (phase === "markup") return;
         reset();
-        if (shape === RegionSelection.SelectionMode.Screen && !isColour) Qt.callLater(wholeScreen);
+        if (shape === RegionSelection.SelectionMode.Screen) Qt.callLater(wholeScreen);
     }
-    onKindChanged: if (phase !== "pick" || isColour) reset()
 
-    // The colour under the pointer, read from the frame (a canvas holding it, under everything, as the frame itself)
-    property string hexUnder: ""
-    Loader {
-        id: pixels
-        z: -1
-        anchors.fill: parent
-        active: root.isColour
-        sourceComponent: Canvas {
-            property bool ready: false
-            onImageLoaded: requestPaint()
-            Component.onCompleted: loadImage(root.source)
-            onPaint: {
-                if (!isImageLoaded(root.source)) return;
-                const c = getContext("2d");
-                c.drawImage(root.source, 0, 0, width, height);
-                ready = true;
-                root.readColour();
-            }
-            function colourAt(x, y) {
-                if (!ready) return "";
-                const d = getContext("2d").getImageData(Math.round(x), Math.round(y), 1, 1).data;
-                return "#" + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, "0")).join("");
-            }
-        }
-    }
-    function readColour() { if (isColour && pixels.item) hexUnder = pixels.item.colourAt(pointerX, pointerY); }
-
-    // Keys: Esc leaves markup, else closes. Enter: the whole screen / the first action / Copy. Tab: the next shape.
-    // Picking, S R C what to make. Adjusting, Ctrl+C copy, Ctrl+S save, Ctrl+Shift+S save as, E markup, T text,
-    // F search, R record, M mic, the arrows move it (Shift: 10 px). Drawing, P A B T H X the tools, Ctrl+Z undo,
+    // Keys: Esc leaves markup, else closes. Enter: the whole screen / Copy. Tab: the next shape. Picking, L the last
+    // area. Adjusting, Ctrl+C copy, Ctrl+S save, Ctrl+Shift+S save as, E markup, T text, F search, the arrows move it
+    // (Shift: 10 px). Drawing, P A B T H X the tools, Ctrl+Z undo,
     // Ctrl+Shift+Z or Ctrl+Y redo, Ctrl+C, Ctrl+S, Ctrl+Shift+S as adjusting
     focus: true
     Keys.onPressed: event => {
@@ -204,8 +170,8 @@ Item {
             else { markup.clear(); phase = "adjust"; }
         }
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) {
-            if (phase === "pick" && !isColour) wholeScreen();
-            else if (phase === "adjust") primary();
+            if (phase === "pick") wholeScreen();
+            else if (phase === "adjust") doAction("copy");
             else if (phase === "markup") finishMarkup("copy");
         } else if (phase === "markup") {
             if (ctrl && (k === Qt.Key_Y || (k === Qt.Key_Z && shift))) markup.redo();
@@ -216,52 +182,46 @@ Item {
             else {
                 const tool = { [Qt.Key_V]: "select", [Qt.Key_P]: "pen", [Qt.Key_A]: "arrow", [Qt.Key_B]: "box", [Qt.Key_T]: "text", [Qt.Key_H]: "highlight", [Qt.Key_X]: "pixelate" }[k];
                 if (!tool) return;
-                rail.tool = tool;
+                dock.tool = tool;
             }
         } else if (phase === "adjust") {
             const what = ctrl ? { [Qt.Key_C]: "copy", [Qt.Key_S]: shift ? "saveas" : "save" }[k]
-                : { [Qt.Key_E]: "markup", [Qt.Key_T]: "text", [Qt.Key_F]: "search", [Qt.Key_R]: "record" }[k];
+                : { [Qt.Key_E]: "markup", [Qt.Key_T]: "text", [Qt.Key_F]: "search" }[k];
             const step = shift ? 10 : 1;
             const move = { [Qt.Key_Left]: [-step, 0], [Qt.Key_Right]: [step, 0], [Qt.Key_Up]: [0, -step], [Qt.Key_Down]: [0, step] }[k];
             if (what) doAction(what);
             else if (move) nudge(move[0], move[1]);
-            else if (k === Qt.Key_M && kind === RegionSelection.Kind.Record) root.micToggled();
             else if (k === Qt.Key_Tab) cycleShape();
             else return;
         } else {
             if (k === Qt.Key_Tab) cycleShape();
-            else if (quick === null && k === Qt.Key_S) root.kindRequested(RegionSelection.Kind.Shot);
-            else if (quick === null && k === Qt.Key_R) root.kindRequested(RegionSelection.Kind.Record);
-            else if (quick === null && k === Qt.Key_C) root.kindRequested(RegionSelection.Kind.Colour);
             else if (k === Qt.Key_L && lastShown) takeLast();
             else return;
         }
         event.accepted = true;
     }
     function cycleShape() {
-        const order = [RegionSelection.SelectionMode.RectCorners, RegionSelection.SelectionMode.Window, RegionSelection.SelectionMode.Circle];
+        const order = [RegionSelection.SelectionMode.RectCorners, RegionSelection.SelectionMode.Window, RegionSelection.SelectionMode.Screen];
         root.shapeRequested(order[(order.indexOf(shape) + 1) % order.length]);
     }
 
     MouseArea { // Picking, and outside the box while adjusting: a new one
-        id: area
         anchors.fill: parent
         enabled: root.phase !== "markup"
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         hoverEnabled: true
-        cursorShape: root.isColour ? Qt.CrossCursor : root.shape === RegionSelection.SelectionMode.Window ? Qt.PointingHandCursor : Qt.CrossCursor
+        cursorShape: root.shape === RegionSelection.SelectionMode.Window ? Qt.PointingHandCursor : Qt.CrossCursor
         onPressed: mouse => {
             if (root.phase === "adjust") root.reset();
             root.dragStartX = root.pointerX = mouse.x;
             root.dragStartY = root.pointerY = mouse.y;
             root.points = [];
             root.button = mouse.button;
-            root.dragging = !root.isColour && root.shape !== RegionSelection.SelectionMode.Window && root.shape !== RegionSelection.SelectionMode.Screen;
+            root.dragging = root.shape !== RegionSelection.SelectionMode.Window && root.shape !== RegionSelection.SelectionMode.Screen;
         }
         onPositionChanged: mouse => {
             root.pointerX = mouse.x;
             root.pointerY = mouse.y;
-            if (root.isColour) { root.readColour(); return; }
             if (!root.dragging) { if (root.phase === "pick") root.updateTargeted(mouse.x, mouse.y); return; }
             if (root.isCircle) {
                 const last = root.points.length > 0 ? root.points[root.points.length - 1] : null;
@@ -272,11 +232,6 @@ Item {
             }
         }
         onReleased: mouse => {
-            if (root.isColour) {
-                root.readColour();
-                if (root.hexUnder !== "") root.colourPicked(root.hexUnder);
-                return;
-            }
             if (root.shape === RegionSelection.SelectionMode.Screen) { root.wholeScreen(); return; }
             const wasDrag = root.draggedAway;
             root.dragging = false;
@@ -298,7 +253,7 @@ Item {
 
     // Picking: the windows, popups and pictures a click would take
     Repeater {
-        model: ScriptModel { values: root.phase === "pick" && !root.isColour && root.shape !== RegionSelection.SelectionMode.Screen
+        model: ScriptModel { values: root.phase === "pick" && root.shape !== RegionSelection.SelectionMode.Screen
             && (root.windowsShown || root.shape === RegionSelection.SelectionMode.Window) && !root.isCircle ? root.windowRegions : [] }
         delegate: TargetRegion {
             required property var modelData
@@ -306,14 +261,13 @@ Item {
             targeted: root.isTargeted(modelData)
             opacity: root.draggedAway ? 0 : 1
             outlineOpacity: Config.options.regionSelector.targetRegions.opacity
-            colour: root.boxColour
             name: modelData.name
             iconName: modelData.class
             radius: root.windowRounding
         }
     }
     Repeater {
-        model: ScriptModel { values: root.phase === "pick" && !root.isColour && !root.isCircle
+        model: ScriptModel { values: root.phase === "pick" && !root.isCircle
             && (root.layersShown || root.shape === RegionSelection.SelectionMode.Window) ? root.layerRegions : [] }
         delegate: TargetRegion {
             required property var modelData
@@ -321,13 +275,12 @@ Item {
             targeted: root.isTargeted(modelData)
             opacity: root.draggedAway ? 0 : 1
             outlineOpacity: Config.options.regionSelector.targetRegions.opacity
-            colour: root.boxColour
             name: modelData.namespace
             radius: root.windowRounding
         }
     }
     Repeater {
-        model: ScriptModel { values: root.phase === "pick" && root.shape === RegionSelection.SelectionMode.RectCorners && !root.isColour
+        model: ScriptModel { values: root.phase === "pick" && root.shape === RegionSelection.SelectionMode.RectCorners
             && root.picturesShown ? root.imageRegions : [] }
         delegate: TargetRegion {
             required property var modelData
@@ -343,10 +296,10 @@ Item {
     Rectangle {
         anchors.fill: parent
         visible: !root.hasBox && !root.isCircle
-        color: root.isColour ? "transparent" : root.overlayColor
+        color: root.overlayColor
     }
     Item {
-        visible: root.phase === "pick" && !root.isColour && root.shape === RegionSelection.SelectionMode.RectCorners && Config.options.regionSelector.rect.showAimLines
+        visible: root.phase === "pick" && root.shape === RegionSelection.SelectionMode.RectCorners && Config.options.regionSelector.rect.showAimLines
         anchors.fill: parent
         Rectangle { x: root.pointerX; width: 1; height: parent.height; color: root.boxColour; opacity: 0.35 }
         Rectangle { y: root.pointerY; height: 1; width: parent.width; color: root.boxColour; opacity: 0.35 }
@@ -397,6 +350,7 @@ Item {
         pixelRatio: root.pixelRatio
         editable: root.phase === "adjust"
         sizeShown: root.phase !== "markup"
+        sizeInside: actions.visible && actions.placement === "above"
         onChanged: (x, y, w, h) => root.setBox(x, y, w, h)
     }
     MarkupLayer {
@@ -416,81 +370,63 @@ Item {
         underPixelWidth: root.editing ? pictureProbe.implicitWidth : root.width * root.pixelRatio
         exportWidth: root.editing ? pictureProbe.implicitWidth : root.boxWidth * root.pixelRatio
         exportHeight: root.editing ? pictureProbe.implicitHeight : root.boxHeight * root.pixelRatio
-        tool: rail.tool
-        pen: rail.pen
-        size: rail.size
+        tool: dock.tool
+        pen: dock.pen
+        size: dock.size
     }
 
-    // Where the loupe looks: the pointer while drawing a box or picking a colour, the handle in hand while adjusting
-    readonly property bool loupeShown: isColour ? area.containsMouse : (phase === "pick" && draggedAway && !isCircle) || box.grabbing
+    // Where the loupe looks: the pointer while drawing a box, the handle in hand while adjusting
+    readonly property bool loupeShown: (phase === "pick" && draggedAway && !isCircle) || box.grabbing
     readonly property point loupeAt: box.grabbing ? box.grabPoint : Qt.point(Math.round(pointerX), Math.round(pointerY))
     Loupe {
         visible: root.loupeShown && root.source !== ""
         source: root.source // Loaded once when it opens, not at each drag
         at: root.loupeAt
         pixelRatio: root.pixelRatio
-        hex: root.isColour ? root.hexUnder : ""
         x: root.loupeAt.x + 28 + width > root.width ? root.loupeAt.x - 28 - width : root.loupeAt.x + 28
         y: root.loupeAt.y + 28 + height > root.height ? root.loupeAt.y - 28 - height : root.loupeAt.y + 28
     }
 
-    // Adjusting: what to do with it, at its side (right, else left, else inside its right edge)
-    ActionColumn {
-        visible: root.phase === "adjust" && !box.grabbing
-        recording: root.kind === RegionSelection.Kind.Record
-        withMic: root.withMic
-        readonly property real atRight: root.boxX + root.boxWidth + 16
-        readonly property real atLeft: root.boxX - 16 - width
-        x: atRight + width <= root.width - 8 ? atRight : atLeft >= rail.width + 8 ? atLeft : root.boxX + root.boxWidth - width - 10
-        y: Math.max(8, Math.min(root.height - height - 8, root.boxY))
-        onPicked: what => root.doAction(what)
-        onMicToggled: root.micToggled()
-    }
-    // Drawing: Save, Save as… and Copy at the box's corner (over it when there's no room above)
-    GlassPill {
-        id: doneBar
-        visible: root.phase === "markup"
-        x: Math.max(8, Math.min(root.width - width - 8, root.boxX + root.boxWidth - width))
-        y: root.boxY >= height + 14 ? root.boxY - height - 12 : root.boxY + 10
-        height: 56
-        spacing: 4
-        RailButton {
-            icon: "save"
-            label: Translation.tr("Save")
-            tip: root.editing ? Translation.tr("Save over %1 (Ctrl+S)").arg(root.pictureName) : Translation.tr("Save it to your screenshots folder (Ctrl+S)")
-            onClicked: root.finishMarkup("save")
-        }
-        RailButton { icon: "save_as"; label: Translation.tr("Save as…"); tip: Translation.tr("Save it where you choose (Ctrl+Shift+S)"); onClicked: root.finishMarkup("saveas") }
-        RailButton { icon: "content_copy"; label: Translation.tr("Copy"); active: true; tip: Translation.tr("Copy it, and keep it as your settings say (Enter)"); onClicked: root.finishMarkup("copy") }
+    // What to do with it, in a row under the box (over it when there's no room under, else inside its foot)
+    ActionRow {
+        id: actions
+        visible: (root.phase === "adjust" && !box.grabbing) || root.phase === "markup"
+        drawing: root.phase === "markup"
+        saveTip: root.editing ? Translation.tr("Save over %1 (Ctrl+S)").arg(root.pictureName) : Translation.tr("Save it to your screenshots folder (Ctrl+S)")
+        readonly property real under: root.boxY + root.boxHeight + 18
+        readonly property real over: root.boxY - 18 - height
+        readonly property string placement: under + height <= root.height - 12 ? "under" : over >= 12 ? "above" : "inside"
+        x: Math.max(12, Math.min(root.width - width - 12, root.boxX + (root.boxWidth - width) / 2))
+        y: placement === "under" ? under : placement === "above" ? over : root.boxY + root.boxHeight - height - 16
+        onPicked: what => root.phase === "markup" ? root.finishMarkup(what) : root.doAction(what)
     }
 
     // Marking up a saved picture: its name over its top left
     Tag {
         visible: root.editing && root.phase === "markup"
-        // Over its top left, beside Save and Copy; under it when they'd meet
-        readonly property bool fits: root.boxX + width + 16 <= doneBar.x
         x: root.boxX
-        y: fits ? (root.boxY >= height + 14 ? root.boxY - height - 12 : root.boxY + 10) : root.boxY + root.boxHeight + 12
+        y: root.boxY >= height + 14 ? root.boxY - height - 12 : root.boxY + 10
         icon: "image"
         text: root.pictureName
     }
 
     // A drawing picked up: its colour, size and Delete in a chip over it (under it when there's no room above)
-    GlassPill {
+    Panel {
         id: selectionChip
         readonly property var shape: markup.selectedShape
         readonly property rect at: markup.selectedBounds
         readonly property bool styled: shape !== null && shape.kind !== "pixelate"
         visible: root.phase === "markup" && shape !== null && !markup.moving && markup.editing < 0
         x: Math.max(8, Math.min(root.width - width - 8, markup.x + at.x + at.width / 2 - width / 2))
-        // Over it, unless that's off the screen or on Save and Copy
+        // Over it, unless that's off the screen or on the actions
         readonly property real over: markup.y + at.y - 18 - height
-        readonly property bool meets: x < doneBar.x + doneBar.width && x + width > doneBar.x
-            && over < doneBar.y + doneBar.height && over + height > doneBar.y
+        readonly property bool meets: x < actions.x + actions.width && x + width > actions.x
+            && over < actions.y + actions.height && over + height > actions.y
         y: over >= 8 && !meets ? over : markup.y + at.y + at.height + 18
-        padding: 8
+        padding: 6
+        spacing: 2
         Repeater {
-            model: selectionChip.styled ? rail.inks : []
+            model: selectionChip.styled ? dock.inks : []
             RoundChoice {
                 required property string modelData
                 dot: modelData
@@ -500,7 +436,7 @@ Item {
         }
         ChipDivider { visible: selectionChip.styled }
         Repeater {
-            model: selectionChip.styled ? rail.sizes : []
+            model: selectionChip.styled ? dock.sizes : []
             RoundChoice {
                 required property var modelData
                 required property int index
@@ -525,13 +461,13 @@ Item {
         height: 24
         color: Appearance.ink(0.15)
     }
-    component Tag: GlassPill { // A name over the picture: an icon and a few words
+    component Tag: Panel { // A name over the picture: an icon and a few words
         id: tag
         property string icon
         property color iconColour: Appearance.colors.colPrimary
         property string text
-        height: 32
-        padding: 11
+        padding: 7
+        horizontalPadding: 12
         spacing: 6
         MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: tag.icon; iconSize: 16; color: tag.iconColour }
         StyledText {
@@ -543,25 +479,30 @@ Item {
         }
     }
 
-    SideRail {
-        id: rail
-        anchors.verticalCenter: parent.verticalCenter
+    Dock {
+        id: dock
+        // At the foot, or at the top when the box or its actions would meet it. Dimmed while adjusting
+        readonly property real footY: root.height - height - 34
+        function reaches(rx, ry, rw, rh) { return rx < x + width && rx + rw > x && ry + rh > footY - 12; }
+        readonly property bool meets: root.phase !== "pick" && (reaches(root.boxX, root.boxY, root.boxWidth, root.boxHeight)
+            || actions.visible && reaches(actions.x, actions.y, actions.width, actions.height))
+        x: Math.round((root.width - width) / 2)
+        y: meets ? 34 : footY
+        opacity: root.phase === "adjust" && !hover.hovered ? 0.5 : 1
+        Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
+        HoverHandler { id: hover }
         phase: root.phase
-        kind: root.kind
         shape: root.shape
         quick: root.quick !== null || root.editing
         editing: root.editing
-        recentColours: root.recentColours
         canUndo: markup.canUndo
         canRedo: markup.canRedo
-        onKindPicked: k => root.kindRequested(k)
         onShapePicked: s => s === root.shape && s === RegionSelection.SelectionMode.Screen ? root.wholeScreen() : root.shapeRequested(s)
         onTimerPicked: s => root.timerRequested(s)
         onDismiss: root.dismiss()
-        onToolPicked: t => rail.tool = t
-        onPenPicked: c => { rail.pen = c; markup.changeSelected({ colour: c.toString() }); }
-        onSizePicked: s => { rail.size = s; markup.changeSelected({ size: s }); }
-        onRecentPicked: hex => root.colourPicked(hex)
+        onToolPicked: t => dock.tool = t
+        onPenPicked: c => { dock.pen = c; markup.changeSelected({ colour: c.toString() }); }
+        onSizePicked: s => { dock.size = s; markup.changeSelected({ size: s }); }
         onUndo: markup.undo()
         onRedo: markup.redo()
         onLeaveMarkup: { markup.clear(); root.phase = "adjust"; }

@@ -5,10 +5,9 @@ import qs.modules.common.functions
 import QtQuick
 
 /**
- * The box: the screen dimmed round it, its edge with a soft glow, and its size in the image's pixels on top
- * (inside its top when there's no room above). With `editable` (after letting go), eight handles to fit it, pills on
- * its sides and discs at its corners, and the box itself to drag it about. `grabbing` and `grabPoint` say where the
- * handle in hand is, for the loupe.
+ * The box: the screen dimmed round it, a white edge, and its size in the image's pixels over its top left. With
+ * `editable` (after letting go), eight round handles to fit it and the box itself to drag it about. `grabbing` and
+ * `grabPoint` say where the handle in hand is, for the loupe.
  */
 Item {
     id: root
@@ -21,6 +20,7 @@ Item {
     property real pixelRatio: 1
     property bool editable: false
     property bool sizeShown: true
+    property bool sizeInside: false // The actions are above the box: the size goes inside it
     signal changed(real x, real y, real w, real h)
     readonly property bool drawn: boxWidth > 0 && boxHeight > 0
     property int grabbed: -1 // The handle in hand: 0-3 the corners (tl tr bl br), 4 top 5 bottom 6 left 7 right, 8 the box
@@ -35,29 +35,34 @@ Item {
         border.color: root.overlayColor
         border.width: Math.max(root.width, root.height)
     }
-    Repeater { // Its edge, a glow going out from it
-        model: root.drawn ? 4 : 0
-        Rectangle {
-            required property int index
-            x: root.boxX - index - 1
-            y: root.boxY - index - 1
-            width: root.boxWidth + (index + 1) * 2
-            height: root.boxHeight + (index + 1) * 2
-            radius: 1 + index
-            color: "transparent"
-            border { width: index === 0 ? 2 : 1; color: ColorUtils.transparentize(root.colour, [0.1, 0.72, 0.86, 0.94][index]) }
-        }
+    Rectangle { // Its edge: white, a faint dark line outside it for light backgrounds
+        visible: root.drawn
+        x: root.boxX - 3
+        y: root.boxY - 3
+        width: root.boxWidth + 6
+        height: root.boxHeight + 6
+        color: "transparent"
+        border { width: 1; color: Qt.rgba(0, 0, 0, 0.25) }
     }
-    Rectangle { // Its size, on top
+    Rectangle {
+        visible: root.drawn
+        x: root.boxX - 2
+        y: root.boxY - 2
+        width: root.boxWidth + 4
+        height: root.boxHeight + 4
+        color: "transparent"
+        border { width: 2; color: "white" }
+    }
+    Rectangle { // Its size, over its top left (inside it when there's no room above, or the actions are there)
         visible: root.drawn && root.sizeShown
-        readonly property bool roomAbove: root.boxY >= height + 14
-        x: Math.max(6, Math.min(root.width - width - 6, root.boxX + (root.boxWidth - width) / 2))
-        y: roomAbove ? root.boxY - height - 12 : root.boxY + 10
-        width: sizeText.implicitWidth + 24
+        readonly property bool above: !root.sizeInside && root.boxY >= height + 14
+        x: Math.max(6, Math.min(root.width - width - 6, above ? root.boxX - 2 : root.boxX + 10))
+        y: above ? root.boxY - height - 10 : root.boxY + 10
+        width: sizeText.implicitWidth + 22
         height: 28
         radius: 14
-        color: Appearance.colors.colGlassUnblurred
-        border { width: 1; color: ColorUtils.transparentize(root.colour, 0.55) }
+        color: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.04)
+        border { width: 1; color: Appearance.ink(0.1) }
         StyledText {
             id: sizeText
             anchors.centerIn: parent
@@ -65,7 +70,7 @@ Item {
             font.family: Appearance.font.family.numbers
             font.features: { "tnum": 1 }
             font.pixelSize: Appearance.font.pixelSize.small
-            font.weight: Font.Bold
+            font.weight: Font.DemiBold
             color: Appearance.colors.colInk
         }
     }
@@ -122,28 +127,28 @@ Item {
             required property int index
             readonly property bool corner: index < 4
             readonly property bool across: index === 4 || index === 5 // On the top or bottom edge
-            // Small boxes: the side pills give way to the corners
-            readonly property bool fits: corner || (across ? root.boxWidth >= 70 : root.boxHeight >= 70)
+            // Small boxes: the side handles give way to the corners
+            readonly property bool fits: corner || (across ? root.boxWidth >= 60 : root.boxHeight >= 60)
             readonly property real cx: [0, 1, 0, 1, 0.5, 0.5, 0, 1][index] * root.boxWidth + root.boxX
             readonly property real cy: [0, 0, 1, 1, 0, 1, 0.5, 0.5][index] * root.boxHeight + root.boxY
             visible: fits
             x: cx - width / 2
             y: cy - height / 2
-            width: corner ? 26 : across ? 44 : 22
-            height: corner ? 26 : across ? 22 : 44
+            width: 28
+            height: 28
             hoverEnabled: true
             cursorShape: [Qt.SizeFDiagCursor, Qt.SizeBDiagCursor, Qt.SizeBDiagCursor, Qt.SizeFDiagCursor,
                 Qt.SizeVerCursor, Qt.SizeVerCursor, Qt.SizeHorCursor, Qt.SizeHorCursor][index]
             onPressed: mouse => root.begin(index, mouse, this)
             onPositionChanged: mouse => root.drag(mouse, this)
             onReleased: root.grabbed = -1
-            Rectangle { // Its pill or disc: white, the box's colour round it; in hand or under the pointer, filled
+            Rectangle { // A white disc in an accent ring, filled in the accent when in hand or under the pointer
                 anchors.centerIn: parent
-                width: handle.corner ? 15 : handle.across ? 32 : 8
-                height: handle.corner ? 15 : handle.across ? 8 : 32
-                radius: Math.min(width, height) / 2
+                width: 14
+                height: 14
+                radius: 7
                 color: root.grabbed === handle.index || handle.containsMouse ? root.colour : "white"
-                border { width: 2; color: root.colour }
+                border { width: 3; color: root.colour }
             }
         }
     }

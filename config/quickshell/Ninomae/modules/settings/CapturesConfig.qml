@@ -33,21 +33,6 @@ ContentPage {
                 onClicked: Qt.openUrlExternally(`file://${Config.expandHome(Config.options.regionSelector.saveDir)}`)
             }
         }
-        SettingRow {
-            text: Translation.tr("Recordings")
-            description: Translation.tr("Where screen recordings are saved")
-            ChipField {
-                icon: "folder"
-                Layout.preferredWidth: 320
-                text: Config.options.regionSelector.recordDir
-                onTextChanged: Config.options.regionSelector.recordDir = text
-            }
-            RippleButtonWithIcon {
-                materialIcon: "folder_open"
-                mainText: Translation.tr("Open")
-                onClicked: Qt.openUrlExternally(`file://${Config.expandHome(Config.options.regionSelector.recordDir)}`)
-            }
-        }
     }
     ContentSection {
         title: Translation.tr("Clips")
