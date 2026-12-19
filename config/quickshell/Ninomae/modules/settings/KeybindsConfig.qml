@@ -557,16 +557,18 @@ ContentPage {
                                         }
                                     }
                                 }
-                                Item { // The clip key is set on the Captures page: a chip there, where the pencil would be
+                                Rectangle { // The clip key is set on the Captures page: a flat piece there, where the pencil would be
                                     visible: page.fixed(bindRow.modelData.description)
-                                    implicitWidth: inGameRow.implicitWidth + 18
+                                    implicitWidth: inGameRow.implicitWidth + 20
                                     implicitHeight: 26
-                                    LitCapsule { anchors.fill: parent; strength: inGameArea.containsMouse ? 1.1 : 0.6 }
+                                    radius: height / 2
+                                    color: inGameArea.containsMouse ? Appearance.ink(0.11) : Appearance.ink(0.07)
+                                    Behavior on color { ColorAnimation { duration: 120 } }
                                     Row {
                                         id: inGameRow
                                         anchors.centerIn: parent
                                         spacing: 4
-                                        StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Captures"); font.pixelSize: Appearance.font.pixelSize.smallest; font.weight: Font.DemiBold; color: Appearance.colors.colOnLayer1 }
+                                        StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Captures"); font.pixelSize: Appearance.font.pixelSize.smallest; color: Appearance.colors.colOnLayer1 }
                                         MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "arrow_forward"; iconSize: 13; color: Appearance.colors.colPrimary }
                                     }
                                     MouseArea {

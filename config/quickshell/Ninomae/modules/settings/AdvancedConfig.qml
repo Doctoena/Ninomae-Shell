@@ -40,12 +40,17 @@ ContentPage {
             key: "network"
             alsoKey: "networkEthernet" // The same button on a wired connection
             text: Translation.tr("Network settings")
-            description: Translation.tr("What the control centre's Wi-Fi Settings button opens")
+            description: Translation.tr("What the control centre's Network settings link opens")
         }
         AppRow {
             key: "bluetooth"
             text: Translation.tr("Bluetooth settings")
-            description: Translation.tr("What the control centre's Bluetooth Settings button opens")
+            description: Translation.tr("What the control centre's Bluetooth settings link opens")
+        }
+        AppRow {
+            key: "volumeMixer"
+            text: Translation.tr("Volume mixer")
+            description: Translation.tr("What the control centre's Advanced mixer link opens")
         }
         AppRow {
             key: "taskManager"

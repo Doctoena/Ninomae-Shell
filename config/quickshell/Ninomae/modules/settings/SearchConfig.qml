@@ -49,11 +49,10 @@ ContentPage {
             font.weight: Font.Bold
             selectionColor: Appearance.colors.colSecondaryContainer
             background: Item {
-                Rectangle { // A glass disc, as the settings' buttons
+                Rectangle { // A flat disc, as the settings' buttons
                     anchors.fill: parent
                     radius: height / 2
-                    color: Appearance.ink(prefixField.activeFocus ? 0.09 : 0.04)
-                    GlassFinish { radius: parent.radius; hovered: prefixField.hovered }
+                    color: Appearance.ink(prefixField.activeFocus || prefixField.hovered ? 0.11 : 0.07)
                 }
                 Rectangle { // A rim: typing, or a clash
                     anchors.fill: parent

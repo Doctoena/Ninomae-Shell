@@ -46,7 +46,7 @@ ContentSection {
         description: Translation.tr("How often the forecast refreshes")
         visible: Config.options.bar.weather.enable
         option: "bar.weather.fetchInterval"
-        suffix: Translation.tr("minutes")
+        suffix: Translation.tr("/ min")
         from: 5
         to: 60
         stepSize: 5

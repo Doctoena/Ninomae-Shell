@@ -22,7 +22,7 @@ ContentPage {
         ConfigSwitch {
             text: Translation.tr("Glass panels")
             option: "appearance.glass"
-            tooltip: Translation.tr("The sidebar is frosted glass, with what's behind it blurred. Off, it's solid like before")
+            tooltip: Translation.tr("The bar, sidebar, launcher, app search and control centre are frosted glass. Off, they're solid")
         }
     }
 

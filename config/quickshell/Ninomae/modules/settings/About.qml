@@ -136,9 +136,8 @@ ContentPage {
         Rectangle {
             anchors.fill: parent
             radius: height / 2
-            color: Appearance.ink(chipHover.hovered ? 0.09 : 0.04)
+            color: Appearance.ink(chipHover.hovered ? 0.11 : 0.07)
             Behavior on color { ColorAnimation { duration: 120 } }
-            GlassFinish { radius: parent.radius; hovered: chipHover.hovered }
         }
         Row {
             id: chipRow

@@ -134,18 +134,6 @@ Item {
     property string backdrop: "dark"
     property int zoom: 3
 
-    // Each part's line: what it's set to, or Off
-    function partLine(part) {
-        const o = page.opts;
-        const on = part === "outline" ? o.outline : part === "lines" ? o.lines : part === "outerLines" ? o.outerLines : part === "dot" ? o.dot : o.circle;
-        if (!on) return Translation.tr("Off");
-        return part === "outline" ? `${o.outlineThickness} px  ·  ${o.outlineOpacity}%`
-            : part === "lines" ? Translation.tr("%1 px  ·  gap %2").arg(o.length).arg(o.gap) + (o.topLine ? "" : "  ·  T")
-            : part === "outerLines" ? Translation.tr("%1 px  ·  gap %2").arg(o.outerLength).arg(o.outerGap)
-            : part === "dot" ? `${o.dotSize} px`
-            : `${o.circleRadius} px`;
-    }
-
     // The same width as the other pages' cards (ContentPage's maxWidth), centred under the header
     RowLayout {
         id: columns
@@ -555,10 +543,6 @@ Item {
                     text: partRow.title
                     font.weight: Font.DemiBold
                     color: partRow.open || (page.glass && head.hovered) ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
-                }
-                Repeater { // What it's set to, a chip each; nothing while it's off (its switch says so)
-                    model: partRow.isOn ? page.partLine(partRow.part).split("·").map(s => s.trim()) : []
-                    Chip { required property string modelData; text: modelData }
                 }
                 MaterialSymbol {
                     text: partRow.open ? "expand_less" : "expand_more"

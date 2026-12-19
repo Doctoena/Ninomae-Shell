@@ -58,17 +58,18 @@ ContentPage {
                 font.pixelSize: Appearance.font.pixelSize.small
                 text: Translation.tr("Your keyring is locked, so the keys can't be read or saved right now. Log out and back in (logging in unlocks it), then come back here.")
             }
-            StyledSecretField { // Hidden until shown: they're personal credentials
-                Layout.fillWidth: true
-                enabled: KeyringStorage.loaded
-                placeholderText: Translation.tr("Steam Web API key")
-                text: KeyringStorage.get("gameLauncher", "steamApiKey") || Config.options.gameLauncher.steamApiKey
-                onEditingFinished: if (text !== KeyringStorage.get("gameLauncher", "steamApiKey")) {
-                    KeyringStorage.set("gameLauncher", "steamApiKey", text);
-                    Config.options.gameLauncher.steamApiKey = "";
-                }
-                StyledToolTip { // Line breaks by hand: the tooltip doesn't wrap on its own
-                    text: Translation.tr("Optional. Keeps your library to the games you own (and family-shared ones),\nand fills in playtime and when you last played\n\nStored in your system keyring")
+            SettingRow {
+                text: Translation.tr("Steam Web API key")
+                description: Translation.tr("Optional. Your own games, playtime and when you last played")
+                tooltip: Translation.tr("Keeps your library to the games you own (and family-shared ones). From steamcommunity.com/dev/apikey. Stored in your system keyring")
+                SecretChip { // Hidden until shown: they're personal credentials
+                    enabled: KeyringStorage.loaded
+                    placeholderText: Translation.tr("Paste your key")
+                    text: KeyringStorage.get("gameLauncher", "steamApiKey") || Config.options.gameLauncher.steamApiKey
+                    onEditingFinished: if (text !== KeyringStorage.get("gameLauncher", "steamApiKey")) {
+                        KeyringStorage.set("gameLauncher", "steamApiKey", text);
+                        Config.options.gameLauncher.steamApiKey = "";
+                    }
                 }
             }
         }
@@ -172,49 +173,60 @@ ContentPage {
         }
         // Pause and resume from the launcher go through the shell's Millennium plugin
         // (themes/steam/ninomae-plugin, scripts/game-launcher/steam_control.py): whether it's there
-        SettingsCard {
-            RowLayout {
-                id: plugin
-                property string status: "" // steam_control.py status: on, outdated, installed (Steam isn't running), unreachable or missing
-                Layout.fillWidth: true
-                Layout.leftMargin: 8
-                Layout.rightMargin: 8
-                spacing: 10
-                Component.onCompleted: pluginCheck.running = true
-                Process {
-                    id: pluginCheck
-                    command: ["python3", "-I", Quickshell.shellPath("scripts/game-launcher/steam_control.py"), "status"]
-                    stdout: StdioCollector { onStreamFinished: plugin.status = text.trim() }
-                }
-                MaterialSymbol {
-                    text: plugin.status === "missing" || plugin.status === "unreachable" ? "extension_off" : "extension"
-                    iconSize: Appearance.font.pixelSize.larger
-                    color: plugin.status === "on" || plugin.status === "outdated" ? Appearance.colors.colPrimary
-                        : plugin.status === "unreachable" ? Appearance.colors.colError : Appearance.colors.colSubtext
-                }
-                StyledText {
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    color: Appearance.colors.colOnLayer1
-                    text: plugin.status === "on" ? Translation.tr("The launcher can pause, resume and order Steam's downloads, and save launch options without restarting Steam.")
-                        : plugin.status === "outdated" ? Translation.tr("The Ninomae plugin was updated. Restart Steam to load it.")
-                        : plugin.status === "unreachable" ? Translation.tr("Steam is running but the Ninomae plugin isn't answering, so the launcher restarts Steam to save. Restart Steam, and if that doesn't fix it, run ninomae update.")
-                        : plugin.status === "installed" ? Translation.tr("Pause and resume in the launcher work while Steam is running.")
-                        : plugin.status === "missing" ? Translation.tr("To pause and resume downloads from the launcher, Steam needs Millennium and the Ninomae plugin. Run ninomae update to set them up.")
-                        : ""
-                }
+        SettingRow { // A row like the others: what the plugin lets the launcher do, its state in a chip
+            id: plugin
+            property string status: "" // steam_control.py status: on, outdated, installed (Steam isn't running), unreachable or missing
+            readonly property bool saving: writeProc.running || applyTimer.running
+            Component.onCompleted: pluginCheck.running = true
+            Process {
+                id: pluginCheck
+                command: ["python3", "-I", Quickshell.shellPath("scripts/game-launcher/steam_control.py"), "status"]
+                stdout: StdioCollector { onStreamFinished: plugin.status = text.trim() }
             }
-            StyledText {
-                Layout.fillWidth: true
-                Layout.leftMargin: 8
-                visible: steamDownloads.current !== null
-                wrapMode: Text.Wrap
-                color: steamDownloads.error !== "" ? Appearance.colors.colError : Appearance.colors.colSubtext
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                text: steamDownloads.error !== "" ? steamDownloads.error
-                    : writeProc.running || applyTimer.running ? Translation.tr("Restarting Steam in the tray…")
-                    : Translation.tr("Changing these restarts Steam in the tray. Speed limits are in Steam's Downloads page.")
+            text: Translation.tr("Ninomae Steam plugin")
+            // A save's trouble or progress first, else what the plugin's state means
+            description: steamDownloads.error !== "" ? steamDownloads.error
+                : plugin.saving ? Translation.tr("Restarting Steam in the tray…")
+                : plugin.status === "on" ? Translation.tr("Pauses, resumes and orders downloads, and saves launch options without restarting Steam")
+                : plugin.status === "outdated" ? Translation.tr("Updated. Restart Steam to load it")
+                : plugin.status === "unreachable" ? Translation.tr("Not answering, so saving restarts Steam. Restart Steam, or run ninomae update")
+                : plugin.status === "installed" ? Translation.tr("Pause and resume work while Steam is running")
+                : plugin.status === "missing" ? Translation.tr("Steam needs Millennium and the plugin to pause and resume downloads. Run ninomae update")
+                : ""
+            descriptionColor: steamDownloads.error !== "" ? Appearance.colors.colError : undefined
+            tooltip: steamDownloads.current !== null
+                ? Translation.tr("Changing the settings above restarts Steam in the tray. Speed limits are in Steam's Downloads page") : ""
+            Rectangle { // Its state
+                visible: plugin.status !== ""
+                implicitHeight: 32
+                implicitWidth: stateRow.implicitWidth + 24
+                radius: 16
+                color: Appearance.ink(0.07)
+                Row {
+                    id: stateRow
+                    anchors.centerIn: parent
+                    spacing: 6
+                    readonly property color tone: plugin.status === "on" ? Appearance.colors.colPrimary
+                        : plugin.status === "unreachable" || plugin.status === "missing" ? Appearance.colors.colError
+                        : Appearance.colors.colOnLayer1
+                    MaterialSymbol {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: plugin.status === "missing" || plugin.status === "unreachable" ? "extension_off" : "extension"
+                        iconSize: 16
+                        fill: plugin.status === "on" ? 1 : 0
+                        color: stateRow.tone
+                    }
+                    StyledText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: plugin.status === "on" ? Translation.tr("On")
+                            : plugin.status === "outdated" ? Translation.tr("Restart Steam")
+                            : plugin.status === "unreachable" ? Translation.tr("Not answering")
+                            : plugin.status === "installed" ? Translation.tr("Steam closed")
+                            : Translation.tr("Not set up")
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        color: stateRow.tone
+                    }
+                }
             }
         }
     }
@@ -237,17 +249,18 @@ ContentPage {
             option: "gameLauncher.fallbackToIcons"
             tooltip: Translation.tr("Instead of hiding the game or showing a blank tile")
         }
-        StyledSecretField { // Hidden until shown: they're personal credentials
-            Layout.fillWidth: true
-            enabled: KeyringStorage.loaded
-            placeholderText: Translation.tr("SteamGridDB API key")
-            text: KeyringStorage.get("gameLauncher", "steamGridDbApiKey") || Config.options.gameLauncher.steamGridDbApiKey
-            onEditingFinished: if (text !== KeyringStorage.get("gameLauncher", "steamGridDbApiKey")) {
-                KeyringStorage.set("gameLauncher", "steamGridDbApiKey", text);
-                Config.options.gameLauncher.steamGridDbApiKey = "";
-            }
-            StyledToolTip {
-                text: Translation.tr("Optional. Lets you pick a game's cover, banner and logo from SteamGridDB\n\nStored in your system keyring")
+        SettingRow {
+            text: Translation.tr("SteamGridDB API key")
+            description: Translation.tr("Optional. Pick a game's cover, banner and logo from SteamGridDB")
+            tooltip: Translation.tr("Stored in your system keyring")
+            SecretChip { // Hidden until shown: they're personal credentials
+                enabled: KeyringStorage.loaded
+                placeholderText: Translation.tr("Paste your key")
+                text: KeyringStorage.get("gameLauncher", "steamGridDbApiKey") || Config.options.gameLauncher.steamGridDbApiKey
+                onEditingFinished: if (text !== KeyringStorage.get("gameLauncher", "steamGridDbApiKey")) {
+                    KeyringStorage.set("gameLauncher", "steamGridDbApiKey", text);
+                    Config.options.gameLauncher.steamGridDbApiKey = "";
+                }
             }
         }
     }

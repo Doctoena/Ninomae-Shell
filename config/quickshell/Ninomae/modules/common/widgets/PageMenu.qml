@@ -3,7 +3,6 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
-import Quickshell
 import QtQuick.Layouts
 
 /**
@@ -30,9 +29,6 @@ Item {
     property var statuses: []
     property bool narrow: false
     property real expandedWidth: 220
-    // A `pieceRows` window (the control centre): the pages one stack of pieces 2 px apart, the open one tinted with
-    // its disc solid and a glow
-    readonly property bool pieces: (QsWindow.window?.pieceRows ?? Window.window?.pieceRows ?? false)
     readonly property bool collapsed: navState.value.navCollapsed ?? false
     readonly property bool expanded: !collapsed && !narrow
     signal pageChosen(int index)
@@ -124,8 +120,8 @@ Item {
             ColumnLayout {
                 id: pageColumn
                 width: parent.width
-                spacing: nav.pieces ? 2 : 0
-                Item { implicitHeight: nav.pieces ? 4 : 6 }
+                spacing: 0
+                Item { implicitHeight: 6 }
                 Repeater {
                     model: nav.pages
                     delegate: ColumnLayout {
@@ -147,71 +143,59 @@ Item {
                             font.letterSpacing: 1.2
                             color: Appearance.colors.colPrimary
                         }
-                        Rectangle { // Collapsed: a hairline between groups
+                        Rectangle { // Collapsed: a dot between groups
                             visible: !nav.expanded && nav.startsGroup(entry.index)
                             Layout.alignment: Qt.AlignHCenter
-                            Layout.topMargin: 5
-                            Layout.bottomMargin: 5
-                            implicitWidth: 26
-                            implicitHeight: 1
-                            color: Appearance.ink(0.1)
+                            Layout.topMargin: 4
+                            Layout.bottomMargin: 4
+                            implicitWidth: 4
+                            implicitHeight: 4
+                            radius: 2
+                            color: Appearance.ink(0.16)
                         }
+                        // Bare icons: only the open page has a disc, solid in the accent with a soft glow. Hover: a faint
+                        // disc collapsed, a faint pill open
                         RippleButton {
                             id: row
                             Layout.fillWidth: true
                             Layout.leftMargin: 6
                             Layout.rightMargin: 6
-                            implicitHeight: !nav.compact ? (nav.expanded ? 52 : 48) : entry.tall ? 46 : nav.expanded ? 34 : 40
-                            buttonRadius: 16
-                            buttonRadiusTop: nav.pieces && entry.index > 0 ? 5 : 16
-                            buttonRadiusBottom: nav.pieces && entry.index < nav.pages.length - 1 ? 5 : 16
-                            colBackground: entry.open ? Qt.alpha(Appearance.colors.colPrimary, nav.pieces ? 0.2 : 0.16) : nav.pieces ? Appearance.ink(0.045) : "transparent"
-                            colBackgroundHover: entry.open ? Qt.alpha(Appearance.colors.colPrimary, nav.pieces ? 0.26 : 0.2) : Appearance.ink(nav.pieces ? 0.08 : 0.05)
-                            colRipple: Qt.alpha(Appearance.colors.colPrimary, 0.2)
+                            implicitHeight: !nav.compact ? (nav.expanded ? 50 : 46) : entry.tall ? 46 : 40
+                            buttonRadius: height / 2
+                            colBackground: "transparent"
+                            colBackgroundHover: nav.expanded && !entry.open ? Appearance.ink(0.06) : "transparent"
+                            colRipple: Qt.alpha(Appearance.colors.colPrimary, 0.16)
                             onClicked: nav.pageChosen(entry.index)
                             StyledToolTip { // Icons only: the name on hover
                                 text: entry.modelData.name
                                 extraVisibleCondition: !nav.expanded && row.hovered
                             }
-                            Rectangle { // The open one's rim
-                                visible: entry.open && !nav.pieces
-                                anchors.fill: parent
-                                radius: 16
-                                color: "transparent"
-                                border { width: 1; color: Qt.alpha(Appearance.colors.colPrimary, 0.3) }
-                            }
-                            Rectangle { // Between two rows of a group (not compact), unless one is the open one
-                                visible: !nav.pieces && !nav.compact && nav.expanded && !entry.open && entry.index < nav.pages.length - 1
-                                    && nav.currentPage !== entry.index + 1 && !nav.startsGroup(entry.index + 1)
-                                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 52; rightMargin: 8 }
-                                height: 1
-                                color: Appearance.ink(0.06)
-                            }
                             contentItem: Item {
-                                Rectangle { // Pieces: the open one's glow
-                                    visible: nav.pieces && entry.open
+                                Rectangle { // The open one's glow
                                     anchors.centerIn: circle
-                                    width: circle.width + 6; height: width; radius: width / 2
-                                    color: Qt.alpha(Appearance.colors.colPrimary, 0.25)
+                                    width: circle.width + 10; height: width; radius: width / 2
+                                    color: Qt.alpha(Appearance.colors.colPrimary, 0.18)
+                                    opacity: entry.open ? 1 : 0
+                                    Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
                                 }
                                 Rectangle {
                                     id: circle
-                                    readonly property real size: nav.compact && !entry.open ? 28 : 34
+                                    readonly property real size: entry.open ? 32 : 30
                                     x: nav.expanded ? 6 + (34 - size) / 2 : (parent.width - width) / 2
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: size
                                     height: size
                                     radius: size / 2
-                                    // Compact: the others' icons bare, so a long list stays light
-                                    color: entry.open ? Appearance.colors.colPrimary : nav.compact ? Qt.alpha(Appearance.colors.colPrimary, 0) : Appearance.ink(0.08)
+                                    color: entry.open ? Appearance.colors.colPrimary
+                                        : row.hovered && !nav.expanded ? Appearance.ink(0.08) : Qt.alpha(Appearance.colors.colPrimary, 0)
                                     Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
                                     MaterialSymbol {
                                         anchors.centerIn: parent
                                         text: entry.modelData.icon
                                         rotation: entry.modelData.iconRotation || 0
-                                        iconSize: nav.compact && !entry.open ? 19 : 18
-                                        fill: entry.open || !nav.compact ? 1 : 0
-                                        color: entry.open ? Appearance.colors.colOnPrimary : nav.compact ? Appearance.colors.colSubtextGlass : Appearance.colors.colOnLayer0
+                                        iconSize: 18
+                                        fill: entry.open ? 1 : 0
+                                        color: entry.open ? Appearance.colors.colOnPrimary : row.hovered ? Appearance.colors.colOnLayer0 : Appearance.colors.colSubtextGlass
                                     }
                                 }
                                 Column {
@@ -223,7 +207,7 @@ Item {
                                         text: entry.modelData.name
                                         font.pixelSize: nav.compact ? Appearance.font.pixelSize.small : Appearance.font.pixelSize.normal
                                         font.weight: entry.open ? Font.DemiBold : Font.Normal
-                                        color: entry.open && nav.compact ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
+                                        color: entry.open ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
                                     }
                                     StyledText {
                                         visible: text !== "" && entry.tall

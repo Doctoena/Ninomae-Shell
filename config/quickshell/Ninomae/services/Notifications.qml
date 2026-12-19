@@ -26,7 +26,12 @@ Singleton {
         property string appIcon: notification?.appIcon ?? ""
         property string appName: notification?.appName ?? ""
         property string body: notification?.body ?? ""
-        property string image: notification?.image ?? ""
+        // What the app sent; `image` is what shows. A Steam friend's notification with only Steam's icon shows
+        // the friend's avatar once it's found (SteamAvatars)
+        property string sourceImage: notification?.image ?? ""
+        readonly property bool steamIconOnly: appName === "Steam" && sourceImage.startsWith("image://icon/")
+        readonly property string image: steamIconOnly ? (SteamAvatars.paths[summary] || sourceImage) : sourceImage
+        Component.onCompleted: if (steamIconOnly) SteamAvatars.request(summary)
         property string summary: notification?.summary ?? ""
         property double time
         property string urgency: notification?.urgency.toString() ?? "normal"
@@ -328,7 +333,7 @@ Singleton {
                     "appIcon": notif.appIcon,
                     "appName": notif.appName,
                     "body": notif.body,
-                    "image": notif.image,
+                    "sourceImage": notif.image,
                     "summary": notif.summary,
                     "time": notif.time,
                     "urgency": notif.urgency,

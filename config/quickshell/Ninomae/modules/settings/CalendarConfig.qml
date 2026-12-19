@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Layouts
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -78,28 +77,35 @@ ContentPage {
         ContentSubsection {
             title: Translation.tr("Account")
             tooltip: Translation.tr("Kept in your system keyring, not in the shell's settings")
-            StyledSecretField { // The address too: it's your server's, kept out of the dotfiles
-                Layout.fillWidth: true
-                secret: false
-                enabled: KeyringStorage.loaded
-                placeholderText: Translation.tr("CalDAV address (e.g. https://cal.example.com/user/)")
-                text: KeyringStorage.get("calendar", "url")
-                onEditingFinished: page.store("url", text.trim())
+            SettingRow {
+                text: Translation.tr("Address")
+                description: Translation.tr("Your CalDAV server, like https://cal.example.com/user/")
+                SecretChip { // The address too: it's your server's, kept out of the dotfiles
+                    secret: false
+                    icon: "link"
+                    enabled: KeyringStorage.loaded
+                    placeholderText: "https://"
+                    text: KeyringStorage.get("calendar", "url")
+                    onEditingFinished: page.store("url", text.trim())
+                }
             }
-            StyledSecretField {
-                Layout.fillWidth: true
-                secret: false
-                enabled: KeyringStorage.loaded
-                placeholderText: Translation.tr("Username")
-                text: KeyringStorage.get("calendar", "username")
-                onEditingFinished: page.store("username", text.trim())
+            SettingRow {
+                text: Translation.tr("Username")
+                SecretChip {
+                    secret: false
+                    icon: "person"
+                    enabled: KeyringStorage.loaded
+                    text: KeyringStorage.get("calendar", "username")
+                    onEditingFinished: page.store("username", text.trim())
+                }
             }
-            StyledSecretField { // Hidden until shown
-                Layout.fillWidth: true
-                enabled: KeyringStorage.loaded
-                placeholderText: Translation.tr("Password")
-                text: KeyringStorage.get("calendar", "password")
-                onEditingFinished: page.store("password", text)
+            SettingRow {
+                text: Translation.tr("Password")
+                SecretChip { // Hidden until shown
+                    enabled: KeyringStorage.loaded
+                    text: KeyringStorage.get("calendar", "password")
+                    onEditingFinished: page.store("password", text)
+                }
             }
         }
     }
@@ -119,8 +125,7 @@ ContentPage {
                 id: calendarRow
                 required property var modelData
                 text: modelData.name
-                description: decodeURIComponent(modelData.href.replace(/^\w+:\/\/[^/]+/, ""))
-                    + (modelData.readOnly ? " · " + Translation.tr("read only") : "")
+                description: modelData.readOnly ? Translation.tr("Read only") : ""
                 leading: Rectangle {
                     implicitWidth: 14
                     implicitHeight: 14

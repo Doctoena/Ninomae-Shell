@@ -107,6 +107,8 @@ ColumnLayout {
                 CapsuleSlider { // Right is warmer: the level runs from 6500 K down to 1200 K, in steps of 100
                     Layout.leftMargin: 2
                     level: (6500 - page.night.colorTemperature) / 5300
+                    trackGradient: WarmthGradient { id: warmthColours } // Night light's colours, as in Settings
+                    knobRing: warmthColours.colourAt(level)
                     unit: "K"
                     figureValue: page.night.colorTemperature
                     figureFrom: 1200

@@ -193,8 +193,9 @@ ContentSection {
                         }
                     }
                     DialogButton {
-                        // A version a game is set to stays: the game would no longer start
-                        enabled: !versionRow.used && root.busy === ""
+                        // A version a game is set to stays (the game would no longer start): no button, its line says why
+                        visible: !versionRow.used
+                        enabled: root.busy === ""
                         colBackground: root.glass ? Appearance.colors.colWellRowHover : Appearance.colors.colLayer3
                         colBackgroundHover: root.glass ? Appearance.colors.colWellRowActive : Appearance.colors.colLayer3Hover
                         colRipple: root.glass ? Appearance.colors.colWellRowActive : Appearance.colors.colLayer3Active

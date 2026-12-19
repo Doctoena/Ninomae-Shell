@@ -231,16 +231,20 @@ ContentPage {
         ContentSubsection {
             title: Translation.tr("Immich server")
             visible: Config.options.gameLauncher.immichEnabled
-            StyledSecretField { // In the keyring too: it's your server's address, kept out of the dotfiles
-                Layout.fillWidth: true
-                secret: false
-                enabled: KeyringStorage.loaded
-                placeholderText: Translation.tr("Server URL (e.g. https://photos.example.com)")
-                text: KeyringStorage.get("gameLauncher", "immichUrl") || Config.options.gameLauncher.immichUrl
-                onEditingFinished: if (text.trim() !== KeyringStorage.get("gameLauncher", "immichUrl")) {
-                    immichUrlSaved.pending = true;
-                    KeyringStorage.set("gameLauncher", "immichUrl", text.trim());
-                    Config.options.gameLauncher.immichUrl = "";
+            SettingRow {
+                text: Translation.tr("Address")
+                description: Translation.tr("Your Immich server, like https://photos.example.com")
+                SecretChip { // In the keyring too: it's your server's address, kept out of the dotfiles
+                    secret: false
+                    icon: "link"
+                    enabled: KeyringStorage.loaded
+                    placeholderText: "https://"
+                    text: KeyringStorage.get("gameLauncher", "immichUrl") || Config.options.gameLauncher.immichUrl
+                    onEditingFinished: if (text.trim() !== KeyringStorage.get("gameLauncher", "immichUrl")) {
+                        immichUrlSaved.pending = true;
+                        KeyringStorage.set("gameLauncher", "immichUrl", text.trim());
+                        Config.options.gameLauncher.immichUrl = "";
+                    }
                 }
             }
             Connections { // The Zen theme styles Immich on this server: once it's in the keyring, it puts the address in the profiles' copy
@@ -253,15 +257,16 @@ ContentPage {
                     if (ok) Quickshell.execDetached(["bash", "-c", 'bash "$(realpath "$0")/../../../themes/zen/apply-theme.sh"', Quickshell.shellDir]);
                 }
             }
-            StyledSecretField { // Hidden until shown: they're personal credentials
-                Layout.fillWidth: true
-                enabled: KeyringStorage.loaded
-                placeholderText: Translation.tr("API key")
-                text: KeyringStorage.get("gameLauncher", "immichApiKey")
-                onEditingFinished: if (text.trim() !== KeyringStorage.get("gameLauncher", "immichApiKey"))
-                    KeyringStorage.set("gameLauncher", "immichApiKey", text.trim())
-                StyledToolTip { // Line breaks by hand: the tooltip doesn't wrap on its own
-                    text: Translation.tr("Make the key in Immich → Account Settings → API Keys, with:\nasset.upload, asset.read, asset.view, asset.download,\nalbum.read, album.create and albumAsset.create\n\nEach game gets an album named after it.\nThe address and key are kept in your system keyring.")
+            SettingRow {
+                text: Translation.tr("API key")
+                description: Translation.tr("Made in Immich → Account Settings → API Keys")
+                tooltip: Translation.tr("Give it asset.upload, asset.read, asset.view, asset.download, album.read, album.create and albumAsset.create. The address and key are kept in your system keyring")
+                SecretChip { // Hidden until shown: they're personal credentials
+                    enabled: KeyringStorage.loaded
+                    placeholderText: Translation.tr("Paste your key")
+                    text: KeyringStorage.get("gameLauncher", "immichApiKey")
+                    onEditingFinished: if (text.trim() !== KeyringStorage.get("gameLauncher", "immichApiKey"))
+                        KeyringStorage.set("gameLauncher", "immichApiKey", text.trim())
                 }
             }
         }

@@ -122,6 +122,9 @@ ContentPage {
                 text: Translation.tr("Acceleration")
                 option: "input.mouse.accelProfile"
                 options: mouseSection.accelProfiles
+                // One line for the chosen one (the column is narrow), both in full on the (i)
+                description: Config.options.input.mouse.accelProfile === "flat" ? Translation.tr("The same at any speed, for games")
+                    : Translation.tr("Further the faster you move")
                 tooltip: mouseSection.accelProfiles.map(a => `${a.displayName}: ${a.about}`).join("\n")
             }
             ConfigSwitch {

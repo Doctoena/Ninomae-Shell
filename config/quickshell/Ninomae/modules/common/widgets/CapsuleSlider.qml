@@ -19,6 +19,8 @@ RowLayout {
     property int decimals: 0
     property bool dimmed: false // Muted
     property real meter: -1 // A live level on the track (InsetSlider's)
+    property alias trackGradient: slider.trackGradient // Colours on the track instead of a fill (InsetSlider's)
+    property alias knobRing: slider.knobRing
     property real figureScale: 1 // 100: a 0–1 level shown as a percentage
     property real figureValue: Math.round(level * figureScale * Math.pow(10, decimals)) / Math.pow(10, decimals)
     property real figureFrom: from * figureScale

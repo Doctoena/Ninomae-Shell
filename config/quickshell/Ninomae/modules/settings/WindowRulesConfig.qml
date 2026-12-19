@@ -351,19 +351,21 @@ ContentPage {
                 visible: (editor.apps ?? []).length > 0
                 Repeater {
                     model: editor.apps ?? []
-                    delegate: Item { // A lit chip: its icon, name and ✕ (a click anywhere on it takes it off)
+                    delegate: Rectangle { // A flat piece: its icon, name and ✕ (a click anywhere on it takes it off)
                         id: chosenChip
                         required property string modelData
                         implicitHeight: 34
-                        implicitWidth: chosenRow.implicitWidth + 18
-                        LitCapsule { anchors.fill: parent; strength: chipArea.containsMouse ? 1.1 : 0.75 }
+                        implicitWidth: chosenRow.implicitWidth + 20
+                        radius: height / 2
+                        color: chipArea.containsMouse ? Appearance.ink(0.11) : Appearance.ink(0.07)
+                        Behavior on color { ColorAnimation { duration: 120 } }
                         Row {
                             id: chosenRow
-                            x: 8
+                            x: 9
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 7
                             IconImage { anchors.verticalCenter: parent.verticalCenter; implicitSize: 18; source: page.appIcon(chosenChip.modelData) }
-                            StyledText { anchors.verticalCenter: parent.verticalCenter; text: page.appName(chosenChip.modelData); font.pixelSize: Appearance.font.pixelSize.small; font.weight: Font.DemiBold; color: Appearance.colors.colOnLayer1 }
+                            StyledText { anchors.verticalCenter: parent.verticalCenter; text: page.appName(chosenChip.modelData); font.pixelSize: Appearance.font.pixelSize.small; color: Appearance.colors.colOnLayer1 }
                             MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "close"; iconSize: 14; color: chipArea.containsMouse ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext }
                         }
                         MouseArea {

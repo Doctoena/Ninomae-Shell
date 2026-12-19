@@ -459,16 +459,18 @@ ContentPage {
                 visible: section.isOn && !section.mirroring // Its own picture: not while off or mirroring
                 text: Translation.tr("Scale")
                 icon: "zoom_in"
-                tooltip: Translation.tr("Hyprland only accepts scales that divide the resolution evenly, so it picks the nearest one that does")
+                description: Translation.tr("How big text and windows are")
+                // Hyprland only takes scales that divide the resolution evenly: it picks the nearest one that does
+                tooltip: Translation.tr("If a scale doesn't divide the resolution evenly, Hyprland uses the nearest one that does")
                 currentValue: section.m.scale
-                fallbackText: `${Math.round(section.m.scale * 100)}%`
-                options: [1, 1.25, 1.5, 1.75, 2].map(s => ({ displayName: `${Math.round(s * 100)}%`, value: s }))
+                fallbackText: `${Math.round(section.m.scale * 100)} %`
+                options: [1, 1.25, 1.5, 1.75, 2].map(s => ({ displayName: `${Math.round(s * 100)} %`, value: s }))
                 onSelected: s => page.change(section.description, { scale: s }, true)
             }
             ConfigComboBox {
                 visible: section.isOn && !section.mirroring // Its own picture: not while off or mirroring
                 text: Translation.tr("Rotation")
-                icon: "screen_rotation"
+                icon: "rotate_90_degrees_cw"
                 description: Translation.tr("Turn the picture for a screen on its side")
                 currentValue: section.m.transform
                 options: [
@@ -483,7 +485,8 @@ ContentPage {
                 visible: section.isOn && !section.mirroring // Its own picture: not while off or mirroring
                 text: Translation.tr("Variable refresh rate")
                 icon: "animation"
-                tooltip: Translation.tr("Matches the refresh rate to what's drawn, for smoother games and video. Fullscreen only avoids flicker some screens show on the desktop")
+                description: Translation.tr("Smoother games and video")
+                tooltip: Translation.tr("Matches the refresh rate to what's drawn. Fullscreen only avoids the flicker some screens show on the desktop")
                 currentValue: section.entry.vrr ?? (section.m.vrr ? 1 : 0)
                 options: [
                     { displayName: Translation.tr("Off"), value: 0 },
@@ -492,16 +495,14 @@ ContentPage {
                 ]
                 onSelected: v => page.change(section.description, { vrr: v }, false)
             }
-            RippleButtonWithIcon {
+            SettingRow { // The way out of what was changed here, as a row like the others
                 visible: page.saved[section.description] !== undefined
-                Layout.alignment: Qt.AlignRight
-                Layout.rightMargin: 8
-                Layout.topMargin: 4
-                materialIcon: "restart_alt"
-                mainText: Translation.tr("Back to defaults")
-                onClicked: page.forget(section.description)
-                StyledToolTip {
-                    text: Translation.tr("Forget the settings made here: its best resolution, next to the others, at 100%")
+                text: Translation.tr("Back to defaults")
+                description: Translation.tr("Its best resolution, next to the others, at 100 %")
+                RippleButtonWithIcon {
+                    materialIcon: "restart_alt"
+                    mainText: Translation.tr("Reset")
+                    onClicked: page.forget(section.description)
                 }
             }
         }
@@ -527,73 +528,6 @@ ContentPage {
             Config.options.light.night[key] = value;
         }
     }
-    // Colour temperature's slider: the track is the colours night light goes through (daylight on the left, candle on
-    // the right) and the knob sits on it in the colour you'd get. Drag or click; it saves when you let go
-    component WarmthSlider: Item {
-        id: warmth
-        property real level: 4000 // K
-        readonly property real from: 6500 // Left: cooler
-        readonly property real to: 1200
-        readonly property real fraction: Math.max(0, Math.min(1, (level - from) / (to - from)))
-        readonly property var stops: [[0, "#fff6ef"], [0.28, "#ffe2c6"], [0.57, "#ffbb7f"], [0.85, "#ff8b27"], [1, "#ff6a00"]]
-        readonly property real knobSize: height - 4
-        readonly property real travel: width - 6 - knobSize + 2
-        signal moved(real value)
-        signal released()
-        Layout.fillWidth: true
-        implicitHeight: 30
-        function colourAt(f) { // Between the two stops around it
-            for (let i = 1; i < stops.length; i++) {
-                if (f <= stops[i][0]) {
-                    const [p0, c0] = stops[i - 1], [p1, c1] = stops[i];
-                    return Qt.tint(c0, ColorUtils.transparentize(c1, 1 - (f - p0) / (p1 - p0)));
-                }
-            }
-            return stops[stops.length - 1][1];
-        }
-        function set(x) {
-            const f = Math.max(0, Math.min(1, (x - 2 - knobSize / 2) / travel));
-            moved(Math.round((from + f * (to - from)) / 100) * 100);
-        }
-        Rectangle { // The track: a rim round the colours
-            anchors.fill: parent
-            radius: height / 2
-            color: "transparent"
-            border { width: 1; color: Appearance.ink(0.1) }
-            Rectangle {
-                anchors { fill: parent; margins: 3 }
-                radius: height / 2
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: "#fff6ef" }   // 6500 K
-                    GradientStop { position: 0.28; color: "#ffe2c6" } // 5000 K
-                    GradientStop { position: 0.57; color: "#ffbb7f" } // 3500 K
-                    GradientStop { position: 0.85; color: "#ff8b27" } // 2000 K
-                    GradientStop { position: 1; color: "#ff6a00" }    // 1200 K
-                }
-            }
-        }
-        Rectangle { // The knob, in the colour you'd get, ringed in the page's colour
-            readonly property real size: warmth.knobSize + (dragArea.pressed ? 2 : 0)
-            width: size
-            height: size
-            radius: size / 2
-            anchors.verticalCenter: parent.verticalCenter
-            x: 1 + warmth.travel * warmth.fraction - (size - warmth.knobSize) / 2
-            color: warmth.colourAt(warmth.fraction)
-            border { width: 3; color: page.glass ? Appearance.colors.colLayer0 : Appearance.m3colors.m3surfaceContainer }
-        }
-        MouseArea {
-            id: dragArea
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            preventStealing: true
-            onPressed: mouse => warmth.set(mouse.x)
-            onPositionChanged: mouse => { if (pressed) warmth.set(mouse.x); }
-            onReleased: warmth.released()
-        }
-    }
-
     ContentSection {
         title: Translation.tr("Night light")
         icon: "nightlight"
@@ -620,26 +554,24 @@ ContentPage {
             description: Translation.tr("How warm night light makes the screen, cooler to warmer")
             property real dragged: -1 // While dragging: where it is (saved when let go)
             readonly property real shown: dragged >= 0 ? dragged : Config.options.light.night.colorTemperature
-            RowLayout {
+            CapsuleSlider { // As the other sliders, its track in night light's colours: right is warmer, 6500 K down to 1200 K
+                Layout.fillWidth: false
                 Layout.preferredWidth: 260 // The controls' column
-                spacing: 8
-                WarmthSlider {
-                    level: warmthRow.shown
-                    onMoved: value => warmthRow.dragged = value
-                    onReleased: {
-                        if (warmthRow.dragged >= 0) Config.options.light.night.colorTemperature = warmthRow.dragged;
-                        warmthRow.dragged = -1;
-                    }
+                level: (6500 - warmthRow.shown) / 5300
+                stepSize: 100 / 5300
+                trackGradient: WarmthGradient { id: warmthColours }
+                knobRing: warmthColours.colourAt(level)
+                unit: "K"
+                figureValue: Math.round(warmthRow.shown / 100) * 100
+                figureFrom: 1200
+                figureTo: 6500
+                figureStep: 100
+                onMoved: value => warmthRow.dragged = Math.round((6500 - value * 5300) / 100) * 100
+                onPressedChanged: if (!pressed) { // Saved when let go
+                    if (warmthRow.dragged >= 0) Config.options.light.night.colorTemperature = warmthRow.dragged;
+                    warmthRow.dragged = -1;
                 }
-                ValueChip {
-                    implicitHeight: 36
-                    unit: "K"
-                    value: Math.round(warmthRow.shown / 100) * 100 // In steps of 100, as the slider moves
-                    from: 1200
-                    to: 6500
-                    stepSize: 100
-                    onAccepted: newValue => Config.options.light.night.colorTemperature = newValue
-                }
+                onAccepted: figure => Config.options.light.night.colorTemperature = Math.round(figure / 100) * 100
             }
         }
         ConfigSwitch {

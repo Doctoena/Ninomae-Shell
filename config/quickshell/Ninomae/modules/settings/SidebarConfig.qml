@@ -255,10 +255,11 @@ ContentPage {
             description: Translation.tr("How often the resource monitor reads the numbers")
             visible: Config.options.sidebar.resourceMonitor.enable
             option: "resources.updateInterval"
-            suffix: "ms"
-            from: 500
-            to: 10000
-            stepSize: 500
+            factor: 0.001 // Stored in milliseconds
+            suffix: Translation.tr("/ s")
+            from: 1
+            to: 10
+            stepSize: 1 // Whole seconds: a half step showed every figure with a decimal ("3.0")
         }
         ConfigSwitch {
             text: Translation.tr("Media player")
@@ -290,7 +291,7 @@ ContentPage {
             description: Translation.tr("How long a notification shows before it tucks away")
             option: "notifications.timeout"
             factor: 0.001 // Stored in milliseconds
-            suffix: Translation.tr("seconds")
+            suffix: Translation.tr("/ s")
             from: 1
             to: 30
             stepSize: 1

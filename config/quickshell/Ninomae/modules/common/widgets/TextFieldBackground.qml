@@ -3,38 +3,28 @@ import qs.modules.common.functions
 import Quickshell
 import QtQuick
 /**
- * The text boxes' look (StyledTextField, StyledSecretField): a filled squircle like the
+ * The text boxes' look (StyledTextField): a filled squircle like the
  * buttons beside them, lighter on hover, with an accent outline while typing. A box with placeholderText is
  * taller and shows it as its label: inside the box while it's empty, small at the top once there's text
  * or you're typing (the fields leave room for it: topPadding).
  *   background: TextFieldBackground { field: root }
- * A settings row's field (StyledSecretField) sets the card's colours and its group's corners instead (`asRow`).
- * In a glass window (Settings) a darker field with a fine light rim, as the search boxes; a row's
- * field is clear on its well, the soft card when pointed at.
+ * In a glass window (Settings) a darker field with a fine light rim, as the search boxes.
  */
 Rectangle {
     id: root
     required property Item field
     readonly property bool glass: QsWindow.window?.glass ?? Window.window?.glass ?? false
-    property bool asRow: false
     readonly property bool hasLabel: (root.field.placeholderText ?? "") !== ""
     readonly property bool floated: root.field.activeFocus || root.field.length > 0
     property color restColor: Appearance.m3colors.m3surfaceContainerHigh
     property color hoverColor: Appearance.m3colors.m3surfaceContainerHighest
-    property real topRadius: -1 // -1: as `radius`
-    property real bottomRadius: -1
     implicitHeight: root.hasLabel ? 52 : 40
     // In a glass window: a capsule (rounder corners for a labelled box)
     radius: root.glass ? (root.hasLabel ? 20 : height / 2) : Appearance.rounding.container
-    topLeftRadius: topRadius >= 0 ? topRadius : radius
-    topRightRadius: topRadius >= 0 ? topRadius : radius
-    bottomLeftRadius: bottomRadius >= 0 ? bottomRadius : radius
-    bottomRightRadius: bottomRadius >= 0 ? bottomRadius : radius
     readonly property bool lifted: root.field.hovered && !root.field.activeFocus
     color: !root.glass ? (lifted ? root.hoverColor : root.restColor)
-        : root.asRow ? (lifted ? Appearance.colors.colWellRowHover : "transparent")
         : Appearance.ink(lifted ? 0.08 : 0.04)
-    border.width: root.field.activeFocus ? 2 : root.glass && !root.asRow ? 1 : 0
+    border.width: root.field.activeFocus ? 2 : root.glass ? 1 : 0
     border.color: root.field.activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) : root.glass ? Appearance.ink(0.1) : Appearance.colors.colGlassFieldRim
     Behavior on color {
         animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)

@@ -5,7 +5,8 @@ import QtQuick.Layouts
 
 /**
  * A settings row: a card of its own, the name and the line about it on the left, whatever you put inside on
- * the right. `description` (or else `tooltip`) is the line under the name, `leading` goes before it (an icon).
+ * the right. `description` (or else `tooltip`) is the line under the name (with both, the tooltip is on an (i)
+ * after the name), `leading` goes before it (an icon).
  *   SettingRow { text: "Folder"; description: "Where clips are saved"; ChipField { … } }
  */
 SettingsCard {
@@ -33,6 +34,7 @@ SettingsCard {
             opacity: root.enabled ? 1 : 0.4
             text: root.text
             description: root.description !== "" ? root.description : root.tooltip
+            tip: root.description !== "" ? root.tooltip : "" // Both: the tooltip on an (i)
             color: root.labelColor
             descriptionColor: root.descriptionColor ?? (glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext)
         }

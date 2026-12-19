@@ -5,9 +5,10 @@ import qs.modules.common
 import qs.modules.common.widgets
 RippleButton {
     id: buttonWithIconRoot
-    // In a glass window (Settings, the control centre): the soft card with a fine rim and a top
-    // light (GlassFinish)
+    // In a glass window: the soft card with a fine rim and a top light (GlassFinish). In an `insetLists` window
+    // (Settings, the control centre) a flat piece instead, as the rows' chips
     readonly property bool glass: QsWindow.window?.glass ?? Window.window?.glass ?? false
+    readonly property bool asPiece: glass && (QsWindow.window?.insetLists ?? Window.window?.insetLists ?? false)
     property string nerdIcon
     property string materialIcon
     property bool materialIconFill: true
@@ -24,11 +25,11 @@ RippleButton {
     horizontalPadding: glass ? 14 : 10
     // In a glass window: a glass capsule, the icon in the accent
     buttonRadius: glass ? height / 2 : Appearance.rounding.container
-    colBackground: glass ? Appearance.ink(0.04) : Appearance.m3colors.m3surfaceContainerHigh
-    colBackgroundHover: glass ? Appearance.ink(0.09) : Appearance.m3colors.m3surfaceContainerHighest
+    colBackground: asPiece ? Appearance.ink(0.07) : glass ? Appearance.ink(0.04) : Appearance.m3colors.m3surfaceContainerHigh
+    colBackgroundHover: asPiece ? Appearance.ink(0.11) : glass ? Appearance.ink(0.09) : Appearance.m3colors.m3surfaceContainerHighest
     colRipple: glass ? Appearance.colors.colWellRowActive : Appearance.m3colors.m3surfaceContainerHighest
     GlassFinish {
-        visible: buttonWithIconRoot.glass
+        visible: buttonWithIconRoot.glass && !buttonWithIconRoot.asPiece
         radius: buttonWithIconRoot.buttonRadius
         leftRadius: buttonWithIconRoot._radiusLeft // As the ripple's: a joined pair sets 4 where they meet
         rightRadius: buttonWithIconRoot._radiusRight
