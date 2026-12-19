@@ -263,13 +263,25 @@ Item { // Wrapper
                 .map(entry => ({ entry: entry, score: AppSearch.usageScore(entry) }))
                 .sort((a, b) => b.score - a.score || a.entry.name.localeCompare(b.entry.name))
                 .map(({ entry }) => entry)
-            : AppSearch.fuzzyQuery(query).filter(e => !root.isGameShortcut(e) && e.id !== root.pavucontrolId);
+            : root.byWordStart(AppSearch.fuzzyQuery(query).filter(e => !root.isGameShortcut(e) && e.id !== root.pavucontrolId), query);
         return list.map(entry => {
             entry.clickActionName = Translation.tr("Launch");
             entry.type = Translation.tr("App");
             entry.key = entry.execute;
             return entry;
         });
+    }
+    // How well a name matches: 0 it starts with what's typed, 1 a word in it does, 2 the letters are only inside it.
+    // The shell's own names count from after "Ninomae" ("settings": Ninomae Settings starts with it)
+    function matchRank(name, query) {
+        const n = String(name ?? "").toLowerCase().replace(/^ninomae\s+/, ""), q = query.trim().toLowerCase();
+        if (q === "" || n.startsWith(q)) return 0;
+        return n.split(/[\s\-_.&]+/).some(w => w.startsWith(q)) ? 1 : 2;
+    }
+    // Word starts first ("fi": Files before Color Profile Viewer), the fuzzy order kept within each
+    function byWordStart(list, query) {
+        return list.map((e, i) => ({ e: e, i: i, r: root.matchRank(e.name, query) }))
+            .sort((a, b) => a.r - b.r || a.i - b.i).map(x => x.e);
     }
     function clipboardEntries(query) {
         return Cliphist.fuzzyQuery(query).map(entry => {
@@ -297,7 +309,7 @@ Item { // Wrapper
     }
     // The Shell segment: the shell's own entries, the ones matching what's typed
     function shellResults(query) {
-        return query.trim() === "" ? root.shellEntries : root.shellEntries.filter(e => Fuzzy.go(query, e.targets).length > 0);
+        return query.trim() === "" ? root.shellEntries : root.byWordStart(root.shellEntries.filter(e => Fuzzy.go(query, e.targets).length > 0), query);
     }
     // Everything, for All (what it always was: the shell's entries, apps, actions, then maths, a command, the web)
     function allEntries() {
@@ -396,7 +408,12 @@ Item { // Wrapper
             result.push(webSearchResultObject);
         }
         //////////////// Apps //////////////////
-        result = result.concat(shellObjects, pavucontrolObjects, appResultObjects);
+        // Best match: the shell's top entry when it matches as well as the top app or better ("settings": Ninomae
+        // Settings before GNOME's), else the top app
+        const shellFirst = shellObjects.length > 0 && (appResultObjects.length === 0
+            || root.matchRank(shellObjects[0].name, appQuery) <= root.matchRank(appResultObjects[0].name, appQuery));
+        if (shellFirst || appResultObjects.length === 0) result = result.concat(shellObjects, pavucontrolObjects, appResultObjects);
+        else result = result.concat([appResultObjects[0]], shellObjects, pavucontrolObjects, appResultObjects.slice(1));
         ////////// Launcher actions ////////////
         result = result.concat(launcherActionObjects);
         /// Math result, command, web search ///
@@ -466,7 +483,7 @@ Item { // Wrapper
     readonly property bool barAttached: GlobalStates.barShownOn(root.QsWindow.window?.screen ?? null)
     readonly property real bottomRadius: 28
     readonly property int maxShown: 7 // Plain rows under the chosen one before the list scrolls
-    readonly property real itemHeight: 52
+    readonly property real itemHeight: 52 // A plain row (SearchItem)
     readonly property real fullHeight: content.implicitHeight
     // 0 = fully out, 1 = tucked behind the bar. Overview.qml keeps the window
     // mapped while this animates so the drawer can slide back in on close.
@@ -636,17 +653,11 @@ Item { // Wrapper
                     }
                 }
 
-                Item { // The segments: one glass capsule, the chosen one solid accent, counts while typing
+                Item { // The segments: bare, the chosen one solid accent, counts while typing
                     Layout.fillWidth: true
                     Layout.topMargin: 6
                     Layout.bottomMargin: 6
                     implicitHeight: 40
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: height / 2
-                        color: Appearance.ink(0.04)
-                        border { width: 1; color: Appearance.ink(0.1) }
-                    }
                     Row {
                         id: segmentRow
                         anchors { fill: parent; margins: 3 }
@@ -669,20 +680,6 @@ Item { // Wrapper
                                 colRipple: chosen ? Appearance.colors.colPrimaryActive : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
                                 onClicked: root.setMode(modelData.key)
                                 StyledToolTip { text: Translation.tr("Ctrl+Tab: the next one") }
-                                Rectangle { // The chosen one's glow
-                                    visible: segment.chosen
-                                    z: -1
-                                    anchors { fill: parent; margins: -3 }
-                                    radius: height / 2
-                                    color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
-                                }
-                                Rectangle { // The divider before it (not beside the chosen one)
-                                    visible: segment.index > 0 && !segment.chosen && root.modes[segment.index - 1].key !== root.effectiveMode
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: 1
-                                    height: parent.height * 0.5
-                                    color: Appearance.ink(0.1)
-                                }
                                 contentItem: Item {
                                     RowLayout {
                                         anchors.centerIn: parent
@@ -740,14 +737,28 @@ Item { // Wrapper
                         anchors.fill: parent
                         radius: 20
                         color: Appearance.ink(0.035)
-                        border { width: 1; color: Appearance.ink(0.08) }
                     }
                     ListView { // Results (all apps, most used first, when the query is empty)
                         id: appResults
                         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 6 }
-                        // The chosen result's lit row and up to maxShown rows under it
+                        // The chosen result's row and up to maxShown rows under it, ending on a whole row (fitHeight)
                         readonly property real maxHeight: 110 + (root.itemHeight + spacing) * root.maxShown
-                        implicitHeight: Math.min(contentHeight, maxHeight)
+                        property real fitHeight: maxHeight
+                        implicitHeight: Math.min(contentHeight, fitHeight)
+                        function fit() { // The rows from the top that fit whole (the chosen one grown)
+                            let h = 0;
+                            for (let i = 0; i < count; i++) {
+                                const item = itemAtIndex(i);
+                                if (!item || h + item.height > maxHeight) break;
+                                h += item.height;
+                            }
+                            fitHeight = h > 0 ? h : maxHeight;
+                        }
+                        Timer { // Once the chosen row has grown
+                            id: fitTimer
+                            interval: 360
+                            onTriggered: appResults.fit()
+                        }
                         Behavior on implicitHeight { // The drawer resizes smoothly as results come and go
                             enabled: GlobalStates.overviewOpen && root.windowReady
                             NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel }
@@ -806,6 +817,7 @@ Item { // Wrapper
                                 appResults.currentIndex = 0;
                                 scrollAnim.stop();
                                 appResults.positionViewAtBeginning();
+                                fitTimer.restart();
                             }
                             values: root.results
                         }

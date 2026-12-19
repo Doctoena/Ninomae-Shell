@@ -2,9 +2,8 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.common.functions
 import QtQuick
-// The search field: a capsule lit in the accent, a light along its top, over the segments and the results
+// The search field: a flat piece, over the segments and the results
 Rectangle {
     id: root
     property alias searchInput: searchInput
@@ -23,21 +22,7 @@ Rectangle {
 
     implicitHeight: 48
     radius: height / 2
-    color: Appearance.ink(0.04)
-    border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) }
-    Rectangle { // The accent's light, strongest at the left end
-        anchors { fill: parent; margins: 1 }
-        radius: height / 2
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.86) }
-            GradientStop { position: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.96) }
-        }
-    }
-    EdgeLight {
-        anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 30; rightMargin: 30 }
-        strength: 0.35
-    }
+    color: Appearance.ink(0.07)
 
     MaterialSymbol {
         id: searchIcon
