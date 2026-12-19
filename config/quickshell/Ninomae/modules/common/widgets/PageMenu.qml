@@ -3,6 +3,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
+import Quickshell
 import QtQuick.Layouts
 
 /**
@@ -29,6 +30,9 @@ Item {
     property var statuses: []
     property bool narrow: false
     property real expandedWidth: 220
+    // A `pieceRows` window (the control centre): the pages one stack of pieces 2 px apart, the open one tinted with
+    // its disc solid and a glow
+    readonly property bool pieces: (QsWindow.window?.pieceRows ?? Window.window?.pieceRows ?? false)
     readonly property bool collapsed: navState.value.navCollapsed ?? false
     readonly property bool expanded: !collapsed && !narrow
     signal pageChosen(int index)
@@ -120,8 +124,8 @@ Item {
             ColumnLayout {
                 id: pageColumn
                 width: parent.width
-                spacing: 0
-                Item { implicitHeight: 6 }
+                spacing: nav.pieces ? 2 : 0
+                Item { implicitHeight: nav.pieces ? 4 : 6 }
                 Repeater {
                     model: nav.pages
                     delegate: ColumnLayout {
@@ -159,8 +163,10 @@ Item {
                             Layout.rightMargin: 6
                             implicitHeight: !nav.compact ? (nav.expanded ? 52 : 48) : entry.tall ? 46 : nav.expanded ? 34 : 40
                             buttonRadius: 16
-                            colBackground: entry.open ? Qt.alpha(Appearance.colors.colPrimary, 0.16) : "transparent"
-                            colBackgroundHover: entry.open ? Qt.alpha(Appearance.colors.colPrimary, 0.2) : Appearance.ink(0.05)
+                            buttonRadiusTop: nav.pieces && entry.index > 0 ? 5 : 16
+                            buttonRadiusBottom: nav.pieces && entry.index < nav.pages.length - 1 ? 5 : 16
+                            colBackground: entry.open ? Qt.alpha(Appearance.colors.colPrimary, nav.pieces ? 0.2 : 0.16) : nav.pieces ? Appearance.ink(0.045) : "transparent"
+                            colBackgroundHover: entry.open ? Qt.alpha(Appearance.colors.colPrimary, nav.pieces ? 0.26 : 0.2) : Appearance.ink(nav.pieces ? 0.08 : 0.05)
                             colRipple: Qt.alpha(Appearance.colors.colPrimary, 0.2)
                             onClicked: nav.pageChosen(entry.index)
                             StyledToolTip { // Icons only: the name on hover
@@ -168,20 +174,26 @@ Item {
                                 extraVisibleCondition: !nav.expanded && row.hovered
                             }
                             Rectangle { // The open one's rim
-                                visible: entry.open
+                                visible: entry.open && !nav.pieces
                                 anchors.fill: parent
                                 radius: 16
                                 color: "transparent"
                                 border { width: 1; color: Qt.alpha(Appearance.colors.colPrimary, 0.3) }
                             }
                             Rectangle { // Between two rows of a group (not compact), unless one is the open one
-                                visible: !nav.compact && nav.expanded && !entry.open && entry.index < nav.pages.length - 1
+                                visible: !nav.pieces && !nav.compact && nav.expanded && !entry.open && entry.index < nav.pages.length - 1
                                     && nav.currentPage !== entry.index + 1 && !nav.startsGroup(entry.index + 1)
                                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 52; rightMargin: 8 }
                                 height: 1
                                 color: Appearance.ink(0.06)
                             }
                             contentItem: Item {
+                                Rectangle { // Pieces: the open one's glow
+                                    visible: nav.pieces && entry.open
+                                    anchors.centerIn: circle
+                                    width: circle.width + 6; height: width; radius: width / 2
+                                    color: Qt.alpha(Appearance.colors.colPrimary, 0.25)
+                                }
                                 Rectangle {
                                     id: circle
                                     readonly property real size: nav.compact && !entry.open ? 28 : 34

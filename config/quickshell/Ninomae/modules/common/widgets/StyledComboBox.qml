@@ -33,6 +33,8 @@ ComboBox {
     readonly property bool open: popup.visible
     readonly property bool inset: lit && (QsWindow.window?.glass ?? Window.window?.glass ?? false)
         && (QsWindow.window?.insetLists ?? Window.window?.insetLists ?? false)
+    // A `pieceRows` window (the control centre): a piece, its icon in a disc
+    readonly property bool discIcon: inset && (QsWindow.window?.pieceRows ?? Window.window?.pieceRows ?? false) && icon !== "" && !iconOnly
     signal selected(var newValue)
 
     function matches(a, b) {
@@ -47,7 +49,7 @@ ComboBox {
     // One width for every menu in a section (so they line up), wider when the text needs it
     property real minimumWidth: 160
     implicitWidth: iconOnly ? implicitHeight : Math.max(minimumWidth, contentItem.implicitWidth + (lit ? 24 : 8)) // `lit`: room for its bold text
-    implicitHeight: inset ? 32 : lit ? 36 : 38
+    implicitHeight: discIcon ? 34 : inset ? 32 : lit ? 36 : 38
     readonly property int rowHeight: 34 // A row of the list (2 px apart)
 
     indicator: MaterialSymbol {
@@ -62,27 +64,41 @@ ComboBox {
     }
     contentItem: StyledText {
         visible: !root.iconOnly
-        leftPadding: root.lit && root.icon !== "" ? 36 : 16
+        leftPadding: root.discIcon ? 40 : root.lit && root.icon !== "" ? 36 : 16
         rightPadding: 36
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
         text: root.displayText
         color: root.lit && root.accentText ? Appearance.colors.colPrimary : root.lit ? Appearance.colors.colOnLayer1 : Appearance.colors.colOnLayer2
-        font.pixelSize: root.lit ? 14 : Appearance.font.pixelSize.small
-        font.weight: root.lit ? Font.DemiBold : Font.Normal
+        font.pixelSize: root.discIcon ? Appearance.font.pixelSize.small : root.lit ? 14 : Appearance.font.pixelSize.small
+        font.weight: root.lit && !root.discIcon ? Font.DemiBold : Font.Normal
+    }
+    Rectangle { // `discIcon`: the icon's disc
+        visible: root.discIcon
+        anchors { left: parent.left; leftMargin: 3; verticalCenter: parent.verticalCenter }
+        width: 28; height: 28; radius: 14
+        color: root.open || root.accentText ? Appearance.colors.colPrimary : Appearance.ink(0.1)
     }
     MaterialSymbol { // `lit`: what it sets
         visible: root.lit && root.icon !== ""
-        anchors { left: parent.left; leftMargin: root.iconOnly ? (root.width - width) / 2 : 12; verticalCenter: parent.verticalCenter }
+        anchors { left: parent.left; leftMargin: root.iconOnly ? (root.width - width) / 2 : root.discIcon ? 3 + (28 - width) / 2 : 12; verticalCenter: parent.verticalCenter }
         text: root.icon
-        iconSize: 17
+        iconSize: root.discIcon ? 16 : 17
         fill: root.open || root.accentText ? 1 : 0
-        color: root.open || root.accentText ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+        color: root.discIcon ? (root.open || root.accentText ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1)
+            : root.open || root.accentText ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
     }
-    background: root.inset ? insetBackground : root.lit ? litBackground : glassBackground
+    background: root.discIcon ? pieceBackground : root.inset ? insetBackground : root.lit ? litBackground : glassBackground
+    Rectangle { // `discIcon`: a piece
+        id: pieceBackground
+        visible: root.discIcon
+        anchors.fill: parent
+        radius: height / 2
+        color: root.open ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : Appearance.ink(root.hovered ? 0.11 : 0.07)
+    }
     InsetCapsule {
         id: insetBackground
-        visible: root.inset
+        visible: root.inset && !root.discIcon
         hovered: root.hovered
         active: root.open
     }

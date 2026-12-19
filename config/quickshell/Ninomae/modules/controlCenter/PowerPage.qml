@@ -38,6 +38,7 @@ ColumnLayout {
             ConfigSelectionArray {
                 Layout.fillWidth: false
                 fitWidth: Math.max(0, modeCard.width - 24)
+                stretch: true // The modes across the card
                 options: page.modes.map(m => ({ displayName: m.name, icon: m.symbol, value: m.profile, tip: m.description }))
                 currentValue: PowerProfiles.profile
                 onSelected: value => PowerProfiles.profile = value
@@ -54,7 +55,7 @@ ColumnLayout {
     }
     ContentSection {
         title: Battery.available ? Translation.tr("Battery and staying on") : Translation.tr("Staying on")
-        SettingRow { // The charge: its state, the time to go, the percentage in a lit chip
+        SettingRow { // The charge: its state, the time to go, the percentage on a piece like the links'
             visible: Battery.available
             text: Battery.isFullyCharged ? Translation.tr("Full") : Battery.isCharging ? Translation.tr("Charging")
                 : Battery.isPluggedIn ? Translation.tr("Plugged in") : Translation.tr("On battery")
@@ -62,8 +63,12 @@ ColumnLayout {
             leading: RowSquircle { symbol: Battery.icon; accent: Battery.isPluggedIn }
             Item {
                 implicitWidth: chargeRow.implicitWidth + 24
-                implicitHeight: 30
-                LitCapsule { anchors.fill: parent }
+                implicitHeight: 32
+                Rectangle {
+                    anchors.fill: parent
+                    radius: height / 2
+                    color: Appearance.ink(0.07)
+                }
                 Row {
                     id: chargeRow
                     anchors.centerIn: parent

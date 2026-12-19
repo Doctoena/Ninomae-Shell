@@ -6,15 +6,20 @@ import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Networking as Networking // Named: its Network type would hide the Network service
 
-// Wi-Fi: the network in use, then the others by signal (a click connects, asking for the password in the row).
-// It scans while the page is open
+// Network: a cable while one's plugged in, then Wi-Fi: the network in use, then the others by signal (a click
+// connects, asking for the password in the row). It scans while the page is open. The header's switch is Wi-Fi's
 ColumnLayout {
     id: page
     spacing: 14
     readonly property var connected: Network.wifiNetworks.find(n => n.active) ?? null
     readonly property var others: [...Network.wifiNetworks].filter(n => !n.active).sort((a, b) => b.strength - a.strength)
-    readonly property string subtitle: !Network.wifiEnabled ? Translation.tr("Off")
+    readonly property var cable: Network.wiredCable
+    readonly property bool wired: cable?.connected ?? false
+    readonly property string subtitle: wired ? [Translation.tr("Wired"), Network.linkSpeedText(cable.linkSpeed),
+            Network.wifiEnabled && connected ? Translation.tr("Wi-Fi on %1").arg(connected.ssid) : ""].filter(s => s).join(" · ")
+        : !Network.wifiEnabled ? Translation.tr("Wi-Fi is off")
         : connected ? Translation.tr("Connected to %1").arg(connected.ssid)
         : Network.wifiScanning ? Translation.tr("Searching…") : Translation.tr("Not connected")
     readonly property bool hasSwitch: true
@@ -26,6 +31,28 @@ ColumnLayout {
     Component.onCompleted: if (Network.wifiEnabled) Network.rescanWifi()
     Component.onDestruction: Network.stopScan()
 
+    ContentSection { // The cable: shown while it's plugged in, connected or not
+        visible: page.cable !== null
+        title: Translation.tr("Wired")
+        SettingRow {
+            id: wiredRow
+            readonly property bool connecting: page.cable?.state === Networking.ConnectionState.Connecting
+            text: Translation.tr("Ethernet")
+            labelColor: page.wired ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
+            description: page.wired ? [Translation.tr("Connected"), Network.linkSpeedText(page.cable.linkSpeed)].filter(s => s).join(" · ")
+                : connecting ? Translation.tr("Connecting…") : Translation.tr("Plugged in, not connected")
+            leading: RowSquircle {
+                accent: page.wired
+                symbol: "lan"
+            }
+            LinkButton {
+                visible: !wiredRow.connecting
+                symbol: page.wired ? "link_off" : "link"
+                label: page.wired ? Translation.tr("Disconnect") : Translation.tr("Connect")
+                onClicked: page.wired ? page.cable.disconnect() : page.cable.network?.connect()
+            }
+        }
+    }
     PagePlaceholder {
         visible: !Network.wifiEnabled
         icon: "wifi_off"
@@ -34,7 +61,7 @@ ColumnLayout {
 
     ContentSection {
         visible: Network.wifiEnabled && page.connected !== null
-        title: Translation.tr("Connected")
+        title: page.cable !== null ? Translation.tr("Wi-Fi") : Translation.tr("Connected") // Under Wired: which one
         SettingRow {
             text: page.connected?.ssid ?? ""
             labelColor: Appearance.colors.colPrimary
@@ -44,8 +71,8 @@ ColumnLayout {
                 accent: true
                 symbol: Network.wifiBars(page.connected?.strength ?? 0)
             }
-            Row { // Plain links, a fine line between them, Forget in red
-                spacing: 4
+            Row { // Joined links, Forget in red
+                spacing: 2
                 LinkButton { // An open network (a café's, a hotel's) may want you to sign in on a web page
                     id: signIn
                     visible: !(page.connected?.isSecure ?? true)
@@ -56,13 +83,11 @@ ColumnLayout {
                         GlobalStates.controlCenterOpen = false;
                     }
                 }
-                LinkDivider { visible: signIn.visible }
                 LinkButton {
                     symbol: "link_off"
                     label: Translation.tr("Disconnect")
                     onClicked: page.connected?.network?.disconnect()
                 }
-                LinkDivider {}
                 LinkButton {
                     symbol: "delete"
                     label: Translation.tr("Forget")

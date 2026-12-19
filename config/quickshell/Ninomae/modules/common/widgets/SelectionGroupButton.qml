@@ -9,6 +9,12 @@ import qs.modules.common.widgets
 GroupButton {
     id: root
     property bool segmented: true
+    // A joined piece (the control centre): round only at the row's ends, the chosen one tinted with accent words
+    property bool piece: false
+    property bool first: false
+    property bool last: false
+    readonly property real leftR: piece && !first ? 4 : height / 2
+    readonly property real rightR: piece && !last ? 4 : height / 2
     property real minWidth: 0
     horizontalPadding: 14
     verticalPadding: 0
@@ -25,31 +31,32 @@ GroupButton {
     leftRadius: height / 2
     rightRadius: height / 2
     buttonRadiusPressed: height / 2
-    colBackground: segmented ? ColorUtils.transparentize(Appearance.colors.colInk, 1) : Appearance.ink(0.04)
-    colBackgroundHover: Appearance.ink(0.08)
-    colBackgroundActive: Appearance.ink(0.12)
-    colBackgroundToggled: Appearance.colors.colPrimary
-    colBackgroundToggledHover: Appearance.colors.colPrimaryHover
-    colBackgroundToggledActive: Appearance.colors.colPrimaryActive
-    readonly property color ink: toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
+    colBackground: piece ? Appearance.ink(0.07) : segmented ? ColorUtils.transparentize(Appearance.colors.colInk, 1) : Appearance.ink(0.04)
+    colBackgroundHover: Appearance.ink(piece ? 0.11 : 0.08)
+    colBackgroundActive: Appearance.ink(piece ? 0.14 : 0.12)
+    colBackgroundToggled: piece ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.72) : Appearance.colors.colPrimary
+    colBackgroundToggledHover: piece ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.66) : Appearance.colors.colPrimaryHover
+    colBackgroundToggledActive: piece ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6) : Appearance.colors.colPrimaryActive
+    readonly property color ink: toggled ? (piece ? Appearance.colors.colPrimary : Appearance.colors.colOnPrimary) : Appearance.colors.colOnLayer1
     background: Item {
         Rectangle { // The switch's glow, chosen
             anchors { fill: parent; margins: -3 }
             radius: height / 2
             color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
-            opacity: root.toggled ? 1 : 0
+            opacity: root.toggled && !root.piece ? 1 : 0
             Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
         }
         Rectangle {
             anchors.fill: parent
-            radius: height / 2
+            topLeftRadius: root.leftR; bottomLeftRadius: root.leftR
+            topRightRadius: root.rightR; bottomRightRadius: root.rightR
             color: root.color
             // A capsule of its own has a glass rim when not chosen
             border { width: !root.segmented && !root.toggled ? 1 : 0; color: Appearance.ink(0.1) }
             Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
             EdgeLight {
-                visible: root.toggled
-                anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: parent.radius; rightMargin: parent.radius }
+                visible: root.toggled && !root.piece
+                anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: parent.topLeftRadius; rightMargin: parent.topRightRadius }
                 strength: 0.6
             }
         }
@@ -70,7 +77,7 @@ GroupButton {
                 color: root.ink
             }
             StyledText {
-                visible: root.buttonText?.length > 0
+                visible: root.buttonText.length > 0
                 Layout.alignment: Qt.AlignVCenter
                 text: root.buttonText
                 textFormat: root.buttonText.includes("<") ? Text.StyledText : Text.PlainText

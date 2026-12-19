@@ -7,6 +7,7 @@ import QtQml.Models
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Pipewire
 import Quickshell.Services.Mpris
 import qs.modules.common.functions
@@ -28,8 +29,10 @@ ColumnLayout {
     // Easy Effects' own sink and mic are where the effects happen, not devices to pick: apps play into its sink, and
     // it plays into the default output, so an app in it plays there
     // A level meter's stream (the gate's, below, pavucontrol's) isn't an app recording
+    // nor is Listen's loopback (below)
     readonly property var audioNodes: Pipewire.nodes.values.filter(node => node.audio && !EasyEffects.isOwnNode(node)
-        && !(node.isStream && (node.name === "quickshell" || node.properties["media.category"] === "Monitor")))
+        && !(node.isStream && (node.name === "quickshell" || node.name.startsWith("ninomae-listen")
+            || node.properties["media.category"] === "Monitor")))
     readonly property PwNode effectsSink: Pipewire.nodes.values.find(node => node.name === "easyeffects_sink") ?? null
     readonly property var outputs: audioNodes.filter(node => node.isSink && !node.isStream)
     readonly property var inputs: audioNodes.filter(node => !node.isSink && !node.isStream)
@@ -185,6 +188,8 @@ ColumnLayout {
         ControlRow { // Noise suppression: Sonar's steps
             id: suppressionRow
             visible: EasyEffects.micReady
+            symbol: "noise_aware"
+            lit: EasyEffects.suppression > 0
             text: Translation.tr("Noise suppression")
             tip: Translation.tr("Takes the noise around you out of your mic")
             control: ConfigSelectionArray {
@@ -203,6 +208,8 @@ ColumnLayout {
         ControlRow { // The gate: its threshold on the mic's level (the knob; the level lights up past it, let through)
             visible: EasyEffects.micReady
             text: Translation.tr("Noise gate")
+            symbol: "sensors"
+            lit: EasyEffects.gate
             // Open or shut shows in the slider: your level lights up past the knob
             tip: Translation.tr("Mutes your mic while you're quieter than the knob")
             control: CapsuleSlider {
@@ -229,24 +236,48 @@ ColumnLayout {
             id: levellerRow
             visible: EasyEffects.micReady
             text: Translation.tr("Volume leveller")
-            control: StyledText { // What it does, where the others have their control
-                Layout.fillWidth: true
-                leftPadding: 4
-                text: Translation.tr("Evens out loud and quiet speech, so you're heard at one level")
-                font.pixelSize: Appearance.font.pixelSize.small
-                color: levellerRow.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
-                elide: Text.ElideRight
-            }
+            symbol: "equalizer"
+            lit: EasyEffects.leveller
+            description: Translation.tr("Evens out speech")
+            tip: Translation.tr("Evens out loud and quiet speech, so you're heard at one level")
+            control: Item { Layout.fillWidth: true } // Its switch at the end
             end: StyledSwitch {
                 sizeScale: 0.6
                 checked: EasyEffects.leveller
                 onClicked: EasyEffects.setLeveller(checked)
             }
         }
+        ControlRow { // Hear yourself as others do: the mic after the effects, into the output, while the page is open
+            visible: Audio.source?.audio !== undefined
+            text: Translation.tr("Listen")
+            symbol: page.listening ? "hearing" : "hearing_disabled"
+            lit: page.listening
+            // Speakers pick it up again and howl
+            description: page.deviceName(Audio.sink) === Translation.tr("Speakers") ? Translation.tr("Use headphones")
+                : EasyEffects.running ? Translation.tr("With the effects") : Translation.tr("Your mic as it is")
+            tip: Translation.tr("Plays your mic back to you, as apps hear it. Stops when you leave this page")
+            control: Item { Layout.fillWidth: true } // Its switch at the end
+            end: StyledSwitch {
+                sizeScale: 0.6
+                checked: page.listening
+                onClicked: page.listening = checked
+            }
+        }
         Repeater {
             model: ScriptModel { values: page.recording }
             delegate: AppRow { isOutput: false }
         }
+    }
+    // Listen: a loopback from the mic apps get (Easy Effects' own once it runs) to the default output. Only while
+    // this page exists, so it can't be left on with the window shut
+    property bool listening: false
+    Process {
+        running: page.listening
+        command: ["pw-loopback", "-n", "ninomae-listen", "-l", "30",
+            "-i", "node.name=ninomae-listen-in node.description=Listen",
+            "-o", "node.name=ninomae-listen-out node.description=Listen"]
+            .concat(EasyEffects.running ? ["-C", "easyeffects_source"] : [])
+        onExited: page.listening = false
     }
     PageLinks { // Out to the full apps
         links: [
@@ -338,6 +369,7 @@ ColumnLayout {
         property string description
         property string tip // What it does, on hovering its name
         property string symbol // Its own circle (a card's first row), else the room for the volume rows'
+        property bool lit: false // What it does is on: its circle lit
         property bool endFits: false // Its end only as wide as what's in it
         property bool isOutput: false
         property alias control: controlSlot.data
@@ -358,6 +390,7 @@ ColumnLayout {
                     visible: controlRow.symbol !== ""
                     anchors.fill: parent
                     symbol: controlRow.symbol
+                    accent: controlRow.lit
                 }
             }
             RowText {

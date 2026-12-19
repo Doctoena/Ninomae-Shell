@@ -67,6 +67,15 @@ Singleton {
         onLoadFailed: root.savedMonitors = {} // No file yet: nothing changed in Settings
     }
     Timer { id: displayDebounce; interval: 150; onTriggered: root.applyDisplay() }
+    // Saves some of a screen's fields (the control centre's refresh rate) as Settings → Display does: the file
+    // changing applies them
+    function saveMonitor(description, fields) {
+        const all = JSON.parse(JSON.stringify(root.savedMonitors));
+        all[description] = Object.assign({}, all[description] ?? {}, fields);
+        root.savedMonitors = all;
+        Quickshell.execDetached(["sh", "-c", 'printf "%s\\n" "$1" > "$2.tmp" && mv -f "$2.tmp" "$2"',
+            "save-displays", JSON.stringify(all, null, 2), Directories.displaysPath]);
+    }
     function applyDisplay() {
         if (Object.keys(root.savedMonitors).length > 0) monitorsProc.running = true;
     }

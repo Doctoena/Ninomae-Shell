@@ -19,7 +19,9 @@ ColumnLayout {
     // `insetLists`: a card, the name inside it, hairlines between the rows
     readonly property bool inset: glass && (QsWindow.window?.insetLists ?? Window.window?.insetLists ?? false)
     readonly property bool namesAbove: inset && (QsWindow.window?.namesAbove ?? Window.window?.namesAbove ?? false)
-    readonly property real insetHead: title === "" || namesAbove ? 4 : 32 // The card's top, over the first row: room for the name
+    // `pieceRows` (the control centre): the rows one stack of pieces 2 px apart in the well, no hairlines
+    readonly property bool pieces: inset && namesAbove && (QsWindow.window?.pieceRows ?? Window.window?.pieceRows ?? false)
+    readonly property real insetHead: pieces ? 6 : title === "" || namesAbove ? 4 : 32 // The card's top, over the first row: room for the name
     property string title
     property string icon: "" // Not drawn at present: what the section is about
     property bool busy: false
@@ -37,7 +39,7 @@ ColumnLayout {
     Item { // The rows; with glass, in a well (6 px round them)
         Layout.fillWidth: true
         Layout.fillHeight: true
-        implicitHeight: wellColumn.implicitHeight + (root.inset ? root.insetHead + 4 : root.glass ? 12 : 0)
+        implicitHeight: wellColumn.implicitHeight + (root.pieces ? 12 : root.inset ? root.insetHead + 4 : root.glass ? 12 : 0)
         GlassWell {
             visible: root.glass && !root.inset
             anchors.fill: parent
@@ -77,18 +79,18 @@ ColumnLayout {
             id: wellColumn
             anchors {
                 left: parent.left; right: parent.right; top: parent.top
-                margins: root.inset ? 4 : root.glass ? 6 : 0
+                margins: root.pieces ? 6 : root.inset ? 4 : root.glass ? 6 : 0
                 topMargin: root.inset ? root.insetHead : root.glass ? 6 : 0
             }
             spacing: 0
             ColumnLayout {
                 id: sectionContent
                 Layout.fillWidth: true
-                spacing: root.inset ? 0 : root.glass ? 2 : 4 // Inset: hairlines part the rows
+                spacing: root.pieces ? 2 : root.inset ? 0 : root.glass ? 2 : 4 // Inset: hairlines part the rows
             }
         }
         InsetHairlines {
-            rows: root.inset ? sectionContent : null
+            rows: root.inset && !root.pieces ? sectionContent : null
             rowsTop: wellColumn.y + sectionContent.y
         }
     }

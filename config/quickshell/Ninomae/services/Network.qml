@@ -15,6 +15,12 @@ Singleton {
     readonly property WifiDevice wifiDevice: Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
     readonly property WiredDevice wiredDevice: Networking.devices.values.find(d => d.type === DeviceType.Wired && d.connected)
         ?? null
+    // A cable plugged in, connected or not (the control centre's Network page shows it), and its speed in words
+    readonly property WiredDevice wiredCable: wiredDevice
+        ?? Networking.devices.values.find(d => d.type === DeviceType.Wired && d.hasLink) ?? null
+    function linkSpeedText(mbps) {
+        return !(mbps > 0) ? "" : mbps >= 1000 ? `${Math.round(mbps / 100) / 10} Gb/s` : `${mbps} Mb/s`;
+    }
     readonly property bool limited: Networking.connectivity === NetworkConnectivity.Limited
         || Networking.connectivity === NetworkConnectivity.Portal
 

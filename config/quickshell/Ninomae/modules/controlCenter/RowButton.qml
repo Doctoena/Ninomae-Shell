@@ -8,7 +8,7 @@ import QtQuick.Layouts
  * A control centre row you click (a device to use, a network to join, a link out), flat on its section's card,
  * lit softly while pointed at: the name and the line about it on the left, `trailing` on the right (a check, a lock,
  * a switch), and `below` under it (a password box) while `expanded`, `leading` before the name (RowSquircle).
- * `current` (the network in use) puts its name in the accent.
+ * `current` (the network in use) puts its name in the accent. A piece of its section's stack
  */
 RippleButton {
     id: root
@@ -18,17 +18,19 @@ RippleButton {
     property alias below: belowColumn.data
     property alias leading: leadingRow.data
     property bool expanded: false // Shows `below`
+    readonly property bool settingsRow: true // One stack with the rows beside it (GroupCorners)
+    GroupCorners { id: corners; item: root; outer: 12 }
     Layout.fillWidth: true
     leftPadding: leadingRow.visible ? 12 : 16
     rightPadding: 14
     topPadding: 12
     bottomPadding: 12
     implicitHeight: Math.max(52, contentItem.implicitHeight + topPadding + bottomPadding)
-    buttonRadius: 14
-    buttonRadiusTop: 14
-    buttonRadiusBottom: 14
-    colBackground: ColorUtils.transparentize(Appearance.colors.colPrimary, 1) // Not black: no dark flash
-    colBackgroundHover: Appearance.ink(0.05)
+    buttonRadius: 12
+    buttonRadiusTop: corners.top
+    buttonRadiusBottom: corners.bottom
+    colBackground: Appearance.ink(0.045)
+    colBackgroundHover: Appearance.ink(0.08)
     colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.85)
     contentItem: ColumnLayout {
         spacing: 10

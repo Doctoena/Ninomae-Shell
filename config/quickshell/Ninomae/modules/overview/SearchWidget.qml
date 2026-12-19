@@ -36,8 +36,8 @@ Item { // Wrapper
     readonly property var shellEntries: [
         shellEntry(Translation.tr("Volume control"), Translation.tr("Control centre · Sound"), "volume_up",
             ["Volume control", "Control centre"], () => GlobalStates.openControlCenter("sound")),
-        shellEntry(Translation.tr("Wi-Fi"), Translation.tr("Control centre · Wi-Fi"), "wifi",
-            ["Wi-Fi", "Wifi", "Internet", "Network"], () => GlobalStates.openControlCenter("wifi")),
+        shellEntry(Translation.tr("Network"), Translation.tr("Control centre · Network"), "wifi",
+            ["Wi-Fi", "Wifi", "Internet", "Network", "Ethernet", "Wired"], () => GlobalStates.openControlCenter("wifi")),
         shellEntry(Translation.tr("Bluetooth"), Translation.tr("Control centre · Bluetooth"), "bluetooth",
             ["Bluetooth"], () => GlobalStates.openControlCenter("bluetooth")),
         shellEntry(Translation.tr("Power mode"), Translation.tr("Control centre · Power"), "bolt",

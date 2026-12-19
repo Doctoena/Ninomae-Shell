@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.modules.common
 import qs.modules.common.widgets
+import Quickshell
 /**
  * A row of choices: one glass capsule split into segments, the chosen one lit; when they wrap onto more lines,
  * each a capsule of its own. `option: "bar.cornerStyle"` reads and writes that option, with each entry's value as
@@ -22,6 +23,10 @@ Item {
     property real fitWidth: -1
     readonly property bool oneLine: fitWidth >= 0
     signal selected(var newValue)
+    // A `pieceRows` window (the control centre): joined pieces 2 px apart, no capsule round them
+    readonly property bool pieces: (QsWindow.window?.glass ?? Window.window?.glass ?? false) && (QsWindow.window?.pieceRows ?? Window.window?.pieceRows ?? false)
+    readonly property real gaps: pieces ? 2 * Math.max(0, options.length - 1) : 6
+    property bool stretch: false // Pieces on one line: across the whole width (a strip of its own), not at the end
     function choices() {
         const items = [];
         for (let i = 0; i < flow.children.length; i++) if (flow.children[i].isChoice) items.push(flow.children[i]);
@@ -36,11 +41,13 @@ Item {
     }
     // The labels alone, and the padding each side of them: 14, drawn in (to 2) when the row is short of room
     readonly property real labelsWidth: choices().reduce((w, c) => w + c.labelWidth, 0)
+    // Pieces on one line: only as wide as their words need, at the end of the row (a narrow row draws them in)
     readonly property real segmentPadding: !oneLine || options.length === 0 ? 14
-        : Math.max(2, Math.min(14, (fitWidth - 6 - labelsWidth) / (2 * options.length) - 0.01))
+        : Math.max(2, Math.min(pieces && !stretch ? 11 : 14, (fitWidth - gaps - labelsWidth) / (2 * options.length) - 0.01))
     // On one line: the choices side by side in the capsule (a Flow's own implicit width follows its set width)
-    readonly property real naturalWidth: choices().reduce((w, c) => w + c.implicitWidth, 6)
+    readonly property real naturalWidth: choices().reduce((w, c) => w + c.implicitWidth, gaps)
     implicitWidth: oneLine ? fitWidth : Math.max(minimumWidth, naturalWidth)
+    readonly property real endOffset: pieces && oneLine && !stretch && !overflows ? width - naturalWidth : 0 // Pieces: at the end
     implicitHeight: flow.implicitHeight
     readonly property bool overflows: oneLine && naturalWidth > width + 0.5
 
@@ -57,7 +64,7 @@ Item {
     onWidthChanged: if (overflows) Qt.callLater(reveal, false)
 
     Rectangle { // The capsule, while they're on one line
-        visible: !root.wraps
+        visible: !root.wraps && !root.pieces
         anchors.fill: parent
         radius: height / 2
         color: Appearance.ink(0.04)
@@ -66,6 +73,7 @@ Item {
     Flickable {
         id: strip
         anchors.fill: parent
+        anchors.leftMargin: root.endOffset
         contentWidth: flow.width
         contentHeight: flow.height
         flickableDirection: Flickable.HorizontalFlick
@@ -91,10 +99,10 @@ Item {
         Flow {
             id: flow
             width: root.oneLine ? Math.max(root.width, root.naturalWidth) : root.width
-            padding: root.wraps ? 0 : 3
-            spacing: root.wraps ? 6 : 0
-            readonly property real cellMin: root.options.length > 0
-                ? ((root.oneLine ? root.fitWidth : root.minimumWidth) - 6) / root.options.length : 0
+            padding: root.wraps || root.pieces ? 0 : 3
+            spacing: root.wraps ? 6 : root.pieces ? 2 : 0
+            readonly property real cellMin: root.options.length > 0 && !(root.pieces && root.oneLine && !root.stretch)
+                ? ((root.oneLine ? root.fitWidth : root.minimumWidth) - root.gaps) / root.options.length : 0
             Repeater {
                 model: root.options
                 delegate: SelectionGroupButton {
@@ -103,6 +111,9 @@ Item {
                     readonly property bool isChoice: true
                     readonly property real labelWidth: contentItem.implicitWidth
                     segmented: !root.wraps
+                    piece: root.pieces && !root.wraps
+                    first: index === 0
+                    last: index === root.options.length - 1
                     horizontalPadding: root.segmentPadding
                     minWidth: flow.cellMin
                     onYChanged: Qt.callLater(root.checkWraps)

@@ -44,8 +44,8 @@ SettingRow {
         return root.kind[1];
     }
 
-    Row { // Plain links, a fine line between them, Forget in red
-        spacing: 4
+    Row { // Joined links, Forget in red
+        spacing: 2
         LinkButton {
             enabled: !root.connecting && !root.disconnecting
             symbol: root.connecting ? "hourglass_top" : root.device?.connected ? "link_off" : root.pairing ? "close" : root.known ? "link" : "add_link"
@@ -60,7 +60,6 @@ SettingRow {
                 else { root.pairRequested = true; root.device.pair(); }
             }
         }
-        LinkDivider { visible: forget.visible }
         LinkButton {
             id: forget
             visible: root.known && !root.device?.connected

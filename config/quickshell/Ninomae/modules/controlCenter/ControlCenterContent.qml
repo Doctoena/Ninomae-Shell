@@ -24,7 +24,7 @@ Item {
     // The pages, fixed: where each stands is kept apart (`statuses`), so a volume step doesn't build the list again
     readonly property var sections: [
         { id: "sound", name: Translation.tr("Sound"), icon: "volume_up", page: "SoundPage.qml" },
-        { id: "wifi", name: Translation.tr("Wi-Fi"), icon: "wifi", page: "WifiPage.qml" },
+        { id: "wifi", name: Translation.tr("Network"), icon: "wifi", page: "WifiPage.qml" }, // Wired, then Wi-Fi
         { id: "bluetooth", name: Translation.tr("Bluetooth"), icon: "bluetooth", page: "BluetoothPage.qml" },
         { id: "display", name: Translation.tr("Display"), icon: "brightness_6", page: "DisplayPage.qml" },
         { id: "power", name: Translation.tr("Power"), icon: "bolt", page: "PowerPage.qml" },
@@ -39,7 +39,8 @@ Item {
         const volume = `${Math.round((sink?.audio?.volume ?? 0) * 100)} %`;
         return /^Built-in Audio/i.test(name) || name === "" ? volume : `${name} · ${volume}`;
     }
-    readonly property string wifiStatus: Network.ethernet ? Translation.tr("Wired")
+    readonly property string wifiStatus: Network.ethernet
+        ? [Translation.tr("Wired"), Network.linkSpeedText(Network.wiredDevice.linkSpeed)].filter(s => s).join(" · ")
         : !Network.wifiEnabled ? Translation.tr("Off")
         : Network.networkName || Translation.tr("Not connected")
     readonly property string bluetoothStatus: {

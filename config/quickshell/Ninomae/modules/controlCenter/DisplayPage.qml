@@ -6,6 +6,7 @@ import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Hyprland
 
 // Display: each screen's brightness, night light (one card: its warmth and timer inside while it's on), anti-flashbang
 ColumnLayout {
@@ -35,6 +36,49 @@ ColumnLayout {
                 enabled: modelData.ready
                 level: modelData.brightness
                 onMoved: value => screenRow.modelData.setBrightness(value)
+            }
+        }
+    }
+    // Screens with more than one rate at their size: { monitor, res, rates (fastest first), rate (now) }
+    readonly property var rateScreens: Hyprland.monitors.values.map(monitor => {
+        const m = monitor.lastIpcObject ?? {};
+        const res = `${m.width}x${m.height}`;
+        const rates = [...new Set((m.availableModes ?? []).map(s => s.match(/^(\d+x\d+)@([\d.]+)Hz$/))
+            .filter(x => x && x[1] === res).map(x => x[2]))].sort((a, b) => parseFloat(b) - parseFloat(a));
+        return { monitor: m, res: res, rates: rates, rate: (m.refreshRate ?? 0).toFixed(2) };
+    }).filter(s => s.rates.length > 1 && !s.monitor.disabled)
+    Component.onCompleted: Hyprland.refreshMonitors()
+    Timer { id: rateRefresh; interval: 600; onTriggered: Hyprland.refreshMonitors() } // Once the new rate is on
+
+    ContentSection { // Fast and smooth, or easy on the battery
+        visible: page.rateScreens.length > 0
+        title: Translation.tr("Refresh rate")
+        Repeater {
+            model: page.rateScreens
+            delegate: SettingRow {
+                id: rateRow
+                required property var modelData
+                readonly property bool builtIn: modelData.monitor.name?.startsWith("eDP") ?? false
+                text: builtIn ? Translation.tr("Built-in screen") : (modelData.monitor.model || modelData.monitor.name)
+                description: rateRow.builtIn && Battery.available
+                    ? Translation.tr("Lower lasts longer on battery") : Translation.tr("Higher is smoother")
+                leading: RowSquircle { symbol: "speed" }
+                ConfigSelectionArray {
+                    Layout.fillWidth: false
+                    fitWidth: 64 * rateRow.modelData.rates.length + 2 * (rateRow.modelData.rates.length - 1)
+                    // Whole numbers (143.99 → 144 Hz), unless two round alike (59.94 and 60)
+                    options: rateRow.modelData.rates.map(r => {
+                        const n = Math.round(parseFloat(r));
+                        const clash = rateRow.modelData.rates.filter(o => Math.round(parseFloat(o)) === n).length > 1;
+                        return { displayName: clash ? `${parseFloat(r).toFixed(2)} Hz` : `${n} Hz`, value: r };
+                    })
+                    currentValue: rateRow.modelData.rates.find(r => Math.abs(parseFloat(r) - parseFloat(rateRow.modelData.rate)) < 0.5)
+                        ?? rateRow.modelData.rate
+                    onSelected: value => {
+                        DeviceSettings.saveMonitor(rateRow.modelData.monitor.description, { mode: `${rateRow.modelData.res}@${value}` });
+                        rateRefresh.restart();
+                    }
+                }
             }
         }
     }
