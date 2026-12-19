@@ -195,7 +195,7 @@ Item {
             Piece { // The month (in Week its days, in Year the year), a line about it under; clicked, the picker
                 id: titlePiece
                 implicitWidth: Math.max(200, titleCol.implicitWidth + 40)
-                lit: picker.visible
+                open: picker.visible
                 onClicked: picker.toggle()
                 Column {
                     id: titleCol
@@ -289,7 +289,7 @@ Item {
                             text: viewPiece.modelData[1]
                             font.pixelSize: Appearance.font.pixelSize.small
                             font.weight: viewPiece.lit ? Font.DemiBold : Font.Normal
-                            color: Appearance.colors.colOnLayer0
+                            color: viewPiece.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
                         }
                     }
                 }
@@ -301,7 +301,7 @@ Item {
                     first: true
                     last: CalendarService.writable.length === 0
                     implicitWidth: 250
-                    lit: searchField.activeFocus
+                    open: searchField.activeFocus
                     onClicked: searchField.forceActiveFocus()
                     MaterialSymbol {
                         x: 14
@@ -374,7 +374,7 @@ Item {
                     implicitWidth: 46
                     onClicked: newEvent.open()
                     StyledToolTip { text: Translation.tr("New event (Ctrl+N)") }
-                    Glyph { symbol: "add" }
+                    Glyph { symbol: "add"; color: Appearance.colors.colOnPrimary }
                 }
             }
             RoundButton { symbol: "close"; onClicked: root.close() }
@@ -403,12 +403,8 @@ Item {
         height: pickerCol.implicitHeight + 20
         radius: 18
         color: Appearance.colors.colLayer2
-        border { width: 1; color: Appearance.ink(0.12) }
+        border { width: 1; color: Appearance.ink(0.12) } // Over the month: a hairline keeps it apart
         MouseArea { anchors.fill: parent } // Clicks on it stay on it
-        EdgeLight {
-            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 24; rightMargin: 24; topMargin: 1 }
-            strength: 0.45
-        }
         Column {
             id: pickerCol
             x: 10
@@ -465,13 +461,14 @@ Item {
         }
     }
 
-    // A piece of the header: the bar's glass segment (BarSegment), its outer ends round, the sides it shares 5 px;
-    // lit, the accent; a click does its thing
+    // A piece of the header: a flat ink piece, its outer ends round, the sides it shares 5 px; lit (the chosen view,
+    // +), solid accent; open (the month's picker, search while typing), a soft accent tint; a click does its thing
     component Piece: MouseArea {
         id: piece
         property bool first: false
         property bool last: false
         property bool lit: false
+        property bool open: false
         default property alias content: pieceBody.data
         implicitHeight: 40
         hoverEnabled: true
@@ -484,14 +481,10 @@ Item {
             bottomLeftRadius: piece.first ? height / 2 : 5
             topRightRadius: piece.last ? height / 2 : 5
             bottomRightRadius: piece.last ? height / 2 : 5
-            color: piece.lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, piece.containsMouse ? 0.62 : 0.7)
+            color: piece.lit ? (piece.containsMouse ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary)
+                : piece.open ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
                 : Appearance.ink(piece.pressed ? 0.14 : piece.containsMouse ? 0.11 : 0.07)
-            border { width: 1; color: piece.lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : Appearance.ink(0.1) }
             Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
-            EdgeLight {
-                anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: 8; rightMargin: 8 }
-                strength: 0.3
-            }
         }
     }
     component Glyph: MaterialSymbol { // A piece's symbol, centred

@@ -3,6 +3,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import qs.modules.gameLauncher
 import QtQuick
 import Quickshell
 
@@ -165,6 +166,8 @@ Item {
         visible: !root.needsSetup && !root.failed
         contentHeight: list.implicitHeight + 8
         clip: true
+        layer.enabled: true // Its rows fade out at the edges while there's more to scroll to, not sliced through
+        layer.effect: ScrollFadeMask { topActive: !flick.atYBeginning; bottomActive: !flick.atYEnd }
         Column {
             id: list
             width: flick.width
@@ -298,7 +301,7 @@ Item {
                 }
             }
 
-            RippleButton { // What's next, lit in its calendar's colour: when, and how long to go. Clicked, its day with it open
+            RippleButton { // What's next, tinted in its calendar's colour, with how long to go. Clicked, its day with it open
                 id: nextCard
                 readonly property var event: root.nextEvent
                 readonly property color colour: event?.colour ?? Appearance.colors.colPrimary
@@ -307,23 +310,12 @@ Item {
                 implicitHeight: 84
                 buttonRadius: 18
                 padding: 0
-                colBackground: "transparent"
-                colBackgroundHover: ColorUtils.transparentize(colour, 0.9)
-                colRipple: ColorUtils.transparentize(colour, 0.75)
+                colBackground: ColorUtils.transparentize(colour, 0.8)
+                colBackgroundHover: ColorUtils.transparentize(colour, 0.74)
+                colRipple: ColorUtils.transparentize(colour, 0.65)
                 onClicked: {
                     root.dayPicked(new Date(event.first));
                     root.opened = root.keyOf(event);
-                }
-                Rectangle {
-                    anchors.fill: parent
-                    z: -1
-                    radius: 18
-                    gradient: Gradient {
-                        orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: ColorUtils.transparentize(nextCard.colour, 0.68) }
-                        GradientStop { position: 1; color: ColorUtils.transparentize(nextCard.colour, 0.9) }
-                    }
-                    border { width: 1; color: ColorUtils.transparentize(nextCard.colour, 0.5) }
                 }
                 contentItem: Item {
                     Column {
@@ -333,8 +325,7 @@ Item {
                             spacing: 6
                             Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 6; height: 6; radius: 3; color: nextCard.colour }
                             StyledText {
-                                text: !nextCard.event ? "" : root.nextOn ? Translation.tr("On now")
-                                    : Translation.tr("Next up · %1").arg(root.relative(nextCard.event.first))
+                                text: !nextCard.event ? "" : root.nextOn ? Translation.tr("On now") : Translation.tr("Next up") // How long: the figure beside
                                 font.pixelSize: 11
                                 font.weight: Font.DemiBold
                                 color: Appearance.readable(nextCard.colour)
@@ -391,11 +382,10 @@ Item {
                         implicitHeight: 48
                         buttonRadius: 14
                         padding: 0
-                        colBackground: Appearance.ink(0.05)
-                        colBackgroundHover: Appearance.ink(0.09)
+                        colBackground: Appearance.ink(0.07)
+                        colBackgroundHover: Appearance.ink(0.11)
                         colRipple: Appearance.ink(0.15)
                         onClicked: root.dayPicked(new Date(modelData.day))
-                        Rectangle { anchors.fill: parent; radius: 14; color: "transparent"; border { width: 1; color: Appearance.ink(0.09) } }
                         contentItem: Column {
                             topPadding: 7
                             spacing: 0
@@ -431,17 +421,17 @@ Item {
                 }
             }
 
-            Repeater { // What comes after: a week's name, each day a card. Searching, what was found, a month at a time
+            Repeater { // What comes after: a week's name, its days joined in one stack. Searching, what was found, a month at a time
                 model: root.query !== "" ? (CalendarService.searching ? [] : root.foundSections) : root.sections
                 Column {
                     id: section
                     required property var modelData
                     width: list.width
                     topPadding: 8
-                    spacing: 6
+                    spacing: 3
                     Item {
                         width: parent.width
-                        height: 16
+                        height: 19
                         StyledText {
                             x: 4
                             anchors.verticalCenter: parent.verticalCenter
@@ -459,14 +449,19 @@ Item {
                     }
                     Repeater {
                         model: section.modelData.days
-                        Rectangle { // A day: its date (clicked, shown in the month), its events beside it
+                        Rectangle { // A day: its date (clicked, shown in the month), its events beside it; the stack's ends round
                             id: comingDay
                             required property var modelData
+                            required property int index
+                            readonly property bool first: index === 0
+                            readonly property bool last: index === section.modelData.days.length - 1
                             width: section.width
                             height: Math.max(dayEvents.implicitHeight, 44) + 6
-                            radius: 14
-                            color: Appearance.ink(0.05)
-                            border { width: 1; color: Appearance.ink(0.08) }
+                            topLeftRadius: first ? 14 : 6
+                            topRightRadius: topLeftRadius
+                            bottomLeftRadius: last ? 14 : 6
+                            bottomRightRadius: bottomLeftRadius
+                            color: Appearance.ink(0.07)
                             MouseArea {
                                 id: dateColumn
                                 width: 50
@@ -495,7 +490,7 @@ Item {
                             Column {
                                 id: dayEvents
                                 x: 46
-                                y: 3
+                                anchors.verticalCenter: parent.verticalCenter // In the middle, as its date is
                                 width: parent.width - x - 3
                                 topPadding: 2
                                 bottomPadding: 2
@@ -540,12 +535,8 @@ Item {
         height: calendarRows.implicitHeight + 12
         radius: 18
         color: Appearance.colors.colLayer2
-        border { width: 1; color: Appearance.ink(0.12) }
+        border { width: 1; color: Appearance.ink(0.12) } // Over the agenda: a hairline keeps it apart
         MouseArea { anchors.fill: parent } // Clicks on it stay on it
-        EdgeLight {
-            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 24; rightMargin: 24; topMargin: 1 }
-            strength: 0.45
-        }
         Column {
             id: calendarRows
             x: 6
@@ -705,10 +696,6 @@ Item {
             height: 64
             radius: 32
             color: root.failed ? Appearance.ink(0.1) : Appearance.colors.colPrimary
-            EdgeLight {
-                anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 12; rightMargin: 12; topMargin: 1 }
-                strength: 0.6
-            }
             MaterialSymbol {
                 anchors.centerIn: parent
                 text: root.failed ? "cloud_off" : "cloud_sync"
@@ -788,8 +775,7 @@ Item {
             anchors.fill: parent
             radius: 12
             visible: row.open || row.containsMouse
-            color: Appearance.ink(row.open ? 0.07 : 0.05)
-            border { width: row.open ? 1 : 0; color: Appearance.ink(0.08) }
+            color: Appearance.ink(row.open ? 0.08 : 0.05)
         }
         Item {
             id: head

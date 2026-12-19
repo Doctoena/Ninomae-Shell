@@ -55,8 +55,7 @@ Item {
                 Rectangle { // A quiet well a month, this one washed
                     anchors.fill: parent
                     radius: 16
-                    color: monthBox.thisMonth ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.94) : Appearance.ink(0.03)
-                    border { width: 1; color: monthBox.thisMonth ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7) : Appearance.ink(0.06) }
+                    color: monthBox.thisMonth ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.88) : Appearance.ink(0.04)
                 }
                 StyledText {
                     id: nameText

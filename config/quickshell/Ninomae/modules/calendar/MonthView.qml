@@ -91,15 +91,15 @@ Item {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.dayChosen(day)
-                Rectangle { // No tile a day: today lit, the chosen day outlined, the one under the pointer washed
+                Rectangle { // No tile a day: today tinted, the chosen day outlined, the one under the pointer washed
                     visible: cell.isToday || cell.isPicked || cell.hot
                     anchors { fill: parent; margins: 3 }
                     radius: 12
                     color: cell.isToday ? ColorUtils.transparentize(Appearance.colors.colPrimary, cell.hot ? 0.72 : 0.78)
                         : Appearance.ink(cell.hot ? 0.05 : 0)
                     border {
-                        width: cell.isToday || cell.isPicked ? 1.5 : 0
-                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, cell.isToday ? 0.15 : 0.35)
+                        width: cell.isPicked && !cell.isToday ? 1.5 : 0
+                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.35)
                     }
                 }
                 Rectangle { // The day's number: today's on an accent disc, the chosen day's in the accent
