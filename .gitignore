@@ -35,6 +35,9 @@ config/hypr/hyprland/keyboard.lua
 config/fish/fish_variables
 # Nautilus writes your bookmarked folders here (~/.config/gtk-3.0 is this folder): personal, never in git
 config/gtk-3.0/bookmarks
+# and the servers you connect to in Files → Other Locations
+config/gtk-3.0/servers
+config/gtk-4.0/servers
 # Configs the apps rewrite themselves (btop, qt6ct, Kvantum Manager, GTK settings tools). Each starts as a copy of
 # the .default one beside it (setup/common.sh, LOCAL_COPIES), then it's yours
 config/btop/btop.conf
