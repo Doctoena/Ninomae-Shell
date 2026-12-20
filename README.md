@@ -4,12 +4,8 @@
 
 <br>
 
-### Pick a wallpaper. The whole desktop follows.
-
 A frosted-glass shell built on [Quickshell](https://quickshell.org), a game launcher that can take over from Steam,<br>
 and settings that apply the moment you change them.
-
-<br>
 
 ![Fedora](https://img.shields.io/badge/Fedora-8b5cf6?style=flat-square&logo=fedora&logoColor=white)
 ![Hyprland 0.57](https://img.shields.io/badge/Hyprland-0.57-8b5cf6?style=flat-square&logo=hyprland&logoColor=white)
@@ -25,17 +21,17 @@ and settings that apply the moment you change them.
 
 ## Tour
 
-<sub>Keys are shown for US Dvorak. Other layouts use the same physical keys.</sub>
+<sub>Keys are for QWERTY. <a href="#getting-around">Getting around</a> has the Dvorak ones too.</sub>
 
 <table>
 <tr>
 <td width="58%"><img src="assets/readme/desktop-terminals.jpg" alt="The desktop with fastfetch, btop and cava tiled over the wallpaper"></td>
 <td>
 
-### One wallpaper, every colour
+### Pick a wallpaper, everything follows
 
-Pick a wallpaper and the shell, window borders, cursor, folder icons, terminal, Steam, Discord, VS Code and
-the login screen all recolour to match. Video wallpapers work too.
+The shell, window borders, cursor, folder icons, terminal, Steam, Discord, VS Code and
+the login screen all take its colours. Video wallpapers work too.
 
 <sub>Settings → Appearance, or <code>/wallpaper</code> in app search</sub>
 
@@ -46,10 +42,10 @@ the login screen all recolour to match. Video wallpapers work too.
 
 ### Glass, lit by the accent
 
-Bar, sidebar, drawers and windows in frosted glass. Toggles, sound, notifications and system
-stats are one key away. Turn the glass off and the same design goes solid.
+Toggles, sound, notifications and system stats are one key away, and you can reply to messages from
+apps that allow it. Not into glass? Turn it off and the same design goes solid.
 
-<sub><code>Super+O</code> for the sidebar</sub>
+<sub><code>Super+S</code> opens the sidebar</sub>
 
 </td>
 <td width="58%"><img src="assets/readme/sidebar-panel.jpg" alt="The sidebar: system stats, quick toggles, volume and mic, and notifications"></td>
@@ -58,12 +54,12 @@ stats are one key away. Turn the glass off and the same design goes solid.
 <td width="58%"><img src="assets/readme/launcher-grid-2.jpg" alt="The game launcher's library: a row of cover art under a toolbar"></td>
 <td>
 
-### A library that replaces Steam's
+### All your games in one place
 
 Steam, Lutris and anything you add, with cover art, news, achievements, captures, ProtonDB, launch options
 and Steam's download queue.
 
-<sub><code>Super+Shift+O</code> for the launcher</sub>
+<sub><code>Super+Shift+S</code> opens the launcher</sub>
 
 </td>
 </tr>
@@ -75,7 +71,7 @@ and Steam's download queue.
 An overlay with CPU and GPU dials, each app's volume and the notifications you missed. Save the last
 minute as a clip, take a screenshot, or put up your own crosshair.
 
-<sub><code>Super+Shift+G</code> for the overlay</sub>
+<sub><code>Super+Shift+U</code> opens the overlay</sub>
 
 </td>
 <td width="58%"><img src="assets/readme/overlay.jpg" alt="The in-game overlay over a game's menu: quick actions, CPU and GPU dials, volumes, captures and notifications"></td>
@@ -84,12 +80,12 @@ minute as a clip, take a screenshot, or put up your own crosshair.
 <td width="58%"><img src="assets/readme/settings.jpg" alt="The Settings window on its Appearance page with the wallpaper carousel"></td>
 <td>
 
-### Everything else, live
+### No config files to edit
 
-Every option in one searchable window, with nothing to save or reload. Shortcuts, window rules,
-screens and sound included.
+Every option is in one searchable window, with nothing to save or reload. Shortcuts, window rules and
+screens included.
 
-<sub><code>Super+I</code> for Settings</sub>
+<sub><code>Super+G</code> opens Settings</sub>
 
 </td>
 </tr>
@@ -184,12 +180,13 @@ hidden, and each machine keeps its own settings.
 
 ## Install
 
-Made for **Fedora**. The installer brings Hyprland, Quickshell and the rest.
+Made for **Fedora**. The installer brings Hyprland, Quickshell and the rest, and shows a checklist first so you
+choose what it sets up.
 
 > [!IMPORTANT]
 > On an NVIDIA card, install [its driver](https://rpmfusion.org/Howto/NVIDIA) first. AMD and Intel need nothing.
 
-**1.** Clone it and run the installer. It shows a checklist of what to set up and asks for your keyboard layout.
+**1.** Clone it and run the installer.
 
 ```sh
 git clone https://github.com/Doctoena/Ninomae-Shell.git ~/Ninomae-Shell
@@ -200,9 +197,10 @@ git clone https://github.com/Doctoena/Ninomae-Shell.git ~/Ninomae-Shell
 
 **3.** A welcome window walks you through the look, screens, input, layout, weather, gaming and shortcuts.
 
-> [!NOTE]
-> Anything replaced is backed up to `~/.dotfiles-backup-<date>`. Running the installer again only sets up
-> what's missing.
+**What it changes.** It adds the [Terra](https://terra.fyralabs.com) and
+[lionheartp/Hyprland](https://copr.fedorainfracloud.org/coprs/lionheartp/Hyprland/) repositories, and links its
+configs into `~/.config`. Anything in the way is moved to `~/.dotfiles-backup-<date>` first. To see it all
+without changing anything, run `./install.sh --dry-run`.
 
 ### Afterwards
 
@@ -211,7 +209,7 @@ git clone https://github.com/Doctoena/Ninomae-Shell.git ~/Ninomae-Shell
 | `ninomae update` | Pulls new files, packages and plugins, then restarts the shell. Your settings stay as they are |
 | `ninomae check` | Checks the whole setup and tells you what to fix. Changes nothing |
 | `ninomae setup` | Opens the welcome window again |
-| `./install.sh --uninstall` | Removes the config links and restores your backups |
+| `./install.sh --uninstall` | Removes the config links and restores your backups. Packages and the login screen theme stay |
 
 <details>
 <summary><b>Installer options, codecs, Steam and Zen</b></summary>
@@ -239,62 +237,63 @@ drivers, which clips need on AMD. **Steam** gets themed once you've signed in: a
 
 ## Getting around
 
-| | Keys | What's in it |
-|---|---|---|
-| **Bar** | Always there | Workspaces, player, tray, battery, status and clock. Click any of them for more |
-| **Sidebar** | `Super+O` | Toggles, sound, notifications and stats. Click CPU or RAM to close the busiest apps |
-| **App search** | `Super+E` | Apps, settings, clipboard, emoji, maths, the web |
-| **Game launcher** | `Super+Shift+O` | Steam, Lutris and added games |
-| **In-game overlay** | `Super+Shift+G` | Clips, screenshots, crosshair, performance and sound |
-| **Screenshot** | `Super+Shift+A` | Area, window or screen, from a dock at the foot. Copy, save, mark it up, search it, copy its text |
-| **Settings** | `Super+I` | Every option, your own shortcuts and window rules |
-| **Keybinds** | `Super+/` | Every shortcut, searchable and editable |
-| **Lock** | `Super+L` | Also locks after 5 minutes idle |
-| **Power menu** | `Ctrl+Alt+Delete` | Reboot and shut down wait 5 s so apps can save |
+Shortcuts stay on the same *physical* keys whatever your layout, so the letters depend on it. Here they are for
+QWERTY and Dvorak. `Super+[` (Dvorak `Super+/`) lists them all in your own layout's letters, and you can
+change any of them there.
 
-> [!TIP]
-> The letters are for **US Dvorak**. On other layouts each shortcut keeps its *physical* key (lock becomes
-> `Super+P` on QWERTY), and Settings shows them in your layout's letters.
+| | QWERTY | Dvorak | What's in it |
+|---|---|---|---|
+| **App search** | `Super+D` | `Super+E` | Apps, settings, clipboard, emoji, maths, the web |
+| **Sidebar** | `Super+S` | `Super+O` | Toggles, sound, notifications and stats. Click CPU or RAM to end the busiest apps |
+| **Game launcher** | `Super+Shift+S` | `Super+Shift+O` | Steam, Lutris and added games |
+| **In-game overlay** | `Super+Shift+U` | `Super+Shift+G` | Clips, screenshots, crosshair, performance and sound |
+| **Control centre** | `Ctrl+Super+.` | `Ctrl+Super+V` | Sound, network, Bluetooth, display and power |
+| **Screenshot** | `Super+Shift+A` | `Super+Shift+A` | Area, window or screen. Copy, save, mark it up, search it, copy its text |
+| **Settings** | `Super+G` | `Super+I` | Every option, your own shortcuts and window rules |
+| **Lock** | `Super+P` | `Super+L` | Also locks after 5 minutes idle |
+| **Power menu** | `Ctrl+Alt+Delete` | `Ctrl+Alt+Delete` | Reboot and shut down wait 5 s so apps can save |
+
+**On the bar**, click anything for more: the player for its controls, the battery for its graph, the clock for
+the weather and what's coming up. The **calendar** opens from app search and shows your CalDAV calendars
+(Nextcloud, Radicale, iCloud) once you add a server in **Settings → Calendar & weather**.
 
 <details>
 <summary><b>Everyday keys</b></summary>
 
 <br>
 
-<table>
-<tr><th>Apps and windows</th><th>Workspaces and desktop</th></tr>
-<tr valign="top"><td>
+| Apps | QWERTY | Dvorak |
+|---|---|---|
+| Terminal | `Super+Return` | `Super+Return` |
+| File manager | `Super+R` | `Super+P` |
+| Code editor | `Super+I` | `Super+C` |
+| Clipboard history | `Super+.` | `Super+V` |
+| Emoji picker | `Super+E` | `Super+.` |
+| Task manager | `Ctrl+Shift+Escape` | `Ctrl+Shift+Escape` |
 
-| Keys | Action |
-|---|---|
-| `Super+Return` | Terminal |
-| `Super+P` | File manager |
-| `Super+C` | Code editor |
-| `Super+V` | Clipboard history |
-| `Super+.` | Emoji picker |
-| `Super+Q` | Close window |
-| `Super+F` / `Super+D` | Fullscreen / maximise |
-| `Super+Shift+Space` | Float or tile |
-| `Ctrl+Super+V` | Sound in the control centre |
-| `Ctrl+Shift+Escape` | Task manager |
+| Windows and workspaces | QWERTY | Dvorak |
+|---|---|---|
+| Close window | `Super+X` | `Super+Q` |
+| Fullscreen | `Super+Y` | `Super+F` |
+| Maximise | `Super+H` | `Super+D` |
+| Float or tile | `Super+Shift+Space` | `Super+Shift+Space` |
+| Move or resize | `Super` + drag, left or right button | the same |
+| Go to workspace | `Super+1` … `0` | the same |
+| Move window there | `Super+Shift+1` … `0` | the same |
+| Scratchpad | `Super+;` | `Super+S` |
+| Send window to scratchpad | `Super+Alt+;` | `Super+Alt+S` |
 
-</td><td>
-
-| Keys | Action |
-|---|---|
-| `Super+1` … `0` | Go to workspace |
-| `Super+Shift+1` … `0` | Move window there |
-| `Super+S` / `Super+Alt+S` | Scratchpad / send window there |
-| `Super+J` | Show or hide the bar |
-| `Super+Shift+S` | Search the screen with Google Lens |
-| `Super+Shift+M` / `Super+Alt+M` | Mute sound / mic |
-| `Super+Shift+C` | Colour picker |
-| `Super+-` / `Super+=` | Zoom out / in |
-| `Super+Shift+L` | Sleep |
-| `Super+Ctrl+R` | Restart the shell |
-
-</td></tr>
-</table>
+| Desktop | QWERTY | Dvorak |
+|---|---|---|
+| Show or hide the bar | `Super+C` | `Super+J` |
+| Search the screen with Google Lens | `Super+Shift+;` | `Super+Shift+S` |
+| Colour picker | `Super+Shift+I` | `Super+Shift+C` |
+| Zoom out | `Super+'` | `Super+-` |
+| Zoom in | `Super+]` | `Super+=` |
+| Mute sound | `Super+Shift+M` | `Super+Shift+M` |
+| Mute mic | `Super+Alt+M` | `Super+Alt+M` |
+| Sleep | `Super+Shift+P` | `Super+Shift+L` |
+| Restart the shell | `Ctrl+Super+O` | `Ctrl+Super+R` |
 
 </details>
 
@@ -319,7 +318,7 @@ Start a search with one of these to look in just one place:
 ## Gaming
 
 <table>
-<tr><th width="50%">In the launcher · <code>Super+Shift+O</code></th><th width="50%">While you play</th></tr>
+<tr><th width="50%">In the launcher</th><th width="50%">While you play</th></tr>
 <tr valign="top"><td>
 
 - **Library.** Steam, Lutris, Flatpaks and any app. Hover a cover for hours played. Updated games are marked.
@@ -330,14 +329,16 @@ Start a search with one of these to look in just one place:
 
 </td><td>
 
-- **Overlay** · `Super+Shift+G`. Dials, FPS, each app's volume, captures and notifications.
-- **Clip** · `` ` ``. The last minute with game audio, voice and mic. Only records in games.
+- **Overlay** · `Super+Shift+U`. Dials, FPS, each app's volume, captures and notifications.
+- **Clip** · `` ` ``. The last minute with sound, and your mic if you turn it on. Only records in games.
 - **Screenshot** · `F12`. Works in any game, from Steam or not.
-- **Crosshair** · `Super+G`. Design it in Settings, turn it on per game.
+- **Crosshair** · `Super+U`. Design it in Settings, turn it on per game.
 - **Game mode** · in the sidebar. Turns off animations, blur and gaps.
 
 </td></tr>
 </table>
+
+<sub>Keys for QWERTY. On Dvorak the overlay is <code>Super+Shift+G</code> and the crosshair <code>Super+G</code>.</sub>
 
 Clips land in `~/Videos/Clips/<game>/` and screenshots in `~/Pictures/Screenshots/Games/<game>/`. Both show
 on the game's page, where `T` trims a clip and `Ctrl+C` copies it for Discord. **Settings → Games** installs
@@ -382,7 +383,7 @@ desktop follows.
 | Problem | Fix |
 |---|---|
 | Not sure what's wrong | `ninomae check` |
-| The shell is stuck or looks wrong | `Super+Ctrl+R` restarts it |
+| The shell is stuck or looks wrong | `Ctrl+Super+O` restarts it (Dvorak `Ctrl+Super+R`) |
 | Something isn't working | `qs log -c Ninomae` shows the log |
 | A setup step failed | `ninomae update`, or run `./install.sh` again |
 | Colours didn't update | **Settings → Appearance → Apply theming changes** |
