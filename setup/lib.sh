@@ -50,7 +50,7 @@ info() { log "info: $*"; if (( IN_STEP )); then step_line "$*"; else line · "$c
 warn() { log "warn: $*"; if (( IN_STEP )); then step_note "! $*"; else line '!' "$c_warn" "$*"; fi; }
 err()  { log "error: $*"; if (( IN_STEP )); then step_note "✗ $*"; else line ✗ "$c_err" "$*"; fi; }
 ON_DIE="" # A function to run if the run is cut short: puts right what is half done
-die()  { local undo=$ON_DIE; ON_DIE=""; [[ -n $undo ]] && "$undo"; list_leave; IN_STEP=0; printf '\n  %s✗ %s%s\n\n' "$c_err" "$*" "$c_off" >&2; log "fatal: $*"; exit 1; }
+die()  { local undo=$ON_DIE; ON_DIE=""; [[ -n $undo ]] && "$undo"; list_leave; IN_STEP=0; printf '\n  %s✗ %s%s\n\n' "$c_err" "$*" "$c_off" >&2; log "fatal: $*"; progress_end failed "$*"; exit 1; }
 
 # ── Running commands ────────────────────────────────────────────────────────
 dry() { log "dry run: $*"; printf '    %s[dry-run] %s%s\n' "$c_dim" "$(fit "$*" $((WIDTH - 14)))" "$c_off"; }
@@ -88,9 +88,8 @@ background() {
             DOING=$title DOING_LAST=${last#"${last%%[![:space:]]*}"} DOING_S=$((SECONDS - start)); list_draw
             sleep 0.1
         done
-        DOING=""
-    fi
-    wait "$pid"; status=$?
+    else DOING=$title; list_draw; fi
+    wait "$pid"; status=$?; DOING=""
     trap - INT TERM
     cat "$OUT" >>"$LOG"
     local l
@@ -237,7 +236,7 @@ clip() { CLIPPED=$1; (( ${#1} > $2 )) && CLIPPED="${1:0:$2-1}…"; } # clip "tex
 # The frame is put together first and printed in one go. No line may wrap (it's redrawn by line count), so
 # text is clipped, and the terminal's own wrapping is off meanwhile. It never grows past the window either
 list_draw() {
-    (( LIVE )) || return 0
+    (( LIVE )) || { progress_write; return 0; }
     local n=${#RES_STATUS[@]} i f="" lines=0 bar="" w=$((WIDTH - 2)) spare note name
     local filled=$(( STEP_TOTAL ? n * w / STEP_TOTAL : 0 ))
     for ((i = 0; i < w; i++)); do (( i == filled )) && bar+=$c_line; (( i < filled )) && bar+=━ || bar+=─; done
@@ -286,7 +285,8 @@ result() {
     RES_NAME+=("$CUR_STEP"); RES_STATUS+=("$1"); RES_MSG+=("$2"); RES_NOTES+=("$NOTES")
     IN_STEP=0
     log "result: $1 $2"
-    if (( LIVE )); then list_draw; else print_part $(( ${#RES_STATUS[@]} - 1 )); fi
+    (( LIVE )) || print_part $(( ${#RES_STATUS[@]} - 1 ))
+    list_draw
     return 0 # `… && result done || result fail` would record both
 }
 print_part() { # A finished part in full: nothing clipped

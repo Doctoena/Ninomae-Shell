@@ -26,16 +26,19 @@ end
 
 # ninomae update: pull the latest Ninomae-Shell, install what's new, keep your settings
 # ninomae check: see if everything is in place (changes nothing)
+# ninomae news: what the last update brought
 function ninomae --description "Update, check or set up Ninomae-Shell"
     switch "$argv[1]"
         case update
             ~/Ninomae-Shell/install.sh --update $argv[2..]
         case check
             ~/Ninomae-Shell/install.sh --check $argv[2..]
+        case news
+            ~/Ninomae-Shell/install.sh --news
         case setup
             ~/.config/quickshell/Ninomae/scripts/open-welcome.sh
         case '*'
-            echo "Usage: ninomae update | check | setup"
+            echo "Usage: ninomae update | check | news | setup"
             return 1
     end
 end

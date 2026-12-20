@@ -24,7 +24,7 @@ for c in hyprctl systemctl fc-cache xdg-mime chsh gsettings matugen setsid; do s
 stub pgrep 'exit 1'
 stub cmake 'exit 1' # Not a real build
 export PIP_RETRIES=0 PIP_TIMEOUT=1 # No network to wait for
-stub sudo '[[ $1 == -v || $1 == -n ]] && exit 0; "$@"'
+stub sudo '[[ $1 == -A ]] && shift; [[ $1 == -v || $1 == -n ]] && exit 0; "$@"'
 # dnf: installs by listing names in /tmp/rpms, all or nothing (as the real one), unless --skip-unavailable. /tmp/nopkg can't be had
 stub dnf 'case $1 in
 repolist) exit 0 ;; copr) [[ $2 == list ]] && cat /tmp/copr 2>/dev/null; [[ $2 == enable ]] && echo "x/lionheartp/Hyprland" >>/tmp/copr; exit 0 ;;
@@ -118,12 +118,44 @@ check "your settings are kept" grep -q mine "$S/config/ninomae-shell/config.json
 check "missing repositories are enabled" hit "dnf copr enable"
 check "one log for the run" test "$(grep -l 'git pull' ~/.cache/ninomae-install/*.log | wc -l)" -eq 1
 check "every step is in the summary" out "App themes +[A-Z]"
+for m in "Calendar: a week view" "Calendar: undo" "README: pictures" "Bar: a clock"; do git -C /tmp/origin commit -q --allow-empty -m "$m"; done
+inst --update -y
+check "what's new, without the README's" out "What's new +3 changes since"
+check "a line for each part, the newest change on it" out "Calendar +Undo \\+1"
+inst --update -y
+check "nothing new, nothing said" not out "What's new"
+rm -f "$HOME/.local/state/ninomae-install/news"
+git -C /tmp/origin commit -q --allow-empty -m "Dock: first time"; inst --update -y
+check "works on the first update that has it" out "What's new +1 change since"
+git -C /tmp/origin commit -q --allow-empty -m "Calendar: a year view"; git -C /tmp/origin commit -q --allow-empty -m "Calendar: undo"; inst --update -y
+inst --news
+check "all of it, asked for later" out "^ +A year view"
+git -C /tmp/origin commit -q --allow-empty -m "Sidebar: by hand"; git -C "$S" pull -q; inst --update -y
+check "pulled by hand counts too" out "Sidebar +By hand"
 echo x >>/tmp/origin/README.md; git -C /tmp/origin commit -qam three; echo y >>"$S/README.md"; : >$CALLS
 inst --update -y
 check "a failed pull stops it" test $STATUS -ne 0
 check "before anything is installed" not hit "dnf install"
 check "and says what to do" out "Sort out the pull"
 check "without going on to the next part" not out "Shell extras"
+
+t "An update from Settings"
+fresh; inst -y --only configs
+export XDG_RUNTIME_DIR=/tmp/run; mkdir -p $XDG_RUNTIME_DIR; state=$XDG_RUNTIME_DIR/ninomae-update.json
+quiet() { timeout 90 python3 -I "$S/setup/background.py" >/tmp/out 2>&1 </dev/null; STATUS=$?; cat $state >>/tmp/out; }
+state() { jq -e "$1" $state; }
+git -C /tmp/origin commit -q --allow-empty -m "Calendar: from Settings"; quiet
+check "gets to the end" state '.state == "done"'
+check "every part went somewhere" state '(.parts | length == 8) and all(.parts[]; .status != "wait" and .status != "now")'
+check "a part that fails says why" state 'any(.parts[]; .status == "fail" and .msg != "")'
+check "it pulled" test "$(git -C "$S" log -1 --format=%s)" = "Calendar: from Settings"
+check "one log, and it's there" test -f "$(jq -r .log $state)"
+stub sudo '[[ $1 == -n ]] && exit 1; [[ $1 == -A ]] && exit 1; exit 1'
+git -C "$S" reset -q --hard HEAD; : >/tmp/rpms; quiet
+check "without the password it stops" state '.state == "failed" and (.error | test("password"))'
+stub sudo '[[ $1 == -A ]] && shift; [[ $1 == -v || $1 == -n ]] && exit 0; "$@"'
+inst --update -y
+check "one in a terminal after it clears that" not test -e $state
 
 t "Cancelled during the pull"
 fresh; inst -y --only configs

@@ -206,8 +206,9 @@ without changing anything, run `./install.sh --dry-run`.
 
 | Command | What it does |
 |---|---|
-| `ninomae update` | Pulls new files, packages and plugins, then restarts the shell. Your settings stay as they are |
+| `ninomae update` | Pulls new files, packages and plugins, says what's new and restarts the shell. Your settings stay as they are. Settings → About does the same without a terminal |
 | `ninomae check` | Checks the whole setup and tells you what to fix. Changes nothing |
+| `ninomae news` | Everything the last update brought |
 | `ninomae setup` | Opens the welcome window again |
 | `./install.sh --uninstall` | Removes the config links and restores your backups. Packages and the login screen theme stay |
 

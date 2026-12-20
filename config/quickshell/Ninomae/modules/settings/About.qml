@@ -81,30 +81,6 @@ ContentPage {
         const [hash, date] = (page.info.ninomae ?? "").split("|");
         return hash ? { hash, date } : null;
     }
-    // Updates: fetch the repo and count the changes you don't have. Quiet once when the page opens, again on Check
-    property string updateState: "checking" // checking, latest, behind, failed
-    property int behind: 0
-    function checkUpdates() {
-        if (updateProc.running) return;
-        page.updateState = "checking";
-        updateProc.running = true;
-    }
-    Process {
-        id: updateProc
-        running: page.version !== null
-        command: ["bash", "-c", 'cd "$1" && timeout 20 git fetch -q && git rev-list --count HEAD..@{u}', "check-updates", Directories.dotfiles]
-        stdout: StdioCollector { id: updateOut }
-        onExited: exitCode => {
-            page.behind = parseInt(updateOut.text) || 0;
-            page.updateState = exitCode !== 0 ? "failed" : page.behind > 0 ? "behind" : "latest";
-        }
-    }
-    function update() { // A terminal runs `ninomae update` (it may ask for your password for new packages)
-        const terminal = (Config.options.apps?.terminal ?? "kitty -1").split(" ");
-        Quickshell.execDetached([...terminal, "-e", "bash", "-c",
-            '"$1/install.sh" --update; echo; read -rp "Press Enter to close"', "ninomae-update", Directories.dotfiles]);
-    }
-
     // Everything on this page as text, for a bug report or a question
     property bool copied: false
     function copyInfo() {
@@ -251,49 +227,7 @@ ContentPage {
         }
     }
 
-    // ── Updates ──
-    ContentSection {
-        visible: page.version !== null // Not a git checkout: nothing to compare with
-        title: Translation.tr("Updates")
-        icon: "system_update"
-        SettingRow {
-            text: page.updateState === "behind"
-                ? (page.behind === 1 ? Translation.tr("1 update") : Translation.tr("%1 updates").arg(page.behind))
-                : page.updateState === "latest" ? Translation.tr("Up to date")
-                : page.updateState === "failed" ? Translation.tr("Couldn't check")
-                : Translation.tr("Checking")
-            description: {
-                const yours = page.version ? Translation.tr("Yours is from %1 (%2)").arg(new Date(`${page.version.date}T12:00`).toLocaleDateString(Qt.locale(), "d MMMM yyyy")).arg(page.version.hash) : "";
-                if (page.updateState === "failed") return Translation.tr("GitHub couldn't be reached. %1").arg(yours);
-                if (page.updateState === "behind") return Translation.tr("%1. Updating keeps your settings").arg(yours);
-                return yours;
-            }
-            descriptionColor: page.updateState === "failed" ? Appearance.colors.colError : undefined
-            RippleButtonWithIcon {
-                visible: page.updateState !== "behind"
-                enabled: page.updateState !== "checking"
-                materialIcon: "refresh"
-                mainText: Translation.tr("Check")
-                onClicked: page.checkUpdates()
-            }
-            RippleButton { // Behind: Update, in the accent (the one that does the thing)
-                visible: page.updateState === "behind"
-                implicitHeight: 38
-                horizontalPadding: 14
-                buttonRadius: height / 2
-                toggled: true
-                colBackgroundToggled: Appearance.colors.colPrimary
-                colBackgroundToggledHover: Appearance.colors.colPrimaryHover
-                colRippleToggled: Appearance.colors.colPrimaryActive
-                onClicked: page.update()
-                contentItem: Row {
-                    spacing: 6
-                    MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "download"; iconSize: Appearance.font.pixelSize.larger; color: Appearance.colors.colOnPrimary }
-                    StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Update"); font.pixelSize: Appearance.font.pixelSize.small; font.weight: Font.DemiBold; color: Appearance.colors.colOnPrimary }
-                }
-            }
-        }
-    }
+    UpdatesSection { version: page.version }
 
     // ── This computer ──
     ContentSection {

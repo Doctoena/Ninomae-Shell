@@ -37,7 +37,7 @@ ColumnLayout {
         detailsOpen = false;
         showText = false;
         inputField.text = "";
-        if (actionInfo[actionId] === undefined) {
+        if (actionId !== "" && actionInfo[actionId] === undefined) {
             infoProcess.forId = actionId;
             infoProcess.command = ["pkaction", "--action-id", actionId, "--verbose"];
             infoProcess.running = true;
@@ -145,6 +145,7 @@ ColumnLayout {
                 color: (root.flow?.supplementaryIsError ?? false) ? Appearance.colors.colError : Appearance.colors.colSubtext
             }
             RippleButton { // Details: what exactly is being allowed, and whose it is
+                visible: root.actionId !== ""
                 Layout.topMargin: 8
                 implicitHeight: 26
                 implicitWidth: detailsRow.implicitWidth + 24

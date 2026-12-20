@@ -13,8 +13,9 @@
 #                    (packages and system themes stay)
 #    --check         See if everything is in place (links, settings, packages, the
 #                    drawer plugin, colours, the running shell). Changes nothing
+#    --news          What the last update brought. Changes nothing
 #
-#  In fish, `ninomae update` and `ninomae check` run the last two
+#  In fish, `ninomae update`, `ninomae check` and `ninomae news` run these
 #
 #  Options
 #    --dry-run       Show what would happen, change nothing
@@ -52,7 +53,7 @@ usage() { # The comment header at the top of this file
 
 source "$DOTFILES/setup/lib.sh"
 # shellcheck source=/dev/null
-for f in common keyboard; do source "$DOTFILES/setup/$f.sh"; done
+for f in progress common keyboard news; do source "$DOTFILES/setup/$f.sh"; done
 # shellcheck source=/dev/null
 for f in "$DOTFILES"/setup/components/*.sh; do source "$f"; done
 
@@ -61,6 +62,7 @@ while (( $# )); do
         --update) MODE=update MODE_GIVEN=1 ;;
         --uninstall) MODE=uninstall MODE_GIVEN=1 ;;
         --check) MODE=check MODE_GIVEN=1 ;;
+        --news) MODE=news MODE_GIVEN=1 ;;
         --dry-run) DRY_RUN=1 ;;
         -y|--yes) ASSUME_YES=1 ;;
         --redo) REDO=1 ;;
@@ -90,6 +92,8 @@ while (( $# )); do
     shift
 done
 log "install.sh $MODE ${ORIG_ARGS[*]}"
+
+if [[ $MODE == news ]]; then news_show all; rm -f "$LOG"; exit 0; fi # Only reads: no checks, no lock, no log kept
 
 # One run at a time: two at once would install packages and move configs over each other
 exec 8>"$LOG_DIR/install.lock"
@@ -158,7 +162,11 @@ fi
 sudo_keepalive() { # Ask for the password once, and keep sudo alive for the rest of the run
     (( DRY_RUN )) && return 0
     list_leave
-    sudo -v || die "sudo is required for the steps you picked."
+    if [[ -n $PROGRESS ]]; then
+        sudo -v; local s=$?
+        qs -c Ninomae ipc call password "done" >/dev/null 2>&1 # The prompt can go
+        (( s == 0 )) || die "It needs your password to go on"
+    else sudo -v || die "sudo is required for the steps you picked."; fi
     # 8>&-: not the lock, or the next run would be told this one is still going until the sleep ends
     while true; do sudo -n true; sleep 50; kill -0 "$$" 2>/dev/null || exit; done >/dev/null 2>&1 8>&- &
 }
@@ -241,11 +249,14 @@ install)
 update)
     steps=(update_files update_packages update_codecs comp_configs update_shell update_steam_plugin update_login_screen update_apps)
     names=("Latest files" "Packages" "Codecs" "Configs" "Shell extras" "Steam" "Login screen" "App themes")
+    NAMES=("${names[@]}") # For the progress file, before the list starts
+    [[ -n $PROGRESS ]] || (( DRY_RUN )) || rm -f "$PROGRESS_FILE" # Settings' last one is out of date now
     if (( ! RESTARTED )); then
         confirm "Update everything?" || die "Cancelled; nothing was changed."
         STEP_TOTAL=${#steps[@]}; echo; update_files; pulled=$?
         if (( pulled )) && ! confirm "Carry on with the files as they are?" no; then
-            report "Sort out the pull (${c_bold}git -C ${DOTFILES/#$HOME/\~} status${c_off}), then update again"; exit 1
+            report "Sort out the pull (${c_bold}git -C ${DOTFILES/#$HOME/\~} status${c_off}), then update again"
+            progress_end failed "The new files couldn't be fetched: no connection, or files you've changed are in the way"; exit 1
         fi
         # The rest runs from the files just pulled: this process has the old ones loaded, so it would miss
         # whatever packages, links and steps the pull added
@@ -256,6 +267,9 @@ update)
         STEP_NUM=1 RES_NAME=("Latest files") RES_STATUS=("${NINOMAE_PULLED%%|*}") RES_NOTES=("") RES_MSG=("${NINOMAE_PULLED#*|}")
         unset NINOMAE_PULLED NINOMAE_LOG # Not for what this starts (the shell, Steam)
     fi
+    # Noted before the rest, which may not get to the end
+    pulled=no news=0; [[ ${RES_MSG[0]} == Pulled* ]] && pulled=yes
+    news_mark $pulled && news=1
     # Only installing new packages, a hardware fix, a codec swap or a new login screen needs it
     [[ -n $(missing_packages) || -n $(old_quickshell) ]] || hardware_fixes_pending || { rpmfusion_free && codec_swaps_pending; } \
         || login_theme_outdated || [[ -e /etc/systemd/system/ninomae-steam-port-guard@.service ]] && sudo_keepalive
@@ -263,6 +277,8 @@ update)
     (( LIVE || DRY_RUN )) || print_part 0
     for s in "${steps[@]:1}"; do "$s"; done
     report "Check everything any time: ${c_bold}ninomae check${c_off}"
+    (( news )) && { news_show short; echo; }
+    if [[ -n $PROGRESS ]]; then progress_end "done"; exit $(( REPORT_FAILED > 0 )); fi # Restarting is the page's button
     # A running shell keeps the old files loaded until it restarts
     if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && pgrep -f "^qs -c $QS_CONFIG\$" >/dev/null && (( ! DRY_RUN )); then
         if confirm "Restart the shell now to load the update?"; then
