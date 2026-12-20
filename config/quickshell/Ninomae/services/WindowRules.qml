@@ -155,9 +155,24 @@ Singleton {
         return Object.keys(obj ?? {}).filter(k => /^[a-z_]+$/.test(k) && obj[k] !== null && obj[k] !== undefined && obj[k] !== "")
             .map(k => `${k} = ${root.luaValue(obj[k])}`);
     }
+    // A width or left in % is of the screen's 16:9 middle at most, so a wide screen doesn't stretch a window (on a
+    // 16:9 screen it's Hyprland's own %). A left past half keeps its distance from the right edge, so a window placed
+    // near the right stays there. Heights and tops are of the whole height
+    function screenPart(value, key) {
+        const parts = String(value).trim().split(/\s+/);
+        const pct = s => /^\d+(\.\d+)?%$/.test(s) ? parseFloat(s) / 100 : null;
+        if (parts.length !== 2 || parts.every(s => pct(s) === null)) return value;
+        const wide = "min(monitor_w,monitor_h*16/9)";
+        const [x, y] = parts.map(pct);
+        const across = x === null ? parts[0]
+            : key === "move" && x > 0.5 ? `monitor_w-${wide}*${+(1 - x).toFixed(4)}` : `${wide}*${x}`;
+        return `${across} ${y === null ? parts[1] : `monitor_h*${y}`}`;
+    }
     function ruleLua(rule, index) {
         const match = root.luaFields(rule.match);
-        const effects = root.luaFields(rule.effects);
+        const fx = Object.assign({}, rule.effects ?? {});
+        for (const key of ["size", "move"]) if (typeof fx[key] === "string") fx[key] = root.screenPart(fx[key], key);
+        const effects = root.luaFields(fx);
         if (rule.enabled === false || match.length === 0 || effects.length === 0) return "";
         const name = rule.name || `rule-${index + 1}`;
         // Each in its own pcall: a rule Hyprland rejects doesn't take the others with it

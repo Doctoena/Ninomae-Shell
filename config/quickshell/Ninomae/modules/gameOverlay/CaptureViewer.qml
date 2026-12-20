@@ -106,7 +106,7 @@ Item {
         id: stage
         anchors { top: parent.top; bottom: details.top; bottomMargin: 12; left: parent.left; right: parent.right; leftMargin: 80; rightMargin: 80 }
         readonly property real aspect: (root.current?.width ?? 0) > 0 && (root.current?.height ?? 0) > 0
-            ? Math.max(0.5, Math.min(3, root.current.width / root.current.height)) : 16 / 9
+            ? Math.max(0.5, Math.min(4, root.current.width / root.current.height)) : 16 / 9
         ClippingRectangle {
             id: picture
             anchors.centerIn: parent

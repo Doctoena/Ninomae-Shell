@@ -472,7 +472,7 @@ ContentPage {
             }
             SettingRow {
                 text: Translation.tr("Size")
-                tooltip: Translation.tr("Width and height, in % of the screen or pixels, like 60% 65%. For floating windows")
+                tooltip: Translation.tr("Width and height, in % of the screen or pixels, like 60% 65%. On a wide screen the width is of its 16:9 middle. For floating windows")
                 ChipField {
                     icon: "aspect_ratio"
                     Layout.preferredWidth: 160
@@ -484,7 +484,7 @@ ContentPage {
             SettingRow {
                 visible: editor.more
                 text: Translation.tr("Position")
-                tooltip: Translation.tr("Left and top, in % of the screen or pixels, like 73% 72%. For floating windows")
+                tooltip: Translation.tr("Left and top, in % of the screen or pixels, like 73% 72%. On a wide screen a left past half keeps its distance from the right edge. For floating windows")
                 ChipField {
                     icon: "open_with"
                     Layout.preferredWidth: 160

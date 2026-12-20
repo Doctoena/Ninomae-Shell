@@ -16,8 +16,9 @@ Scope {
     FloatingWindow { // Built with the shell and hidden, so opening only shows it
         title: CalendarService.windowTitle
         visible: GlobalStates.calendarOpen
-        // The size it opens at: 70 % by 73 % of its monitor, as its rule in window-rules.default.json says
-        implicitWidth: Math.round((screen?.width ?? 1920) * 0.70)
+        // The size it opens at: 70 % by 73 % of its monitor, as its rule in window-rules.default.json says. The width
+        // is of the screen's 16:9 middle at most, as the rule's (services/WindowRules.qml), so it isn't stretched wide
+        implicitWidth: Math.round(Math.min(screen?.width ?? 1920, (screen?.height ?? 1080) * 16 / 9) * 0.70)
         implicitHeight: Math.round((screen?.height ?? 1080) * 0.73)
         minimumSize: Qt.size(760, 500)
         readonly property bool glass: true // As the control centre's: the buttons read it

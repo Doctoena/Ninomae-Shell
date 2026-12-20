@@ -301,9 +301,9 @@ LauncherTopPanel {
         return d.toLocaleDateString(Qt.locale(), d.getFullYear() === new Date().getFullYear() ? "MMMM d" : "MMMM d, yyyy");
     }
     function timeLabel(t) { return t > 0 ? new Date(t * 1000).toLocaleTimeString(Qt.locale(), Locale.ShortFormat) : ""; }
-    function aspectOf(entry) { // Width / height, kept sane for odd sizes; 16:9 when unknown
+    function aspectOf(entry) { // Width / height, kept sane for odd sizes (a super ultrawide's 32:9 is 3.56); 16:9 when unknown
         const i = _info[entry];
-        return i && i.width > 0 && i.height > 0 ? Math.max(0.5, Math.min(3, i.width / i.height)) : 16 / 9;
+        return i && i.width > 0 && i.height > 0 ? Math.max(0.5, Math.min(4, i.width / i.height)) : 16 / 9;
     }
 
     // ── Banner: the game's art across the top, carrying everything in glass capsules (each button says what it is
