@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/readme/banner-2.webp" alt="Ninomae: a Fedora + Hyprland desktop that colours itself from your wallpaper" width="100%">
+<img src="assets/readme/banner-3.webp" alt="Ninomae: a Fedora + Hyprland desktop that colours itself from your wallpaper" width="100%">
 
 <br>
 
