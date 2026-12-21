@@ -21,6 +21,7 @@ Singleton {
     property string kind: ""
     property string target: ""
     property var started: ({}) // When each share (by node) was first seen, ms
+    property string lastAnswer: "" // The script's last list: the same again changes nothing (the drawer's cards stay)
 
     function refresh() {
         if (!lister.running) lister.running = true;
@@ -58,8 +59,10 @@ Singleton {
         command: ["python3", "-I", Quickshell.shellPath("scripts/screenshare/shares.py"), "list"]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (text === root.lastAnswer) return;
                 let list = [];
                 try { list = JSON.parse(text); } catch (e) { return; }
+                root.lastAnswer = text;
                 const now = Date.now();
                 const started = {};
                 root.shares = list.map(s => {

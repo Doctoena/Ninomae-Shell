@@ -17,9 +17,9 @@ Singleton {
     readonly property bool isPluggedIn: isCharging || isFullyCharged || chargeState == UPowerDeviceState.PendingCharge
     readonly property real percentage: UPower.displayDevice.percentage
     readonly property int percent: Math.round(percentage * 100) // For display: bar, popup, lock screen
-    readonly property real energyRate: UPower.displayDevice.changeRate
-    readonly property real timeToEmpty: UPower.displayDevice.timeToEmpty
-    readonly property real timeToFull: UPower.displayDevice.timeToFull
+    readonly property real energyRate: UPower.displayDevice?.changeRate ?? 0
+    readonly property real timeToEmpty: UPower.displayDevice?.timeToEmpty ?? 0 // 0 for a moment after a reload, until UPower answers
+    readonly property real timeToFull: UPower.displayDevice?.timeToFull ?? 0
 
     readonly property bool soundEnabled: Config.options.sounds.battery
     readonly property bool isLow: available && percentage <= Config.options.battery.low / 100
