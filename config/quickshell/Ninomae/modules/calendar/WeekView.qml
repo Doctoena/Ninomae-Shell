@@ -146,7 +146,11 @@ Item {
                 anchors.fill: parent
                 radius: 14
                 color: head.isToday ? Appearance.colors.colPrimary : Appearance.ink(head.containsMouse ? 0.08 : 0.045)
-                border { width: head.isPicked && !head.isToday ? 1.5 : 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.2) }
+                border {
+                    width: head.isPicked && !head.isToday ? 1.5 : 1
+                    color: head.isToday ? ColorUtils.transparentize("white", 0.82) : head.isPicked ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.2)
+                        : ColorUtils.transparentize(Appearance.colors.colInk, head.containsMouse ? 0.8 : 0.9)
+                }
             }
             DayWeather { // The forecast at its right end, when there's room beside the name
                 id: headWeather
@@ -209,6 +213,7 @@ Item {
         height: root.stripH
         radius: 10
         color: Appearance.ink(0.03)
+        border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.92) }
     }
     Repeater {
         model: root.allDay.bars
@@ -272,6 +277,7 @@ Item {
             radius: 10
             color: index === root.todayIndex ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.92)
                 : Appearance.ink(day.getDay() === 0 || day.getDay() === 6 ? 0.015 : 0.03)
+            border { width: 1; color: index === root.todayIndex ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.55) : ColorUtils.transparentize(Appearance.colors.colInk, 0.92) }
             Rectangle {
                 readonly property bool gone: parent.day < root.today
                 visible: gone || parent.index === root.todayIndex
@@ -422,7 +428,7 @@ Item {
                 color: block.isOpen ? ColorUtils.transparentize(block.event.colour, 0.35)
                     : block.over ? Qt.tint(Appearance.colors.colWindowGlass, ColorUtils.transparentize(block.event.colour, block.containsMouse ? 0.5 : 0.6))
                     : ColorUtils.transparentize(block.event.colour, block.lit ? 0.45 : block.containsMouse ? 0.65 : block.event.waiting ? 0.88 : 0.75)
-                border { width: block.lit || block.isOpen ? 1.5 : 0; color: block.event.colour }
+                border { width: block.lit || block.isOpen ? 1.5 : 1; color: block.lit || block.isOpen ? block.event.colour : ColorUtils.transparentize(block.event.colour, 0.55) }
             }
             Rectangle { // Its colour; hollow while it waits to be sent
                 width: 4
@@ -509,8 +515,9 @@ Item {
         height: cardCol.implicitHeight + 32
         radius: 18
         color: Appearance.colors.colLayer1
-        border { width: 1; color: Appearance.ink(0.12) }
+        border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.85) }
         MouseArea { anchors.fill: parent } // Clicks on it stay on it
+        EdgeLight { anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 40; rightMargin: 40 } strength: 0.4 }
         Rectangle { // Its calendar's colour along the top
             x: 18
             y: 0
@@ -604,29 +611,18 @@ Item {
             }
             Detail { symbol: "notifications"; text: card.event ? root.alarmsText(card.event) : "" }
             Detail { symbol: "notes"; text: card.event?.notes ?? ""; maxLines: 6; links: true }
-            Flow { // Join (a meeting link), lit; Edit | Move | Delete, joined; Duplicate and Count down on their own
+            Column { // The actions on two even rows: Edit | Move | Delete joined, then the rest (Join lit, Directions, Duplicate, Count down)
                 visible: !!card.event
                 width: parent.width
-                spacing: 8
-                LitButton {
-                    readonly property string link: CalendarService.meetingLink(card.event)
-                    visible: link !== ""
-                    implicitHeight: 32 // As the capsules beside it
-                    symbol: "videocam"
-                    label: Translation.tr("Join")
-                    onClicked: Qt.openUrlExternally(link)
-                }
-                ActionButton { // A place: the way there, in Maps
-                    readonly property string link: CalendarService.directionsUrl(card.event?.place)
-                    visible: link !== ""
-                    symbol: "directions"
-                    label: Translation.tr("Directions")
-                    onClicked: Qt.openUrlExternally(link)
-                }
+                spacing: 6
                 Row {
                     visible: !!card.event && CalendarService.calendars.some(c => c.href === card.event.calendar && !c.readOnly)
+                    id: changeRow
+                    width: parent.width
                     spacing: 3
+                    readonly property real w: (width - 6) / 3
                     ActionButton {
+                        width: deleteButton.both ? (changeRow.width - 3) / 2 : changeRow.w
                         visible: !deleteButton.both
                         buttonRadiusRight: 4
                         symbol: "edit"
@@ -634,6 +630,7 @@ Item {
                         onClicked: { const e = card.event; root.close(); root.editClicked(e); }
                     }
                     ActionButton {
+                        width: deleteButton.both ? (changeRow.width - 3) / 2 : changeRow.w
                         visible: !deleteButton.both
                         buttonRadiusLeft: 4
                         buttonRadiusRight: 4
@@ -644,6 +641,7 @@ Item {
                     }
                     ActionButton { // Delete; clicked, armed: Delete it, or for one that repeats Just this one | Every repeat
                         id: deleteButton
+                        width: both ? (changeRow.width - 3) / 2 : changeRow.w
                         readonly property bool sure: !!card.event && root.armed === root.keyOf(card.event)
                         readonly property bool both: sure && (card.event.repeats ?? false)
                         buttonRadiusLeft: both ? -1 : 4
@@ -659,6 +657,7 @@ Item {
                         }
                     }
                     ActionButton {
+                        width: (changeRow.width - 3) / 2
                         visible: deleteButton.both
                         buttonRadiusLeft: 4
                         danger: true
@@ -671,19 +670,48 @@ Item {
                         }
                     }
                 }
+            Row { // The rest, as wide as each other
+                id: moreRow
+                width: parent.width
+                spacing: 6
+                readonly property real w: (width - 6 * (Math.max(1, visibleChildren.length) - 1)) / Math.max(1, visibleChildren.length)
+                readonly property bool iconsOnly: visibleChildren.length > 3 // Four: their icons, named in a tooltip
+                LitButton {
+                    width: moreRow.w
+                    readonly property string link: CalendarService.meetingLink(card.event)
+                    visible: link !== ""
+                    implicitHeight: 32 // As the capsules beside it
+                    symbol: "videocam"
+                    label: Translation.tr("Join")
+                    onClicked: Qt.openUrlExternally(link)
+                }
+                ActionButton { // A place: the way there, in Maps
+                    width: moreRow.w
+                    iconsOnly: moreRow.iconsOnly
+                    readonly property string link: CalendarService.directionsUrl(card.event?.place)
+                    visible: link !== ""
+                    symbol: "directions"
+                    label: Translation.tr("Directions")
+                    onClicked: Qt.openUrlExternally(link)
+                }
                 ActionButton {
+                    width: moreRow.w
+                    iconsOnly: moreRow.iconsOnly
                     visible: CalendarService.writable.length > 0
                     symbol: "content_copy"
                     label: Translation.tr("Duplicate")
                     onClicked: { const e = card.event; root.close(); root.duplicateClicked(e); }
                 }
                 ActionButton { // Pinned: counted down to in the header and the clock's drop-down
+                    width: moreRow.w
+                    iconsOnly: moreRow.iconsOnly
                     visible: !!card.event && card.event.last >= root.today.getTime()
                     active: CalendarService.isCountdown(card.event)
                     symbol: "hourglass_top"
                     label: active ? Translation.tr("Counting down") : Translation.tr("Count down")
                     onClicked: CalendarService.toggleCountdown(card.event)
                 }
+            }
             }
             Column { // Move: its new day
                 visible: root.moving && !!card.event
@@ -744,12 +772,15 @@ Item {
         property string label
         property bool danger: false
         property bool active: false
+        property bool iconsOnly: false // Short of room: the icon alone, its name in a tooltip
         implicitHeight: 32
         toggled: danger || active
+        StyledToolTip { text: action.label; extraVisibleCondition: action.iconsOnly && action.hovered }
         colBackgroundToggled: danger ? Appearance.colors.colError : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.72)
         colBackgroundToggledHover: danger ? Appearance.colors.colError : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.64)
         colRippleToggled: danger ? Appearance.colors.colErrorContainer : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5)
-        contentItem: Row {
+        contentItem: Item { Row {
+            anchors.centerIn: parent
             spacing: 6
             MaterialSymbol {
                 anchors.verticalCenter: parent.verticalCenter
@@ -758,13 +789,14 @@ Item {
                 color: action.danger ? Appearance.colors.colOnError : Appearance.colors.colPrimary
             }
             StyledText {
+                visible: !action.iconsOnly
                 anchors.verticalCenter: parent.verticalCenter
                 text: action.label
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 font.weight: action.danger ? Font.DemiBold : Font.Normal
                 color: action.danger ? Appearance.colors.colOnError : Appearance.colors.colOnLayer1
             }
-        }
+        } }
     }
     component Detail: Row { // A line of the details: `url` opens on a click on it, `links` makes links in it open
         id: detail

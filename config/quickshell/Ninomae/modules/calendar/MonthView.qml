@@ -5,8 +5,8 @@ import qs.modules.common.functions
 import QtQuick
 
 /**
- * The month: the days' names (today's in the accent, weekends a shade quieter), then the days on one surface
- * split by hairlines, no tile a day: today alone lit (a tinted squircle, its number on an accent disc), the chosen day
+ * The month: the days' names (today's in the accent, weekends a shade quieter), then the days, each of the month
+ * a faint rimmed tile (fainter once gone by, none for the days either side): today lit (a tinted squircle, its number on an accent disc), the chosen day
  * outlined, the day under the pointer washed.
  * Under the pointer, + adds an event on that day. Its events as bars in their calendars' colours (a solid block at the
  * start, a soft body; one with a time a quiet card, "8 AM Work"); one over several days is one bar across them, › where
@@ -45,29 +45,6 @@ Item {
         }
     }
 
-    Repeater { // One surface: hairlines between the weeks and between the days
-        model: root.rows - 1
-        Rectangle {
-            required property int index
-            x: grid.x + 4
-            y: grid.y + (index + 1) * grid.cellHeight
-            width: grid.width - 8
-            height: 1
-            color: Appearance.ink(0.07)
-        }
-    }
-    Repeater {
-        model: 6
-        Rectangle {
-            required property int index
-            x: grid.x + (index + 1) * grid.cellWidth
-            y: grid.y + 4
-            width: 1
-            height: grid.cellHeight * root.rows - 8
-            color: Appearance.ink(0.07)
-        }
-    }
-
     Grid {
         id: grid
         readonly property real cellWidth: Math.floor((root.width - 24) / 7)
@@ -91,15 +68,22 @@ Item {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.dayChosen(day)
+                Rectangle { // A faint rimmed tile a day of the month, none for the days either side
+                    visible: cell.inMonth
+                    anchors { fill: parent; margins: 3 }
+                    radius: 12
+                    color: Appearance.ink(cell.past ? 0.02 : 0.045)
+                    border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, cell.past ? 0.94 : 0.9) }
+                }
                 Rectangle { // No tile a day: today tinted, the chosen day outlined, the one under the pointer washed
                     visible: cell.isToday || cell.isPicked || cell.hot
                     anchors { fill: parent; margins: 3 }
                     radius: 12
                     color: cell.isToday ? ColorUtils.transparentize(Appearance.colors.colPrimary, cell.hot ? 0.72 : 0.78)
                         : Appearance.ink(cell.hot ? 0.05 : 0)
-                    border {
-                        width: cell.isPicked && !cell.isToday ? 1.5 : 0
-                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.35)
+                    border { // Today's tint rimmed in the accent too
+                        width: cell.isPicked && !cell.isToday ? 1.5 : cell.isToday ? 1 : 0
+                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, cell.isToday ? 0.5 : 0.35)
                     }
                 }
                 Rectangle { // The day's number: today's on an accent disc, the chosen day's in the accent
@@ -249,6 +233,12 @@ Item {
                     radius: 7
                     color: bar.timed ? (bar.lit ? ColorUtils.transparentize(bar.colour, 0.6) : Appearance.ink(0.05))
                         : ColorUtils.transparentize(bar.colour, bar.lit ? 0.45 : bar.event.waiting ? 0.88 : 0.78)
+                    // A fine rim: in its calendar's colour, light on a timed one's quiet card
+                    border {
+                        width: 1
+                        color: bar.timed && !bar.lit ? ColorUtils.transparentize(Appearance.colors.colInk, 0.88)
+                            : ColorUtils.transparentize(bar.colour, bar.lit ? 0.2 : 0.55)
+                    }
                 }
                 Rectangle { // Its block
                     visible: !bar.modelData.before

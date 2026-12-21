@@ -403,7 +403,8 @@ Item {
         height: pickerCol.implicitHeight + 20
         radius: 18
         color: Appearance.colors.colLayer2
-        border { width: 1; color: Appearance.ink(0.12) } // Over the month: a hairline keeps it apart
+        border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.84) } // Over the month: the shell's rim keeps it apart
+        EdgeLight { anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 30; rightMargin: 30 } strength: 0.4 }
         MouseArea { anchors.fill: parent } // Clicks on it stay on it
         Column {
             id: pickerCol
@@ -484,6 +485,13 @@ Item {
             color: piece.lit ? (piece.containsMouse ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary)
                 : piece.open ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
                 : Appearance.ink(piece.pressed ? 0.14 : piece.containsMouse ? 0.11 : 0.07)
+            // The shell's fine rim: light on the ink pieces (brighter under the pointer), the accent's own on lit and open ones
+            border {
+                width: 1
+                color: piece.lit ? ColorUtils.transparentize("white", 0.82)
+                    : piece.open ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45)
+                    : ColorUtils.transparentize(Appearance.colors.colInk, piece.containsMouse ? 0.8 : 0.88)
+            }
             Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
         }
     }
@@ -506,6 +514,13 @@ Item {
         colBackgroundHover: Appearance.colors.colWellRowActive
         colRipple: Appearance.colors.colWellRowActive
         padding: 0
+        Rectangle { // Its rim, as Settings' close: brighter when pointed at
+            visible: roundButton.colBackground.a > 0
+            anchors.fill: parent
+            radius: width / 2
+            color: "transparent"
+            border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, roundButton.hovered ? 0.8 : 0.88) }
+        }
         contentItem: Item {
             id: roundBox
             TextMetrics { id: ink; font: glyph.font; text: glyph.text }
@@ -580,6 +595,7 @@ Item {
             onEditClicked: event => newEvent.edit(event)
             onDuplicateClicked: event => newEvent.duplicate(event)
             onDayPicked: day => root.pick(day)
+            onAddClicked: day => newEvent.open(day)
             query: root.searchShown ? searchField.text.trim() : ""
         }
     }

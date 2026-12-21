@@ -52,10 +52,24 @@ Item {
                 readonly property real cellHeight: Math.max(16, Math.floor((height - nameText.height - dayNames.height - 14) / 6))
                 width: root.monthWidth
                 height: root.monthHeight
-                Rectangle { // A quiet well a month, this one washed
+                readonly property bool gone: new Date(root.year, index + 1, 1) <= root.today
+                readonly property int count: { CalendarService.shown; const a = first.getTime(), b = new Date(root.year, index + 1, 1).getTime(); return CalendarService.shown.filter(e => e.first < b && e.last >= a).length; }
+                opacity: gone ? 0.55 : 1
+                Rectangle { // A rimmed tile a month, this one washed and rimmed in the accent; months gone by quieter
                     anchors.fill: parent
                     radius: 16
-                    color: monthBox.thisMonth ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.88) : Appearance.ink(0.04)
+                    color: monthBox.thisMonth ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.88) : Appearance.ink(0.05)
+                    border { width: 1; color: monthBox.thisMonth ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : ColorUtils.transparentize(Appearance.colors.colInk, 0.9) }
+                    EdgeLight { anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 30; rightMargin: 30 } strength: monthBox.thisMonth ? 0.35 : 0.18 }
+                }
+                Rectangle { // How many events: a small capsule by its name
+                    visible: monthBox.count > 0
+                    anchors { right: parent.right; rightMargin: 10; verticalCenter: nameText.verticalCenter }
+                    width: countText.implicitWidth + 14
+                    height: 18
+                    radius: 9
+                    color: monthBox.thisMonth ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7) : Appearance.ink(0.08)
+                    StyledText { id: countText; anchors.centerIn: parent; text: monthBox.count === 1 ? Translation.tr("1 event") : Translation.tr("%1 events").arg(monthBox.count); font.pixelSize: 10; font.weight: Font.DemiBold; color: monthBox.thisMonth ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass }
                 }
                 StyledText {
                     id: nameText

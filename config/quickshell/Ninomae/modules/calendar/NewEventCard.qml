@@ -1224,14 +1224,14 @@ Item {
         implicitHeight: 96
         buttonRadius: 20
         padding: 0
-        colBackground: set ? ColorUtils.transparentize(Appearance.colors.colPrimary, open ? 0.76 : 0.84) : open ? Appearance.ink(0.08) : Appearance.ink(0.04)
+        colBackground: set ? ColorUtils.transparentize(Appearance.colors.colPrimary, open ? 0.76 : 0.84) : open ? Appearance.ink(0.08) : ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4)
         colBackgroundHover: set ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78) : Appearance.ink(0.08)
         colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7)
         Rectangle {
             anchors.fill: parent
             radius: 20
             color: "transparent"
-            border { width: 1; color: tile.set ? ColorUtils.transparentize(Appearance.colors.colPrimary, tile.open ? 0.2 : 0.45) : Appearance.ink(tile.open ? 0.16 : 0.08) }
+            border { width: 1; color: tile.set ? ColorUtils.transparentize(Appearance.colors.colPrimary, tile.open ? 0.2 : 0.45) : ColorUtils.transparentize(Appearance.colors.colInk, tile.open ? 0.8 : 0.9) }
         }
         EdgeLight {
             visible: tile.set
@@ -1289,8 +1289,9 @@ Item {
         width: parent.width
         height: wellRows.implicitHeight + 8
         radius: 20
-        color: Appearance.ink(0.04)
-        border { width: 1; color: Appearance.ink(0.08) }
+        color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4)
+        border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.9) }
+        EdgeLight { anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 30; rightMargin: 30 } strength: 0.2 }
         Column {
             id: wellRows
             y: 4
