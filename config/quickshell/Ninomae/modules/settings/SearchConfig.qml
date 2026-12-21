@@ -5,13 +5,16 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
-// Settings → Search: what app search finds, where its web searches go and the prefixes that search one kind of thing
+// Settings → Search: what app search finds, where its web searches go, your Bitwarden vault (services/Vault.qml) and
+// the prefixes that search one kind of thing
 ContentPage {
     id: page
+    Component.onCompleted: Vault.refresh(true) // This Settings window is its own process: the vault asked here
     // A search prefix as a settings row: its name on the left, its character in a small lit chip on the right (the
     // key-cap font). One the same as another's turns red and says whose
     readonly property var prefixNames: ({ app: Translation.tr("Apps"), action: Translation.tr("Actions"), clipboard: Translation.tr("Clipboard"),
-        emojis: Translation.tr("Emoji"), math: Translation.tr("Calculator"), shellCommand: Translation.tr("Run a command"), webSearch: Translation.tr("Web search") })
+        emojis: Translation.tr("Emoji"), math: Translation.tr("Calculator"), shellCommand: Translation.tr("Run a command"), webSearch: Translation.tr("Web search"),
+        vault: Translation.tr("Vault") })
     function clashWith(key) {
         const mine = Config.options.search.prefix[key];
         if (!mine) return "";
@@ -102,7 +105,7 @@ ContentPage {
         ContentSubsection {
             title: Translation.tr("Prefixes")
             tooltip: Translation.tr("Start a search with one of these to search only that kind of thing")
-            GridLayout { // Two to a row: seven rows of one character each were long
+            GridLayout { // Two to a row: eight rows of one character each were long
                 Layout.fillWidth: true
                 columns: width >= 700 ? 2 : 1
                 columnSpacing: 6
@@ -114,6 +117,102 @@ ContentPage {
                 PrefixRow { key: "math"; about: Translation.tr("Work something out") }
                 PrefixRow { key: "shellCommand"; about: Translation.tr("Run what you type in a shell") }
                 PrefixRow { key: "webSearch"; about: Translation.tr("Search the web for what you type") }
+                PrefixRow { key: "vault"; about: Translation.tr("Only your Bitwarden logins") }
+            }
+        }
+    }
+
+    ContentSection {
+        title: Translation.tr("Bitwarden")
+        icon: "key"
+        spacing: 10
+        SettingRow { // Your account and where the vault stands: Sync, Lock or Unlock, Change account
+            readonly property string st: Vault.vaultState
+            readonly property bool ready: st === "locked" || st === "unlocked"
+            text: ready ? Vault.email : st === "" ? Translation.tr("Checking your vault") : Translation.tr("Not set up")
+            description: st === "unlocked" ? [Translation.tr("Unlocked"), Vault.entries.length === 1 ? Translation.tr("1 login")
+                    : Translation.tr("%1 logins").arg(Vault.entries.length), Vault.server].join(" · ")
+                : st === "locked" ? [Translation.tr("Locked"), Vault.server].join(" · ")
+                : st === "missing" ? Translation.tr("Installs rbw, then logs in to search your logins from app search")
+                : st === "setup" ? Translation.tr("Log in to search your logins from app search") : ""
+            leading: Rectangle {
+                readonly property string st: Vault.vaultState
+                implicitWidth: 34
+                implicitHeight: 34
+                radius: 17
+                color: st === "unlocked" ? Appearance.colors.colPrimary : Appearance.ink(0.1)
+                MaterialSymbol {
+                    anchors.centerIn: parent
+                    text: parent.st === "unlocked" ? "lock_open" : parent.st === "locked" ? "lock" : "key_off"
+                    iconSize: 18
+                    fill: 1
+                    color: parent.st === "unlocked" ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
+                }
+            }
+            RippleButtonWithIcon {
+                visible: Vault.vaultState === "unlocked"
+                enabled: Vault.working === ""
+                materialIcon: "sync"
+                mainText: Vault.working === "sync" ? Translation.tr("Syncing") : Translation.tr("Sync")
+                onClicked: Vault.sync()
+            }
+            RippleButtonWithIcon {
+                visible: Vault.vaultState === "unlocked" || Vault.vaultState === "locked"
+                enabled: Vault.working === "" && !Vault.unlocking
+                materialIcon: Vault.vaultState === "unlocked" ? "lock" : "lock_open"
+                mainText: Vault.vaultState === "unlocked" ? Translation.tr("Lock") : Vault.unlocking ? Translation.tr("Unlocking") : Translation.tr("Unlock")
+                onClicked: Vault.vaultState === "unlocked" ? Vault.lock() : Vault.unlock()
+            }
+            RippleButtonWithIcon {
+                visible: Vault.vaultState === "unlocked" || Vault.vaultState === "locked"
+                materialIcon: "swap_horiz"
+                mainText: Translation.tr("Change account")
+                onClicked: Vault.setUp()
+            }
+            LitButton {
+                visible: Vault.vaultState === "setup" || Vault.vaultState === "missing"
+                symbol: "login"
+                label: Vault.vaultState === "missing" ? Translation.tr("Set up") : Translation.tr("Log in")
+                onClicked: Vault.setUp()
+            }
+        }
+        ConfigSwitch {
+            text: Translation.tr("Passwords in All")
+            description: Translation.tr("The best few logins under your apps, while the vault's unlocked")
+            option: "search.vault.inAll"
+        }
+        ConfigSwitch {
+            enabled: Config.options.search.vault.inAll
+            text: Translation.tr("Hide them while you share your screen")
+            description: Translation.tr("Only the Vault segment shows them then")
+            option: "search.vault.hideWhileSharing"
+        }
+        ConfigChoiceRow {
+            text: Translation.tr("Clear a copied password after")
+            description: Translation.tr("Unless you've copied something else by then")
+            option: "search.vault.clearAfter"
+            options: [
+                { displayName: Translation.tr("15 s"), value: 15 },
+                { displayName: Translation.tr("30 s"), value: 30 },
+                { displayName: Translation.tr("1 min"), value: 60 },
+                { displayName: Translation.tr("Never"), value: 0 }
+            ]
+        }
+        SettingRow { // rbw's own lock timer, kept in its config
+            visible: Vault.vaultState !== "missing" && Vault.vaultState !== ""
+            text: Translation.tr("Lock the vault after")
+            description: Translation.tr("Unlocking asks for your master password again")
+            ConfigSelectionArray {
+                Layout.fillWidth: false
+                minimumWidth: 260
+                currentValue: Vault.lockTimeout
+                onSelected: value => Vault.lockAfter(value)
+                options: [
+                    { displayName: Translation.tr("15 min"), value: 900 },
+                    { displayName: Translation.tr("1 h"), value: 3600 },
+                    { displayName: Translation.tr("4 h"), value: 14400 },
+                    { displayName: Translation.tr("1 day"), value: 86400 }
+                ]
             }
         }
     }

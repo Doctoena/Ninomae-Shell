@@ -353,6 +353,12 @@ Singleton {
                     property string math: "="
                     property string shellCommand: "$"
                     property string webSearch: "?"
+                    property string vault: "*"
+                }
+                property JsonObject vault: JsonObject { // Your Bitwarden logins (services/Vault.qml)
+                    property bool inAll: true // The best few in All, not only the Vault segment
+                    property bool hideWhileSharing: true // Not in All while an app shares the screen
+                    property int clearAfter: 30 // Seconds a copied password stays on the clipboard; 0: never cleared
                 }
                 property JsonObject imageSearch: JsonObject {
                     property string imageSearchEngineBaseUrl: "https://lens.google.com/uploadbyurl?url="

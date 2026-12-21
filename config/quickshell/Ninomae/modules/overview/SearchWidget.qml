@@ -17,7 +17,7 @@ Item { // Wrapper
     readonly property string matchQuery: {
         const prefix = Config.options.search.prefix;
         return StringUtils.cleanOnePrefix(searchingText, [prefix.action, prefix.app, prefix.clipboard, prefix.emojis,
-            prefix.math, prefix.shellCommand, prefix.webSearch]);
+            prefix.math, prefix.shellCommand, prefix.webSearch, prefix.vault]);
     }
     // The shell's own windows: not installed apps, so they're added here, above the apps ("settings" opens
     // these Settings rather than GNOME's). Built once, names prepared once and matched every keystroke
@@ -117,10 +117,11 @@ Item { // Wrapper
         { key: "shell", name: Translation.tr("Shell"), symbol: "tune" },
         { key: "clipboard", name: Translation.tr("Clipboard"), symbol: "content_paste" },
         { key: "emoji", name: Translation.tr("Emoji"), symbol: "mood" },
+        { key: "vault", name: Translation.tr("Vault"), symbol: "key" },
     ]
     property string mode: "all"
     readonly property var prefixModes: [[Config.options.search.prefix.clipboard, "clipboard"], [Config.options.search.prefix.emojis, "emoji"],
-        [Config.options.search.prefix.app, "apps"]]
+        [Config.options.search.prefix.app, "apps"], [Config.options.search.prefix.vault, "vault"]].filter(([p]) => p) // An emptied one: none
     readonly property string effectiveMode: prefixModes.find(([p]) => root.searchingText.startsWith(p))?.[1] ?? root.mode
     // The query without the prefix that chose its segment
     readonly property string modeQuery: {
@@ -141,7 +142,8 @@ Item { // Wrapper
     }
     readonly property string placeholder: ({
         all: Translation.tr("Search apps and settings"), apps: Translation.tr("Search apps"), shell: Translation.tr("Search the shell"),
-        clipboard: Translation.tr("Search what you copied"), emoji: Translation.tr("Search emoji")
+        clipboard: Translation.tr("Search what you copied"), emoji: Translation.tr("Search emoji"),
+        vault: Translation.tr("Search your Bitwarden vault")
     })[root.mode] ?? ""
     // The keys, from the search field: each segment's view takes them its own way
     readonly property var currentResult: root.listMode ? appResults.currentItem : null
@@ -287,6 +289,51 @@ Item { // Wrapper
         return list.map((e, i) => ({ e: e, i: i, r: root.matchRank(e.name, query) }))
             .sort((a, b) => a.r - b.r || a.i - b.i).map(x => x.e);
     }
+    // The Vault segment: your Bitwarden logins (services/Vault.qml), asked for as it opens. Not set up or locked, one
+    // row saying so with what to do. A login: Copy password, then Copy username, Copy code (its 2FA code) and Open site.
+    // All shows the best few logins too, once unlocked
+    onEffectiveModeChanged: if (effectiveMode === "vault") Vault.refresh(false)
+    onTypingChanged: if (typing && Config.options.search.vault.inAll) Vault.refresh(false)
+    function vaultMatches(query) {
+        if (Vault.vaultState !== "unlocked") return [];
+        const q = query.trim().toLowerCase();
+        if (!q) return Vault.entries;
+        // Name starts with it, then has it, then only its username, site or folder does (lowercased as it loads)
+        return Vault.entries.filter(e => e.hay.includes(q))
+            .map(e => ({ e: e, r: e.lowName.startsWith(q) ? 0 : e.lowName.includes(q) ? 1 : 2 }))
+            .sort((a, b) => a.r - b.r).map(x => x.e);
+    }
+    function vaultEntries(query) {
+        const note = (name, comment, symbol, action, run) => [{ key: "vault-" + Vault.vaultState, name: name, comment: comment,
+            materialSymbol: symbol, clickActionName: action, type: Translation.tr("Password"), execute: run, actions: [] }];
+        switch (Vault.vaultState) {
+        case "":
+            return note(Translation.tr("Opening your vault"), "", "key", "", () => {});
+        case "missing":
+        case "setup":
+            return note(Translation.tr("Set up Bitwarden"), Translation.tr("Installs rbw and logs in to your account, in a terminal"),
+                "key", Translation.tr("Set up"), () => Vault.setUp());
+        case "locked":
+            return note(Translation.tr("Your vault is locked"), Vault.unlocking ? Translation.tr("Waiting for your master password")
+                : Translation.tr("Unlock it with your master password to search it"), "lock", Translation.tr("Unlock"), () => Vault.unlock());
+        }
+        return root.vaultMatches(query).map(e => ({
+            key: "vault-" + e.id,
+            name: e.name,
+            comment: [e.user, e.uri.replace(/^https?:\/\//, "").replace(/\/.*$/, ""), e.totp ? "2FA" : ""].filter(x => x).join(" · "),
+            materialSymbol: "key",
+            clickActionName: Translation.tr("Copy password"),
+            mainInLine: true, // Nothing to launch: Copy password leads the line of buttons
+            mainIcon: "password",
+            type: Translation.tr("Password"),
+            execute: () => Vault.copy(e.id, "password"),
+            actions: [
+                ...(e.user ? [{ name: Translation.tr("Copy username"), materialIcon: "person", execute: () => Vault.copy(e.id, "username") }] : []),
+                ...(e.totp ? [{ name: Translation.tr("Copy code"), materialIcon: "pin", execute: () => Vault.copy(e.id, "code") }] : []),
+                ...(e.uri ? [{ name: Translation.tr("Open site"), materialIcon: "open_in_new", execute: () => Qt.openUrlExternally(e.uri) }] : []),
+            ]
+        }));
+    }
     function clipboardEntries(query) {
         return Cliphist.fuzzyQuery(query).map(entry => {
             const text = StringUtils.cleanCliphistEntry(entry);
@@ -420,6 +467,10 @@ Item { // Wrapper
         else result = result.concat([appResultObjects[0]], shellObjects, pavucontrolObjects, appResultObjects.slice(1));
         ////////// Launcher actions ////////////
         result = result.concat(launcherActionObjects);
+        /////// Passwords (the best few) ///////
+        const vault = Config.options.search.vault;
+        if (vault.inAll && !(vault.hideWhileSharing && ScreenShare.active) && Vault.vaultState === "unlocked" && appQuery.trim().length >= 2)
+            result = result.concat(root.vaultEntries(appQuery).slice(0, 4));
         /// Math result, command, web search ///
         if (Config.options.search.prefix.showDefaultActionsWithoutPrefix) {
             if (!startsWithShellCommandPrefix) result.push(commandResultObject);
@@ -436,6 +487,7 @@ Item { // Wrapper
         }
         case "shell": return root.shellResults(root.modeQuery);
         case "clipboard": return root.clipboardEntries(root.modeQuery);
+        case "vault": return root.vaultEntries(root.modeQuery);
         case "all": return root.allEntries();
         default: return [];
         }
@@ -446,6 +498,7 @@ Item { // Wrapper
         case Translation.tr("App"): return Translation.tr("Apps");
         case Translation.tr("Shell"): return Translation.tr("Shell");
         case Translation.tr("Action"): return Translation.tr("Actions");
+        case Translation.tr("Password"): return Translation.tr("Passwords");
         case Translation.tr("Math result"): return Translation.tr("Maths");
         case Translation.tr("Run command"): return Translation.tr("Command");
         case Translation.tr("Search the web"): return Translation.tr("Web");
@@ -466,6 +519,8 @@ Item { // Wrapper
         apps: root.effectiveMode === "all" ? root.results.filter(e => e.type === Translation.tr("App")).length
             : root.effectiveMode === "apps" ? root.results.length : root.appEntries(root.modeQuery).length,
         shell: root.effectiveMode === "shell" ? root.results.length : root.shellResults(root.modeQuery).length,
+        vault: Vault.vaultState !== "unlocked" ? -1 : root.effectiveMode === "vault" ? root.results.length
+            : root.vaultMatches(root.modeQuery).length,
     } : ({})
 
     // ════════════════════════════════════════════════════════════════════
@@ -852,7 +907,7 @@ Item { // Wrapper
                             enter: root.entrance(index)
                             onBackRequested: root.focusSearchInput()
                             query: root.matchQuery
-                            showKind: root.effectiveMode !== "shell"
+                            showKind: root.effectiveMode !== "shell" && root.effectiveMode !== "vault" // Every row the same kind there
                         }
                     }
                 }

@@ -40,8 +40,11 @@ RippleButton {
     // What kind it is, in a small capsule on a plain row, when it isn't an app (and the description doesn't say it already)
     property bool showKind: true // Off where every row is the same kind (the Shell segment)
     readonly property string kindChip: showKind && itemType !== Translation.tr("App") && itemType !== itemSubtitle && !isClipboard ? itemType : ""
-    readonly property var itemActions: entry?.actions ?? []
-    readonly property int chipsShown: 3 // A line of actions: past it, More opens the rest
+    // Nothing to launch (a password): the main action leads the line of actions, lit, in place of the solid button
+    readonly property bool mainInLine: entry?.mainInLine ?? false
+    readonly property var itemActions: mainInLine ? [{ name: itemClickActionName, materialIcon: entry?.mainIcon ?? "", lit: true,
+        execute: () => root.entry?.execute?.() }].concat(entry?.actions ?? []) : (entry?.actions ?? [])
+    readonly property int chipsShown: mainInLine ? 4 : 3 // A line of actions: past it, More opens the rest
     property bool showAllActions: false
     onGrownChanged: if (!grown) showAllActions = false
     signal backRequested() // Leaving the action chips: focus goes back to the search field
@@ -301,7 +304,7 @@ RippleButton {
         sourceComponent: Item {
             id: cardItem
             readonly property bool hasActions: root.itemActions.length > 0
-            readonly property real fullHeight: grownBody.implicitHeight + 20
+            readonly property real fullHeight: grownBody.implicitHeight + 24
             property alias chipRepeater: chipRepeater
             Rectangle { // The tint
                 anchors.fill: parent
@@ -314,7 +317,7 @@ RippleButton {
                 visible: opacity > 0
                 opacity: root.reveal
                 transform: Translate { y: (1 - root.reveal) * 6 }
-                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10; rightMargin: 12 }
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
                 spacing: 10
                 RowLayout {
                     Layout.fillWidth: true
@@ -325,7 +328,7 @@ RippleButton {
                         implicitHeight: 40
                         Rectangle {
                             anchors.centerIn: parent
-                            width: 54; height: 54; radius: 27
+                            width: 48; height: 48; radius: 24
                             color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78)
                         }
                         ResultIcon {
@@ -368,6 +371,7 @@ RippleButton {
                         }
                     }
                     RippleButton { // The main action, solid
+                        visible: !root.mainInLine
                         Layout.alignment: Qt.AlignVCenter
                         implicitHeight: 30
                         implicitWidth: mainRow.implicitWidth + 22
@@ -471,14 +475,17 @@ RippleButton {
         property bool joinedRight: false
         readonly property var act: root.itemActions[actionIndex]
         Layout.fillWidth: true
-        Layout.preferredWidth: chipName.implicitWidth + 42 // Its own width (symbol, name), the line's spare room shared out
+        Layout.preferredWidth: 1 // All the same width, the line shared out evenly
         Layout.minimumWidth: 0 // A tight line shortens the names instead of spilling
         implicitHeight: 30
         buttonRadius: height / 2
         buttonRadiusLeft: joinedLeft ? 5 : -1
         buttonRadiusRight: joinedRight ? 5 : -1
-        colBackground: activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7) : Appearance.ink(0.08)
-        colBackgroundHover: activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.65) : Appearance.ink(0.13)
+        readonly property bool lit: act?.lit ?? false // The main action, when it's in the line
+        colBackground: lit ? (activeFocus ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary)
+            : activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7) : Appearance.ink(0.08)
+        colBackgroundHover: lit ? Appearance.colors.colPrimaryHover
+            : activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.65) : Appearance.ink(0.13)
         colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
         onClicked: root.runAction(actionIndex)
         Keys.onPressed: event => root.actionKey(chip, event)
@@ -492,9 +499,9 @@ RippleButton {
                 spacing: 6
                 MaterialSymbol {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.actionSymbol(chip.act?.name ?? "")
+                    text: chip.act?.materialIcon || root.actionSymbol(chip.act?.name ?? "") // Its own, else from its name
                     iconSize: 15
-                    color: Appearance.colors.colPrimary
+                    color: chip.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary
                 }
                 StyledText {
                     id: chipName
@@ -503,7 +510,8 @@ RippleButton {
                     text: chip.act?.name ?? ""
                     elide: Text.ElideRight
                     font.pixelSize: Appearance.font.pixelSize.smallest
-                    color: Appearance.colors.colOnLayer3
+                    font.weight: chip.lit ? Font.DemiBold : Font.Normal
+                    color: chip.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3
                 }
             }
         }

@@ -119,7 +119,7 @@ hidden, and each machine keeps its own settings.
 </td>
 <td width="50%" align="center">
 <img src="assets/readme/overview.jpg" alt="App search dropping from the bar, the chosen app showing its actions"><br>
-<sub><b>App search</b> · apps, clipboard, emoji, maths, web</sub>
+<sub><b>App search</b> · apps, clipboard, emoji, passwords, maths, web</sub>
 </td>
 </tr>
 <tr>
@@ -244,7 +244,7 @@ change any of them there.
 
 | | QWERTY | Dvorak | What's in it |
 |---|---|---|---|
-| **App search** | `Super+D` | `Super+E` | Apps, settings, clipboard, emoji, maths, the web |
+| **App search** | `Super+D` | `Super+E` | Apps, settings, clipboard, emoji, your Bitwarden logins, maths, the web |
 | **Sidebar** | `Super+S` | `Super+O` | Toggles, sound, notifications and stats. Click CPU or RAM to end the busiest apps |
 | **Game launcher** | `Super+Shift+S` | `Super+Shift+O` | Steam, Lutris and added games |
 | **In-game overlay** | `Super+Shift+U` | `Super+Shift+G` | Clips, screenshots, crosshair, performance and sound |
@@ -256,7 +256,10 @@ change any of them there.
 
 **On the bar**, click anything for more: the player for its controls, the battery for its graph, the clock for
 the weather and what's coming up. The **calendar** opens from app search and shows your CalDAV calendars
-(Nextcloud, Radicale, iCloud) once you add a server in **Settings → Calendar & weather**.
+(Nextcloud, Radicale, iCloud) once you add a server in **Settings → Calendar & weather**. Your **Bitwarden**
+logins (bitwarden.com or your own Vaultwarden) show in app search once you log in from **Settings → Search**:
+choosing one copies its password, cleared from the clipboard after 30 s. While an app **shares your screen**, a red
+capsule on the bar says which, with Stop sharing in its drop-down.
 
 <details>
 <summary><b>Everyday keys</b></summary>
@@ -310,7 +313,7 @@ Start a search with one of these to look in just one place:
 | `>` | Apps | | `=` | Calculator |
 | `;` | Clipboard | | `$` | Shell command |
 | `:` | Emoji | | `?` | The web |
-| `/` | Actions, like `/wallpaper` | | | |
+| `/` | Actions, like `/wallpaper` | | `*` | Your Bitwarden logins |
 
 </details>
 
