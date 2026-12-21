@@ -66,6 +66,8 @@ Scope {
             bottom: true
         }
         margins.top: GlobalStates.barAtBottom ? 0 : topEdge
+        margins.right: sideInset // Under the bar's right end, as it keeps to the middle of an ultrawide
+        readonly property int sideInset: GlobalStates.barInsetOn(screen)
         margins.bottom: GlobalStates.barAtBottom ? topEdge : 0 // Bar along the bottom: right above it
         implicitWidth: panelWidth + sideMargin * 2
         color: "transparent"
@@ -94,7 +96,7 @@ Scope {
                 active: root.visible
                 followBar: true
                 screenWidth: root.screen?.width ?? 0
-                windowScreenX: (root.screen?.width ?? 0) - root.implicitWidth
+                windowScreenX: (root.screen?.width ?? 0) - root.sideInset - root.implicitWidth
                 drawerX: root.sideMargin
                 drawerY: 0
                 drawerWidth: root.panelWidth

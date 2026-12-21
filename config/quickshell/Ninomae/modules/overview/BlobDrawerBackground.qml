@@ -36,7 +36,8 @@ Item {
     // as a line running to the screen edge. screenWidth 0 = don't clamp (centred drawers).
     property real windowScreenX: 0
     property real screenWidth: 0
-    readonly property real barGap: Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0
+    property real barInset: 0 // The real bar set in from both screen edges (an ultrawide: GlobalStates.barInsetOn)
+    readonly property real barGap: (Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0) + barInset
     property real barX: screenWidth > 0 ? Math.max(-400, barGap - windowScreenX) : -400
     property real barWidth: screenWidth > 0 ? Math.min(width + 400, screenWidth - barGap - windowScreenX) - barX : width + 800
 

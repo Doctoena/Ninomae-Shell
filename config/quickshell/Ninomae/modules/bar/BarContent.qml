@@ -49,12 +49,13 @@ Item { // Bar content region
             anchors.fill: parent
             readonly property real r: Math.min(barBackground.radius, height / 2)
             readonly property color ink: Appearance.ink(0.12)
-            // The joins on this screen, in the bar's own x (it spans the screen, set in by its margin): where each
-            // drawer's light crosses the bar's edge, so this line runs on to meet it
+            // The joins on this screen, in the bar's own x (its window spans the screen less its side inset, the strip
+            // set in by its margin): where each drawer's light crosses the bar's edge, so this line runs on to meet it
+            readonly property real screenX: GlobalStates.barInsetOn(root.screen ?? null) + barBackground.x
             readonly property var gaps: !visible ? [] : GlobalStates.drawerJoinSources
                 .map(source => source?.barJoin)
                 .filter(j => j && j.screen === (root.screen?.name ?? ""))
-                .map(j => [j.left - barBackground.x, j.right - barBackground.x])
+                .map(j => [j.left - screenX, j.right - screenX])
                 .sort((a, b) => a[0] - b[0])
             // The straight run along the bottom, between the rounded ends, less the joins
             readonly property var runs: {

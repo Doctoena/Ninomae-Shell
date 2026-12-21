@@ -376,6 +376,7 @@ desktop follows.
 > [!TIP]
 > For an ultrawide, put a copy named with its size beside the wallpaper (`purpgirl_5120x1440.png` next
 > to `purpgirl.png`). Each screen uses the closest shape, and the pickers show the pair as one wallpaper.
+> The bar keeps to the screen's 21:9 middle there, which **Settings → Bar** can change.
 
 <br>
 

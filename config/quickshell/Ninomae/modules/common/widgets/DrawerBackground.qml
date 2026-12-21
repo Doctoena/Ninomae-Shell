@@ -26,6 +26,8 @@ Item {
     // real one. Leave at 0 for windows that are centred on the screen
     property real screenWidth: 0
     property real windowScreenX: 0
+    // The bar's side inset on this screen (an ultrawide keeps it to the middle): the stand-in bar ends where it does
+    readonly property real barInset: GlobalStates.barInsetOn(root.QsWindow.window?.screen ?? null)
     property real barHeight: Appearance.sizes.baseBarHeight
     property real barRadius: Config.options.bar.cornerStyle === 1 ? Appearance.rounding.windowRounding : 0
     property color fillColor: Appearance.colors.colLayer0
@@ -61,6 +63,7 @@ Item {
             item.smoothing = Qt.binding(() => root.smoothing);
             item.screenWidth = Qt.binding(() => root.screenWidth);
             item.windowScreenX = Qt.binding(() => root.windowScreenX);
+            item.barInset = Qt.binding(() => root.barInset);
             item.drawerX = Qt.binding(() => root.drawerX);
             item.drawerY = Qt.binding(() => root.drawerY);
             item.drawerWidth = Qt.binding(() => root.drawerWidth);
@@ -71,8 +74,8 @@ Item {
     // ── The edge light ──
     // Where the stand-in bar ends (as BlobDrawerBackground clamps it)
     readonly property real _barGap: Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0
-    readonly property real _barLeft: screenWidth > 0 ? _barGap - windowScreenX : -1e6
-    readonly property real _barRight: screenWidth > 0 ? screenWidth - _barGap - windowScreenX : 1e6
+    readonly property real _barLeft: screenWidth > 0 ? barInset + _barGap - windowScreenX : -1e6
+    readonly property real _barRight: screenWidth > 0 ? screenWidth - barInset - _barGap - windowScreenX : 1e6
     Shape {
         id: edgeLight
         // Half a pixel inside the blob's edge, with its curves worked out as blob.frag's: each join is an arc of

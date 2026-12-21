@@ -23,7 +23,7 @@ PanelWindow {
     property string appIcon: ""
     property string appStatus: "" // The app's own status line (its tooltip's description), if any
     property var trayItem: null // Open: the same as left-clicking its icon
-    property real centerX: 0 // Screen x of the icon's centre, set by SysTrayItem
+    property real centerX: 0 // The icon's centre in the bar's window, set by SysTrayItem
     signal menuClosed
     signal menuOpened(qsWindow: var) // Correct type is QsWindow, but QML does not like that
 
@@ -118,7 +118,10 @@ PanelWindow {
     margins {
         bottom: GlobalStates.barAtBottom ? root.barBottom : 0 // Or right above it, along the bottom
         top: GlobalStates.barAtBottom ? 0 : root.barBottom // Directly below the bar
-        left: Math.max(0, Math.min(root.centerX - root.implicitWidth / 2, (root.screen?.width ?? 0) - root.implicitWidth))
+        left: { // centerX is in the bar's window, set in on an ultrawide: under the icon, within the bar
+            const inset = GlobalStates.barInsetOn(root.screen);
+            return Math.max(inset, Math.min(inset + root.centerX - root.implicitWidth / 2, (root.screen?.width ?? 0) - inset - root.implicitWidth));
+        }
     }
     mask: Region { item: maskArea }
 

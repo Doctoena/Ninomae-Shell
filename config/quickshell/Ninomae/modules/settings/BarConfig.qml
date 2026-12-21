@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -25,6 +26,17 @@ ContentPage {
             options: [
                 { displayName: Translation.tr("Top"), icon: "arrow_upward", value: false },
                 { displayName: Translation.tr("Bottom"), icon: "arrow_downward", value: true }
+            ]
+        }
+        ConfigChoiceRow { // Only with a screen wider than 21:9 connected (GlobalStates.barInsetOn)
+            visible: Quickshell.screens.some(s => s.width / Math.max(1, s.height) > 2.5)
+            text: Translation.tr("On a wide screen")
+            description: Translation.tr("The bar, its drop-downs, the sidebar and notifications keep to the middle, as on a screen of that shape")
+            option: "bar.wideMiddle"
+            options: [
+                { displayName: Translation.tr("21:9 middle"), value: "21:9" },
+                { displayName: Translation.tr("16:9 middle"), value: "16:9" },
+                { displayName: Translation.tr("Whole width"), value: "" }
             ]
         }
         ConfigSwitch {

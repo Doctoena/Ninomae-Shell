@@ -128,10 +128,11 @@ LazyLoader {
         margins {
             bottom: GlobalStates.barAtBottom ? win.barBottom : 0 // Or right above it, along the bottom
             top: GlobalStates.barAtBottom ? 0 : win.barBottom // Directly below the bar: overlapping its last row drew that row twice (a dark line)
-            left: {
-                const centre = root.QsWindow?.mapFromItem(root.hoverTarget, root.hoverTarget.width / 2, 0).x ?? 0;
-                const maxLeft = (win.screen?.width ?? 0) - win.implicitWidth;
-                return Math.max(0, Math.min(centre - win.implicitWidth / 2, maxLeft));
+            left: { // Centred under what it hangs from (in the bar's window, set in on an ultrawide), within the bar
+                const inset = GlobalStates.barInsetOn(win.screen);
+                const centre = inset + (root.QsWindow?.mapFromItem(root.hoverTarget, root.hoverTarget.width / 2, 0).x ?? 0);
+                const maxLeft = (win.screen?.width ?? 0) - inset - win.implicitWidth;
+                return Math.max(inset, Math.min(centre - win.implicitWidth / 2, maxLeft));
             }
         }
         mask: Region { item: maskArea }

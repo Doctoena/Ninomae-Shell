@@ -44,8 +44,11 @@ Scope {
                     left: true
                     right: true
                 }
+                // Set in from both sides on an ultrawide (Settings → Bar), so it spans the screen's middle
+                readonly property int sideInset: GlobalStates.barInsetOn(barLoader.modelData)
                 margins {
-                    right: (Config.options.interactions.deadPixelWorkaround.enable && barRoot.anchors.right) * -1
+                    left: barRoot.sideInset
+                    right: barRoot.sideInset - (Config.options.interactions.deadPixelWorkaround.enable && barRoot.anchors.right)
                     bottom: (Config.options.interactions.deadPixelWorkaround.enable && barRoot.anchors.bottom) * -1
                 }
                 MouseArea  {

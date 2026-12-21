@@ -60,6 +60,8 @@ Scope {
             right: true
             bottom: true
         }
+        margins.right: sideInset // Under the bar's right end, as it keeps to the middle of an ultrawide
+        readonly property int sideInset: GlobalStates.barInsetOn(screen)
         margins.top: GlobalStates.barAtBottom ? 0 : barBottom // Directly below the bar: overlapping its last row drew that row twice (a dark line)
         margins.bottom: GlobalStates.barAtBottom ? barBottom : 0 // Or right above it, along the bottom
         mask: Region { item: maskArea }
@@ -95,7 +97,7 @@ Scope {
                 anchors.fill: parent
                 active: sidebarRoot.visible
                 screenWidth: sidebarRoot.screen?.width ?? 0
-                windowScreenX: (sidebarRoot.screen?.width ?? 0) - sidebarRoot.implicitWidth
+                windowScreenX: (sidebarRoot.screen?.width ?? 0) - sidebarRoot.sideInset - sidebarRoot.implicitWidth
                 drawerX: sidebarRoot.sideMargin
                 drawerY: sidebarRoot.drawerY
                 drawerWidth: sidebarRoot.panelWidth

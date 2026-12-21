@@ -23,6 +23,16 @@ Singleton {
     function drawerLayer(screen) {
         return barShownOn(screen) ? WlrLayer.Top : WlrLayer.Overlay;
     }
+    // On a screen wider than Settings → Bar's shape (an ultrawide), the bar keeps to the screen's middle, as on a
+    // monitor of that shape: each side set in this far, in px. The drawers at its ends (sidebar, notifications, the
+    // bar's drop-downs) keep inside it too. 0 on anything narrower, or under 100 px in
+    readonly property var wideMiddleShapes: ({ "21:9": 43 / 18, "16:9": 16 / 9 }) // 21:9 as 3440 × 1440
+    function barInsetOn(screen) {
+        const k = wideMiddleShapes[Config.options.bar.wideMiddle ?? ""];
+        if (!k || !screen) return 0;
+        const inset = Math.round((screen.width - screen.height * k) / 2);
+        return inset >= 100 ? inset : 0;
+    }
     // The bar along the bottom (Settings → Bar): its drawers rise from the bottom edge instead (BarSideFlip)
     readonly property bool barAtBottom: Config.options.bar.bottom ?? false
     // Where a drawer's top goes: right below the bar, or near the screen's top edge while there's none

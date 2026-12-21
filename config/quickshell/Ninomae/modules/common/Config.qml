@@ -117,6 +117,9 @@ Singleton {
                 property bool bottom: false // Instead of top
                 property int cornerStyle: 0 // 0: Hug | 1: Float | 2: Square (a plain strip)
                 property bool showBackground: true
+                // On a screen wider than this shape, the bar and what hangs from its ends keep to its middle
+                // (GlobalStates.barInsetOn): "21:9" | "16:9" | "" (the whole width)
+                property string wideMiddle: "21:9"
                 property JsonObject resources: JsonObject {
                     property int memoryWarningThreshold: 95
                     property int cpuWarningThreshold: 90
