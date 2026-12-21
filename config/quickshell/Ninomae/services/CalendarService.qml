@@ -196,6 +196,7 @@ Singleton {
     FileView { // The last fetch, kept: shown at once, until a sync brings what's new
         id: saved
         path: `${FileUtils.trimFileProtocol(Directories.cache)}/calendar.json`
+        printErrors: false // None before the first sync
         onLoaded: {
             if (root.loadedOnce) return; // A fetch got here first
             try {

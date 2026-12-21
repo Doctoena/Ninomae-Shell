@@ -233,7 +233,6 @@ ColumnLayout {
             }
         }
         ControlRow {
-            id: levellerRow
             visible: EasyEffects.micReady
             text: Translation.tr("Volume leveller")
             symbol: "equalizer"

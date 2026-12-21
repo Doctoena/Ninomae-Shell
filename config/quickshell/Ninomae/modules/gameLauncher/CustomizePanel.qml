@@ -527,7 +527,6 @@ LauncherTopPanel {
     }
     // An effect on the well: a piece, tinted while it's the one on
     component PieceButton: RippleButton {
-        id: pieceButton
         property bool on: false
         padding: 0
         buttonRadius: height / 2

@@ -32,8 +32,6 @@ AbstractQuickPanel {
     readonly property var unusedToggleRows: chunk(availableToggleTypes
         .filter(type => !toggles.some(toggle => toggle.type === type))
         .map(type => ({ type: type, size: 1 })), smallPerRow)
-    // The wide rows come first (toggleRows), so a small row's place follows from how many wide rows there are
-    readonly property int wideRowCount: toggleRows.filter(row => (row[0]?.size ?? 1) > 1).length
     readonly property bool isQuickPanel: true // Where a dragged tile stops raising its parents (AndroidQuickToggleButton)
 
     // ── Dragging in edit mode ──

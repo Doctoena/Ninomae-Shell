@@ -989,7 +989,6 @@ Singleton {
         const cleared = _clearedDownloadsStore.value;
         return (steamDownloads.finished ?? []).filter(f => cleared[f.appid] !== f.at);
     }
-    readonly property bool recentlyFinished: finishedDownloads.some(f => Date.now() / 1000 - f.at < 3600)
     function clearFinishedDownloads(entries) { // [{ appid, at }]; older clearings (2 days) are dropped
         const keep = {};
         for (const [appid, at] of Object.entries(_clearedDownloadsStore.value))

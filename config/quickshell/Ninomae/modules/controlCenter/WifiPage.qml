@@ -74,7 +74,6 @@ ColumnLayout {
             Row { // Joined links, Forget in red
                 spacing: 2
                 LinkButton { // An open network (a café's, a hotel's) may want you to sign in on a web page
-                    id: signIn
                     visible: !(page.connected?.isSecure ?? true)
                     symbol: "open_in_browser"
                     label: Translation.tr("Sign in")

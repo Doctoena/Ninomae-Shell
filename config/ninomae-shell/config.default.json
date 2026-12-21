@@ -240,7 +240,6 @@
       "showAimLines": true
     },
     "save": true,
-    "recordDir": "~/Videos/Recordings",
     "saveDir": "~/Pictures/Screenshots/Desktop",
     "targetRegions": {
       "content": true,

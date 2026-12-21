@@ -141,7 +141,6 @@ ContentPage {
                 }
             }
             ContentSubsection { // The look: no name, the preview beside says it
-                id: lookRows
                 Layout.alignment: Qt.AlignVCenter
                 Layout.topMargin: 0
                 ConfigSwitch {

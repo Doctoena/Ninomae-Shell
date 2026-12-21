@@ -59,6 +59,7 @@ Singleton {
         id: displaysFile
         path: Qt.resolvedUrl(Directories.displaysPath)
         watchChanges: true
+        printErrors: false // None until something is changed in Settings
         onFileChanged: displaysFile.reload()
         onLoaded: {
             try { root.savedMonitors = JSON.parse(displaysFile.text()) ?? {}; } catch (e) { root.savedMonitors = {}; }

@@ -24,7 +24,6 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 6
         StyledText {
-            id: nameText
             // With a tip, only as wide as the name, so the (i) sits right after it
             Layout.fillWidth: root.tip === ""
             // No maximum bound to this item's width: it passes up through the layouts (rows collapsed, then a loop)

@@ -376,7 +376,6 @@ LauncherTopPanel {
             spacing: 10
             GlassPiece { // Where the shots are: only with some of both
                 spacing: 2
-                lit: true
                 visible: root.onShots && root.localCount > 0 && root.remoteCount > 0
                 GroupButton {
                     iconName: "apps"; active: root.filter === "all"
@@ -396,7 +395,6 @@ LauncherTopPanel {
             }
             GlassPiece { // The page's own: its folder, the Immich album, all of them up (one's own are on it)
                 spacing: 2
-                lit: true
                 GroupButton { // Screenshots: the folder the newest one on disk is in, else where they go (made if missing)
                     visible: root.onShots ? root.localPaths.length > 0 || root.screenshotFolder !== "" : true
                     iconName: "folder_open"

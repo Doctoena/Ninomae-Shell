@@ -334,7 +334,6 @@ Singleton {
                 // Screenshots/Games, where the game launcher keeps each game's (find_screenshots.py)
                 property bool save: true
                 property string saveDir: "~/Pictures/Screenshots/Desktop"
-                property string recordDir: "~/Videos/Recordings"
             }
             property JsonObject resources: JsonObject {
                 property int updateInterval: 3000
