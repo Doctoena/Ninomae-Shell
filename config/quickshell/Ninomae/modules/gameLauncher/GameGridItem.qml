@@ -194,9 +194,10 @@ Item {
             showButton: root._canPlay
             onButtonClicked: GameLauncherService.quickLaunch(root.game, () => root.gameLaunched(root.game)) // Asks on its page
         }
-        // State badge: playing now, an update waiting, a download running, or mods downloading. A capsule lit in
-        // its state's colour, the icon on a solid disc of it, as Play's; a download fills it as it goes, with how far
-        // in place of the word. Almost solid, or a cover's logo reads through it
+        // State badge: playing now, an update waiting, a download running, or mods downloading. Lit as the game page's
+        // facts: a capsule tinted in its state's colour, the icon on a solid disc of it with a soft ring, the word in
+        // the colour. A download fills it as it goes, with how far in place of the word (beside "Paused" while it
+        // waits). Almost solid under the tint, or a cover's logo reads through it
         Rectangle {
             id: stateBadge
             anchors { top: parent.top; left: parent.left; topMargin: 5; leftMargin: 5 }
@@ -216,9 +217,9 @@ Item {
                     return { icon: "", text: Translation.tr("Playing"), tip: Translation.tr("Running now · Super+Shift+G for the overlay"), color: Appearance.colors.colPrimary };
                 switch (_state) {
                 case "updateRequired": return { icon: "downloading", text: Translation.tr("Update"), tip: Translation.tr("Update available"), color: Appearance.colors.colPrimary };
-                case "updatePaused":   return { icon: "downloading", text: Translation.tr("Update"), tip: Translation.tr("Update paused"), color: Appearance.colors.colPrimary };
+                case "updatePaused":   return { icon: "pause", text: Translation.tr("Paused"), tip: Translation.tr("Update paused"), color: Appearance.colors.colPrimary, paused: true };
                 case "installing":     return { icon: "download", text: Translation.tr("Installing"), tip: Translation.tr("Game is installing"), color: Appearance.colors.colSecondary };
-                case "installPaused":  return { icon: "pause_circle", text: Translation.tr("Paused"), tip: Translation.tr("Install paused"), color: Appearance.colors.colSecondary };
+                case "installPaused":  return { icon: "pause", text: Translation.tr("Paused"), tip: Translation.tr("Install paused"), color: Appearance.colors.colSecondary, paused: true };
                 case "installQueued":  return { icon: "schedule", text: Translation.tr("Queued"), tip: Translation.tr("Waiting in Steam's download queue"), color: Appearance.colors.colSecondary };
                 case "updateQueued":   return { icon: "schedule", text: Translation.tr("Update"), tip: Translation.tr("Update queued"), color: Appearance.colors.colPrimary };
                 case "updating":       return { icon: "download", text: Translation.tr("Updating"), tip: Translation.tr("Game is updating"), color: Appearance.colors.colSecondary };
@@ -234,58 +235,59 @@ Item {
             color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.05)
             property bool hovered: stateHoverHandler.hovered // Its tooltip shows on this
             HoverHandler { id: stateHoverHandler }
-            Loader { // Its light, only on the tiles that have a badge
+            Rectangle { // The tint
                 anchors.fill: parent
-                active: stateBadge.visible
-                sourceComponent: Item {
-                    LitCapsule {
-                        anchors.fill: parent
-                        colour: stateBadge.tint
-                        strength: 1.8
-                    }
-                    Rectangle { // How far the download is: never narrower than its round end
-                        visible: stateBadge.percent >= 0
-                        width: parent.height + (parent.width - parent.height) * Math.max(0, stateBadge.percent) / 100
-                        height: parent.height
-                        radius: height / 2
-                        color: ColorUtils.transparentize(stateBadge.tint, Appearance.m3colors.darkmode ? 0.55 : 0.75)
-                    }
-                    EdgeLight {
-                        anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: stateBadge.radius; rightMargin: stateBadge.radius }
-                        strength: 0.5
-                    }
-                }
+                radius: parent.radius
+                color: ColorUtils.transparentize(stateBadge.tint, 0.8)
+            }
+            Rectangle { // How far the download is: never narrower than its round end
+                visible: stateBadge.percent >= 0
+                width: parent.height + (parent.width - parent.height) * Math.max(0, stateBadge.percent) / 100
+                height: parent.height
+                radius: height / 2
+                color: ColorUtils.transparentize(stateBadge.tint, Appearance.m3colors.darkmode ? 0.6 : 0.75)
             }
             Row {
                 id: _stateRow
                 x: 3
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 6
-                Rectangle { // The disc
+                Rectangle { // The disc, with its soft ring
                     anchors.verticalCenter: parent.verticalCenter
                     width: 18; height: 18; radius: 9
                     color: stateBadge.tint
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 22; height: 22; radius: 11
+                        z: -1
+                        color: ColorUtils.transparentize(stateBadge.tint, 0.8)
+                    }
                     PlayingDot {
                         anchors.centerIn: parent
                         visible: stateBadge._playing && stateBadge.visible
                         size: 6
-                        color: Appearance.m3colors.m3background
+                        color: Appearance.colors.colOnPrimary
                     }
                     MaterialSymbol {
                         visible: !stateBadge._playing
                         anchors.centerIn: parent
                         text: stateBadge._look?.icon ?? ""
                         iconSize: 12; fill: 1
-                        color: Appearance.m3colors.m3background
+                        // On the accent its own "on" colour, on another a deep shade of it (as the facts' discs)
+                        color: Qt.colorEqual(stateBadge.tint, Appearance.colors.colPrimary) ? Appearance.colors.colOnPrimary
+                            : Appearance.m3colors.darkmode ? Qt.darker(stateBadge.tint, 3.2) : "white"
                     }
                 }
                 StyledText {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: stateBadge.percent >= 0 ? `${stateBadge.percent} %` : stateBadge._look?.text ?? ""
+                    text: stateBadge.percent < 0 ? stateBadge._look?.text ?? "" // Running: how far in place of the word. Paused: both
+                        : stateBadge._look?.paused ? `${stateBadge._look.text} · ${stateBadge.percent} %` : `${stateBadge.percent} %`
                     font.pixelSize: Appearance.font.pixelSize.smallest
+                    font.family: Appearance.font.family.numbers
                     font.weight: Font.DemiBold
+                    font.variableAxes: ({}) // Not Roboto Flex's tuning
                     font.features: { "tnum": 1 } // Digits keep their width as it counts
-                    color: Appearance.colors.colInk
+                    color: ColorUtils.mix(stateBadge.tint, Appearance.colors.colInk, 0.5)
                 }
             }
             StyledToolTip {
