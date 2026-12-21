@@ -45,7 +45,7 @@ ContentPage {
         RowLayout {
             Layout.fillWidth: true
             spacing: 16
-            // The wallpaper (blurred as set), the status strip top right, the three joined pieces along the foot
+            // The wallpaper (blurred as set) and the panel on the right
             ClippingRectangle {
                 id: lockPreview
                 Layout.preferredWidth: 320
@@ -53,7 +53,6 @@ ContentPage {
                 Layout.alignment: Qt.AlignVCenter
                 radius: Appearance.rounding.small
                 color: Appearance.colors.colLayer2
-                readonly property color glass: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.45)
                 StyledImage {
                     id: previewWallpaper
                     anchors.fill: parent
@@ -79,44 +78,62 @@ ContentPage {
                         GradientStop { position: 1.0; color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.55) }
                     }
                 }
-                Rectangle { // The status strip, top right
-                    anchors { right: parent.right; top: parent.top; margins: 6 }
-                    width: Math.round(lockPreview.width * 0.27); height: 10; radius: 5
-                    color: lockPreview.glass
-                }
-                Row { // The three joined pieces along the foot: the time, what's playing, you and the password
-                    id: previewDock
+                Rectangle { // The panel on the right: dark glass, the well with the time, the lit drawer with the field
+                    id: previewPanel
                     readonly property real k: lockPreview.width / 1920 // The lock screen's sizes, scaled
-                    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Math.round(32 * k) }
-                    spacing: Math.max(1, Math.round(8 * k))
-                    Rectangle {
-                        width: Math.round(440 * previewDock.k); height: Math.round(150 * previewDock.k)
-                        topLeftRadius: 44 * previewDock.k; bottomLeftRadius: topLeftRadius
-                        topRightRadius: 14 * previewDock.k; bottomRightRadius: topRightRadius
-                        color: lockPreview.glass
+                    anchors { right: parent.right; top: parent.top; bottom: parent.bottom; margins: Math.round(32 * k) }
+                    width: Math.round(480 * k)
+                    radius: 40 * k
+                    color: Appearance.colors.colWindowGlass
+                    border { width: 1; color: Appearance.ink(0.1) }
+                    Rectangle { // The well
+                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Math.round(14 * previewPanel.k) }
+                        height: parent.height - previewDrawer.height - Math.round(98 * previewPanel.k)
+                        radius: 28 * previewPanel.k
+                        color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4)
                         StyledText {
-                            anchors.centerIn: parent
-                            text: DateTime.time
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: Math.round(parent.height * 0.12)
+                            text: DateTime.timeNoAmPm
                             font.family: Appearance.font.family.expressive
-                            font.pixelSize: Math.round(parent.height * 0.5)
+                            font.pixelSize: Math.round(176 * previewPanel.k)
                             font.weight: Font.DemiBold
                             color: Appearance.colors.colOnLayer0
                         }
+                        Column { // The rows
+                            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Math.round(10 * previewPanel.k) }
+                            spacing: 1
+                            Repeater {
+                                model: page.lock.nextEvent ? 2 : 1
+                                Rectangle { width: parent.width; height: Math.round(76 * previewPanel.k); radius: 18 * previewPanel.k; color: Appearance.ink(0.06) }
+                            }
+                        }
                     }
-                    Rectangle {
-                        width: Math.round(700 * previewDock.k); height: Math.round(150 * previewDock.k)
-                        radius: 14 * previewDock.k
-                        color: lockPreview.glass
-                    }
-                    Rectangle {
-                        width: Math.round(640 * previewDock.k); height: Math.round(150 * previewDock.k)
-                        topRightRadius: 44 * previewDock.k; bottomRightRadius: topRightRadius
-                        topLeftRadius: 14 * previewDock.k; bottomLeftRadius: topLeftRadius
-                        color: lockPreview.glass
-                        Rectangle { // The lit field
-                            anchors { right: parent.right; rightMargin: Math.round(32 * previewDock.k); verticalCenter: parent.verticalCenter }
-                            width: Math.round(320 * previewDock.k); height: Math.round(58 * previewDock.k); radius: height / 2
-                            color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+                    Rectangle { // The drawer
+                        id: previewDrawer
+                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Math.round(14 * previewPanel.k) }
+                        height: Math.round(300 * previewPanel.k)
+                        radius: 32 * previewPanel.k
+                        border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.55) }
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.72) }
+                            GradientStop { position: 1; color: Appearance.ink(0.04) }
+                        }
+                        Rectangle { // You
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: -height / 2
+                            width: Math.round(114 * previewPanel.k); height: width; radius: width / 2
+                            color: Appearance.colors.colSecondaryContainer
+                            border { width: 1; color: Appearance.colors.colPrimary }
+                        }
+                        Rectangle { // The field
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: Math.round(120 * previewPanel.k)
+                            width: parent.width - Math.round(44 * previewPanel.k)
+                            height: Math.round(56 * previewPanel.k)
+                            radius: height / 2
+                            color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.3)
+                            border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.35) }
                             Row { // Dots
                                 visible: !page.lock.materialShapeChars
                                 anchors { left: parent.left; leftMargin: 4; verticalCenter: parent.verticalCenter }
@@ -147,6 +164,11 @@ ContentPage {
                     text: Translation.tr("Shapes instead of dots")
                     description: Translation.tr("Each letter you type is a small shape")
                     option: "lock.materialShapeChars"
+                }
+                ConfigSwitch {
+                    text: Translation.tr("Your next event")
+                    description: Translation.tr("Its name shows to anyone at the lock screen")
+                    option: "lock.nextEvent"
                 }
                 ConfigSwitch {
                     text: Translation.tr("Blur the wallpaper")
