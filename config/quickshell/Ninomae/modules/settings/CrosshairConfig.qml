@@ -134,11 +134,11 @@ Item {
     property string backdrop: "dark"
     property int zoom: 3
 
-    // The same width as the other pages' cards (ContentPage's maxWidth), centred under the header
+    // The same width as the other pages' cards (Appearance.pageColumnWidth), centred under the header
     RowLayout {
         id: columns
         anchors { top: parent.top; bottom: parent.bottom; topMargin: 20 }
-        width: Math.min(parent.width - 40, 1260)
+        width: Appearance.pageColumnWidth(parent.width - 40)
         x: (parent.width - width) / 2
         spacing: 24
 

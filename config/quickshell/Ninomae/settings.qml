@@ -242,8 +242,10 @@ ApplicationWindow {
     }
     minimumWidth: 750
     minimumHeight: 500
-    width: 1477 // As the window rule "settings-window" floats it
-    height: 859
+    // As the window rule "settings-window" floats it: 77 % × 80 % of the screen
+    readonly property size openSize: Appearance.screenShare(Screen.width, Screen.height, 0.77, 0.8)
+    width: openSize.width
+    height: openSize.height
     // Glass (Settings → Appearance → Glass panels): the bar's 80 % over Hyprland's window blur, as the control centre;
     // the rows (ContentSection, SettingsCard…) read `glass`, and `insetLists` gives it the control centre's look:
     // each group one glass card, its name inside in accent capitals, the rows flat on it with hairlines from `insetIndent`
@@ -292,13 +294,13 @@ ApplicationWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
-                Item { // Lined up with the page's cards (ContentPage's column: 20 px margin, 1260 at most)
+                Item { // Lined up with the page's cards (ContentPage's column: 20 px margin, Appearance.pageColumnWidth)
                     id: pageHeader
                     anchors { top: parent.top; left: parent.left; right: parent.right; topMargin: 20 } // Close sits as far from the top edge as from the right
                     height: headerBar.implicitHeight + 18
                     SettingsHeader {
                         id: headerBar
-                        width: Math.min(parent.width - 40, 1260)
+                        width: Appearance.pageColumnWidth(parent.width - 40)
                         x: (parent.width - width) / 2
                         page: pageLoader.shownPage // The page on screen: it changes as that one swaps in, not before
                         onCloseClicked: root.close()

@@ -97,7 +97,7 @@ Item {
             SettingsHeader {
                 id: header
                 anchors { top: parent.top; topMargin: 20 } // Close sits as far from the top edge as from the right
-                width: Math.min(parent.width - 40, 1260)
+                width: Appearance.pageColumnWidth(parent.width - 40)
                 x: (parent.width - width) / 2
                 page: ({ name: root.current.name, icon: root.current.icon,
                     description: root.page?.subtitle ?? "" })
@@ -117,7 +117,7 @@ Item {
                 Loader {
                     id: pageLoader
                     x: (flick.width - width) / 2
-                    width: Math.min(flick.width - 40, 1260)
+                    width: Appearance.pageColumnWidth(flick.width - 40)
                     active: root.shown
                     // Built in the background: the window shows at once and the page fades in as it's ready (Wi-Fi's
                     // list of networks could hold the window back for a quarter of a second)
