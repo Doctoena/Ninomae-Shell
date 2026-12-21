@@ -324,7 +324,8 @@ Start a search with one of these to look in just one place:
 
 - **Library.** Steam, Lutris, Flatpaks and any app. Hover a cover for hours played. Updated games are marked.
 - **Game pages.** News, achievements, captures and ProtonDB. **Stats** shows your hours and what's using the disk.
-- **Launch options.** GameMode, MangoHud, gamescope and Proton, kept in step with Steam.
+- **Launch options.** GameMode, MangoHud, gamescope and Proton, kept in step with Steam. On an ultrawide,
+  gamescope can run a game at 21:9 or 16:9 in the middle.
 - **Customize.** Background, cover, logo and particles from SteamGridDB or a file.
 - **Downloads.** Pause, resume and reorder Steam's queue.
 

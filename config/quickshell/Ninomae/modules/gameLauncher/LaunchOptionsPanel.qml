@@ -17,7 +17,7 @@ import Quickshell.Io
  * Updates (once it's installed: the mode lives in the game's appmanifest). Under them, "Starts as": the whole line as
  * Steam will run it, the switches' words as lit chips, typed into once clicked, with Undo and Save. Then
  * a well with the settings of the tools that are on (MangoHud's layout, as MANGOHUD_CONFIG=preset=N;
- * gamescope's screen, refresh rate and mode; the picture (the whole screen, or 16:9 in the middle of an ultrawide)
+ * gamescope's screen, refresh rate and mode; the picture (the whole screen, or 21:9 or 16:9 in the middle of an ultrawide)
  * and whether the mouse is locked to the game; FSR upscaling; any other flags).
  * With the shell's Millennium plugin in Steam (themes/steam/ninomae-plugin) every change goes straight to
  * Steam as it's made (typing, after a pause), and Undo puts back what it was on opening. Without it Steam
@@ -206,37 +206,38 @@ LauncherTopPanel {
         const k = scope.h / scope.H;
         return fsrLevels.slice(1).reduce((best, l) => Math.abs(l.value - k) < Math.abs(best.value - k) ? l : best).value;
     }
-    // ── The game's picture: the whole output, or 16:9 in the middle of a wider one ("16:9"), as a 16:9 monitor
-    //    would show it (2560 × 1440 on a 5120 × 1440 ultrawide), black at the sides. gamescope stays fullscreen
-    //    and fits the game's smaller picture into it (-S fit keeps its shape); FSR draws it smaller still ──
-    readonly property real wideAspect: 16 / 9
+    // ── The game's picture: the whole output, or 21:9 or 16:9 in the middle of a wider one, as a monitor of that
+    //    shape would show it (3440 or 2560 × 1440 on a 5120 × 1440 ultrawide), black at the sides. gamescope stays
+    //    fullscreen and fits the game's smaller picture into it (-S fit keeps its shape); FSR draws it smaller still.
+    //    21:9 is 43:18, the 3440 × 1440 games list ──
+    readonly property var shapes: ({ "21:9": 43 / 18, "16:9": 16 / 9 })
     readonly property int outW: scope.W || (info?.monitors?.[0]?.width ?? 0)
     readonly property int outH: scope.H || (info?.monitors?.[0]?.height ?? 0)
-    readonly property bool canNarrow: outH > 0 && outW / outH > wideAspect + 0.05 // Wider than 16:9
-    readonly property string gameAspect: scope.w && scope.h && canNarrow
-        && Math.abs(scope.w / scope.h - wideAspect) < 0.02 ? "16:9" : ""
+    // The shapes narrower than the output, widest first
+    readonly property var narrowShapes: outH > 0 ? Object.keys(shapes).filter(k => outW / outH > shapes[k] + 0.05) : []
+    readonly property bool canNarrow: narrowShapes.length > 0
+    readonly property string gameAspect: scope.w && scope.h
+        ? narrowShapes.find(k => Math.abs(scope.w / scope.h - shapes[k]) < 0.02) ?? "" : ""
     // The game's size (-w/-h) for an output, a shape and an FSR level; 0 × 0 is the output's own
     function pictureSize(W, H, aspect, level) {
         if (aspect === "" && level === "") return { w: 0, h: 0 };
         const k = level === "" ? 1 : Number(level);
-        return { w: Math.round((aspect === "16:9" ? H * wideAspect : W) * k), h: Math.round(H * k) };
+        return { w: Math.round((shapes[aspect] ? H * shapes[aspect] : W) * k), h: Math.round(H * k) };
     }
     function setPicture(aspect, level) {
         const change = Object.assign({ filter: level === "" ? "" : "fsr" }, pictureSize(outW, outH, aspect, level));
         if (change.w) { change.W = outW; change.H = outH; } // A picture needs the output's size written out
-        if (aspect === "16:9") {
+        if (shapes[aspect]) {
             change.scaler = "fit";
             if (scope.mode === "") change.mode = "fullscreen"; // The black sides need the whole screen
         } else if (scope.scaler === "fit") change.scaler = "";
         setScope(change);
     }
-    readonly property int narrowW: Math.round(outH * wideAspect)
-    readonly property var aspectOptions: [
-        { value: "", label: Translation.tr("Whole screen") },
-        // A game keeps the resolution it saved, and draws that squeezed into the 16:9 picture
-        { value: "16:9", label: Translation.tr("16:9 · %1 × %2").arg(narrowW).arg(outH),
-          tip: Translation.tr("Set the game's own resolution to %1 × %2 too, or it draws squeezed").arg(narrowW).arg(outH) }
-    ]
+    // A game keeps the resolution it saved, and draws that squeezed into a narrower picture
+    readonly property var aspectOptions: [{ value: "", label: Translation.tr("Whole screen") }].concat(narrowShapes.map(k => {
+        const w = Math.round(outH * shapes[k]);
+        return { value: k, label: k, tip: Translation.tr("%1 × %2 in the middle. Set the game's own resolution to it too, or it draws squeezed").arg(w).arg(outH) };
+    }))
     readonly property var mouseOptions: [
         { value: "grab", label: Translation.tr("Mouse locked"), tip: Translation.tr("Always the game's, so aiming doesn't catch") },
         { value: "", label: Translation.tr("Mouse free"), tip: Translation.tr("gamescope switches it as the game hides and shows its cursor") }
@@ -415,7 +416,7 @@ LauncherTopPanel {
         }
     }
 
-    // What a row says while it's on: MangoHud's layout; gamescope's size (the 16:9 picture's, when it's that), refresh and FSR
+    // What a row says while it's on: MangoHud's layout; gamescope's size (the picture's shape, when it's narrower), refresh and FSR
     readonly property var mangohudPresets: [
         { value: "", label: Translation.tr("Default") },
         { value: "1", label: Translation.tr("FPS only") },
