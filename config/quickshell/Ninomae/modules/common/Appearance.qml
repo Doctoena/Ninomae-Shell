@@ -21,9 +21,6 @@ Singleton {
     // How wide Settings' and the control centre's column of cards is, in the room it has: 1260 px at most in a window
     // sized for a 1080p screen, and the same share of a bigger one's (90 %), so it widens rather than the margins
     function pageColumnWidth(room) { return Math.min(room, Math.max(1260, Math.round(room * 0.9))); }
-    // Settings and the control centre a size up on a tall screen (1440 px, as a big ultrawide), so they read as on a
-    // 1080p one from further away. 1 on anything shorter. Settings gets it at launch (scripts/open-settings.sh)
-    function uiScaleFor(screen) { return (screen?.height ?? 0) >= 1400 ? 1.15 : 1; }
     // A window's size as a share of its screen, as its % window rule gives it (services/WindowRules.qml): the width of
     // the screen's 16:9 middle at most, so an ultrawide doesn't stretch it
     function screenShare(width, height, w, h) {

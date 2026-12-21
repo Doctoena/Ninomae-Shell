@@ -148,27 +148,21 @@ ComboBox {
         }
     }
     popup: Popup {
-        id: menu
-        readonly property real windowScale: root.QsWindow.window?.uiScale ?? 1
         y: root.height + 4
         width: Math.max(root.width, 200) // A narrow menu's list still fits its longer options
         x: root.width - width // Lined up with its right end
-        // On its own layer, so a window drawn a size up (the control centre's uiScale) scales it to match, from the
-        // corner by the box
-        scale: windowScale
-        transformOrigin: y < 0 ? Popup.BottomRight : Popup.TopRight
         // Opens upward when the list wouldn't fit below (a menu near the bottom of the screen)
         onAboutToShow: {
             const win = root.Window.window;
             const below = win ? win.height - root.mapToItem(null, 0, root.height).y : Infinity;
             // From the option count: the list may not have laid out its rows yet
             const h = Math.min(root.options.length * (root.rowHeight + 2), 300) + 2 * padding;
-            y = below < h * windowScale + 12 ? -h - 4 : root.height + 4;
+            y = below < h + 12 ? -h - 4 : root.height + 4;
         }
         padding: 10 // The well's 6 and 4 round the rows
         enter: Transition {
             NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 120 }
-            NumberAnimation { property: "scale"; from: 0.96 * menu.windowScale; to: menu.windowScale; duration: 120; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "scale"; from: 0.96; to: 1; duration: 120; easing.type: Easing.OutCubic }
         }
         exit: Transition {
             NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 90 }

@@ -6,8 +6,8 @@ settings="$(realpath "$(dirname "$(realpath "$0")")/../settings.qml")" # Normali
 page="${1:-}"
 qs -p "$settings" ipc call settings open "$page" >/dev/null 2>&1 && exit 0
 
-# On a tall screen (1400 px and up, as Appearance.uiScaleFor), everything in it a size up, as the control centre is
-# there. The focused screen's height as windows see it: after its scale, and turned with it
+# On a tall screen (1400 px and up, as a 1440 px ultrawide), everything in it a size up, so it reads as on a 1080p one
+# from further away. The focused screen's height as windows see it: after its scale, and turned with it
 height="$(hyprctl monitors -j 2>/dev/null | jq -r 'first(.[] | select(.focused)) | (if .transform % 2 == 1 then .width else .height end) / .scale' 2>/dev/null)"
 if [[ "${height%.*}" =~ ^[0-9]+$ ]] && (( ${height%.*} >= 1400 )); then
     export QT_SCALE_FACTOR="${QT_SCALE_FACTOR:-1.15}" # Unless one is set already

@@ -2,7 +2,6 @@ import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Controls
-import Quickshell
 ToolTip {
     id: root
     property bool extraVisibleCondition: true
@@ -12,10 +11,6 @@ ToolTip {
     readonly property bool internalVisibleCondition: (extraVisibleCondition && !!parent && (parent.hovered === undefined || parent.hovered)) || alternativeVisibleCondition
     verticalPadding: 5
     horizontalPadding: 10
-    // On its own layer, so a window drawn a size up (the control centre's uiScale) scales it to match, about the
-    // edge it stands on
-    scale: QsWindow.window?.uiScale ?? 1
-    transformOrigin: Popup.Bottom
     background: null
     font {
         family: Appearance.font.family.main

@@ -15,7 +15,6 @@ Scope {
     readonly property string title: "Control centre" // The window rule in window-rules.default.json matches this
 
     FloatingWindow { // Built with the shell and hidden, so opening only shows it (building it each time took ~80 ms)
-        id: win
         title: root.title
         visible: GlobalStates.controlCenterOpen
         // As the window rule "control-centre" floats it: 56 % × 59 % of the screen
@@ -32,22 +31,14 @@ Scope {
         // The section names above their cards as written, and no icon by the page's name (the list lights it)
         readonly property bool namesAbove: true
         readonly property bool headerIcon: false
-        // A size up on a tall screen (Appearance.uiScaleFor): its tooltips and drop-down lists read this too
-        readonly property real uiScale: Appearance.uiScaleFor(screen)
         // Each section's rows one stack of pieces 2 px apart, what's in use with its circle lit, choices and links joined
         // (ContentSection, SettingsCard, ConfigSelectionArray, PageMenu)
         readonly property bool pieceRows: true
         color: Appearance.colors.colWindowGlass
         onClosed: GlobalStates.controlCenterOpen = false // Closed by Hyprland (Super+Q, the killactive bind…)
-        Item { // Laid out in the window's size over the scale, then scaled up to fill it
-            width: parent.width / win.uiScale
-            height: parent.height / win.uiScale
-            scale: win.uiScale
-            transformOrigin: Item.TopLeft
-            ControlCenterContent {
-                anchors.fill: parent
-                shown: GlobalStates.controlCenterOpen
-            }
+        ControlCenterContent {
+            anchors.fill: parent
+            shown: GlobalStates.controlCenterOpen
         }
         EdgeLight { // Glass: the edge light along the top, brightest in the middle, as the bar's and the launcher's
             anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 120; rightMargin: 120 }
