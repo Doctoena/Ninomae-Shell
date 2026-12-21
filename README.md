@@ -258,7 +258,7 @@ change any of them there.
 the weather and what's coming up. The **calendar** opens from app search and shows your CalDAV calendars
 (Nextcloud, Radicale, iCloud) once you add a server in **Settings → Calendar & weather**. Your **Bitwarden**
 logins (bitwarden.com or your own Vaultwarden) show in app search once you log in from **Settings → Search**:
-choosing one copies its password, cleared from the clipboard after 30 s. While an app **shares your screen**, a red
+choosing one copies its password, cleared from the clipboard after 30 s. Not using Bitwarden? Turn it off there. While an app **shares your screen**, a red
 capsule on the bar says which, with Stop sharing in its drop-down.
 
 <details>

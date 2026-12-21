@@ -117,11 +117,13 @@ Item { // Wrapper
         { key: "shell", name: Translation.tr("Shell"), symbol: "tune" },
         { key: "clipboard", name: Translation.tr("Clipboard"), symbol: "content_paste" },
         { key: "emoji", name: Translation.tr("Emoji"), symbol: "mood" },
-        { key: "vault", name: Translation.tr("Vault"), symbol: "key" },
+        ...(root.vaultOn ? [{ key: "vault", name: Translation.tr("Vault"), symbol: "key" }] : []),
     ]
     property string mode: "all"
+    readonly property bool vaultOn: Config.options.search.vault.enable // Off: no Vault segment or prefix, rbw never asked
     readonly property var prefixModes: [[Config.options.search.prefix.clipboard, "clipboard"], [Config.options.search.prefix.emojis, "emoji"],
-        [Config.options.search.prefix.app, "apps"], [Config.options.search.prefix.vault, "vault"]].filter(([p]) => p) // An emptied one: none
+        [Config.options.search.prefix.app, "apps"], [root.vaultOn ? Config.options.search.prefix.vault : "", "vault"]]
+        .filter(([p]) => p) // An emptied one (or the vault's, turned off): none
     readonly property string effectiveMode: prefixModes.find(([p]) => root.searchingText.startsWith(p))?.[1] ?? root.mode
     // The query without the prefix that chose its segment
     readonly property string modeQuery: {
@@ -133,7 +135,7 @@ Item { // Wrapper
     function setMode(m) { // A segment chosen: a prefix typed for another goes
         const hit = prefixModes.find(([p]) => root.searchingText.startsWith(p));
         if (hit) root.setSearchingText(root.modeQuery);
-        root.mode = m;
+        root.mode = root.modes.some(x => x.key === m) ? m : "all"; // The vault's, turned off: All
         root.focusSearchInput();
     }
     function cycleMode(step) {
@@ -293,7 +295,7 @@ Item { // Wrapper
     // row saying so with what to do. A login: Copy password, then Copy username, Copy code (its 2FA code) and Open site.
     // All shows the best few logins too, once unlocked
     onEffectiveModeChanged: if (effectiveMode === "vault") Vault.refresh(false)
-    onTypingChanged: if (typing && Config.options.search.vault.inAll) Vault.refresh(false)
+    onTypingChanged: if (typing && vaultOn && Config.options.search.vault.inAll) Vault.refresh(false)
     function vaultMatches(query) {
         if (Vault.vaultState !== "unlocked") return [];
         const q = query.trim().toLowerCase();
@@ -469,7 +471,7 @@ Item { // Wrapper
         result = result.concat(launcherActionObjects);
         /////// Passwords (the best few) ///////
         const vault = Config.options.search.vault;
-        if (vault.inAll && !(vault.hideWhileSharing && ScreenShare.active) && Vault.vaultState === "unlocked" && appQuery.trim().length >= 2)
+        if (root.vaultOn && vault.inAll && !(vault.hideWhileSharing && ScreenShare.active) && Vault.vaultState === "unlocked" && appQuery.trim().length >= 2)
             result = result.concat(root.vaultEntries(appQuery).slice(0, 4));
         /// Math result, command, web search ///
         if (Config.options.search.prefix.showDefaultActionsWithoutPrefix) {
@@ -519,7 +521,7 @@ Item { // Wrapper
         apps: root.effectiveMode === "all" ? root.results.filter(e => e.type === Translation.tr("App")).length
             : root.effectiveMode === "apps" ? root.results.length : root.appEntries(root.modeQuery).length,
         shell: root.effectiveMode === "shell" ? root.results.length : root.shellResults(root.modeQuery).length,
-        vault: Vault.vaultState !== "unlocked" ? -1 : root.effectiveMode === "vault" ? root.results.length
+        vault: !root.vaultOn || Vault.vaultState !== "unlocked" ? -1 : root.effectiveMode === "vault" ? root.results.length
             : root.vaultMatches(root.modeQuery).length,
     } : ({})
 

@@ -9,7 +9,11 @@ import qs.modules.common.functions
 // the prefixes that search one kind of thing
 ContentPage {
     id: page
-    Component.onCompleted: Vault.refresh(true) // This Settings window is its own process: the vault asked here
+    readonly property bool vaultOn: Config.options.search.vault.enable
+    // This Settings window is its own process: the vault's asked here, once the settings say it's on
+    readonly property bool askVault: Config.ready && vaultOn
+    onAskVaultChanged: if (askVault) Vault.refresh(true)
+    Component.onCompleted: if (askVault) Vault.refresh(true)
     // A search prefix as a settings row: its name on the left, its character in a small lit chip on the right (the
     // key-cap font). One the same as another's turns red and says whose
     readonly property var prefixNames: ({ app: Translation.tr("Apps"), action: Translation.tr("Actions"), clipboard: Translation.tr("Clipboard"),
@@ -18,7 +22,8 @@ ContentPage {
     function clashWith(key) {
         const mine = Config.options.search.prefix[key];
         if (!mine) return "";
-        const other = Object.keys(page.prefixNames).find(k => k !== key && Config.options.search.prefix[k] === mine);
+        const other = Object.keys(page.prefixNames).find(k => k !== key && (k !== "vault" || page.vaultOn)
+            && Config.options.search.prefix[k] === mine);
         return other ? page.prefixNames[other] : "";
     }
     component PrefixRow: SettingRow {
@@ -117,7 +122,7 @@ ContentPage {
                 PrefixRow { key: "math"; about: Translation.tr("Work something out") }
                 PrefixRow { key: "shellCommand"; about: Translation.tr("Run what you type in a shell") }
                 PrefixRow { key: "webSearch"; about: Translation.tr("Search the web for what you type") }
-                PrefixRow { key: "vault"; about: Translation.tr("Only your Bitwarden logins") }
+                PrefixRow { visible: page.vaultOn; key: "vault"; about: Translation.tr("Only your Bitwarden logins") }
             }
         }
     }
@@ -126,7 +131,13 @@ ContentPage {
         title: Translation.tr("Bitwarden")
         icon: "key"
         spacing: 10
+        ConfigSwitch {
+            text: Translation.tr("Bitwarden in app search")
+            description: Translation.tr("A Vault segment for your logins. Off: no segment, and the shell never looks for Bitwarden")
+            option: "search.vault.enable"
+        }
         SettingRow { // Your account and where the vault stands: Sync, Lock or Unlock, Change account
+            visible: page.vaultOn
             readonly property string st: Vault.vaultState
             readonly property bool ready: st === "locked" || st === "unlocked"
             text: ready ? Vault.email : st === "" ? Translation.tr("Checking your vault") : Translation.tr("Not set up")
@@ -177,17 +188,20 @@ ContentPage {
             }
         }
         ConfigSwitch {
+            visible: page.vaultOn
             text: Translation.tr("Passwords in All")
             description: Translation.tr("The best few logins under your apps, while the vault's unlocked")
             option: "search.vault.inAll"
         }
         ConfigSwitch {
+            visible: page.vaultOn
             enabled: Config.options.search.vault.inAll
             text: Translation.tr("Hide them while you share your screen")
             description: Translation.tr("Only the Vault segment shows them then")
             option: "search.vault.hideWhileSharing"
         }
         ConfigChoiceRow {
+            visible: page.vaultOn
             text: Translation.tr("Clear a copied password after")
             description: Translation.tr("Unless you've copied something else by then")
             option: "search.vault.clearAfter"
@@ -199,7 +213,7 @@ ContentPage {
             ]
         }
         SettingRow { // rbw's own lock timer, kept in its config
-            visible: Vault.vaultState !== "missing" && Vault.vaultState !== ""
+            visible: page.vaultOn && Vault.vaultState !== "missing" && Vault.vaultState !== ""
             text: Translation.tr("Lock the vault after")
             description: Translation.tr("Unlocking asks for your master password again")
             ConfigSelectionArray {
