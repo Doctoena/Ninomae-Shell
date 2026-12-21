@@ -94,6 +94,11 @@ ContentPage {
         icon: "more_horiz"
         spacing: 10
         ConfigSwitch {
+            text: Translation.tr("Screen sharing")
+            description: Translation.tr("A red capsule while an app shares your screen, with Stop sharing in its drop-down")
+            option: "bar.screenShare"
+        }
+        ConfigSwitch {
             text: Translation.tr("Show new tray icons on the bar")
             option: "bar.tray.invertPinnedItems"
             tooltip: Translation.tr("Off: they start hidden behind the ‹ arrow, and you pin the ones you want")

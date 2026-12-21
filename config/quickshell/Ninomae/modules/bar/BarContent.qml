@@ -139,29 +139,37 @@ Item { // Bar content region
         roundStart: true
         roundEnd: true
     }
-    // The right side: the tray, the battery, the status button and the clock as segments 3 px apart, the outer
-    // ends round. Each lights while it has something to say: the tray open, charging (red when low), the sidebar
-    // open; the clock always
+    // The right side: while something shares the screen its capsule, then the tray, the battery, the status button and
+    // the clock as segments 3 px apart, the outer ends round. Each lights while it has something to say: sharing (red),
+    // the tray open, charging (red when low), the sidebar open; the clock always
     readonly property real rightX: barRightSideMouseArea.x + rightSectionRowLayout.x
+    BarPiece {
+        visible: shareWidget.visible
+        x: root.rightX + shareWidget.x
+        width: shareWidget.width
+        roundStart: true
+        lit: true
+        tone: Appearance.colors.colError
+    }
     BarPiece {
         visible: trayPart.visible
         x: root.rightX + trayPart.x
         width: trayPart.width
-        roundStart: true
+        roundStart: !shareWidget.visible
         lit: GlobalStates.sysTrayOpen
     }
     BarPiece {
         visible: batteryWidget.visible
         x: root.rightX + batteryWidget.x
         width: batteryWidget.width
-        roundStart: !trayPart.visible
+        roundStart: !shareWidget.visible && !trayPart.visible
         lit: Battery.isCharging || Battery.isLowAndUnplugged
         tone: Battery.isLowAndUnplugged ? Appearance.colors.colError : Appearance.colors.colPrimary
     }
     BarPiece {
         x: root.rightX + rightSidebarButton.x
         width: rightSidebarButton.width
-        roundStart: !trayPart.visible && !batteryWidget.visible
+        roundStart: !shareWidget.visible && !trayPart.visible && !batteryWidget.visible
         lit: rightSidebarButton.toggled
     }
     BarPiece {
@@ -500,6 +508,12 @@ Item { // Bar content region
                         }
                     }
                 }
+            }
+            // === Sharing the screen: who, on a red segment; clicked, a drawer with Stop sharing ===
+            ScreenShareIndicator {
+                id: shareWidget
+                visible: ScreenShare.active && Config.options.bar.screenShare
+                Layout.alignment: Qt.AlignVCenter
             }
             // === The next event, a little apart: on its own piece, from half an hour before ===
             Item {

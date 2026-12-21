@@ -36,7 +36,7 @@ Singleton {
 
     // Events that can't change the window list's workspaces, sizes or classes. Title changes are
     // the big one: terminals and browsers send them constantly; focus and switching workspaces come next
-    readonly property var ignoredEvents: new Set(["activelayout", "submap", "bell", "screencast", "windowtitle",
+    readonly property var ignoredEvents: new Set(["activelayout", "submap", "bell", "screencast", "screencastv2", "windowtitle",
         "windowtitlev2", "activewindow", "activewindowv2", "workspace", "workspacev2", "urgent", "minimized", "lockgroups", "ignoregrouplock", "focusedmon",
         "focusedmonv2", "activespecial", "activespecialv2", "openlayer", "closelayer", "custom"])
 
