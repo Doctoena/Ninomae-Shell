@@ -96,16 +96,16 @@ ContentPage {
             to: 500
             stepSize: 5
         }
-        ConfigChoiceRow {
+        SettingRow {
             text: Translation.tr("Search the web with")
-            description: Translation.tr("Where a web search from app search goes")
-            option: "search.engineBaseUrl"
-            options: [
-                { displayName: "Google", value: "https://www.google.com/search?q=" },
-                { displayName: "DuckDuckGo", value: "https://duckduckgo.com/?q=" },
-                { displayName: "Brave", value: "https://search.brave.com/search?q=" },
-                { displayName: "Bing", value: "https://www.bing.com/search?q=" }
-            ]
+            description: Translation.tr("The search link. Your words go where %s is, or at the end")
+            ChipField {
+                icon: "link"
+                Layout.preferredWidth: 320
+                placeholderText: "https://duckduckgo.com/?q="
+                text: Config.options.search.engineBaseUrl
+                onTextChanged: Config.options.search.engineBaseUrl = text.trim()
+            }
         }
         ContentSubsection {
             title: Translation.tr("Prefixes")
@@ -200,11 +200,13 @@ ContentPage {
             description: Translation.tr("Only the Vault segment shows them then")
             option: "search.vault.hideWhileSharing"
         }
-        ConfigChoiceRow {
+        ConfigComboBox {
             visible: page.vaultOn
             text: Translation.tr("Clear a copied password after")
             description: Translation.tr("Unless you've copied something else by then")
-            option: "search.vault.clearAfter"
+            icon: "content_paste_off"
+            currentValue: Config.options.search.vault.clearAfter
+            onSelected: v => Config.options.search.vault.clearAfter = v
             options: [
                 { displayName: Translation.tr("15 s"), value: 15 },
                 { displayName: Translation.tr("30 s"), value: 30 },
@@ -212,22 +214,20 @@ ContentPage {
                 { displayName: Translation.tr("Never"), value: 0 }
             ]
         }
-        SettingRow { // rbw's own lock timer, kept in its config
+        ConfigComboBox { // rbw's own lock timer, kept in its config
             visible: page.vaultOn && Vault.vaultState !== "missing" && Vault.vaultState !== ""
             text: Translation.tr("Lock the vault after")
             description: Translation.tr("Unlocking asks for your master password again")
-            ConfigSelectionArray {
-                Layout.fillWidth: false
-                minimumWidth: 260
-                currentValue: Vault.lockTimeout
-                onSelected: value => Vault.lockAfter(value)
-                options: [
-                    { displayName: Translation.tr("15 min"), value: 900 },
-                    { displayName: Translation.tr("1 h"), value: 3600 },
-                    { displayName: Translation.tr("4 h"), value: 14400 },
-                    { displayName: Translation.tr("1 day"), value: 86400 }
-                ]
-            }
+            icon: "lock_clock"
+            currentValue: Vault.lockTimeout
+            fallbackText: Vault.lockTimeout > 0 ? Translation.tr("%1 min").arg(Math.round(Vault.lockTimeout / 60)) : ""
+            onSelected: v => Vault.lockAfter(v)
+            options: [
+                { displayName: Translation.tr("15 min"), value: 900 },
+                { displayName: Translation.tr("1 h"), value: 3600 },
+                { displayName: Translation.tr("4 h"), value: 14400 },
+                { displayName: Translation.tr("1 day"), value: 86400 }
+            ]
         }
     }
 }
