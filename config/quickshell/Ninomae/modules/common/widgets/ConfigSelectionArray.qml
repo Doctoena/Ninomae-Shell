@@ -46,6 +46,8 @@ Item {
         : Math.max(2, Math.min(pieces && !stretch ? 11 : 14, (fitWidth - gaps - labelsWidth) / (2 * options.length) - 0.01))
     // On one line: the choices side by side in the capsule (a Flow's own implicit width follows its set width)
     readonly property real naturalWidth: choices().reduce((w, c) => w + c.implicitWidth, gaps)
+    // Unstretched (each choice's own label and padding): what a section's rows match their widths to
+    readonly property real tightWidth: choices().reduce((w, c) => w + c.labelWidth + 2 * c.horizontalPadding, gaps) + 2 * flow.padding
     implicitWidth: oneLine ? fitWidth : Math.max(minimumWidth, naturalWidth)
     readonly property real endOffset: pieces && oneLine && !stretch && !overflows ? width - naturalWidth : 0 // Pieces: at the end
     implicitHeight: flow.implicitHeight

@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Window
 import QtQuick.Controls
-import QtQuick.Layouts
 import Quickshell
 import qs.modules.common
 import qs.modules.common.functions
@@ -15,6 +14,9 @@ import qs.modules.common.widgets
  * `lit` (a Settings row's): a lit chip like the text boxes (ChipField), an `icon` for what it sets, its name bold and an
  * arrow that turns over while open; open, it brightens a little, with a fine rim and the switch's glow. In an
  * `insetLists` window its chip is the controls' capsule instead (InsetCapsule), 32 px as a CapsuleSlider.
+ * It's as wide as the option showing (not one width for all: short ones left dead space). Open, the chip grows into its
+ * list as one lit piece: the chip's value on top (at the foot when it opens upward), then the options, each with a ring
+ * in front, the chosen one tinted in the accent with a fine rim and a check in its ring.
  */
 ComboBox {
     id: root
@@ -44,11 +46,25 @@ ComboBox {
     model: options
     textRole: "displayName"
     valueRole: "value"
-    currentIndex: options.findIndex(o => matches(o.value, root.value))
+    function valueIndex() { return options.findIndex(o => matches(o.value, root.value)); }
+    currentIndex: valueIndex()
+    // ComboBox picks the first option itself when a list arrives (one loaded in the background, the keyboard layouts),
+    // which cut the link to the value and showed the wrong one: linked again whenever the list changes
+    onCountChanged: Qt.callLater(() => { root.currentIndex = Qt.binding(() => root.valueIndex()); })
     displayText: currentIndex >= 0 ? currentText : fallbackText
-    // One width for every menu in a section (so they line up), wider when the text needs it
-    property real minimumWidth: 160
-    implicitWidth: iconOnly ? implicitHeight : Math.max(minimumWidth, contentItem.implicitWidth + (lit ? 24 : 8)) // `lit`: room for its bold text
+    // minimumWidth can make it wider
+    property real minimumWidth: 0
+    leftPadding: 0 // The style's own kept room for the arrow besides the text's padding: short text was cut off
+    rightPadding: 0
+    FontMetrics { id: textMetrics; font: root.contentItem.font }
+    readonly property real longestText: Math.max(textMetrics.advanceWidth(fallbackText),
+        ...options.map(o => textMetrics.advanceWidth(String(o.displayName ?? ""))))
+    readonly property real textPadding: (discIcon ? 40 : lit && icon !== "" ? 36 : 16) + 36
+    // As wide as the one showing (sized for the longest option, short ones sat in a box of dead space). A Settings
+    // section's are matched to the widest (ConfigComboBox). The open list is as wide as its options need
+    readonly property real chipText: textMetrics.advanceWidth(displayText)
+    readonly property real naturalWidth: iconOnly ? implicitHeight : Math.ceil(chipText + textPadding + (lit ? 6 : 2))
+    implicitWidth: iconOnly ? implicitHeight : Math.max(minimumWidth, naturalWidth)
     implicitHeight: discIcon ? 34 : inset ? 32 : lit ? 36 : 38
     readonly property int rowHeight: 34 // A row of the list (2 px apart)
 
@@ -64,7 +80,7 @@ ComboBox {
     }
     contentItem: StyledText {
         visible: !root.iconOnly
-        leftPadding: root.discIcon ? 40 : root.lit && root.icon !== "" ? 36 : 16
+        leftPadding: root.textPadding - 36
         rightPadding: 36
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
@@ -148,86 +164,145 @@ ComboBox {
         }
     }
     popup: Popup {
-        y: root.height + 4
-        width: Math.max(root.width, 200) // A narrow menu's list still fits its longer options
-        x: root.width - width // Lined up with its right end
-        // Opens upward when the list wouldn't fit below (a menu near the bottom of the screen)
+        id: menu
+        // Grown out of the chip: over it, its own width (wider when an option needs it, lined up with its right end)
+        readonly property real listHeight: Math.min(root.options.length * (root.rowHeight + 2) - 2, 300) + 12
+        property bool upward: false
+        width: Math.max(root.width, Math.min(root.longestText + 76, 360))
+        x: root.width - width
+        y: upward ? root.height - height : 0
+        height: root.height + listHeight
+        padding: 0
+        // Opens upward when the list wouldn't fit below (a menu near the bottom of the window)
         onAboutToShow: {
             const win = root.Window.window;
-            const below = win ? win.height - root.mapToItem(null, 0, root.height).y : Infinity;
-            // From the option count: the list may not have laid out its rows yet
-            const h = Math.min(root.options.length * (root.rowHeight + 2), 300) + 2 * padding;
-            y = below < h + 12 ? -h - 4 : root.height + 4;
+            const below = win ? win.height - root.mapToItem(null, 0, 0).y : Infinity;
+            upward = below < root.height + listHeight + 8;
         }
-        padding: 10 // The well's 6 and 4 round the rows
         enter: Transition {
-            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 120 }
-            NumberAnimation { property: "scale"; from: 0.96; to: 1; duration: 120; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 110 }
+            NumberAnimation { property: "scale"; from: 0.97; to: 1; duration: 140; easing.type: Easing.OutCubic }
         }
         exit: Transition {
             NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 90 }
         }
-        // As Settings' search menu: glass, the options in a well, the chosen one lit. Near solid: Hyprland's blur is
-        // behind the window, so what the menu opens over would show through sharp
-        background: Rectangle {
-            color: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.04)
-            radius: Appearance.rounding.large
-            border { width: 1; color: Appearance.ink(0.12) }
-            EdgeLight {
-                anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: 24; rightMargin: 24 }
-                strength: 0.3
+        transformOrigin: upward ? Popup.Bottom : Popup.Top
+        // One piece, near solid (Hyprland's blur is behind the window, so what it opens over would show through
+        // sharp), a fine accent rim and the switch's glow round it, the chip's part tinted
+        background: Item {
+            Rectangle { // The glow
+                anchors { fill: parent; margins: -3 }
+                radius: Math.min(root.height / 2, 18) + 3
+                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.86)
             }
-            GlassWell {
-                anchors { fill: parent; margins: 6 }
-                radius: Appearance.rounding.large - 6
+            Rectangle {
+                anchors.fill: parent
+                radius: Math.min(root.height / 2, 18)
+                color: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.03)
+                border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.55) }
+            }
+            Rectangle { // The chip's part: tinted in the accent, as the chosen row (its outer corners the piece's)
+                readonly property real r: Math.min(root.height / 2, 18) - 1
+                x: 1; width: parent.width - 2
+                y: menu.upward ? parent.height - root.height : 1
+                height: root.height - 1
+                topLeftRadius: menu.upward ? 0 : r; topRightRadius: topLeftRadius
+                bottomLeftRadius: menu.upward ? r : 0; bottomRightRadius: bottomLeftRadius
+                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84)
+            }
+            EdgeLight {
+                anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: 28; rightMargin: 28 }
+                strength: 0.45
+            }
+            Rectangle { // Between the chip's part and the list
+                x: 14; width: parent.width - 28; height: 1
+                y: menu.upward ? parent.height - root.height : root.height
+                color: Appearance.ink(0.1)
             }
         }
-        contentItem: ListView {
-            clip: true
-            spacing: 2
-            implicitHeight: Math.min(contentHeight, 300)
-            model: root.options
-            delegate: Rectangle {
-                id: popupItem
-                required property var modelData
-                required property int index
-                readonly property bool current: root.currentIndex === index
-                width: ListView.view.width
-                height: root.rowHeight
-                radius: Appearance.rounding.inWell
-                // The current one lit in the accent with its check; the rest soft when pointed at
-                color: current ? (popupMouseArea.containsMouse ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary)
-                    : popupMouseArea.containsMouse ? Appearance.colors.colWellRowHover : ColorUtils.transparentize(Appearance.colors.colWellRowHover, 1)
-                Behavior on color { ColorAnimation { duration: 120 } }
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 7
-                    spacing: 8
-                    StyledText {
-                        Layout.fillWidth: true
-                        text: popupItem.modelData.displayName
-                        elide: Text.ElideRight
-                        color: popupItem.current ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
-                        font.pixelSize: Appearance.font.pixelSize.small
-                        font.weight: popupItem.current ? Font.DemiBold : Font.Normal
-                    }
-                    MaterialSymbol { // Its check
-                        visible: popupItem.current
-                        Layout.rightMargin: 3
-                        text: "check"
-                        color: Appearance.colors.colOnPrimary
-                        iconSize: 17
-                    }
+        contentItem: Item {
+            Item { // The chip's part: what it sets, the value, the arrow turned over
+                id: menuHead
+                width: parent.width
+                height: root.height
+                y: menu.upward ? parent.height - height : 0
+                MaterialSymbol {
+                    visible: root.icon !== ""
+                    x: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.icon
+                    iconSize: 17
+                    fill: 1
+                    color: Appearance.colors.colPrimary
                 }
-                MouseArea {
-                    id: popupMouseArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        root.popup.close();
-                        root.selected(popupItem.modelData.value);
+                StyledText {
+                    anchors { left: parent.left; leftMargin: root.icon !== "" ? 36 : 16; right: headArrow.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                    elide: Text.ElideRight
+                    text: root.displayText
+                    font.pixelSize: root.contentItem.font.pixelSize
+                    font.weight: Font.DemiBold
+                    color: Appearance.colors.colOnLayer1
+                }
+                MaterialSymbol {
+                    id: headArrow
+                    anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                    text: menu.upward ? "expand_more" : "expand_less"
+                    iconSize: 18
+                    color: Appearance.colors.colPrimary
+                }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: menu.close() }
+            }
+            ListView {
+                x: 5
+                y: menu.upward ? 6 : root.height + 6
+                width: parent.width - 10
+                height: menu.listHeight - 12
+                clip: true
+                spacing: 2
+                boundsBehavior: Flickable.StopAtBounds
+                model: root.options
+                Component.onCompleted: positionViewAtIndex(Math.max(0, root.currentIndex), ListView.Contain)
+                delegate: Item {
+                    id: option
+                    required property var modelData
+                    required property int index
+                    readonly property bool current: root.currentIndex === index
+                    width: ListView.view.width
+                    height: root.rowHeight
+                    Rectangle { // Chosen: tinted in the accent with a fine accent rim (as the recorder's cards). Soft when pointed at
+                        anchors.fill: parent
+                        radius: height / 2
+                        color: option.current ? ColorUtils.transparentize(Appearance.colors.colPrimary, optionArea.containsMouse ? 0.76 : 0.82)
+                            : optionArea.containsMouse ? Appearance.ink(0.08) : "transparent"
+                        border { width: option.current ? 1 : 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) }
+                        Behavior on color { ColorAnimation { duration: 110 } }
+                    }
+                    Rectangle { // The ring in front, a check in it for the chosen one
+                        id: ring
+                        x: 5
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 24; height: 24; radius: 12
+                        color: option.current ? Appearance.colors.colPrimary : "transparent"
+                        border { width: option.current ? 0 : 1.5; color: optionArea.containsMouse ? Appearance.ink(0.32) : Appearance.ink(0.18) }
+                        MaterialSymbol { visible: option.current; anchors.centerIn: parent; text: "check"; iconSize: 15; color: Appearance.colors.colOnPrimary }
+                    }
+                    StyledText {
+                        anchors { left: ring.right; leftMargin: 10; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                        elide: Text.ElideRight
+                        text: option.modelData.displayName
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        font.weight: option.current ? Font.Bold : Font.Normal
+                        color: Appearance.colors.colOnLayer1
+                    }
+                    MouseArea {
+                        id: optionArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            menu.close();
+                            root.selected(option.modelData.value);
+                        }
                     }
                 }
             }

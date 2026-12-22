@@ -5,6 +5,7 @@ import QtQuick.Layouts
 /**
  * A settings row with a dropdown: a card of its own, the name and the line about it on the left, the menu on the
  * right, a lit chip like the row's text boxes. `description` (or else `tooltip`) is the line under the name. See StyledComboBox.
+ * The drop-downs of a section are one width, the widest one's (each on its own fits its options).
  */
 SettingRow {
     id: root
@@ -13,11 +14,12 @@ SettingRow {
     property alias fallbackText: comboBox.fallbackText
     property alias icon: comboBox.icon // What it sets, on the chip
     signal selected(var newValue)
+    readonly property bool sectionDropDown: true // Found by the others in its section, to match their widths
+    readonly property real naturalWidth: comboBox.naturalWidth
     StyledComboBox {
         id: comboBox
         Layout.fillWidth: false
-        // Fits its text: the whole controls' column (260) was mostly empty. Inset: the column, as the sliders
-        minimumWidth: inset ? 260 : 160
+        minimumWidth: Math.max(0, ...(root.parent?.children ?? []).filter(c => c.sectionDropDown).map(c => c.naturalWidth))
         lit: true
         onSelected: newValue => root.selected(newValue)
     }

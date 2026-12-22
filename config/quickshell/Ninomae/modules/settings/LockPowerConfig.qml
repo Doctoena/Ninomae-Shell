@@ -18,7 +18,8 @@ ContentPage {
         readonly property int seconds: IdleTimes[kind]
         visible: seconds > 0
         Layout.fillWidth: false
-        minimumWidth: 0
+        // The three one width, the widest one's
+        minimumWidth: Math.max(lockPiece.naturalWidth, screenPiece.naturalWidth, sleepPiece.naturalWidth)
         lit: true
         value: seconds
         fallbackText: page.duration(seconds)

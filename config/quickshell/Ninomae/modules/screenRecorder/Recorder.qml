@@ -295,9 +295,6 @@ Scope {
                                         line: ScreenRecorder.fpsLine(root.options.fps)
                                         StyledComboBox {
                                             implicitHeight: 30 // As the switches beside it
-                                            minimumWidth: 104 // "240 fps" whole
-                                            leftPadding: 0 // The style's own squeezed the text
-                                            rightPadding: 0
                                             options: ScreenRecorder.frameRates
                                             value: root.options.fps
                                             fallbackText: Translation.tr("%1 fps").arg(root.options.fps)
