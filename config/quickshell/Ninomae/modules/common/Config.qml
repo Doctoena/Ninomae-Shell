@@ -337,6 +337,17 @@ Singleton {
                 property bool save: true
                 property string saveDir: "~/Pictures/Screenshots/Desktop"
             }
+            property JsonObject recorder: JsonObject { // The screen recorder (services/ScreenRecorder.qml)
+                property string folder: "~/Videos/Recordings"
+                // The window's choices, kept for next time: what (screen, window, area) and the sound (none, output, both, app)
+                property string kind: "screen"
+                property string sound: "output"
+                property string app: "" // "One app": its name as gpu-screen-recorder lists it
+                property int countdown: 3 // Seconds before it starts (0: at once)
+                property int fps: 60
+                property bool cursor: true
+                property bool holdNotifications: true // No pop-ups while it records, so they aren't in the video
+            }
             property JsonObject resources: JsonObject {
                 property int updateInterval: 3000
             }

@@ -144,10 +144,19 @@ Item { // Bar content region
     // the tray open, charging (red when low), the sidebar open; the clock always
     readonly property real rightX: barRightSideMouseArea.x + rightSectionRowLayout.x
     BarPiece {
+        visible: recordWidget.visible
+        x: root.rightX + recordWidget.x
+        width: recordWidget.width
+        opacity: recordWidget.opacity // Fades with it as it closes up
+        roundStart: true
+        lit: true
+        tone: ScreenRecorder.state === "saved" ? Appearance.colors.colPrimary : Appearance.colors.colError
+    }
+    BarPiece {
         visible: shareWidget.visible
         x: root.rightX + shareWidget.x
         width: shareWidget.width
-        roundStart: true
+        roundStart: !recordWidget.visible
         lit: true
         tone: Appearance.colors.colError
     }
@@ -155,21 +164,21 @@ Item { // Bar content region
         visible: trayPart.visible
         x: root.rightX + trayPart.x
         width: trayPart.width
-        roundStart: !shareWidget.visible
+        roundStart: !recordWidget.visible && !shareWidget.visible
         lit: GlobalStates.sysTrayOpen
     }
     BarPiece {
         visible: batteryWidget.visible
         x: root.rightX + batteryWidget.x
         width: batteryWidget.width
-        roundStart: !shareWidget.visible && !trayPart.visible
+        roundStart: !recordWidget.visible && !shareWidget.visible && !trayPart.visible
         lit: Battery.isCharging || Battery.isLowAndUnplugged
         tone: Battery.isLowAndUnplugged ? Appearance.colors.colError : Appearance.colors.colPrimary
     }
     BarPiece {
         x: root.rightX + rightSidebarButton.x
         width: rightSidebarButton.width
-        roundStart: !shareWidget.visible && !trayPart.visible && !batteryWidget.visible
+        roundStart: !recordWidget.visible && !shareWidget.visible && !trayPart.visible && !batteryWidget.visible
         lit: rightSidebarButton.toggled
     }
     BarPiece {
@@ -513,6 +522,12 @@ Item { // Bar content region
             ScreenShareIndicator {
                 id: shareWidget
                 visible: ScreenShare.active && Config.options.bar.screenShare
+                Layout.alignment: Qt.AlignVCenter
+            }
+            // === The screen recorder: the count, then the time on a red segment; saved, a moment in the accent, then it closes up ===
+            RecordingIndicator {
+                id: recordWidget
+                visible: ScreenRecorder.state !== "idle"
                 Layout.alignment: Qt.AlignVCenter
             }
             // === The next event, a little apart: on its own piece, from half an hour before ===

@@ -52,6 +52,19 @@
     "builtin": true
   },
   {
+    "name": "screen-recorder",
+    "note": "The shell's screen recorder (Super+Shift+R, app search): floats in the middle at its own size",
+    "enabled": true,
+    "match": {
+      "title": "^(Screen recorder)$"
+    },
+    "effects": {
+      "float": true,
+      "center": true
+    },
+    "builtin": true
+  },
+  {
     "name": "calendar",
     "note": "The shell's calendar window: floats in the middle, see-through like the control centre",
     "enabled": true,

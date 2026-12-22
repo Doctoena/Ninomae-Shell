@@ -5,7 +5,7 @@ import Quickshell.Io
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-// Settings → Captures: screenshots (where they're saved), clips while a game runs and backing both up to Immich
+// Settings → Captures: screenshots (where they're saved), recordings, clips while a game runs and backing both up to Immich
 ContentPage {
     Component.onCompleted: KeyringStorage.fetchKeyringData() // Immich's address and key are in the keyring
     ContentSection {
@@ -32,6 +32,47 @@ ContentPage {
                 mainText: Translation.tr("Open")
                 onClicked: Qt.openUrlExternally(`file://${Config.expandHome(Config.options.regionSelector.saveDir)}`)
             }
+        }
+    }
+    ContentSection {
+        title: Translation.tr("Recordings")
+        icon: "radio_button_checked"
+        spacing: 10
+        SettingRow {
+            text: Translation.tr("Folder")
+            description: Translation.tr("Where screen recordings are saved")
+            ChipField {
+                icon: "folder"
+                Layout.preferredWidth: 320
+                text: Config.options.recorder.folder
+                onTextChanged: Config.options.recorder.folder = text
+            }
+            RippleButtonWithIcon {
+                materialIcon: "folder_open"
+                mainText: Translation.tr("Open")
+                onClicked: Qt.openUrlExternally(`file://${Config.expandHome(Config.options.recorder.folder)}`)
+            }
+        }
+        ConfigSpinBox {
+            text: Translation.tr("Count before it starts")
+            description: Translation.tr("Seconds to get ready after you press Start, 0 for none")
+            option: "recorder.countdown"
+            from: 0
+            to: 60
+            suffix: "s"
+        }
+        ConfigComboBox {
+            text: Translation.tr("Frame rate")
+            description: ScreenRecorder.fpsLine(Config.options.recorder.fps)
+            icon: "speed"
+            options: ScreenRecorder.frameRates
+            currentValue: Config.options.recorder.fps
+            fallbackText: Translation.tr("%1 fps").arg(Config.options.recorder.fps)
+            onSelected: v => Config.options.recorder.fps = v
+        }
+        ConfigSwitch {
+            text: Translation.tr("Show the pointer")
+            option: "recorder.cursor"
         }
     }
     ContentSection {

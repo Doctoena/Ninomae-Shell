@@ -105,7 +105,9 @@ Singleton {
     property var filePath: Directories.notificationsPath
     property list<Notif> list: []
     property var popupList: list.filter((notif) => notif.popup);
-    property bool popupInhibited: (GlobalStates?.sidebarRightOpen ?? false) || silent
+    // Pop-ups held for a while without do not disturb (the screen recorder while it records), not saved
+    property bool held: false
+    property bool popupInhibited: (GlobalStates?.sidebarRightOpen ?? false) || silent || held
     // Debounce file writes to reduce I/O
     Timer {
         id: saveDebounceTimer

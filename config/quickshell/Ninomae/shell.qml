@@ -26,6 +26,7 @@ import qs.modules.calendar
 import qs.modules.notificationPopup
 import qs.modules.polkit
 import qs.modules.regionSelector
+import qs.modules.screenRecorder
 
 // Full-screen interfaces
 import qs.modules.lock
@@ -61,6 +62,7 @@ ShellRoot {
     property bool enableReloadPopup: true
     property bool enablePolkit: true
     property bool enableRegionSelector: true
+    property bool enableScreenRecorder: true
 
     // Full-screen interfaces
     property bool enableLock: true
@@ -112,6 +114,7 @@ ShellRoot {
     LazyLoader { active: enableReloadPopup; component: ReloadPopup {} }
     LazyLoader { active: enablePolkit; component: Polkit {} }
     LazyLoader { active: enableRegionSelector; component: RegionSelector {} }
+    LazyLoader { active: enableScreenRecorder; component: Recorder {} }
 
     // ------------------------------------------------------------------------
     // Full-screen Interfaces

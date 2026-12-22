@@ -46,6 +46,8 @@ Item { // Wrapper
             ["Display", "Brightness", "Night light", "Screen"], () => GlobalStates.openControlCenter("display")),
         shellEntry(Translation.tr("Calendar"), Translation.tr("Your CalDAV calendars"), "calendar_month",
             ["Calendar", "Events", "Agenda"], () => { GlobalStates.calendarOpen = true; }),
+        shellEntry(Translation.tr("Screen recorder"), Translation.tr("Record the screen, a window or an area"), "radio_button_checked",
+            ["Screen recorder", "Record screen", "Screen recording", "Screencast", "Video capture"], () => ScreenRecorder.open()),
         shellEntry(Translation.tr("Ninomae Settings"), Translation.tr("Everything else"), "settings",
             ["Ninomae Settings"], () => Quickshell.execDetached([Quickshell.shellPath("scripts/open-settings.sh")])),
     ]
@@ -427,8 +429,10 @@ Item { // Wrapper
                 for (let site of Config.options.search.excludedSites) {
                     query += ` -site:${site}`;
                 }
-                // Encoded, so "c++", "a & b" or "#tag" reach the search engine as typed
-                Qt.openUrlExternally(Config.options.search.engineBaseUrl + encodeURIComponent(query));
+                // Encoded, so "c++", "a & b" or "#tag" reach the search engine as typed. Where the link has %s, or at its end
+                const link = Config.options.search.engineBaseUrl.trim() || "https://www.google.com/search?q=";
+                const words = encodeURIComponent(query);
+                Qt.openUrlExternally(link.includes("%s") ? link.replace("%s", words) : link + words);
             }
         }
         const launcherActionObjects = root.searchActions.map(action => {

@@ -250,6 +250,7 @@ change any of them there.
 | **In-game overlay** | `Super+Shift+U` | `Super+Shift+G` | Clips, screenshots, crosshair, performance and sound |
 | **Control centre** | `Ctrl+Super+.` | `Ctrl+Super+V` | Sound, network, Bluetooth, display and power |
 | **Screenshot** | `Super+Shift+A` | `Super+Shift+A` | Area, window or screen. Copy, save, mark it up, search it, copy its text |
+| **Record the screen** | `Super+Shift+O` | `Super+Shift+R` | Area, window or screen, with or without sound. Again to stop. Trim it from the notification |
 | **Settings** | `Super+G` | `Super+I` | Every option, your own shortcuts and window rules |
 | **Lock** | `Super+P` | `Super+L` | Also locks after 5 minutes idle |
 | **Power menu** | `Ctrl+Alt+Delete` | `Ctrl+Alt+Delete` | Reboot and shut down wait 5 s so apps can save |
