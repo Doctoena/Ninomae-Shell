@@ -25,13 +25,15 @@ Singleton {
         property bool popup: false
         property string appIcon: notification?.appIcon ?? ""
         property string appName: notification?.appName ?? ""
-        property string body: notification?.body ?? ""
+        property string body: root.tidyBody(appName, notification?.body ?? "")
         // What the app sent; `image` is what shows. A Steam friend's notification with only Steam's icon shows
-        // the friend's avatar once it's found (SteamAvatars)
+        // the friend's avatar once it's found, or the game they're playing when they aren't (SteamAvatars)
         property string sourceImage: notification?.image ?? ""
         readonly property bool steamIconOnly: appName === "Steam" && sourceImage.startsWith("image://icon/")
-        readonly property string image: steamIconOnly ? (SteamAvatars.paths[summary] || sourceImage) : sourceImage
-        Component.onCompleted: if (steamIconOnly) SteamAvatars.request(summary)
+        readonly property string playing: steamIconOnly ? (body.match(/^is (?:now )?playing (.+)$/i)?.[1] ?? "") : ""
+        readonly property string image: steamIconOnly
+            ? (SteamAvatars.paths[SteamAvatars.key(summary, playing)] || sourceImage) : sourceImage
+        Component.onCompleted: if (steamIconOnly) SteamAvatars.request(summary, playing)
         property string summary: notification?.summary ?? ""
         property double time
         property string urgency: notification?.urgency.toString() ?? "normal"
@@ -173,7 +175,7 @@ Singleton {
             // The same notification again (a repeated "Low battery", say) replaces the old one instead
             // of stacking a copy under it
             root.list.filter(n => n.appName === notification.appName && n.summary === notification.summary
-                    && n.body === notification.body)
+                    && n.body === root.tidyBody(notification.appName, notification.body))
                 .forEach(n => root.discardNotification(n.notificationId));
             const newNotifObject = notifComponent.createObject(root, {
                 "notificationId": notification.id + root.idOffset,
@@ -198,6 +200,14 @@ Singleton {
     // Short-lived news only matters in the moment: dropped from the history a few minutes later
     // (once it isn't showing as a popup). So far, Steam's friend activity ("is playing …", "is now online")
     readonly property int ephemeralLifetime: 5 * 60 * 1000
+    // Steam's friend activity as the notifications plugin reads it off Steam's pop-up: the parts joined with " — ",
+    // a lone "*" (Steam's mark for a nickname you gave them) among them. "* — is playing — Deadlock" reads
+    // "is playing Deadlock"
+    function tidyBody(appName, body) {
+        if (appName !== "Steam" || !body.includes(" — ")) return body;
+        const parts = body.split(" — ").map(p => p.trim()).filter(p => p !== "*" && p !== "");
+        return /^is (now )?(playing|in-game)$/i.test(parts[0] ?? "") ? parts.join(" ") : parts.join(" — ");
+    }
     function isEphemeral(notif) {
         return notif.appName === "Steam" && /^is (now )?(playing|online|in-game)\b/i.test(notif.body);
     }
@@ -334,7 +344,7 @@ Singleton {
                     "execArgv": root.parseExecArgv(notif.execArgv),
                     "appIcon": notif.appIcon,
                     "appName": notif.appName,
-                    "body": notif.body,
+                    "body": root.tidyBody(notif.appName, notif.body),
                     "sourceImage": notif.image,
                     "summary": notif.summary,
                     "time": notif.time,

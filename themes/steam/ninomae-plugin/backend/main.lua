@@ -52,8 +52,10 @@ end
 
 -- Steam's notifications (the me.tysmith.steam-native-notifications plugin) go out through notify-send and
 -- gdbus, which Steam's runtime container doesn't have. Its helper script is written again each time Steam
--- starts: put this plugin's host-tools (the system's own, run from /run/host) on its PATH. Checked every few
--- seconds, as that plugin may write it after this one loads
+-- starts: put this plugin's host-tools (the system's own, run from /run/host) on its PATH, and send friends'
+-- avatars to Steam's public avatar server (Steam now shows them from steamloopback.host, which only exists
+-- inside Steam, so the helper's download failed and Steam's logo showed instead). Checked every few seconds,
+-- as that plugin may write it after this one loads
 local function exists(path) local f = io.open(path, "r"); if f then f:close() end; return f ~= nil end
 local data_home = os.getenv("XDG_DATA_HOME")
 data_home = data_home and data_home ~= "" and data_home or (home and home .. "/.local/share")
@@ -64,30 +66,46 @@ local HOST_TOOLS_MARK = "# Ninomae: the system's notify-send and gdbus"
 local HOST_TOOLS = HOST_TOOLS_MARK .. " (Steam's runtime container has neither: themes/steam/ninomae-plugin)\n"
     .. 'command -v notify-send >/dev/null 2>&1 || PATH="' .. (data_home or "")
     .. '/millennium/plugins/ninomae/host-tools:$PATH"\n'
+local AVATARS_MARK = "# Ninomae: friends' avatars"
+local AVATARS = "\t" .. AVATARS_MARK .. " from Steam's public server (steamloopback.host is only inside Steam)\n"
+    .. "\tcase $raw in *steamloopback.host/clientassets/avatars/*) "
+    .. 'raw="https://avatars.steamstatic.com/${raw#*/clientassets/avatars/}" ;; esac\n'
+local AVATARS_AFTER = '\t[ -n "$raw" ] || { echo "$FALLBACK_ICON"; return; }\n' -- First line of its resolve_icon
 local last_patch_check = 0
-local function give_notifications_host_tools(now)
-    if not host_tools_needed or now - last_patch_check < 5 then return end
+-- text with `add` after the first `after`, unless `mark` is in it already: (text, true when added)
+local function insert_once(text, mark, after, add)
+    if text:find(mark, 1, true) then return text, false end
+    local at = text:find(after, 1, true)
+    if not at then return text, false end -- Its script changed: leave it alone
+    local cut = at + #after - 1
+    return text:sub(1, cut) .. add .. text:sub(cut + 1), true
+end
+local function patch_notifications_helper(now)
+    if not notify_helper or now - last_patch_check < 5 then return end
     last_patch_check = now
     local f = io.open(notify_helper, "r")
     if not f then return end
     local text = f:read("*a")
     f:close()
-    if text:find(HOST_TOOLS_MARK, 1, true) then return end
-    local at = text:find("unset LD_LIBRARY_PATH LD_PRELOAD\n", 1, true)
-    if not at then return end -- Its script changed: leave it alone
-    local cut = at + #"unset LD_LIBRARY_PATH LD_PRELOAD\n" - 1
+    local tools, avatars = false, false
+    if host_tools_needed then
+        text, tools = insert_once(text, HOST_TOOLS_MARK, "unset LD_LIBRARY_PATH LD_PRELOAD\n", HOST_TOOLS)
+    end
+    text, avatars = insert_once(text, AVATARS_MARK, AVATARS_AFTER, AVATARS)
+    if not tools and not avatars then return end
     f = io.open(notify_helper, "w") -- In place, so it stays executable
     if not f then return end
-    f:write(text:sub(1, cut) .. HOST_TOOLS .. text:sub(cut + 1))
+    f:write(text)
     f:close()
-    logger:info("Steam notifications: using the system's notify-send and gdbus")
+    if tools then logger:info("Steam notifications: using the system's notify-send and gdbus") end
+    if avatars then logger:info("Steam notifications: friends' avatars from Steam's public server") end
 end
 
 -- {"fast": whether the shell wants quick checks, "requests": [{"id", "body"}]} (body: the request
 -- file's text, parsed by the frontend one at a time). Each file leaves the queue as it's read
 function poll()
     local now = os.time()
-    give_notifications_host_tools(now)
+    patch_notifications_helper(now)
     if not dir then return '{"fast":false,"requests":[]}' end
     if now ~= last_alive then
         last_alive = now
