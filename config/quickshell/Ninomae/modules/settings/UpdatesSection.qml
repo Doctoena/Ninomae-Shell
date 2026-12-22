@@ -22,8 +22,11 @@ ContentSection {
     property string checked: "checking" // checking, latest, behind, failed
     property int behind: 0
     property var waiting: [] // The titles of the changes you don't have
+    // The installed login screen (copied into /usr/share with sudo) can be older than files that match GitHub
+    property bool loginBehind: false
+    readonly property bool updatable: state === "behind" || (state === "latest" && loginBehind)
     function check() {
-        if (checkProc.running) return;
+        if (checkProc.running || loginProc.running) return;
         root.checked = "checking";
         checkProc.running = true;
     }
@@ -36,7 +39,17 @@ ContentSection {
             const lines = checkOut.text.trim().split("\n");
             root.behind = parseInt(lines[0]) || 0;
             root.waiting = lines.slice(1);
-            root.checked = exitCode !== 0 ? "failed" : root.behind > 0 ? "behind" : "latest";
+            if (exitCode === 0 && root.behind === 0) loginProc.running = true; // "checking" until it answers
+            else root.checked = exitCode !== 0 ? "failed" : "behind";
+        }
+    }
+
+    Process { // The installer's test (setup/components/sddm.sh): exits 0 when the installed login screen differs
+        id: loginProc
+        command: ["bash", "-c", 'DOTFILES="$1" && . "$1/setup/components/sddm.sh" && login_theme_outdated', "login-outdated", Directories.dotfiles]
+        onExited: exitCode => {
+            root.loginBehind = exitCode === 0;
+            root.checked = "latest";
         }
     }
 
@@ -188,6 +201,7 @@ ContentSection {
                     case "done": return Translation.tr("Restart the shell to load it. Settings closes too");
                     case "failed": return Translation.tr("GitHub couldn't be reached. %1").arg(yours);
                     case "behind": return Translation.tr("%1. Updating keeps your settings").arg(yours);
+                    case "latest": return root.loginBehind ? Translation.tr("The login screen is older than your files") : yours;
                     default: return yours;
                     }
                 }
@@ -206,13 +220,13 @@ ContentSection {
                 onClicked: root.update()
             }
             RippleButtonWithIcon {
-                visible: !root.run && root.state !== "behind"
+                visible: !root.run && !root.updatable
                 enabled: root.state !== "checking"
                 materialIcon: "refresh"
                 mainText: Translation.tr("Check")
                 onClicked: root.check()
             }
-            MainButton { visible: root.state === "behind"; symbol: "download"; label: Translation.tr("Update"); onClicked: root.update() }
+            MainButton { visible: root.updatable; symbol: "download"; label: Translation.tr("Update"); onClicked: root.update() }
             MainButton { visible: root.stopped; symbol: "refresh"; label: Translation.tr("Try again"); onClicked: root.update() }
             MainButton { visible: root.state === "done"; symbol: "restart_alt"; label: Translation.tr("Restart"); onClicked: root.restart() }
         }
