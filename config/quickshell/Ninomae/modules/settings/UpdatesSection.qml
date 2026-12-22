@@ -22,11 +22,12 @@ ContentSection {
     property string checked: "checking" // checking, latest, behind, failed
     property int behind: 0
     property var waiting: [] // The titles of the changes you don't have
-    // The installed login screen (copied into /usr/share with sudo) can be older than files that match GitHub
-    property bool loginBehind: false
-    readonly property bool updatable: state === "behind" || (state === "latest" && loginBehind)
+    // Parts put in from these files can be older than files that match GitHub: the login screen (copied into
+    // /usr/share with sudo) and the drawer plugin (built, and only rebuilt at login or on a shell restart)
+    property var partsBehind: [] // "login", "drawers"
+    readonly property bool updatable: state === "behind" || (state === "latest" && partsBehind.length > 0)
     function check() {
-        if (checkProc.running || loginProc.running) return;
+        if (checkProc.running || partsProc.running) return;
         root.checked = "checking";
         checkProc.running = true;
     }
@@ -39,18 +40,26 @@ ContentSection {
             const lines = checkOut.text.trim().split("\n");
             root.behind = parseInt(lines[0]) || 0;
             root.waiting = lines.slice(1);
-            if (exitCode === 0 && root.behind === 0) loginProc.running = true; // "checking" until it answers
+            if (exitCode === 0 && root.behind === 0) partsProc.running = true; // "checking" until it answers
             else root.checked = exitCode !== 0 ? "failed" : "behind";
         }
     }
 
-    Process { // The installer's test (setup/components/sddm.sh): exits 0 when the installed login screen differs
-        id: loginProc
-        command: ["bash", "-c", 'DOTFILES="$1" && . "$1/setup/components/sddm.sh" && login_theme_outdated', "login-outdated", Directories.dotfiles]
-        onExited: exitCode => {
-            root.loginBehind = exitCode === 0;
+    Process { // The installer's own tests (setup/components): one line for each part that's behind
+        id: partsProc
+        command: ["bash", "-c", `DOTFILES="$1"; . "$1/setup/components/sddm.sh"; . "$1/setup/components/shell.sh"
+            login_theme_outdated && echo login; blobs_current || echo drawers; exit 0`, "parts-behind", Directories.dotfiles]
+        stdout: StdioCollector { id: partsOut }
+        onExited: {
+            root.partsBehind = partsOut.text.split("\n").filter(l => l === "login" || l === "drawers");
             root.checked = "latest";
         }
+    }
+    readonly property string partsBehindText: {
+        const login = partsBehind.includes("login"), drawers = partsBehind.includes("drawers");
+        return login && drawers ? Translation.tr("The login screen and drawer plugin are older than your files")
+            : login ? Translation.tr("The login screen is older than your files")
+            : drawers ? Translation.tr("The drawer plugin is older than your files") : "";
     }
 
     // ── The update: the progress file (setup/progress.sh), null without one ──
@@ -201,7 +210,7 @@ ContentSection {
                     case "done": return Translation.tr("Restart the shell to load it. Settings closes too");
                     case "failed": return Translation.tr("GitHub couldn't be reached. %1").arg(yours);
                     case "behind": return Translation.tr("%1. Updating keeps your settings").arg(yours);
-                    case "latest": return root.loginBehind ? Translation.tr("The login screen is older than your files") : yours;
+                    case "latest": return root.partsBehindText || yours;
                     default: return yours;
                     }
                 }
