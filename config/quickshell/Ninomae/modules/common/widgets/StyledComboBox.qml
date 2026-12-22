@@ -12,11 +12,11 @@ import qs.modules.common.widgets
  * as active items are everywhere else. options: [{ displayName, value }]. value picks the one shown (numbers match within
  * 0.001, so a scale of 1.0 finds 1); fallbackText shows when none matches, e.g. a scale Hyprland rounded.
  * `lit` (a Settings row's): a lit chip like the text boxes (ChipField), an `icon` for what it sets, its name bold and an
- * arrow that turns over while open; open, it brightens a little, with a fine rim and the switch's glow. In an
- * `insetLists` window its chip is the controls' capsule instead (InsetCapsule), 32 px as a CapsuleSlider.
+ * arrow that turns over while open. In an `insetLists` window its chip is the controls' capsule instead (InsetCapsule),
+ * 32 px as a CapsuleSlider.
  * It's as wide as the option showing (not one width for all: short ones left dead space). Open, the chip grows into its
- * list as one lit piece: the chip's value on top (at the foot when it opens upward), then the options, each with a ring
- * in front, the chosen one tinted in the accent with a fine rim and a check in its ring.
+ * list as one lit piece: the chip's value on top (at the foot when it opens upward), then the options, each with a radio
+ * ring at the end, the chosen one tinted in the accent with a fine rim and a dot in its ring.
  */
 ComboBox {
     id: root
@@ -59,6 +59,10 @@ ComboBox {
     FontMetrics { id: textMetrics; font: root.contentItem.font }
     readonly property real longestText: Math.max(textMetrics.advanceWidth(fallbackText),
         ...options.map(o => textMetrics.advanceWidth(String(o.displayName ?? ""))))
+    // The closed lit chip's fine glass rim (LitCapsule's border at that strength: a light theme's accent is stronger, so less)
+    function glassRim(strength) {
+        return ColorUtils.transparentize(Appearance.colors.colPrimary, 1 - 0.25 * (Appearance.m3colors.darkmode ? strength : 0.45));
+    }
     readonly property real textPadding: (discIcon ? 40 : lit && icon !== "" ? 36 : 16) + 36
     // As wide as the one showing (sized for the longest option, short ones sat in a box of dead space). A Settings
     // section's are matched to the widest (ConfigComboBox). The open list is as wide as its options need
@@ -121,13 +125,6 @@ ComboBox {
     Item { // `lit`: the chip, as a text box's
         id: litBackground
         visible: root.lit && !root.inset
-        Rectangle { // The switch's glow, open
-            anchors { fill: parent; margins: -3 }
-            radius: height / 2
-            color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
-            opacity: root.open ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 120 } }
-        }
         Rectangle { // Quiet (glow: false): glass, a shade lighter when pointed at
             visible: !root.glow && !root.open
             anchors.fill: parent
@@ -140,14 +137,6 @@ ComboBox {
             anchors.fill: parent
             strength: root.open ? 1.3 : root.hovered ? 1.05 : 0.75
             Behavior on strength { NumberAnimation { duration: 120 } }
-        }
-        Rectangle { // The rim, open
-            anchors.fill: parent
-            radius: height / 2
-            color: "transparent"
-            border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.3) }
-            opacity: root.open ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 120 } }
         }
     }
     Rectangle { // A glass capsule, a shade lighter when pointed at or open
@@ -188,18 +177,13 @@ ComboBox {
         }
         transformOrigin: upward ? Popup.Bottom : Popup.Top
         // One piece, near solid (Hyprland's blur is behind the window, so what it opens over would show through
-        // sharp), a fine accent rim and the switch's glow round it, the chip's part tinted
+        // sharp), the closed chip's fine glass rim, the chip's part tinted
         background: Item {
-            Rectangle { // The glow
-                anchors { fill: parent; margins: -3 }
-                radius: Math.min(root.height / 2, 18) + 3
-                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.86)
-            }
             Rectangle {
                 anchors.fill: parent
                 radius: Math.min(root.height / 2, 18)
                 color: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.03)
-                border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.55) }
+                border { width: 1; color: root.glassRim(0.75) }
             }
             Rectangle { // The chip's part: tinted in the accent, as the chosen row (its outer corners the piece's)
                 readonly property real r: Math.min(root.height / 2, 18) - 1
@@ -269,30 +253,34 @@ ComboBox {
                     readonly property bool current: root.currentIndex === index
                     width: ListView.view.width
                     height: root.rowHeight
-                    Rectangle { // Chosen: tinted in the accent with a fine accent rim (as the recorder's cards). Soft when pointed at
+                    Rectangle { // Chosen: tinted in the accent with the chip's glass rim. Soft when pointed at
                         anchors.fill: parent
                         radius: height / 2
                         color: option.current ? ColorUtils.transparentize(Appearance.colors.colPrimary, optionArea.containsMouse ? 0.76 : 0.82)
                             : optionArea.containsMouse ? Appearance.ink(0.08) : "transparent"
-                        border { width: option.current ? 1 : 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) }
+                        border { width: option.current ? 1 : 0; color: root.glassRim(optionArea.containsMouse ? 1.05 : 0.75) }
                         Behavior on color { ColorAnimation { duration: 110 } }
                     }
-                    Rectangle { // The ring in front, a check in it for the chosen one
-                        id: ring
-                        x: 5
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 24; height: 24; radius: 12
-                        color: option.current ? Appearance.colors.colPrimary : "transparent"
-                        border { width: option.current ? 0 : 1.5; color: optionArea.containsMouse ? Appearance.ink(0.32) : Appearance.ink(0.18) }
-                        MaterialSymbol { visible: option.current; anchors.centerIn: parent; text: "check"; iconSize: 15; color: Appearance.colors.colOnPrimary }
-                    }
                     StyledText {
-                        anchors { left: ring.right; leftMargin: 10; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                        anchors { left: parent.left; leftMargin: 14; right: ring.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
                         elide: Text.ElideRight
                         text: option.modelData.displayName
                         font.pixelSize: Appearance.font.pixelSize.small
-                        font.weight: option.current ? Font.Bold : Font.Normal
                         color: Appearance.colors.colOnLayer1
+                    }
+                    Rectangle { // A radio ring at the end, a dot in it for the chosen one
+                        id: ring
+                        anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                        width: 18; height: 18; radius: 9
+                        color: "transparent"
+                        border { width: 1.5; color: option.current ? Appearance.colors.colPrimary : optionArea.containsMouse ? Appearance.ink(0.45) : Appearance.ink(0.3) }
+                        Behavior on border.color { ColorAnimation { duration: 110 } }
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: option.current ? 10 : 0; height: width; radius: width / 2
+                            color: Appearance.colors.colPrimary
+                            Behavior on width { NumberAnimation { duration: 140; easing.type: Easing.OutBack } }
+                        }
                     }
                     MouseArea {
                         id: optionArea
