@@ -39,15 +39,18 @@ Singleton {
         }
     }
 
-    // sudo asking, for an update started from Settings (setup/askpass.sh): the same prompt, its answer written to the
-    // pipe that script waits on ("=" and the password, or "x" for cancelled). It asks again after a wrong one
+    // sudo asking, for an update started from Settings (setup/askpass.sh), or rbw for the vault
+    // (scripts/vault/pinentry.py): the same prompt, its answer written to the pipe the script waits on ("=" and the
+    // password, or "x" for cancelled). It asks again after a wrong one
     QtObject {
         id: asked
         property string token: "" // The end of the pipe's folder name, "" when nothing is asked
         property bool answered: false
         property string message: ""
+        property string from: "" // Who asks: "bitwarden", "update" or "" (the prompt shows its name and icon)
+        property string detail: "" // A line under the message (the vault's server)
         readonly property string actionId: ""
-        readonly property string inputPrompt: ""
+        property string inputPrompt: "" // The field's placeholder ("" for Password)
         readonly property string supplementaryMessage: ""
         readonly property bool supplementaryIsError: false
         readonly property bool responseVisible: false
@@ -77,10 +80,17 @@ Singleton {
     IpcHandler {
         target: "password"
         function ask(token: string, message: string): void {
+            askFrom(token, "", message, "", "");
+        }
+        // With who asks, a line under the message and the field's placeholder
+        function askFrom(token: string, from: string, message: string, detail: string, prompt: string): void {
             if (token === asked.token || !/^[A-Za-z0-9]+$/.test(token)) return; // Asked again while you type
             const again = asked.answered;
             closeTimer.stop();
             asked.message = message;
+            asked.from = from;
+            asked.detail = detail;
+            asked.inputPrompt = prompt;
             asked.token = token;
             asked.answered = false;
             root.failed = again;

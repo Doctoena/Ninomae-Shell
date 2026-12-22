@@ -15,6 +15,7 @@ fi
 
 read -rp "Your Bitwarden email: " email
 rbw config set email "$email"
+rbw config set pinentry "$(dirname "$(readlink -f "$0")")/pinentry.py" # Asks in the shell's password drawer
 read -rp "A self-hosted server's address (Enter for bitwarden.com): " url
 if [[ -n "$url" ]]; then
     [[ "$url" == *://* ]] || url="https://$url" # rbw needs the scheme
@@ -23,11 +24,11 @@ else
     rbw config unset base_url
     echo
     echo "bitwarden.com asks for your account's API key the first time (on the website: Settings, Security, Keys,"
-    echo "View API key). A window asks for its client_id and client_secret."
+    echo "View API key). The shell asks for its client_id and client_secret."
     rbw register || true # Already registered: carries on
 fi
 echo
-echo "Logging in: a window asks for your master password (and your 2FA code, if you use one)."
+echo "Logging in: the shell asks for your master password (and your 2FA code, if you use one)."
 rbw login
 rbw sync
 echo

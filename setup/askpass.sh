@@ -8,7 +8,7 @@ mkfifo -m 600 "$dir/answer" && exec 3<>"$dir/answer" || exit 1
 unanswered=0
 while (( unanswered < 5 )); do
     # Said again every few seconds: the shell may have reloaded since, which takes the prompt away
-    if qs -c Ninomae ipc call password ask "${dir##*.}" "The update needs your password, to install system files" >/dev/null 2>&1
+    if qs -c Ninomae ipc call password askFrom "${dir##*.}" update "Install the update" "It needs your password for system files" "" >/dev/null 2>&1
     then unanswered=0; else unanswered=$((unanswered + 1)); fi
     if IFS= read -r -t 3 -u 3 answer; then
         [[ $answer == =* ]] || exit 1 # Cancelled

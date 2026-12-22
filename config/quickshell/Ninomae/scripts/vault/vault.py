@@ -9,7 +9,8 @@ unlocked in the background, as the browser extension does, and locks it again af
   vault.py copy ID FIELD [S]  Copies a login's password, username or code (its 2FA code) to the clipboard, marked
                               sensitive so clipboard history leaves it out, and clears it after S seconds (30; 0 never)
                               if it's still there
-  vault.py unlock             rbw's unlock: asks for the master password (pinentry's window)
+  vault.py unlock             rbw's unlock: asks for the master password in the shell's password drawer
+                              (pinentry.py, set as rbw's pinentry unless you chose another one)
   vault.py lock | sync        Locks the vault now, or fetches it from the server again
   vault.py lock-after S       How long the vault stays unlocked (rbw's lock_timeout)
   vault.py clear SHA256 S     (used by copy) after S seconds, clears the clipboard if it still holds that copy
@@ -25,6 +26,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 CLEAR_AFTER = 30  # Seconds a copied secret stays on the clipboard
+PINENTRY = str(Path(__file__).resolve().with_name("pinentry.py"))
 
 
 def rbw(*args, stdin=None, timeout=20):
@@ -113,7 +115,11 @@ def main():
     elif cmd == "lock-after" and len(sys.argv) == 3 and sys.argv[2].isdigit():
         sys.exit(rbw("config", "set", "lock_timeout", sys.argv[2]).returncode)
     elif cmd == "unlock":
+        if config().get("pinentry", "pinentry") in ("pinentry", ""):  # rbw's default (a plain window): the drawer instead
+            rbw("config", "set", "pinentry", PINENTRY)
         result = rbw("unlock", timeout=300)
+        # It was right (or given up on): the drawer goes now, not after its few seconds of waiting to hear
+        subprocess.run(["qs", "-c", "Ninomae", "ipc", "call", "password", "done"], capture_output=True, check=False)
         if result.returncode:  # Why, for the shell to show (cancelling the window ends up here too)
             print((result.stderr.strip().splitlines() or ["rbw unlock failed"])[-1].removeprefix("rbw unlock: "))
         sys.exit(result.returncode)
