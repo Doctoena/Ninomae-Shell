@@ -156,26 +156,33 @@ ComboBox {
         id: menu
         // Grown out of the chip: over it, its own width (wider when an option needs it, lined up with its right end)
         readonly property real listHeight: Math.min(root.options.length * (root.rowHeight + 2) - 2, 300) + 12
+        readonly property real fullWidth: Math.max(root.width, Math.min(root.longestText + 76, 360))
         property bool upward: false
-        width: Math.max(root.width, Math.min(root.longestText + 76, 360))
+        property real reveal: 0 // 0 = the chip, 1 = the whole list: the piece unrolls out of the chip and back
+        width: root.width + (fullWidth - root.width) * reveal
         x: root.width - width
         y: upward ? root.height - height : 0
-        height: root.height + listHeight
+        height: root.height + listHeight * reveal
         padding: 0
+        clip: true
         // Opens upward when the list wouldn't fit below (a menu near the bottom of the window)
         onAboutToShow: {
             const win = root.Window.window;
             const below = win ? win.height - root.mapToItem(null, 0, 0).y : Infinity;
             upward = below < root.height + listHeight + 8;
         }
+        // Quick to start, soft to settle. It starts over the chip, so it only needs a moment to fade in
         enter: Transition {
-            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 110 }
-            NumberAnimation { property: "scale"; from: 0.97; to: 1; duration: 140; easing.type: Easing.OutCubic }
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 70 }
+            NumberAnimation { property: "reveal"; from: 0; to: 1; duration: 230; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel }
         }
         exit: Transition {
-            NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 90 }
+            NumberAnimation { property: "reveal"; to: 0; duration: 150; easing.type: Easing.OutCubic }
+            SequentialAnimation {
+                PauseAnimation { duration: 90 }
+                NumberAnimation { property: "opacity"; to: 0; duration: 60 }
+            }
         }
-        transformOrigin: upward ? Popup.Bottom : Popup.Top
         // One piece, near solid (Hyprland's blur is behind the window, so what it opens over would show through
         // sharp), the closed chip's fine glass rim, the chip's part tinted
         background: Item {
@@ -207,7 +214,8 @@ ComboBox {
         contentItem: Item {
             Item { // The chip's part: what it sets, the value, the arrow turned over
                 id: menuHead
-                width: parent.width
+                x: parent.width - width // Right over the chip (the piece can be wider), so nothing moves as it opens
+                width: root.width
                 height: root.height
                 y: menu.upward ? parent.height - height : 0
                 MaterialSymbol {
@@ -236,10 +244,11 @@ ComboBox {
                 }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: menu.close() }
             }
-            ListView {
-                x: 5
-                y: menu.upward ? 6 : root.height + 6
-                width: parent.width - 10
+            ListView { // At full size from the start, held against the chip's part: the piece's growing edges uncover it (rows don't re-lay out each frame)
+                x: parent.width - menu.fullWidth + 5
+                y: menu.upward ? parent.height - root.height - menu.listHeight + 6 : root.height + 6
+                opacity: Math.min(1, menu.reveal * 1.6)
+                width: menu.fullWidth - 10
                 height: menu.listHeight - 12
                 clip: true
                 spacing: 2
