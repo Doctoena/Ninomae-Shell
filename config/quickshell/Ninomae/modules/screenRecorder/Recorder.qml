@@ -779,16 +779,6 @@ Scope {
                         tip: Translation.tr("Copy, to paste in a chat")
                         onClicked: { ScreenRecorder.copy(newest.recording.file); newest.copied = true; newestCopied.restart(); }
                     }
-                    RecDisc { // A link to it through Immich, copied (while it goes up, the cloud, then a tick). With Immich set up
-                        overArt: true
-                        readonly property string file: newest.recording?.file ?? ""
-                        readonly property bool going: ScreenRecorder.sharing === file
-                        visible: ScreenRecorder.canShare
-                        enabled: !going && ScreenRecorder.sharing === ""
-                        symbol: going ? "cloud_upload" : ScreenRecorder.shared === file ? "check" : "link"
-                        tip: going ? Translation.tr("Uploading to Immich…") : Translation.tr("Share a link (Immich)")
-                        onClicked: ScreenRecorder.share(file)
-                    }
                     RecDisc { overArt: true; symbol: "folder_open"; tip: Translation.tr("Show in folder"); onClicked: ScreenRecorder.show(newest.recording.file) }
                     RecDisc { overArt: true; symbol: "delete"; tip: Translation.tr("Move to the Trash"); onClicked: win.trash(newest.recording.file) }
                 }
@@ -853,15 +843,6 @@ Scope {
                         symbol: recRow.copied ? "check" : "content_copy"
                         tip: Translation.tr("Copy, to paste in a chat")
                         onClicked: { ScreenRecorder.copy(recRow.modelData.file); recRow.copied = true; rowCopied.restart(); }
-                    }
-                    RecDisc { // A link to it through Immich, copied (while it goes up, the cloud, then a tick). With Immich set up
-                        readonly property string file: recRow.modelData.file
-                        readonly property bool going: ScreenRecorder.sharing === file
-                        visible: ScreenRecorder.canShare
-                        enabled: !going && ScreenRecorder.sharing === ""
-                        symbol: going ? "cloud_upload" : ScreenRecorder.shared === file ? "check" : "link"
-                        tip: going ? Translation.tr("Uploading to Immich…") : Translation.tr("Share a link (Immich)")
-                        onClicked: ScreenRecorder.share(file)
                     }
                     RecDisc { symbol: "folder_open"; tip: Translation.tr("Show in folder"); onClicked: ScreenRecorder.show(recRow.modelData.file) }
                     RecDisc { symbol: "delete"; tip: Translation.tr("Move to the Trash"); onClicked: win.trash(recRow.modelData.file) }

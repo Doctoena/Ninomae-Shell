@@ -251,7 +251,6 @@ Singleton {
         probe.running = true;
     }
     Process { // At start: a recording this shell didn't start (before a restart): still going, or ended meanwhile
-        id: adopter
         running: true
         command: ["sh", "-c", '[ -s "$1" ] || exit 1; cat "$1"; echo; pid=$(sed -n \'s/.*"pid":\\([0-9]*\\).*/\\1/p\' "$1"); '
             + '[ -n "$pid" ] && [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = gpu-screen-reco ] && echo alive || echo ended', "adopt", root.stateFile]
@@ -349,42 +348,6 @@ Singleton {
         if (f === saved?.file) dismiss();
         refreshSoon.restart();
     }
-    // A link to one through Immich (scripts/clips/immich_share.py: uploaded, then shared), copied. Its server and key
-    // are the launcher's, in the keyring (Settings → Captures)
-    readonly property string immichUrl: (KeyringStorage.get("gameLauncher", "immichUrl") || (Config.options?.gameLauncher?.immichUrl ?? "")).trim().replace(/\/+$/, "")
-    readonly property string immichKey: KeyringStorage.get("gameLauncher", "immichApiKey")
-    readonly property bool canShare: (Config.options?.gameLauncher?.immichEnabled ?? false) && immichUrl !== "" && immichKey !== ""
-    property string sharing: "" // The one going up now
-    property string shared: "" // The last one whose link was copied (a moment: its button says so)
-    Timer { id: sharedTimer; interval: 2500; onTriggered: root.shared = "" }
-    function share(path) {
-        const f = path ?? saved?.file;
-        if (!f || sharer.running || !canShare) return;
-        sharing = f;
-        sharer.command = ["python3", "-I", Quickshell.shellPath("scripts/clips/immich_share.py"), immichUrl, f];
-        sharer.running = true;
-    }
-    Process {
-        id: sharer
-        environment: ({ IMMICH_API_KEY: root.immichKey }) // Not an argument: any process can read those (ps)
-        stdout: StdioCollector { id: sharerOut }
-        onExited: {
-            let r;
-            try { r = JSON.parse(sharerOut.text); } catch (e) { r = { error: sharerOut.text.trim() || Translation.tr("No answer") }; }
-            const name = root.sharing.split("/").pop();
-            if (r.url) {
-                Quickshell.execDetached(["wl-copy", "--", r.url]);
-                root.shared = root.sharing;
-                sharedTimer.restart();
-                Quickshell.execDetached(["setsid", "-f", "bash", "-c",
-                    'action=$(notify-send -a "Screen recorder" -i emblem-shared --action=open="$3" "$1" "$2" 2>/dev/null); [ "$action" = open ] && xdg-open "$2"',
-                    "share-notify", Translation.tr("Link copied"), r.url, Translation.tr("Open")]);
-            } else Quickshell.execDetached(["notify-send", "-a", "Screen recorder", "-u", "critical", "-i", "dialog-error",
-                Translation.tr("Couldn't share %1").arg(name), r.error]);
-            root.sharing = "";
-        }
-    }
-
     // An edited copy beside it ("… (edit).mp4", scripts/clips/export_clip.py): the parts kept, crop, speed and sound
     // (modules/screenRecorder/RecordingEditor)
     property real saveProgress: -1 // 0–1 while one is made
@@ -416,7 +379,7 @@ Singleton {
     property var recordings: []
     readonly property real recordingsBytes: recordings.reduce((sum, r) => sum + r.bytes, 0)
     function refresh() { if (cardOpen) { lister.running = false; lister.running = true; } }
-    onCardOpenChanged: { refresh(); if (!cardOpen) editFile = ""; else if (!KeyringStorage.loaded) KeyringStorage.fetchKeyringData(); }
+    onCardOpenChanged: { refresh(); if (!cardOpen) editFile = ""; }
     Timer { id: refreshSoon; interval: 400; onTriggered: root.refresh() } // After the Trash has it
     Process {
         id: lister

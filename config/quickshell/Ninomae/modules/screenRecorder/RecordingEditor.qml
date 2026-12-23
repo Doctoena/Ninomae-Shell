@@ -606,7 +606,6 @@ Item {
                     }
                     Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 26; color: Appearance.ink(0.12) }
                     RippleButton { // Save copy, lit
-                        id: saveBtn
                         anchors.verticalCenter: parent.verticalCenter
                         implicitWidth: saveRow.implicitWidth + 22
                         implicitHeight: 38
