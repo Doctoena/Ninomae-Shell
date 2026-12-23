@@ -335,9 +335,9 @@ Item {
                         StyledText {
                             anchors.baseline: pageName.baseline
                             text: root._formatTime(root._stats?.totalMin ?? 0)
-                            font.pixelSize: Appearance.font.pixelSize.normal; font.weight: Font.DemiBold
+                            font.pixelSize: Appearance.font.pixelSize.normal
                             font.family: Appearance.font.family.numbers
-                            font.variableAxes: ({}) // Not Roboto Flex's tuning (its light wght would win over font.weight)
+                            font.variableAxes: Appearance.font.variableAxes.numbersSemiBold
                             color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.5)
                         }
                         StyledText {
@@ -393,8 +393,7 @@ Item {
                                     text: factChip.modelData.value
                                     font.pixelSize: Appearance.font.pixelSize.small
                                     font.family: Appearance.font.family.numbers
-                                    font.variableAxes: ({})
-                                    font.weight: Font.DemiBold
+                                    font.variableAxes: Appearance.font.variableAxes.numbersSemiBold
                                     color: factChip.ink
                                 }
                                 StyledText {
@@ -639,7 +638,7 @@ Item {
                                                 text: root._formatBytes(slice.modelData.size)
                                                 font.pixelSize: Appearance.font.pixelSize.smallest
                                                 font.family: Appearance.font.family.numbers
-                                                font.variableAxes: ({})
+                                                font.variableAxes: Appearance.font.variableAxes.numbersRegular
                                                 color: Appearance.colors.colSubtextGlass
                                             }
                                         }
@@ -695,7 +694,7 @@ Item {
                                                        dlSlice.item?.toDownload > 0 ? Translation.tr("%1 left").arg(root._formatBytes(dlSlice.item.toDownload * (1 - dlSlice.progress))) : ""].filter(t => t).join(" · ")
                                                 font.pixelSize: Appearance.font.pixelSize.smallest
                                                 font.family: Appearance.font.family.numbers
-                                                font.variableAxes: ({})
+                                                font.variableAxes: Appearance.font.variableAxes.numbersRegular
                                                 color: Appearance.colors.colSubtextGlass
                                             }
                                         }
@@ -720,9 +719,9 @@ Item {
                                             StyledText {
                                                 id: freeFigure
                                                 text: root._formatBytes(root._freeBytes)
-                                                font.pixelSize: Appearance.font.pixelSize.small; font.weight: Font.DemiBold
+                                                font.pixelSize: Appearance.font.pixelSize.small
                                                 font.family: Appearance.font.family.numbers
-                                                font.variableAxes: ({})
+                                                font.variableAxes: Appearance.font.variableAxes.numbersSemiBold
                                                 color: Appearance.colors.colOnLayer0
                                             }
                                             StyledText {
@@ -737,7 +736,7 @@ Item {
                                             text: Translation.tr("of %1").arg(root._formatBytes(root._driveBytes))
                                             font.pixelSize: Appearance.font.pixelSize.smallest
                                             font.family: Appearance.font.family.numbers
-                                            font.variableAxes: ({})
+                                            font.variableAxes: Appearance.font.variableAxes.numbersRegular
                                             color: Appearance.colors.colSubtextGlass
                                         }
                                     }
@@ -936,8 +935,8 @@ Item {
         MaterialSymbol { anchors.centerIn: parent; visible: disc.icon !== ""; text: disc.icon; iconSize: Math.round(disc.size * 0.6); fill: 1
             color: disc.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colSubtext }
         StyledText { anchors.centerIn: parent; visible: disc.label !== ""; text: disc.label
-            font.pixelSize: Math.round(disc.size * 0.48); font.weight: Font.Bold
-            font.family: Appearance.font.family.numbers; font.variableAxes: ({})
+            font.pixelSize: Math.round(disc.size * 0.48)
+            font.family: Appearance.font.family.numbers; font.variableAxes: Appearance.font.variableAxes.numbersBold
             color: disc.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer2 }
     }
     // A well things sit in (as the game page's): darker than the block, a fine rim
@@ -967,7 +966,7 @@ Item {
             text: "·  " + parent.value
             font.pixelSize: Appearance.font.pixelSize.smaller
             font.family: Appearance.font.family.numbers
-            font.variableAxes: ({})
+            font.variableAxes: Appearance.font.variableAxes.numbersRegular
             color: Appearance.colors.colSubtext
         }
     }
@@ -999,9 +998,9 @@ Item {
                 width: parent.width
                 elide: Text.ElideRight
                 text: !rh.row ? "" : rh.lately ? root._formatTime(rh.row.recentMin) : GameLauncherService.agoText(rh.row.last)
-                font.pixelSize: 38; font.weight: Font.DemiBold
+                font.pixelSize: 38
                 font.family: Appearance.font.family.numbers
-                font.variableAxes: ({})
+                font.variableAxes: Appearance.font.variableAxes.numbersSemiBold
                 color: Appearance.colors.colOnArt
             }
             StyledText {
@@ -1092,7 +1091,7 @@ Item {
                 text: recent ? root._formatTime(rr.row.recentMin) : (rr.row?.minutes ?? 0) > 0 ? root._formatTime(rr.row.minutes) : ""
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 font.family: Appearance.font.family.numbers
-                font.variableAxes: ({})
+                font.variableAxes: Appearance.font.variableAxes.numbersRegular
                 color: recent ? Appearance.colors.colOnLayer2 : Appearance.colors.colSubtext
             }
         }
@@ -1153,7 +1152,7 @@ Item {
                     text: Math.floor(secs / 60) + ":" + String(secs % 60).padStart(2, "0")
                     font.pixelSize: Appearance.font.pixelSize.smallest
                     font.family: Appearance.font.family.numbers
-                    font.variableAxes: ({})
+                    font.variableAxes: Appearance.font.variableAxes.numbersRegular
                     color: "white"
                 }
             }
@@ -1294,7 +1293,7 @@ Item {
                 text: row.share
                 font.pixelSize: Appearance.font.pixelSize.smallest
                 font.family: Appearance.font.family.numbers
-                font.variableAxes: ({})
+                font.variableAxes: Appearance.font.variableAxes.numbersRegular
                 color: Appearance.colors.colSubtext
             }
             StyledText {
@@ -1302,8 +1301,7 @@ Item {
                 text: row.trailing
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 font.family: Appearance.font.family.numbers
-                font.variableAxes: ({}) // Not Roboto Flex's tuning (its light wght would win over font.weight)
-                font.weight: Font.DemiBold
+                font.variableAxes: Appearance.font.variableAxes.numbersSemiBold
                 color: Appearance.colors.colOnLayer2
             }
         }

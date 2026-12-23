@@ -284,8 +284,7 @@ Item {
                         : stateBadge._look?.paused ? `${stateBadge._look.text} · ${stateBadge.percent} %` : `${stateBadge.percent} %`
                     font.pixelSize: Appearance.font.pixelSize.smallest
                     font.family: Appearance.font.family.numbers
-                    font.weight: Font.DemiBold
-                    font.variableAxes: ({}) // Not Roboto Flex's tuning
+                    font.variableAxes: Appearance.font.variableAxes.numbersSemiBold
                     font.features: { "tnum": 1 } // Digits keep their width as it counts
                     color: ColorUtils.mix(stateBadge.tint, Appearance.colors.colInk, 0.5)
                 }

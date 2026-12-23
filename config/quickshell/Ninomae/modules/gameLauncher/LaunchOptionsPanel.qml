@@ -908,8 +908,7 @@ LauncherTopPanel {
                     text: tile.setting
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     font.family: Appearance.font.family.numbers
-                    font.variableAxes: ({})
-                    font.weight: Font.Bold
+                    font.variableAxes: Appearance.font.variableAxes.numbersBold
                     color: Appearance.colors.colOnPrimary
                 }
             }

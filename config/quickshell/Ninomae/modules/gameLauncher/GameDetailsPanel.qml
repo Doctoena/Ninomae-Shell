@@ -817,8 +817,7 @@ Item {
                             text: factItem.modelData.value
                             font.pixelSize: Appearance.font.pixelSize.smaller
                             font.family: Appearance.font.family.numbers
-                            font.weight: Font.DemiBold
-                            font.variableAxes: ({}) // Not Roboto Flex's tuning
+                            font.variableAxes: Appearance.font.variableAxes.numbersSemiBold
                             color: factItem.litChip ? ColorUtils.mix(factItem.tone, Appearance.colors.colInk, 0.5) : Appearance.colors.colOnLayer3
                         }
                         StyledText {
@@ -971,8 +970,7 @@ Item {
                                             text: scorePiece.score
                                             font.pixelSize: Appearance.font.pixelSize.small
                                             font.family: Appearance.font.family.numbers
-                                            font.variableAxes: ({}) // Not Roboto Flex's tuning
-                                            font.weight: Font.Bold
+                                            font.variableAxes: Appearance.font.variableAxes.numbersBold
                                             color: Appearance.colors.colOnPrimary
                                         }
                                     }
@@ -1981,8 +1979,7 @@ Item {
                                     color: Appearance.colors.colInk
                                     font.pixelSize: 14
                                     font.family: Appearance.font.family.numbers
-                                    font.variableAxes: ({})
-                                    font.weight: Font.Bold
+                                    font.variableAxes: Appearance.font.variableAxes.numbersBold
                                 }
                                 StyledText { // %, beside the number
                                     visible: !progressChip.hasLeft
@@ -1991,8 +1988,7 @@ Item {
                                     color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.45)
                                     font.pixelSize: 10
                                     font.family: Appearance.font.family.numbers
-                                    font.variableAxes: ({})
-                                    font.weight: Font.DemiBold
+                                    font.variableAxes: Appearance.font.variableAxes.numbersSemiBold
                                 }
                             }
                             StyledText { // "min left", "h left", or "paused"
@@ -2272,9 +2268,8 @@ Item {
                                     anchors.centerIn: parent
                                     text: valueDisc.fig
                                     font.family: Appearance.font.family.numbers
-                                    font.variableAxes: ({}) // Not Roboto Flex's tuning
+                                    font.variableAxes: Appearance.font.variableAxes.numbersBold
                                     font.pixelSize: valueDisc.fig.length <= 2 ? 14 : valueDisc.fig.length === 3 ? 12 : 11
-                                    font.weight: Font.Bold
                                     color: valueDisc.solid ? Appearance.colors.colOnPrimary
                                         : valueDisc.tierRing ? actionBtn.tierColor : Appearance.colors.colOnLayer3
                                 }
@@ -2826,8 +2821,7 @@ Item {
                         text: mi.value
                         font.pixelSize: Appearance.font.pixelSize.smaller
                         font.family: Appearance.font.family.numbers
-                        font.variableAxes: ({}) // Not Roboto Flex's tuning
-                        font.weight: Font.Bold
+                        font.variableAxes: Appearance.font.variableAxes.numbersBold
                         color: mi.filled ? (mi.danger ? Appearance.m3colors.m3onError : Appearance.colors.colOnPrimary)
                             : mi.danger ? Appearance.colors.colError : Appearance.colors.colSubtextGlass
                     }

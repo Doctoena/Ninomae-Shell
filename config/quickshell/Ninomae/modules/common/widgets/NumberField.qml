@@ -82,11 +82,10 @@ Rectangle {
         text: root.shown
         // As StyledText shows plain numbers: Rubik, without Roboto Flex's axes or full hinting (those made it odd)
         font.family: Appearance.font.family.numbers
-        font.variableAxes: ({})
+        font.variableAxes: Appearance.font.numbersAxes(root.textWeight, root.textSize)
         font.hintingPreference: Font.PreferDefaultHinting
         font.features: root.tabular ? { "tnum": 1 } : {}
         font.pixelSize: root.textSize
-        font.weight: root.textWeight
         color: root.onFill ? root.fillInk : root.textColor
         selectByMouse: true
         inputMethodHints: Qt.ImhFormattedNumbersOnly

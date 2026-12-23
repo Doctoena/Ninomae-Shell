@@ -821,7 +821,7 @@ LauncherTopPanel {
                                 text: `${cell.modelData.width}×${cell.modelData.height}`
                                 font.pixelSize: 10
                                 font.family: Appearance.font.family.numbers
-                                font.variableAxes: ({}) // Not Roboto Flex's tuning
+                                font.variableAxes: Appearance.font.variableAxes.numbersRegular
                                 color: Appearance.colors.colTertiary
                             }
                         }

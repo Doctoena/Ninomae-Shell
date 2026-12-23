@@ -196,7 +196,7 @@ Rectangle {
     component TimeText: StyledText {
         font.pixelSize: Appearance.font.pixelSize.smallest
         font.family: Appearance.font.family.numbers
-        font.variableAxes: ({})
+        font.variableAxes: Appearance.font.variableAxes.numbersRegular
         color: Appearance.colors.colSubtextGlass
     }
 }

@@ -326,7 +326,7 @@ MouseArea { // Notification group area
                     text: NotificationUtils.getFriendlyNotifTimeString(root.group?.time)
                     font.pixelSize: Appearance.font.pixelSize.smallest
                     font.family: Appearance.font.family.numbers
-                    font.variableAxes: ({})
+                    font.variableAxes: Appearance.font.variableAxes.numbersRegular
                     color: Appearance.colors.colSubtext
                 }
             }
@@ -634,7 +634,7 @@ MouseArea { // Notification group area
                                 text: NotificationUtils.getFriendlyNotifTimeString(olderRow.modelData?.time)
                                 font.pixelSize: Appearance.font.pixelSize.smallest
                                 font.family: Appearance.font.family.numbers
-                                font.variableAxes: ({})
+                                font.variableAxes: Appearance.font.variableAxes.numbersRegular
                                 color: Appearance.colors.colSubtext
                             }
                         }

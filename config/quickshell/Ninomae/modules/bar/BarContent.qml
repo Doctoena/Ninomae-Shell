@@ -318,7 +318,7 @@ Item { // Bar content region
             left: middleSection.right
             right: parent.right
         }
-        implicitWidth: rightSectionRowLayout.implicitWidth
+        implicitWidth: Math.ceil(rightSectionRowLayout.implicitWidth)
         implicitHeight: Appearance.sizes.baseBarHeight
         onScrollDown: Audio.stepVolume(false)
         onScrollUp: Audio.stepVolume(true)
@@ -346,7 +346,7 @@ Item { // Bar content region
                 id: rightSidebarButton
                 Layout.alignment: Qt.AlignVCenter
                 Layout.fillWidth: false
-                implicitWidth: indicatorsRowLayout.implicitWidth + 9 * 2 // The icons' own boxes pad them a little more
+                implicitWidth: Math.ceil(indicatorsRowLayout.implicitWidth) + 9 * 2 // Whole pixels (as every right part, or those left of it blur). The icons' own boxes pad them a little more
                 // Its segment (BarSegment, under it) is its background: lit while the sidebar is open, with the icons
                 // in the accent and a short accent line under them
                 implicitHeight: 30
@@ -455,7 +455,7 @@ Item { // Bar content region
                 visible: root.useShortenedForm === 0 && root.trayCount > 0
                 Layout.alignment: Qt.AlignVCenter
                 implicitHeight: 36 // As every part of the bar
-                implicitWidth: trayRow.implicitWidth + 4 * 2 // The disc concentric with the segment's round end
+                implicitWidth: Math.ceil(trayRow.implicitWidth) + 4 * 2 // The disc concentric with the segment's round end
                 clip: true
                 Row {
                     id: trayRow
@@ -502,9 +502,8 @@ Item { // Bar content region
                                     text: root.trayCount
                                     color: Appearance.colors.colPrimary
                                     font.pixelSize: Appearance.font.pixelSize.smallie
-                                    font.weight: Font.DemiBold
                                     font.family: Appearance.font.family.numbers
-                                    font.variableAxes: ({}) // Not Roboto Flex's tuning (its light wght would win over font.weight)
+                                    font.variableAxes: ({ "wght": 500 }) // Medium, as the battery's percentage
                                 }
                             }
                         }

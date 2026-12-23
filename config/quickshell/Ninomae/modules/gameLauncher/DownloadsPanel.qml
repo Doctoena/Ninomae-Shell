@@ -330,8 +330,8 @@ LauncherTopPanel {
                                         MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; visible: !!modelData.icon; text: modelData.icon ?? ""; iconSize: 13
                                             color: modelData.error ? Appearance.colors.colError : ColorUtils.transparentize("white", 0.4) }
                                         StyledText { anchors.verticalCenter: parent.verticalCenter; visible: !!modelData.fig; text: modelData.fig ?? ""
-                                            font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.DemiBold
-                                            font.family: Appearance.font.family.numbers; font.variableAxes: ({})
+                                            font.pixelSize: Appearance.font.pixelSize.smaller
+                                            font.family: Appearance.font.family.numbers; font.variableAxes: Appearance.font.variableAxes.numbersSemiBold
                                             color: "white" }
                                         StyledText { anchors.verticalCenter: parent.verticalCenter; visible: !!modelData.words; text: modelData.words ?? ""
                                             width: Math.min(implicitWidth, 380); elide: Text.ElideRight
@@ -360,17 +360,17 @@ LauncherTopPanel {
                                 StyledText {
                                     id: bannerPercent
                                     text: Math.floor(banner.progress * 100)
-                                    font.pixelSize: 36; font.weight: Font.Bold
+                                    font.pixelSize: 36
                                     font.family: Appearance.font.family.numbers
-                                    font.variableAxes: ({}) // Not Roboto Flex's tuning
+                                    font.variableAxes: Appearance.font.variableAxes.numbersBold
                                     color: "white"
                                 }
                                 StyledText {
                                     anchors.baseline: bannerPercent.baseline
                                     text: "%"
-                                    font.pixelSize: 18; font.weight: Font.DemiBold
+                                    font.pixelSize: 18
                                     font.family: Appearance.font.family.numbers
-                                    font.variableAxes: ({})
+                                    font.variableAxes: Appearance.font.variableAxes.numbersSemiBold
                                     color: ColorUtils.transparentize("white", 0.3)
                                 }
                             }
@@ -382,9 +382,9 @@ LauncherTopPanel {
                                 StyledText {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: root.size(root.feed.rate) + "/s"
-                                    font.pixelSize: Appearance.font.pixelSize.smaller; font.weight: Font.Medium
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
                                     font.family: Appearance.font.family.numbers
-                                    font.variableAxes: ({})
+                                    font.variableAxes: Appearance.font.variableAxes.numbersMedium
                                     color: ColorUtils.mix(Appearance.colors.colArtAccent, "white", 0.5)
                                 }
                             }
@@ -587,7 +587,7 @@ LauncherTopPanel {
                 text: drive.brief ? Translation.tr("%1 free").arg(root.size(drive.free)) : Translation.tr("%1 free of %2").arg(root.size(drive.free)).arg(root.size(drive.total))
                 font.pixelSize: Appearance.font.pixelSize.smallest
                 font.family: Appearance.font.family.numbers
-                font.variableAxes: ({}) // Not Roboto Flex's tuning
+                font.variableAxes: Appearance.font.variableAxes.numbersRegular
                 color: Appearance.colors.colOnLayer0
             }
         }

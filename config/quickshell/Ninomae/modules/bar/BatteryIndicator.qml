@@ -12,7 +12,7 @@ MouseArea {
         : Battery.isCharging ? Appearance.colors.colPrimary
         : Appearance.colors.colOnLayer0
     Behavior on statusColor { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
-    implicitWidth: row.implicitWidth + 11 * 2
+    implicitWidth: Math.ceil(row.implicitWidth) + 11 * 2 // Whole pixels: text widths are fractional, and the parts left of it would blur
     implicitHeight: 36 // As every part of the bar
     hoverEnabled: true
 
@@ -57,10 +57,9 @@ MouseArea {
             anchors.verticalCenter: parent.verticalCenter
             text: Battery.percent + "%"
             color: root.statusColor
-            font.pixelSize: Appearance.font.pixelSize.smaller
-            font.weight: Font.DemiBold
+            font.pixelSize: Appearance.font.pixelSize.smallie
             font.family: Appearance.font.family.numbers
-            font.variableAxes: ({}) // Not Roboto Flex's tuning (its light wght would win over font.weight)
+            font.variableAxes: ({ "wght": 500 }) // Medium, as the tray's count: sharp at this size, Light too faint
         }
     }
 

@@ -177,7 +177,7 @@ LauncherTopPanel {
                         text: root.unlockedCount === root.total ? Translation.tr("All") : `${Math.floor(root.fraction * 100)}%`
                         font.pixelSize: 32
                         font.family: Appearance.font.family.numbers
-                        font.variableAxes: ({}) // Not Roboto Flex's tuning
+                        font.variableAxes: Appearance.font.variableAxes.numbersRegular
                         color: Appearance.colors.colOnArt
                     }
                     StyledText {
@@ -419,8 +419,7 @@ LauncherTopPanel {
                                     : Qt.formatDate(new Date(cell.modelData.time * 1000), "MMM d, yyyy")
                                 font.pixelSize: Appearance.font.pixelSize.smaller
                                 font.family: Appearance.font.family.numbers
-                                font.variableAxes: ({})
-                                font.weight: row.counted ? Font.Medium : Font.Normal
+                                font.variableAxes: row.counted ? Appearance.font.variableAxes.numbersMedium : Appearance.font.variableAxes.numbersRegular
                                 color: row.counted ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
                             }
                         }
@@ -463,9 +462,8 @@ LauncherTopPanel {
                             visible: !share.button
                             text: row.counted ? `${Math.floor(row.progress * 100)}%` : row.percent >= 0 ? `${root.percentText(row.percent)}%` : "–"
                             font.pixelSize: 17
-                            font.weight: Font.Bold
                             font.family: Appearance.font.family.numbers
-                            font.variableAxes: ({})
+                            font.variableAxes: Appearance.font.variableAxes.numbersBold
                             color: row.counted ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.3)
                                 : row.rare ? ColorUtils.mix(Appearance.colors.colTertiary, Appearance.colors.colInk, 0.35)
                                 : row.locked ? Appearance.colors.colSubtext : Appearance.colors.colOnLayer0
@@ -620,8 +618,7 @@ LauncherTopPanel {
                         text: tab.count
                         font.pixelSize: Appearance.font.pixelSize.smallest
                         font.family: Appearance.font.family.numbers
-                        font.variableAxes: ({})
-                        font.weight: Font.Bold
+                        font.variableAxes: Appearance.font.variableAxes.numbersSemiBold
                         color: tab.on ? Appearance.colors.colOnPrimary : Appearance.colors.colOnArt
                     }
                 }

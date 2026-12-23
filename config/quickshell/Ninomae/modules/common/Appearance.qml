@@ -239,10 +239,24 @@ Singleton {
             property var numbers: ({
                 "wght": 400,
             })
+            // Rubik's weights, set on its axis (which wins over font.weight). Before Qt 6.12 (Fedora 45) it was always
+            // drawn Light, whatever font.weight asked. Bold and semibold sit a little under the named weights, which
+            // smear at the bar's small sizes
+            property var numbersLight: ({ "wght": 300 })
+            property var numbersRegular: ({ "wght": 420 })
+            property var numbersMedium: ({ "wght": 500 })
+            property var numbersSemiBold: ({ "wght": 560 })
+            property var numbersBold: ({ "wght": 640 })
             // Slightly bold weight for title
             property var title: ({
                 "wght": 900,
             })
+        }
+        // Rubik's axes for a font.weight that changes: as numbersLight…numbersBold, bold eased off below 12 px
+        function numbersAxes(weight, size) {
+            const v = variableAxes;
+            return weight <= Font.Light ? v.numbersLight : weight < Font.Medium ? v.numbersRegular
+                : weight < Font.DemiBold ? v.numbersMedium : weight < Font.Bold || size < 12 ? v.numbersSemiBold : v.numbersBold;
         }
         property QtObject pixelSize: QtObject {
             property int smallest: 10

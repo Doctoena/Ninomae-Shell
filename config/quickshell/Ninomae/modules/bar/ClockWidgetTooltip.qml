@@ -700,9 +700,8 @@ BarDrawerPopup {
             StyledText {
                 text: side.value
                 font.pixelSize: 26
-                font.weight: Font.Light
                 font.family: Appearance.font.family.numbers
-                font.variableAxes: ({})
+                font.variableAxes: Appearance.font.variableAxes.numbersLight
                 color: Appearance.colors.colOnLayer0
             }
             StyledText {

@@ -227,9 +227,8 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             text: root.day.getDate()
                             font.pixelSize: 44
-                            font.weight: Font.Light
                             font.family: Appearance.font.family.numbers
-                            font.variableAxes: ({})
+                            font.variableAxes: Appearance.font.variableAxes.numbersLight
                             color: root.dayStart === root.todayStart ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
                         }
                         Column {

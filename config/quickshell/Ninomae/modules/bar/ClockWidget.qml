@@ -14,7 +14,7 @@ Item {
         id: pill
         anchors.centerIn: parent
         height: 36 // As every part of the bar
-        width: row.implicitWidth + 14 * 2
+        width: Math.ceil(row.implicitWidth) + 14 * 2 // Whole pixels, so the parts left of it stay sharp
         color: "transparent"
         HoverLine { shown: mouseArea.containsMouse; capsule: true }
 

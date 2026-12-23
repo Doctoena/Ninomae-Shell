@@ -635,7 +635,7 @@ LauncherTopPanel {
                                 text: String(sectionRow.modelData.count)
                                 font.pixelSize: Appearance.font.pixelSize.smallest + 1
                                 font.family: Appearance.font.family.numbers
-                                font.variableAxes: ({}) // Not Roboto Flex's tuning
+                                font.variableAxes: Appearance.font.variableAxes.numbersRegular
                                 color: sectionRow.reading ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
                             }
                             Item { // The hover line, under the name

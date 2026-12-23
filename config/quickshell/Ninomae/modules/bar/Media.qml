@@ -259,10 +259,9 @@ Item {
                     Layout.preferredWidth: Math.ceil(implicitWidth)
                     Layout.maximumWidth: Math.ceil(implicitWidth)
                     font.pixelSize: Appearance.font.pixelSize.smallie
-                    font.weight: Font.Medium
                     // Not the main font's own weight axis: it won over font.weight, so the title was measured at one
                     // weight and drawn wider at another, and lost its last letters
-                    font.variableAxes: ({})
+                    font.variableAxes: Appearance.font.variableAxes.numbersMedium
                     color: Appearance.colors.colOnLayer0
                     opacity: root.isPlaying ? 1 : 0.6
                     Behavior on opacity { NumberAnimation { duration: 250 } }

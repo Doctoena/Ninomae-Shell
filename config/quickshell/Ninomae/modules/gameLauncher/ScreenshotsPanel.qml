@@ -721,8 +721,7 @@ LauncherTopPanel {
                         text: tab.count
                         font.pixelSize: Appearance.font.pixelSize.smallest
                         font.family: Appearance.font.family.numbers
-                        font.variableAxes: ({})
-                        font.weight: Font.Bold
+                        font.variableAxes: Appearance.font.variableAxes.numbersSemiBold
                         color: tab.on ? Appearance.colors.colOnPrimary : Appearance.colors.colSubtextOverArt
                     }
                 }

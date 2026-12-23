@@ -690,7 +690,7 @@ Scope {
                             text: root.elapsedText
                             font.pixelSize: Appearance.font.pixelSize.smaller
                             font.family: Appearance.font.family.numbers
-                            font.variableAxes: ({}) // Not Roboto Flex's tuning
+                            font.variableAxes: Appearance.font.variableAxes.numbersRegular
                             font.features: { "tnum": 1 } // Digits keep their width as it counts
                             color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.2)
                         }

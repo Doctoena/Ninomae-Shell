@@ -279,8 +279,7 @@ Item {
                 StyledText {
                     Layout.fillWidth: true
                     font.pixelSize: 22
-                    font.weight: Font.Bold
-                    font.variableAxes: ({}) // Not the main font's weight axis: it won over font.weight
+                    font.variableAxes: Appearance.font.variableAxes.numbersBold
                     color: "white"
                     elide: Text.ElideRight
                     text: root.shownTitle
@@ -288,8 +287,7 @@ Item {
                 StyledText {
                     Layout.fillWidth: true
                     font.pixelSize: Appearance.font.pixelSize.small
-                    font.weight: Font.Medium
-                    font.variableAxes: ({})
+                    font.variableAxes: Appearance.font.variableAxes.numbersMedium
                     color: ColorUtils.mix(root.accent, "white", 0.7)
                     elide: Text.ElideRight
                     visible: text.length > 0
@@ -334,7 +332,7 @@ Item {
                 id: timeGone
                 x: 12
                 anchors.verticalCenter: parent.verticalCenter
-                font.weight: Font.DemiBold
+                font.variableAxes: Appearance.font.variableAxes.numbersSemiBold
                 color: "white"
                 text: StringUtils.friendlyTimeForSeconds(seek.at)
             }
@@ -441,7 +439,7 @@ Item {
     component TimeText: StyledText {
         font.pixelSize: Appearance.font.pixelSize.smaller
         font.family: Appearance.font.family.numbers
-        font.variableAxes: ({}) // Not Roboto Flex's tuning (its light wght would win over font.weight)
+        font.variableAxes: Appearance.font.variableAxes.numbersMedium
         color: root.subtext
     }
 

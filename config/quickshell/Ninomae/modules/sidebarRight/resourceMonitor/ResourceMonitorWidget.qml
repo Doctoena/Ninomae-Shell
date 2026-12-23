@@ -501,9 +501,8 @@ Item {
                 StyledText {
                     text: cell.value
                     font.pixelSize: Appearance.font.pixelSize.smaller
-                    font.weight: Font.DemiBold
                     font.family: Appearance.font.family.numbers
-                    font.variableAxes: ({}) // Not Roboto Flex's tuning
+                    font.variableAxes: Appearance.font.variableAxes.numbersSemiBold
                     color: cell.valueColor
                 }
             }
@@ -599,9 +598,8 @@ Item {
                 Layout.alignment: Qt.AlignVCenter
                 text: root.percent(tile.usage)
                 font.pixelSize: Appearance.font.pixelSize.smallie
-                font.weight: Font.DemiBold
                 font.family: Appearance.font.family.numbers
-                font.variableAxes: ({}) // Not Roboto Flex's tuning
+                font.variableAxes: Appearance.font.variableAxes.numbersSemiBold
                 color: tile.accent
             }
         }

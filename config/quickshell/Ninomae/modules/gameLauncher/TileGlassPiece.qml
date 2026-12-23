@@ -51,7 +51,7 @@ Rectangle {
                 color: piece.minutes > 0 ? Appearance.colors.colSubtext : Appearance.colors.colPrimary
                 font.pixelSize: Appearance.font.pixelSize.smallest
                 font.family: Appearance.font.family.numbers
-                font.variableAxes: ({}) // Not Roboto Flex's tuning
+                font.variableAxes: Appearance.font.variableAxes.numbersRegular
             }
             Rectangle { // A dot between, as the glass pieces elsewhere
                 visible: piece.lastPlayed > 0

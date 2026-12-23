@@ -1381,8 +1381,7 @@ Scope {
                     text: tc.detail
                     font.pixelSize: Appearance.font.pixelSize.smallie
                     font.family: Appearance.font.family.numbers
-                    font.variableAxes: ({}) // Not Roboto Flex's tuning
-                    font.weight: Font.DemiBold
+                    font.variableAxes: Appearance.font.variableAxes.numbersSemiBold
                     color: Appearance.colors.colPrimary
                 }
             }

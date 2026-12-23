@@ -92,8 +92,7 @@ Item {
                 color: root.boosted ? root.accent : root.active ? Appearance.colors.colInk : Appearance.colors.colSubtextGlass
                 font.pixelSize: Appearance.font.pixelSize.normal
                 font.family: Appearance.font.family.numbers
-                font.variableAxes: ({}) // Not Roboto Flex's tuning
-                font.weight: Font.Bold
+                font.variableAxes: Appearance.font.variableAxes.numbersBold
                 text: root.valueText
             }
         }
