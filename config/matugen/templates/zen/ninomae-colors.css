@@ -10,6 +10,12 @@
   --nino-outline:         {{colors.outline_variant.default.hex}};
   --nino-primary:         {{colors.primary.default.hex}};
   --nino-on-primary:      {{colors.on_primary.default.hex}};
+  --nino-outline-strong:  {{colors.outline.default.hex}};
+  --nino-secondary-container:    {{colors.secondary_container.default.hex}};
+  --nino-on-secondary-container: {{colors.on_secondary_container.default.hex}};
+  --nino-error:           {{colors.error.default.hex}};
+  --nino-error-container: {{colors.error_container.default.hex}};
+  --nino-on-error-container: {{colors.on_error_container.default.hex}};
   /* "r g b" for pages that wrap a colour in rgb(var(--x)) (Immich) */
   --nino-bg-rgb:          {{colors.surface.default.red}} {{colors.surface.default.green}} {{colors.surface.default.blue}};
   --nino-surface-2-rgb:   {{colors.surface_container.default.red}} {{colors.surface_container.default.green}} {{colors.surface_container.default.blue}};

@@ -1,0 +1,149 @@
+/* Tuta Mail (and its calendar) in the shell's colours. apply-theme.sh adds this to the profiles'
+   userContent.css. Tuta has no colour variables: it writes its Material 3 palette into class rules
+   from JavaScript (src/ui/main-styles.ts), and sets some colours on elements themselves. So these
+   rules take the same classes, and find those inline colours by the values Tuta's dark theme writes,
+   and give each the shell's colour of the same Material name (surface, surface_container…,
+   on_surface, primary). A user sheet's !important beats the page's rules and inline styles. Best
+   with Tuta set to Dark, so anything not covered is dark too. Chosen things are tinted with the
+   accent, as in the shell. */
+@-moz-document domain("app.tuta.com"), domain("mail.tutanota.com") {
+  :root {
+    --nino-tu-hover: color-mix(in srgb, var(--nino-text) 7%, transparent);
+    --nino-tu-focus: color-mix(in srgb, var(--nino-text) 10%, transparent);
+    --nino-tu-chosen: color-mix(in srgb, var(--nino-primary) 28%, transparent);
+    --nino-tu-chosen-solid: color-mix(in srgb, var(--nino-primary) 28%, var(--nino-bg));
+    accent-color: var(--nino-primary) !important;
+  }
+  * { scrollbar-color: var(--nino-surface-4) transparent !important; }
+  body, button { color: var(--nino-text) !important; }
+  body { background-color: var(--nino-bg) !important; }
+  ::selection { background-color: var(--nino-primary-soft) !important; }
+
+  /* Surfaces, from the page up (the far-left rail is an element of its own, <drawer-menu>) */
+  drawer-menu, .content-bg, .list-bg, .odd-row, .surface-background, .bottom-nav, .calendar-day,
+  .tutaui-card-container, .search-bar[focused=true] {
+    background-color: var(--nino-bg) !important;
+  }
+  .nav-bg, .header-nav, .surface-container-background, .alternate-background, .elevated-bg {
+    background-color: var(--nino-surface-2) !important;
+  }
+  .navigation-menu-bg, .search-bar, .bubble, .keyword-bubble, .keyword-bubble-no-padding,
+  .tutaui-toggle-pill, .login-textfield, .snackbar, .payment-interval, .skeleton-bg-1,
+  .tutaui-text-field:focus, .child-text-editor [role='textbox']:focus, .search-bar:hover,
+  .calendar-day:hover, .interactable-cell:hover, .calendar-day .calendar-day-indicator:hover {
+    background-color: var(--nino-surface-3) !important;
+  }
+
+  /* Text */
+  .content-fg, .dropdown-bar, .input, .input-area, .bubble, .keyword-bubble,
+  .keyword-bubble-no-padding, .tutaui-text-field, .child-text-editor [role='textbox'],
+  .tutaui-button-ghost, .snackbar, .provider-selector > button {
+    color: var(--nino-text) !important;
+  }
+  .svg-content-fg path, .svg-fill-on_surface { fill: var(--nino-text) !important; }
+  .text-fade, .input::placeholder, .tutaui-text-field::placeholder, .text-editor-placeholder {
+    color: var(--nino-subtext) !important;
+  }
+  .switch-month-button svg { fill: var(--nino-subtext) !important; }
+  .tooltip .tooltiptext { background-color: var(--nino-surface-4) !important; color: var(--nino-text) !important; }
+
+  /* The accent */
+  .content-accent-fg, .list-accent-fg, .content-hover:hover, .statusTextColor,
+  .wizard-breadcrumb-active, .wizard-progress-active, .segmentControl-border-active,
+  .weekday-button-unselected-text {
+    color: var(--nino-primary) !important;
+  }
+  .icon-accent svg, .svg-list-accent-fg path { fill: var(--nino-primary) !important; }
+  .border-color-accent, .dropdown-bar:focus { border-color: var(--nino-primary) !important; }
+  .tutaui-text-field, .child-text-editor [role='textbox'] { caret-color: var(--nino-primary) !important; }
+  .accent-bg, .bg-accent-fg, .teamLabel, .bubble-color, .calendar-current-day-circle,
+  .calendar-current-day-circle-small, .day-events-indicator, .tutaui-toggle-pill.checked,
+  .time-indicator, .time-badge, .ribbon-horizontal, .wizard-breadcrumb-previous,
+  .wizard-progress-previous {
+    background-color: var(--nino-primary) !important;
+  }
+  .accent-bg, .accent-fg, .teamLabel, .bubble-color, .calendar-current-day-text,
+  .calendar-current-day-text-small, .time-badge {
+    color: var(--nino-on-primary) !important;
+  }
+  .accent-fg path { fill: var(--nino-on-primary) !important; }
+  .tutaui-toggle-pill.checked::after { background-color: var(--nino-on-primary) !important; }
+  .tutaui-toggle-pill::after { background-color: var(--nino-outline-strong) !important; }
+
+  /* Hover, focus and chosen: a wash of the text, the chosen one tinted with the accent */
+  :where(.mouse-nav) .state-bg:hover, :where(.keyboard-nav) .state-bg:hover,
+  .checkbox:hover::before, .tutaui-button-ghost:hover, .tutaui-button-ghost:focus-visible {
+    background: var(--nino-tu-hover) !important;
+  }
+  :where(.keyboard-nav) .state-bg:focus { background: var(--nino-tu-focus) !important; }
+  .state-bg.selected, .state-bg:active, .state-bg[pressed=true], .checkbox:active::before,
+  .tutaui-button-ghost:active, .icon-segment-control-item[active] {
+    background: var(--nino-tu-chosen) !important;
+  }
+  .row-selected, .hoverable-list-item:hover { border-color: var(--nino-primary) !important; color: var(--nino-primary) !important; }
+  .icon-segment-control-item[active] { color: var(--nino-primary) !important; }
+  .search-highlight, .calendar-selected-day-circle { background-color: var(--nino-secondary-container) !important; }
+  .search-highlight, .calendar-selected-day-text { color: var(--nino-on-secondary-container) !important; }
+
+  /* Lines */
+  .hr { background-color: var(--nino-outline) !important; }
+  .nav-bar-spacer, .tutaui-button-outline, .border-color-container-high, .skeleton-border-1 {
+    border-color: var(--nino-outline) !important;
+  }
+  .dropdown-bar, .border-content-message-bg { border-color: var(--nino-outline-strong) !important; }
+
+  /* Errors */
+  .error-text-field, .error-text-field + small { color: var(--nino-error) !important; }
+  .tutaui-text-field[aria-invalid='true'] {
+    background-color: var(--nino-error-container) !important;
+    color: var(--nino-on-error-container) !important;
+    border-color: var(--nino-on-error-container) !important;
+  }
+
+  /* Tuta's illustrations and icons read their colours from variables on the picture */
+  .dynamic-color-svg-wrapper > svg {
+    --primary: var(--nino-primary) !important;
+    --on-primary: var(--nino-on-primary) !important;
+    --surface: var(--nino-bg) !important;
+    --surface-container: var(--nino-surface-2) !important;
+    --surface-container-high: var(--nino-surface-3) !important;
+    --surface-container-highest: var(--nino-surface-4) !important;
+    --on-surface: var(--nino-text) !important;
+    --on-surface-variant: var(--nino-subtext) !important;
+    --outline: var(--nino-outline-strong) !important;
+    --outline-variant: var(--nino-outline) !important;
+    --secondary-container: var(--nino-secondary-container) !important;
+    --on-secondary-container: var(--nino-on-secondary-container) !important;
+    --error: var(--nino-error) !important;
+    --error-container: var(--nino-error-container) !important;
+    --on-error-container: var(--nino-on-error-container) !important;
+  }
+  .svg-fill-surface, .svg-text-content-bg text { fill: var(--nino-bg) !important; }
+  .svg-fill-outline_variant { fill: var(--nino-outline) !important; }
+  .svg-fill-secondary_container { fill: var(--nino-secondary-container) !important; }
+
+  /* Colours Tuta sets on an element itself (style="…"), found by the value its dark theme writes */
+  [style*="background-color: rgb(24, 18, 18)"], [style*="background: rgb(24, 18, 18)"] { background: var(--nino-bg) !important; } /* surface */
+  [style*="background-color: rgb(36, 30, 30)"], [style*="background: rgb(36, 30, 30)"] { background: var(--nino-surface-2) !important; } /* surface_container */
+  [style*="background-color: rgb(47, 40, 40)"], [style*="background: rgb(47, 40, 40)"] { background: var(--nino-surface-3) !important; } /* surface_container_high */
+  [style*="background-color: rgb(61, 52, 52)"], [style*="background: rgb(61, 52, 52)"] { background: var(--nino-surface-4) !important; } /* surface_container_highest */
+  [style*="background-color: rgb(208, 196, 196)"], [style*="background: rgb(208, 196, 196)"] { background: var(--nino-subtext) !important; } /* on_surface_variant (counts) */
+  [style*="background-color: rgb(255, 179, 181)"], [style*="background: rgb(255, 179, 181)"] { background: var(--nino-primary) !important; } /* primary */
+  [style*="background-color: rgb(86, 29, 34)"], [style*="background: rgb(86, 29, 34)"] { background: var(--nino-on-primary) !important; } /* on_primary */
+  [style*="background-color: rgb(115, 51, 55)"], [style*="background: rgb(115, 51, 55)"] { background: var(--nino-tu-chosen-solid) !important; } /* primary_container */
+  [style*="background-color: rgb(98, 64, 0)"], [style*="background: rgb(98, 64, 0)"] { background: var(--nino-secondary-container) !important; } /* secondary_container */
+  [style^="color: rgb(243, 236, 236)"], [style*=" color: rgb(243, 236, 236)"], [style*="fill: rgb(243, 236, 236)"] { color: var(--nino-text) !important; fill: var(--nino-text) !important; } /* on_surface */
+  [style^="color: rgb(208, 196, 196)"], [style*=" color: rgb(208, 196, 196)"], [style*="fill: rgb(208, 196, 196)"] { color: var(--nino-subtext) !important; fill: var(--nino-subtext) !important; } /* on_surface_variant */
+  [style^="color: rgb(36, 30, 30)"], [style*=" color: rgb(36, 30, 30)"], [style*="fill: rgb(36, 30, 30)"] { color: var(--nino-surface-2) !important; fill: var(--nino-surface-2) !important; } /* surface_container (counts) */
+  [style^="color: rgb(255, 179, 181)"], [style*=" color: rgb(255, 179, 181)"], [style*="fill: rgb(255, 179, 181)"] { color: var(--nino-primary) !important; fill: var(--nino-primary) !important; } /* primary */
+  [style^="color: rgb(86, 29, 34)"], [style*=" color: rgb(86, 29, 34)"], [style*="fill: rgb(86, 29, 34)"] { color: var(--nino-on-primary) !important; fill: var(--nino-on-primary) !important; } /* on_primary */
+  [style^="color: rgb(255, 218, 218)"], [style*=" color: rgb(255, 218, 218)"], [style*="fill: rgb(255, 218, 218)"] { color: var(--nino-primary) !important; fill: var(--nino-primary) !important; } /* on_primary_container */
+  [style^="color: rgb(255, 221, 178)"], [style*=" color: rgb(255, 221, 178)"], [style*="fill: rgb(255, 221, 178)"] { color: var(--nino-on-secondary-container) !important; fill: var(--nino-on-secondary-container) !important; } /* on_secondary_container */
+  [style^="color: rgb(153, 142, 142)"], [style*=" color: rgb(153, 142, 142)"], [style*="fill: rgb(153, 142, 142)"] { color: var(--nino-outline-strong) !important; fill: var(--nino-outline-strong) !important; } /* outline */
+  [style*="border-color: rgb(78, 69, 69)"], [style*="solid rgb(78, 69, 69)"] { border-color: var(--nino-outline) !important; } /* outline_variant */
+  [style*="border-color: rgb(153, 142, 142)"], [style*="solid rgb(153, 142, 142)"] { border-color: var(--nino-outline-strong) !important; } /* outline */
+  /* Hover, focus and chosen (#524343 at 47, 60 and 67 %); a folder row Tuta washes as chosen is tinted */
+  [style*="rgba(82, 67, 67, 0.46"] { background: var(--nino-tu-hover) !important; }
+  [style*="rgba(82, 67, 67, 0.6)"] { background: var(--nino-tu-focus) !important; }
+  [style*="rgba(82, 67, 67, 0.66"], .folder-row[style*="rgba(82, 67, 67, 0.46"] { background: var(--nino-tu-chosen) !important; }
+}

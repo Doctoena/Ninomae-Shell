@@ -64,6 +64,8 @@ for root in "$HOME/.var/app/app.zen_browser.zen/.zen" "$HOME/.zen"; do
         cp -f "$SRC/userChrome.css" "$SRC/userContent.css" "$prof/chrome/"
         # Immich's styles, for your server only (the host is checked to be plain [A-Za-z0-9.:-] above)
         [ -n "$IMMICH_HOST" ] && sed "s/@IMMICH_HOST@/$IMMICH_HOST/g" "$SRC/immich.css.in" >> "$prof/chrome/userContent.css"
+        # Tuta Mail's styles (its public address, so nothing to fill in)
+        cat "$SRC/tuta.css" >> "$prof/chrome/userContent.css"
         [ -f "$SRC/ninomae-colors.css" ] && cp -f "$SRC/ninomae-colors.css" "$prof/chrome/"
         # Proxy file: the extension is loaded from the folder it names
         printf '%s\n' "$ext" > "$prof/extensions/$EXT_ID"

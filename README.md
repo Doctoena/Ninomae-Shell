@@ -230,7 +230,7 @@ without changing anything, run `./install.sh --dry-run`.
 
 **Codecs** are on by default. They enable [RPM Fusion](https://rpmfusion.org) for full ffmpeg and video
 drivers, which clips need on AMD. **Steam** gets themed once you've signed in: a notification offers it, or run
-`themes/steam/install-theme.sh`. **Zen** themes itself.
+`themes/steam/install-theme.sh`. **Zen** themes itself, and Tuta Mail and your Immich server in it.
 
 </details>
 
@@ -375,7 +375,7 @@ desktop follows.
 | When | What updates |
 |---|---|
 | **Straight away** | Shell, borders, cursor, folder icons, kitty, Steam, Discord (Vesktop), VS Code, login screen |
-| **Next time they open** | GTK and Qt apps, Zen, YouTube Music |
+| **Next time they open** | GTK and Qt apps, Zen (with Tuta Mail and Immich), YouTube Music |
 | **After** `sudo themes/boot/install-boot-theme.sh` | The boot splash |
 
 > [!TIP]
