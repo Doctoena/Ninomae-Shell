@@ -4,7 +4,6 @@ import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
 import QtQuick
-import QtQuick.Layouts
 import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
@@ -12,14 +11,17 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 
 // Reload result: a drawer that drops out of the middle of the bar with the gooey blob animation,
-// the same pieces as onScreenDisplay/OnScreenDisplay.qml.
-// - Reloaded: a lit capsule naming the file you saved. The first good reload after a failure says it's fixed, brighter.
-// - Failed: a well lit red whose title is the error, its icon in a ring that runs out with the time left, the file
-//   and line a chip under it; the code around that line, and Open in editor / Copy error / Dismiss in a strip. It stays
-//   while hovered.
+// the same pieces as onScreenDisplay/OnScreenDisplay.qml, in the shell's flat pieces.
+// - Reloaded: one line, a disc and "Reloaded · the file you saved". The first good reload after a failure is tinted
+//   and says what works now.
+// - Failed: one red-tinted piece. The error is its title, the file and line under it, its disc in a ring that runs
+//   out with the time left, and Open in editor / Copy error / Close as round buttons joined in its corner; the lines
+//   round the broken one set in below (or the whole error when there's no line to point at). It stays while hovered.
 Scope {
     id: root
+
     property bool open: false
+    property bool copied: false // "Copied" on the copy button for a moment
     property bool failed: false
     property string errorString: ""
     property string savedFile: "" // The file whose save caused this reload, if it can be told
@@ -57,7 +59,7 @@ Scope {
         errorMessage = (cause ?? last)?.[4].trim() ?? "";
         codeLines = [];
         if (cause) {
-            const first = Math.max(1, errorLine - 2);
+            const first = Math.max(1, errorLine - 1);
             codeProcess.command = ["awk", `NR>=${first} && NR<=${errorLine + 1} { print NR "\\t" $0 }`, errorFullPath];
             codeProcess.running = true;
         }
@@ -65,6 +67,7 @@ Scope {
 
     function showFailure(error) {
         failed = true;
+        copied = false;
         errorString = (error ?? "").trim();
         parseError(errorString);
         persist.lastFailure = errorPath !== ""
@@ -100,10 +103,13 @@ Scope {
         id: codeProcess
         stdout: StdioCollector {
             onStreamFinished: {
-                root.codeLines = text.split("\n").filter(l => l !== "").map(l => {
+                const lines = text.split("\n").filter(l => l !== "").map(l => {
                     const tab = l.indexOf("\t");
                     return { n: parseInt(l.slice(0, tab)), text: l.slice(tab + 1).replace(/\t/g, "    ") };
                 });
+                // Without the indent they share, so the code fits the narrow piece
+                const indent = Math.min(...lines.filter(l => l.text.trim() !== "").map(l => l.text.search(/\S/)));
+                root.codeLines = lines.map(l => ({ n: l.n, text: l.text.slice(Number.isFinite(indent) ? indent : 0) }));
             }
         }
     }
@@ -133,10 +139,10 @@ Scope {
         id: drawer
         readonly property real sideMargin: 40 // Room for the gooey joins beside the drawer
         readonly property real padding: 10
-        readonly property real bottomRadius: 34 // Round the 24 px corners inside it
+        readonly property real bottomRadius: 30 // Round the 20 px corners inside it
         readonly property real hiddenExtra: 60
         readonly property real barBottom: Appearance.sizes.barHeight - (Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0)
-        readonly property real failureWidth: 508
+        readonly property real failureWidth: 420
         readonly property real panelWidth: (root.failed ? failureWidth : successContent.implicitWidth) + padding * 2
         readonly property real fullHeight: (root.failed ? failureContent.implicitHeight : successContent.implicitHeight) + padding * 2
         readonly property bool hovered: hoverArea.containsMouse || contentHover.hovered // Its buttons take the hover from the area under them
@@ -222,191 +228,224 @@ Scope {
 
                 HoverHandler { id: contentHover }
 
-                // ── Reloaded ──
-                Item {
+                // ── Reloaded: one line ──
+                Rectangle {
                     id: successContent
                     visible: !root.failed
                     x: drawer.padding
                     y: drawer.padding
-                    implicitWidth: successText.implicitWidth + 76
-                    implicitHeight: 48
+                    implicitWidth: successText.implicitWidth + 62
+                    implicitHeight: 40
                     width: implicitWidth
                     height: implicitHeight
-                    LitCapsule {
-                        anchors.fill: parent
-                        strength: root.fixed ? 2.2 : 1
-                    }
-                    Halo { // Only for "fixed": the moment worth noticing
-                        visible: root.fixed
-                        colour: Appearance.colors.colPrimary
-                        strength: 0.4
-                        reach: 24
-                        centreX: 24
-                        centreY: 24
+                    radius: 20
+                    color: root.fixed ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.86) : Appearance.ink(0.045)
+                    border { width: 1; color: root.fixed ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7) : Appearance.ink(0.08) }
+                    Rectangle { // The disc's glow
+                        anchors { fill: successDisc; margins: -4 }
+                        radius: width / 2
+                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
                     }
                     Rectangle {
-                        x: 6
-                        y: 6
-                        width: 36
-                        height: 36
-                        radius: 18
+                        id: successDisc
+                        x: 7
+                        y: 7
+                        width: 26
+                        height: 26
+                        radius: 13
                         color: Appearance.colors.colPrimary
                         MaterialSymbol {
                             anchors.centerIn: parent
                             text: root.fixed ? "task_alt" : "check"
-                            iconSize: 20
+                            iconSize: 15
                             fill: 1
                             color: Appearance.colors.colOnPrimary
                         }
                     }
-                    ColumnLayout {
+                    Row {
                         id: successText
-                        x: 54
+                        x: 46
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 0
+                        spacing: 6
                         StyledText {
-                            text: root.fixed ? Translation.tr("Fixed, shell reloaded") : Translation.tr("Shell reloaded")
-                            font.pixelSize: Appearance.font.pixelSize.small
+                            id: successTitle
+                            text: root.fixed ? Translation.tr("Fixed") : Translation.tr("Reloaded")
+                            font.pixelSize: 14
                             font.weight: Font.DemiBold
                             color: Appearance.colors.colInk
                         }
                         StyledText {
+                            anchors.baseline: successTitle.baseline
                             visible: text !== ""
                             text: root.fixed ? Translation.tr("%1 works now").arg(root.fixedWhat) : root.savedFile
-                            font.pixelSize: Appearance.font.pixelSize.smallest
-                            color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.2)
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            color: root.fixed ? ColorUtils.mix(Appearance.colors.colSubtextGlass, Appearance.colors.colPrimary, 0.4) : Appearance.colors.colSubtextGlass
                         }
                     }
                 }
 
-                // ── Reload failed ──
-                ColumnLayout {
+                // ── Reload failed: one red-tinted piece ──
+                Rectangle {
                     id: failureContent
                     visible: root.failed
                     x: drawer.padding
                     y: drawer.padding
                     width: drawer.failureWidth
-                    spacing: 8
+                    implicitHeight: failureHead.height + failureBody.height + 18
+                    height: implicitHeight
+                    radius: 20
+                    color: ColorUtils.transparentize(Appearance.colors.colError, 0.9)
+                    border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colError, 0.78) }
 
-                    GlassWell { // What broke and where
-                        Layout.fillWidth: true
-                        implicitHeight: Math.max(errorText.implicitHeight + 36, 96)
-                        radius: 24
-                        LitCapsule {
-                            anchors.fill: parent
-                            radius: parent.radius
-                            colour: Appearance.colors.colError
-                            strength: 0.9
-                        }
-                        Halo {
-                            colour: Appearance.colors.colError
-                            strength: 0.3
-                            reach: 46
-                            centreX: 48
-                            centreY: 48
-                        }
-                        Shape { // The time left (paused while hovered)
-                            x: 15
-                            y: 15
-                            width: 66
-                            height: 66
+                    Item {
+                        id: failureHead
+                        x: 14
+                        y: 12
+                        width: parent.width - 26
+                        height: Math.max(errorText.implicitHeight, 44)
+                        Shape { // The time left round the disc (dimmer while hovered: paused)
+                            x: 0
+                            y: 4
+                            width: 44
+                            height: 44
                             opacity: drawer.hovered ? 0.5 : 1
                             Behavior on opacity { NumberAnimation { duration: 150 } }
                             preferredRendererType: Shape.CurveRenderer // Smooth edges without multisampling or a layer
                             ShapePath {
-                                strokeColor: Appearance.ink(0.1)
+                                strokeColor: ColorUtils.transparentize(Appearance.colors.colError, 0.82)
                                 strokeWidth: 3
                                 fillColor: "transparent"
-                                PathAngleArc { centerX: 33; centerY: 33; radiusX: 31; radiusY: 31; startAngle: 0; sweepAngle: 360 }
+                                PathAngleArc { centerX: 22; centerY: 22; radiusX: 20.5; radiusY: 20.5; startAngle: 0; sweepAngle: 360 }
                             }
                             ShapePath {
-                                strokeColor: ColorUtils.mix(Appearance.colors.colError, Appearance.colors.colInk, 0.4)
+                                strokeColor: Appearance.colors.colError
                                 strokeWidth: 3
                                 fillColor: "transparent"
                                 capStyle: ShapePath.RoundCap
-                                PathAngleArc { centerX: 33; centerY: 33; radiusX: 31; radiusY: 31; startAngle: -90; sweepAngle: 360 * root.remaining }
+                                PathAngleArc { centerX: 22; centerY: 22; radiusX: 20.5; radiusY: 20.5; startAngle: -90; sweepAngle: 360 * root.remaining }
                             }
                         }
                         Rectangle {
-                            x: 22
-                            y: 22
-                            width: 52
-                            height: 52
-                            radius: 26
+                            x: 6
+                            y: 10
+                            width: 32
+                            height: 32
+                            radius: 16
                             color: Appearance.colors.colError
                             MaterialSymbol {
                                 anchors.centerIn: parent
                                 text: "error"
-                                iconSize: 28
+                                iconSize: 18
                                 fill: 1
                                 color: Appearance.colors.colOnError
                             }
                         }
-                        ColumnLayout {
+                        Column {
                             id: errorText
-                            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 98; rightMargin: 18; topMargin: 18 }
-                            spacing: 4
-                            StyledText {
-                                Layout.fillWidth: true
-                                text: root.errorMessage !== "" ? Translation.tr("Reload failed · still running the last working config") : Translation.tr("Still running the last working config")
-                                elide: Text.ElideRight
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                color: ColorUtils.mix(Appearance.colors.colSubtext, Appearance.colors.colError, 0.65)
-                            }
+                            anchors { left: parent.left; leftMargin: 54; right: cornerButtons.left; rightMargin: 10 }
+                            spacing: 2
                             StyledText { // The error itself is the title
-                                Layout.fillWidth: true
+                                width: parent.width
                                 text: root.errorMessage !== "" ? root.errorMessage : Translation.tr("Reload failed")
                                 wrapMode: Text.Wrap
-                                maximumLineCount: 4
+                                maximumLineCount: 3
                                 elide: Text.ElideRight
-                                font.family: Appearance.font.family.title
+                                font.pixelSize: 14
                                 font.weight: Font.Bold
-                                font.pixelSize: Appearance.font.pixelSize.large
                                 color: Appearance.colors.colInk
                             }
-                            Rectangle { // The file and line, its whole path when pointed at
-                                Layout.topMargin: 2
-                                visible: root.errorPath !== ""
-                                implicitWidth: Math.min(fileRow.implicitWidth + 22, errorText.width)
-                                implicitHeight: 26
-                                radius: 13
-                                color: Appearance.recess(0.3)
-                                border { width: 1; color: Appearance.ink(0.12) }
-                                RowLayout {
-                                    id: fileRow
-                                    anchors { fill: parent; leftMargin: 11; rightMargin: 11 }
-                                    spacing: 6
-                                    MaterialSymbol {
-                                        text: "description"
-                                        iconSize: 14
-                                        fill: 1
-                                        color: ColorUtils.mix(Appearance.colors.colError, Appearance.colors.colInk, 0.4)
-                                    }
-                                    StyledText {
-                                        Layout.fillWidth: true
-                                        text: `${root.errorFile}  ·  ${Translation.tr("line %1").arg(root.errorLine)}`
-                                        elide: Text.ElideMiddle
-                                        font.pixelSize: 11
-                                        color: Appearance.colors.colInk
-                                    }
-                                }
+                            StyledText { // The file and line, its whole path when pointed at
+                                width: parent.width
+                                text: root.errorPath !== "" ? `${root.errorFile} · ${Translation.tr("line %1").arg(root.errorLine)}`
+                                    : Translation.tr("Still running the last working config")
+                                elide: Text.ElideMiddle
+                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                color: ColorUtils.mix(Appearance.colors.colSubtextGlass, Appearance.colors.colError, 0.5)
                                 HoverHandler { id: fileHover }
                                 StyledToolTip {
-                                    extraVisibleCondition: fileHover.hovered
-                                    text: root.errorPath
+                                    extraVisibleCondition: fileHover.hovered && root.errorPath !== ""
+                                    text: Translation.tr("%1 · still running the last working config").arg(root.errorPath)
                                 }
                             }
                         }
+                        Row { // Open, copy, close: round buttons joined in the corner, their names on tooltips
+                            id: cornerButtons
+                            anchors.right: parent.right
+                            spacing: 2
+                            Repeater {
+                                model: [
+                                    { key: "open", symbol: "code", tip: Translation.tr("Open in editor") },
+                                    { key: "copy", symbol: root.copied ? "check" : "content_copy", tip: root.copied ? Translation.tr("Copied") : Translation.tr("Copy error") },
+                                    { key: "close", symbol: "close", tip: Translation.tr("Close") }
+                                ].filter(b => b.key !== "open" || root.errorPath !== "")
+                                Rectangle {
+                                    id: cornerButton
+                                    required property var modelData
+                                    required property int index
+                                    readonly property bool lead: modelData.key === "open"
+                                    readonly property real roundLeft: index === 0 ? 17 : 5
+                                    readonly property real roundRight: modelData.key === "close" ? 17 : 5
+                                    width: 34
+                                    height: 34
+                                    topLeftRadius: roundLeft
+                                    bottomLeftRadius: roundLeft
+                                    topRightRadius: roundRight
+                                    bottomRightRadius: roundRight
+                                    color: lead ? (buttonArea.containsMouse ? Qt.lighter(Appearance.colors.colPrimary, 1.1) : Appearance.colors.colPrimary)
+                                        : Appearance.ink(buttonArea.containsMouse ? 0.12 : 0.07)
+                                    border { width: lead ? 0 : 1; color: Appearance.ink(0.08) }
+                                    Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
+                                    MaterialSymbol {
+                                        anchors.centerIn: parent
+                                        text: cornerButton.modelData.symbol
+                                        iconSize: 17
+                                        fill: 1
+                                        color: cornerButton.lead ? Appearance.colors.colOnPrimary : Appearance.colors.colInk
+                                    }
+                                    MouseArea {
+                                        id: buttonArea
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            const key = cornerButton.modelData.key;
+                                            if (key === "open") {
+                                                root.openInEditor();
+                                            } else if (key === "copy") {
+                                                Quickshell.clipboardText = root.errorString;
+                                                root.copied = true;
+                                                copiedReset.restart();
+                                            } else {
+                                                root.open = false;
+                                            }
+                                        }
+                                    }
+                                    StyledToolTip {
+                                        extraVisibleCondition: buttonArea.containsMouse
+                                        text: cornerButton.modelData.tip
+                                    }
+                                }
+                            }
+                            Timer { id: copiedReset; interval: 1500; onTriggered: root.copied = false }
+                        }
                     }
 
-                    GlassWell { // The code around it, the broken line lit
-                        Layout.fillWidth: true
-                        visible: root.codeLines.length > 0
-                        implicitHeight: codeColumn.implicitHeight + 20
-                        radius: 20
+                    Rectangle { // Set in below: the lines round the broken one, or the whole error
+                        id: failureBody
+                        x: 6
+                        anchors { top: failureHead.bottom; topMargin: 10 }
+                        width: parent.width - 12
+                        height: (root.codeLines.length > 0 ? codeColumn.implicitHeight : rawError.implicitHeight) + 10
+                        topLeftRadius: 6
+                        topRightRadius: 6
+                        bottomLeftRadius: 14
+                        bottomRightRadius: 14
+                        color: Appearance.recess(0.35)
+                        border { width: 1; color: Appearance.ink(0.06) }
                         Column {
                             id: codeColumn
-                            y: 10
+                            visible: root.codeLines.length > 0
+                            y: 5
                             width: parent.width
                             Repeater {
                                 model: root.codeLines
@@ -415,91 +454,51 @@ Scope {
                                     required property var modelData
                                     readonly property bool broken: modelData.n === root.errorLine
                                     width: codeColumn.width
-                                    height: 24
-                                    LitCapsule {
-                                        anchors { fill: parent; leftMargin: 6; rightMargin: 6 }
+                                    height: 22
+                                    Rectangle {
+                                        anchors { fill: parent; leftMargin: 4; rightMargin: 4 }
                                         visible: codeLine.broken
-                                        colour: Appearance.colors.colError
-                                        strength: 1.6
+                                        radius: 5
+                                        color: ColorUtils.transparentize(Appearance.colors.colError, 0.8)
                                     }
                                     StyledText {
-                                        x: 14
-                                        width: 28
+                                        x: 8
+                                        width: 26
                                         anchors.verticalCenter: parent.verticalCenter
                                         horizontalAlignment: Text.AlignRight
                                         text: codeLine.modelData.n
                                         font.family: Appearance.font.family.monospace
-                                        font.pixelSize: Appearance.font.pixelSize.smaller
-                                        color: codeLine.broken ? ColorUtils.mix(Appearance.colors.colError, Appearance.colors.colInk, 0.4) : Appearance.colors.colSubtext
+                                        font.pixelSize: 11
+                                        color: codeLine.broken ? Appearance.colors.colError : Appearance.colors.colSubtextGlass
                                     }
                                     StyledText {
-                                        x: 54
-                                        width: parent.width - x - 18
+                                        x: 44
+                                        width: parent.width - x - 10
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: codeLine.modelData.text
                                         textFormat: Text.PlainText
                                         elide: Text.ElideRight
                                         font.family: Appearance.font.family.monospace
-                                        font.pixelSize: Appearance.font.pixelSize.smaller
-                                        color: codeLine.broken ? Appearance.colors.colInk : ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.4)
+                                        font.pixelSize: 11
+                                        color: codeLine.broken ? Appearance.colors.colInk : ColorUtils.transparentize(Appearance.colors.colInk, 0.45)
                                     }
                                 }
                             }
                         }
-                    }
-
-                    GlassWell { // No file to point at: the whole error, as it came
-                        Layout.fillWidth: true
-                        visible: root.codeLines.length === 0 && root.errorString !== ""
-                        implicitHeight: rawError.implicitHeight + 24
-                        radius: 20
-                        StyledText {
+                        StyledText { // No line to point at: the whole error, as it came
                             id: rawError
-                            x: 16
-                            y: 12
-                            width: parent.width - 32
+                            visible: root.codeLines.length === 0
+                            x: 12
+                            y: 5
+                            width: parent.width - 24
                             text: root.errorString
                             textFormat: Text.PlainText
                             wrapMode: Text.WrapAnywhere // Paths and type names have no spaces to break at
-                            maximumLineCount: 10
+                            maximumLineCount: 8
                             elide: Text.ElideRight
                             font.family: Appearance.font.family.monospace
                             font.pixelSize: Appearance.font.pixelSize.smallest
-                            color: Appearance.colors.colOnLayer3
-                        }
-                    }
-
-                    GlassStrip {
-                        Layout.fillWidth: true
-                        DiscButton {
-                            Layout.fillWidth: true
-                            visible: root.errorPath !== ""
-                            symbol: "code"
-                            label: Translation.tr("Open in editor")
-                            onClicked: root.openInEditor()
-                        }
-                        StripAction {
-                            id: copyButton
-                            property bool copied: false
-                            implicitHeight: 44
-                            implicitWidth: 120
-                            Layout.fillWidth: root.errorPath === ""
-                            first: root.errorPath === ""
-                            lit: first
-                            label: copied ? Translation.tr("Copied") : Translation.tr("Copy error")
-                            onClicked: {
-                                Quickshell.clipboardText = root.errorString;
-                                copied = true;
-                                copiedReset.restart();
-                            }
-                            Timer { id: copiedReset; interval: 1500; onTriggered: copyButton.copied = false }
-                        }
-                        StripAction {
-                            implicitHeight: 44
-                            implicitWidth: 100
-                            last: true
-                            label: Translation.tr("Dismiss")
-                            onClicked: root.open = false
+                            color: ColorUtils.transparentize(Appearance.colors.colInk, 0.2)
                         }
                     }
                 }
