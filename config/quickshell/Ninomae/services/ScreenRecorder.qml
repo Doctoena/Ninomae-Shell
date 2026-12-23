@@ -13,9 +13,9 @@ import qs.services
  * The screen recorder (Super+Shift+R, modules/screenRecorder): gpu-screen-recorder films the screen, one window (through
  * the portal, its picker scripts/clips/share_picker.py choosing it, so it's followed when it moves and nothing over it
  * shows) or a box, with the sound chosen in the window. A count first, on the bar's capsule (modules/bar/RecordingIndicator),
- * then the time and a sound level line there. Saved, a notification (Play, Copy, Trim, Show in folder).
- * IPC: `qs -c Ninomae ipc call recorder open|toggle|stop|pause|screen|dismiss|trim <file>` (screen: the screen in focus at
- * once, without the window. trim: the window open on that recording, trimming it)
+ * then the time and a sound level line there. Saved, a notification (Play, Copy, Edit, Show in folder).
+ * IPC: `qs -c Ninomae ipc call recorder open|toggle|stop|pause|screen|dismiss|edit <file>` (screen: the screen in focus at
+ * once, without the window. edit: the window open on that recording, editing it)
  */
 Singleton {
     id: root
@@ -112,7 +112,7 @@ Singleton {
     property bool prerolled: false // Paused at its first frame, waiting for the count
     property bool cancelled: false // Stopped during the count: its file goes
     function begin(kind) {
-        if (recorder.running) return; // A cancelled one still closing
+        if (root.running || launcher.running) return; // A cancelled one still closing
         root.kind = kind;
         root.saved = null;
         root.count = Math.max(0, options.countdown);
@@ -128,22 +128,23 @@ Singleton {
         if (state !== "counting") return;
         countTimer.stop();
         launchTimer.stop();
-        if (recorder.running) {
+        if (root.running || launcher.running) {
             root.cancelled = true;
-            recorder.signal(2);
+            root.sig(2); // Still starting: sent once it has (launcher)
         }
         root.state = "idle";
     }
     function stop() {
         if (state === "counting") cancel();
-        else if (state === "recording") recorder.signal(2); // SIGINT: it finishes the file
+        else if (state === "recording") sig(2); // SIGINT: it finishes the file (TERM and KILL leave it broken)
     }
     function togglePause() {
         if (state !== "recording") return;
-        recorder.signal(12); // SIGUSR2 pauses and resumes
+        sig(12); // SIGUSR2 pauses and resumes
         if (paused) pausedFor += Date.now() - pausedAt;
         else pausedAt = Date.now();
         paused = !paused;
+        saveState();
     }
     Timer {
         id: countTimer
@@ -168,13 +169,14 @@ Singleton {
     // Both its first frame and the end of the count: recording (let go if it was paused waiting)
     function goLive() {
         if (state !== "counting" || !warm || !countDone) return;
-        if (prerolled) recorder.signal(12);
+        if (prerolled) sig(12);
         prerolled = false;
         root.paused = false;
         root.pausedFor = 0;
         root.seconds = 0;
         root.startedAt = Date.now();
         root.state = "recording";
+        saveState();
     }
 
     function launch() {
@@ -185,11 +187,13 @@ Singleton {
         const audio = sound === "none" ? [] : sound === "both" ? ["-a", "default_output|default_input"]
             : sound === "app" && options.app !== "" ? ["-a", `app:${options.app}`] : ["-a", "default_output"];
         root.file = `${root.folder}/Recording ${Qt.formatDateTime(new Date(), "yyyy-MM-dd HH-mm-ss")}.mp4`;
-        recorder.command = [
-            // The folder first; exec, so the signals reach the recorder itself. A window: the note for the portal's
-            // picker, which answers with it (no dialog)
+        launcher.command = [
+            // The folder first. A window: the note for the portal's picker, which answers with it (no dialog). Then the
+            // recorder in its own session, not the shell's child: a shell restart or reload would kill it, and only
+            // SIGINT finishes its file (the end of a recording was lost that way). Its id out, its errors to the log
             "sh", "-c", '[ -n "$REC_WINDOW" ] && printf "%s %s" "$REC_WINDOW" "$(date +%s)" > "$XDG_RUNTIME_DIR/ninomae-clip-window"; '
-                + 'mkdir -p -- "$1" && shift && exec gpu-screen-recorder "$@"', "screen-recorder", root.folder,
+                + 'mkdir -p -- "$1" || exit 1; log=$2; shift 2; setsid gpu-screen-recorder "$@" </dev/null >/dev/null 2>"$log" & echo $!',
+            "screen-recorder", root.folder, root.logFile,
             ...(root.kind === "window" ? ["-w", "portal", "-restore-portal-session", "no"]
                 : root.kind === "area" ? ["-w", "region", "-region", `${root.area.width}x${root.area.height}+${root.area.x}+${root.area.y}`]
                 : ["-w", m?.name || "screen"]),
@@ -198,55 +202,112 @@ Singleton {
             "-write-first-frame-ts", "yes", // "<file>.ts" once the first frame is written: it's started
             "-o", root.file
         ];
-        recorder.environment = { REC_WINDOW: root.kind === "window" ? root.window : "" };
-        recorder.running = true;
-        firstFrame.running = true;
+        launcher.environment = { REC_WINDOW: root.kind === "window" ? root.window : "" };
+        launcher.running = true;
+    }
+    Process { // Starts the recorder (launch) and hands over its id
+        id: launcher
+        stdout: StdioCollector { id: launched }
+        onExited: {
+            root.pid = parseInt(launched.text.trim()) || 0;
+            if (root.pid <= 0) { probe.running = true; return; } // Never started: the log says why
+            root.saveState();
+            watcher.running = true;
+            if (root.cancelled) root.sig(2); // Cancelled while it started
+            else firstFrame.running = true;
+        }
+    }
+
+    // ── Outliving the shell: the recorder's id and the recording's state in a file, so a restarted or reloaded shell
+    // takes it back (the capsule, the time, Stop), or, ended meanwhile, says it's saved ──
+    property int pid: 0
+    readonly property bool running: pid > 0
+    readonly property string runDir: Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"
+    readonly property string stateFile: `${runDir}/ninomae-recording.json`
+    readonly property string logFile: `${runDir}/ninomae-recording.log`
+    property bool dying: false // This shell going (a reload): the watcher's end isn't the recording's
+    Component.onDestruction: dying = true
+    function sig(n) { if (pid > 0) Quickshell.execDetached(["kill", `-${n}`, String(pid)]); }
+    function saveState() {
+        if (pid <= 0) return;
+        Quickshell.execDetached(["sh", "-c", 'printf "%s" "$2" > "$1"', "recording-state", stateFile, JSON.stringify({
+            pid, file, kind, state: state === "recording" ? "recording" : "counting", startedAt, pausedFor, paused, pausedAt })]);
+    }
+    Process { // Waits for the recorder to end
+        id: watcher
+        command: ["tail", "-s", "0.2", `--pid=${root.pid}`, "-f", "/dev/null"]
+        onExited: if (!root.dying) root.ended()
+    }
+    function ended() {
+        firstFrame.running = false;
+        root.pid = 0;
+        root.paused = false;
+        Quickshell.execDetached(["rm", "-f", "--", `${root.file}.ts`, root.stateFile]);
+        if (root.cancelled) { // Stopped during the count: nothing to keep
+            root.cancelled = false;
+            Quickshell.execDetached(["rm", "-f", "--", root.file]);
+            return;
+        }
+        probe.running = true;
+    }
+    Process { // At start: a recording this shell didn't start (before a restart): still going, or ended meanwhile
+        id: adopter
+        running: true
+        command: ["sh", "-c", '[ -s "$1" ] || exit 1; cat "$1"; echo; pid=$(sed -n \'s/.*"pid":\\([0-9]*\\).*/\\1/p\' "$1"); '
+            + '[ -n "$pid" ] && [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = gpu-screen-reco ] && echo alive || echo ended', "adopt", root.stateFile]
+        stdout: StdioCollector { id: adopted }
+        onExited: exitCode => {
+            if (exitCode !== 0) return;
+            const [json, alive] = adopted.text.trim().split("\n");
+            let st;
+            try { st = JSON.parse(json); } catch (e) { Quickshell.execDetached(["rm", "-f", "--", root.stateFile]); return; }
+            root.file = st.file;
+            root.kind = st.kind;
+            if (alive !== "alive") { // Ended while the shell was away: finished if it was recording (only SIGINT stops it)
+                Quickshell.execDetached(["rm", "-f", "--", root.stateFile, `${st.file}.ts`]);
+                if (st.state === "recording") probe.running = true;
+                else Quickshell.execDetached(["rm", "-f", "--", st.file]);
+                return;
+            }
+            root.pid = st.pid;
+            watcher.running = true;
+            if (st.state !== "recording") { root.cancelled = true; root.sig(2); return; } // Mid-count: dropped
+            root.startedAt = st.startedAt;
+            root.pausedFor = st.pausedFor;
+            root.pausedAt = st.pausedAt;
+            root.paused = st.paused;
+            root.seconds = Math.max(0, Math.floor(((st.paused ? st.pausedAt : Date.now()) - st.startedAt - st.pausedFor) / 1000));
+            root.state = "recording";
+        }
     }
     Process { // Waits for the recorder's first frame (its .ts note), then deletes the note
         id: firstFrame
         command: ["sh", "-c", 'for _ in $(seq 400); do [ -e "$1.ts" ] && { rm -f -- "$1.ts"; exit 0; }; sleep 0.025; done; exit 1',
             "first-frame", root.file]
         onExited: exitCode => {
-            if (exitCode !== 0 || !recorder.running || root.state !== "counting") return;
+            if (exitCode !== 0 || !root.running || root.state !== "counting") return;
             root.warm = true;
             if (!root.countDone) {
-                recorder.signal(12); // Paused until the count ends
+                root.sig(12); // Paused until the count ends
                 root.prerolled = true;
             } else root.goLive();
         }
     }
-    Process {
-        id: recorder
-        stderr: StdioCollector { id: errors }
-        onExited: (exitCode, exitStatus) => {
-            firstFrame.running = false;
-            root.paused = false;
-            Quickshell.execDetached(["rm", "-f", "--", `${root.file}.ts`]);
-            if (root.cancelled) { // Stopped during the count: nothing to keep
-                root.cancelled = false;
-                Quickshell.execDetached(["rm", "-f", "--", root.file]);
-                return;
-            }
-            probe.why = errors.text.trim().split("\n").filter(l => l).slice(-1)[0] || `gpu-screen-recorder stopped (${exitCode})`;
-            probe.running = true;
-        }
-    }
-    Process { // What was saved: its length, size and first frame, for the notification
+    Process { // What was saved: its length, size and first frame, for the notification. Nothing: the log's last line, why
         id: probe
-        property string why // Nothing saved: why, for the notification
         command: ["sh", "-c", `
-            [ -s "$1" ] || exit 1
+            [ -s "$1" ] || { grep -v '^$' "$2" 2>/dev/null | tail -n 1; exit 1; }
             thumb="\${XDG_CACHE_HOME:-$HOME/.cache}/ninomae-recordings/$(basename "$1" .mp4).jpg"
             mkdir -p "$(dirname "$thumb")"
             ffmpeg -v error -y -ss 0.3 -i "$1" -frames:v 1 -vf scale=640:-2 "$thumb" 2>/dev/null
             printf '%s\\n%s\\n%s\\n' "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$1")" "$(stat -c %s "$1")" "$thumb"`,
-            "probe", root.file]
+            "probe", root.file, root.logFile]
         stdout: StdioCollector { id: probeOut }
         onExited: exitCode => {
             if (exitCode !== 0) {
                 root.state = "idle";
                 Quickshell.execDetached(["notify-send", "-a", "Screen recorder", "-u", "critical", "-i", "dialog-error",
-                    Translation.tr("Recording failed"), probe.why]);
+                    Translation.tr("Recording failed"), probeOut.text.trim() || Translation.tr("gpu-screen-recorder stopped")]);
                 return;
             }
             const [duration, bytes, thumb] = probeOut.text.trim().split("\n");
@@ -288,27 +349,63 @@ Singleton {
         if (f === saved?.file) dismiss();
         refreshSoon.restart();
     }
-    // A part of one as a new file beside it ("… (trim).mp4", scripts/clips/export_clip.py)
-    property real trimProgress: -1 // 0–1 while one is made
-    function trim(path, startS, endS) {
+    // A link to one through Immich (scripts/clips/immich_share.py: uploaded, then shared), copied. Its server and key
+    // are the launcher's, in the keyring (Settings → Captures)
+    readonly property string immichUrl: (KeyringStorage.get("gameLauncher", "immichUrl") || (Config.options?.gameLauncher?.immichUrl ?? "")).trim().replace(/\/+$/, "")
+    readonly property string immichKey: KeyringStorage.get("gameLauncher", "immichApiKey")
+    readonly property bool canShare: (Config.options?.gameLauncher?.immichEnabled ?? false) && immichUrl !== "" && immichKey !== ""
+    property string sharing: "" // The one going up now
+    property string shared: "" // The last one whose link was copied (a moment: its button says so)
+    Timer { id: sharedTimer; interval: 2500; onTriggered: root.shared = "" }
+    function share(path) {
         const f = path ?? saved?.file;
-        if (!f || trimmer.running) return;
-        trimProgress = 0;
-        trimmer.command = ["python3", "-I", Quickshell.shellPath("scripts/clips/export_clip.py"), "trim", f, String(startS), String(endS)];
-        trimmer.running = true;
+        if (!f || sharer.running || !canShare) return;
+        sharing = f;
+        sharer.command = ["python3", "-I", Quickshell.shellPath("scripts/clips/immich_share.py"), immichUrl, f];
+        sharer.running = true;
     }
     Process {
-        id: trimmer
+        id: sharer
+        environment: ({ IMMICH_API_KEY: root.immichKey }) // Not an argument: any process can read those (ps)
+        stdout: StdioCollector { id: sharerOut }
+        onExited: {
+            let r;
+            try { r = JSON.parse(sharerOut.text); } catch (e) { r = { error: sharerOut.text.trim() || Translation.tr("No answer") }; }
+            const name = root.sharing.split("/").pop();
+            if (r.url) {
+                Quickshell.execDetached(["wl-copy", "--", r.url]);
+                root.shared = root.sharing;
+                sharedTimer.restart();
+                Quickshell.execDetached(["setsid", "-f", "bash", "-c",
+                    'action=$(notify-send -a "Screen recorder" -i emblem-shared --action=open="$3" "$1" "$2" 2>/dev/null); [ "$action" = open ] && xdg-open "$2"',
+                    "share-notify", Translation.tr("Link copied"), r.url, Translation.tr("Open")]);
+            } else Quickshell.execDetached(["notify-send", "-a", "Screen recorder", "-u", "critical", "-i", "dialog-error",
+                Translation.tr("Couldn't share %1").arg(name), r.error]);
+            root.sharing = "";
+        }
+    }
+
+    // An edited copy beside it ("… (edit).mp4", scripts/clips/export_clip.py): the parts kept, crop, speed and sound
+    // (modules/screenRecorder/RecordingEditor)
+    property real saveProgress: -1 // 0–1 while one is made
+    function edit(path, spec) {
+        if (!path || exporter.running) return;
+        saveProgress = 0;
+        exporter.command = ["python3", "-I", Quickshell.shellPath("scripts/clips/export_clip.py"), "edit", path, JSON.stringify(spec)];
+        exporter.running = true;
+    }
+    Process {
+        id: exporter
         stdout: SplitParser {
             onRead: line => {
                 const [what, ...rest] = line.split(" ");
-                if (what === "progress") root.trimProgress = parseFloat(rest[0]) || 0;
+                if (what === "progress") root.saveProgress = parseFloat(rest[0]) || 0;
                 else if (what === "done") {
-                    root.trimProgress = -1;
+                    root.saveProgress = -1;
                     root.refresh();
                 } else if (what === "error") {
-                    root.trimProgress = -1;
-                    Quickshell.execDetached(["notify-send", "-a", "Screen recorder", "-i", "dialog-error", Translation.tr("Couldn't trim it"), rest.join(" ")]);
+                    root.saveProgress = -1;
+                    Quickshell.execDetached(["notify-send", "-a", "Screen recorder", "-i", "dialog-error", Translation.tr("Couldn't save it"), rest.join(" ")]);
                 }
             }
         }
@@ -319,7 +416,7 @@ Singleton {
     property var recordings: []
     readonly property real recordingsBytes: recordings.reduce((sum, r) => sum + r.bytes, 0)
     function refresh() { if (cardOpen) { lister.running = false; lister.running = true; } }
-    onCardOpenChanged: { refresh(); if (!cardOpen) trimFile = ""; }
+    onCardOpenChanged: { refresh(); if (!cardOpen) editFile = ""; else if (!KeyringStorage.loaded) KeyringStorage.fetchKeyringData(); }
     Timer { id: refreshSoon; interval: 400; onTriggered: root.refresh() } // After the Trash has it
     Process {
         id: lister
@@ -344,27 +441,27 @@ Singleton {
     }
     onStateChanged: if (state === "saved") { refresh(); notifySaved(); }
 
-    // Saved: a notification with its first frame, Play, Copy (as a file, to paste in a chat), Trim (the window, trimming
+    // Saved: a notification with its first frame, Play, Copy (as a file, to paste in a chat), Edit (the window, editing
     // it) and Show in folder. It waits for
     // a click, so it goes off on its own. Sent once notifications are back on (held while recording)
     function notifySaved() {
         const what = { window: Translation.tr("Window"), area: Translation.tr("Area") }[saved?.kind] ?? Translation.tr("Screen");
         Quickshell.execDetached(["setsid", "-f", "bash", "-c", `
-            action=$(notify-send -a "Screen recorder" -i "$4" --action=play="$5" --action=copy="$8" --action=trim="$6" --action=show="$7" "$1" "$2" 2>/dev/null)
+            action=$(notify-send -a "Screen recorder" -i "$4" --action=play="$5" --action=copy="$8" --action=edit="$6" --action=show="$7" "$1" "$2" 2>/dev/null)
             case "$action" in
                 play) xdg-open "$3" ;;
                 copy) printf "file://%s\r\n" "$3" | wl-copy -t text/uri-list ;;
-                trim) qs -c Ninomae ipc call recorder trim "$3" ;;
+                edit) qs -c Ninomae ipc call recorder edit "$3" ;;
                 show) gdbus call --session --dest org.freedesktop.FileManager1 --object-path /org/freedesktop/FileManager1 \
                         --method org.freedesktop.FileManager1.ShowItems "['file://$3']" "" >/dev/null 2>&1 || xdg-open "$(dirname -- "$3")" ;;
             esac`, "recording-notify",
             Translation.tr("Recording saved"), [what, clock(saved?.seconds ?? 0), size(saved?.bytes ?? 0)].join(" · "),
-            saved?.file ?? "", saved?.thumb || "video-x-generic", Translation.tr("Play"), Translation.tr("Trim"), Translation.tr("Show in folder"), Translation.tr("Copy")]);
+            saved?.file ?? "", saved?.thumb || "video-x-generic", Translation.tr("Play"), Translation.tr("Edit"), Translation.tr("Show in folder"), Translation.tr("Copy")]);
     }
-    // The window open on one, trimming it (the notification's Trim)
-    property string trimFile: ""
-    function openTrim(path) {
-        trimFile = path;
+    // The window open on one, editing it (the notification's Edit)
+    property string editFile: ""
+    function openEdit(path) {
+        editFile = path;
         if (cardOpen) refresh(); else open();
     }
 

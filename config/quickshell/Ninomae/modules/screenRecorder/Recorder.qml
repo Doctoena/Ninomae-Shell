@@ -15,8 +15,8 @@ import Quickshell.Hyprland
  * The screen recorder's window (services/ScreenRecorder.qml records), opened by Super+Shift+R or app search. On the left,
  * what to record as three lit round cards, the sound as rows in a well (each with its device and live level), the options
  * as a section, and Start in the game page's Play style saying what it'll do. On the right, your recordings: the newest
- * big with its buttons over it, the rest as rows with Play, Trim, Copy, Show and Trash, how many and their space at the foot.
- * Trimming one turns the big one into the trimmer. A window or an area is then picked on the live screen (PickWindow).
+ * big with its buttons over it, the rest as rows with Play, Edit, Copy, Show and Trash, how many and their space at the foot.
+ * Editing one fills the window with the editor (RecordingEditor). A window or an area is then picked on the live screen (PickWindow).
  * It floats (a built-in window rule matches its title), dragged by any empty part or with Super. Esc, the ✕ or closing
  * the window shuts it; Super+Shift+R again stops a recording. The bar's capsule (modules/bar/RecordingIndicator) shows the rest.
  */
@@ -32,7 +32,7 @@ Scope {
         function pause(): void { ScreenRecorder.togglePause(); }
         function screen(): void { ScreenRecorder.recordScreen(); }
         function dismiss(): void { ScreenRecorder.dismiss(); }
-        function trim(path: string): void { ScreenRecorder.openTrim(path); }
+        function edit(path: string): void { ScreenRecorder.openEdit(path); }
     }
     GlobalShortcut {
         name: "screenRecord"
@@ -65,11 +65,12 @@ Scope {
             // Shown once laid out: Hyprland centres a window by the size it first maps at
             visible: false
             Component.onCompleted: { ScreenRecorder.listApps(); Qt.callLater(() => { win.visible = true; }); }
-            readonly property size fit: Qt.size(880, content.implicitHeight + 36)
+            // Its own size at the least (the left column sets the height: the recordings fit beside it), larger by its
+            // corners or Hyprland's border, the recordings well taking the room
+            readonly property size fit: Qt.size(880, head.implicitHeight + content.spacing + left.implicitHeight + 36)
             implicitWidth: fit.width
             implicitHeight: fit.height
             minimumSize: fit
-            maximumSize: fit
             readonly property bool glass: true // The rows' look in a glass window (RippleButtonWithIcon…)
             color: Appearance.colors.colWindowGlass
             onClosed: ScreenRecorder.cardOpen = false // Closed by Hyprland (Super+Q…)
@@ -102,10 +103,10 @@ Scope {
                 return root.options.kind === "screen" ? [Translation.tr("Screen"), sound, count].join(" · ")
                     : [root.options.countdown > 0 ? Translation.tr("Then %1 s").arg(root.options.countdown) : Translation.tr("Then at once"), sound].join(" · ");
             }
-            // The recording being trimmed, in the newest one's place (ScreenRecorder.trimFile: the notification's Trim opens it too)
-            readonly property var trimmed: ScreenRecorder.recordings.find(r => r.file === ScreenRecorder.trimFile) ?? null
+            // The recording being edited, the editor filling the window (ScreenRecorder.editFile: the notification's Edit opens it too)
+            readonly property var edited: ScreenRecorder.recordings.find(r => r.file === ScreenRecorder.editFile) ?? null
             function trash(file) { // To the Trash (gio trash: it can be put back from there)
-                if (ScreenRecorder.trimFile === file) ScreenRecorder.trimFile = "";
+                if (ScreenRecorder.editFile === file) ScreenRecorder.editFile = "";
                 ScreenRecorder.trash(file);
             }
 
@@ -120,7 +121,7 @@ Scope {
                 EdgeLight { anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 120; rightMargin: 120 } strength: 0.4 }
                 Keys.onPressed: event => {
                     const o = root.options;
-                    if (event.key === Qt.Key_Escape) { if (ScreenRecorder.trimFile !== "") ScreenRecorder.trimFile = ""; else ScreenRecorder.cardOpen = false; }
+                    if (event.key === Qt.Key_Escape) { if (ScreenRecorder.editFile !== "") ScreenRecorder.editFile = ""; else ScreenRecorder.cardOpen = false; }
                     else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { if (!win.appMissing) ScreenRecorder.choose(); }
                     else if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) o.kind = win.step(win.kinds, o.kind, event.key === Qt.Key_Left ? -1 : 1);
                     else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) o.sound = win.step(win.sounds, o.sound, event.key === Qt.Key_Up ? -1 : 1);
@@ -130,14 +131,17 @@ Scope {
 
                 ColumnLayout {
                     id: content
-                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 18 }
+                    anchors { fill: parent; margins: 18 }
                     spacing: 8
 
                     RowLayout {
+                        id: head
                         Layout.fillWidth: true
                         StyledText {
                             Layout.fillWidth: true
-                            text: Translation.tr("Record")
+                            elide: Text.ElideRight
+                            text: win.edited ? Translation.tr("Edit · %1").arg(win.edited.name.replace(/^Recording \d{4}-\d\d-\d\d \d\d-\d\d-\d\d/, root.when(win.edited.modified)))
+                                : Translation.tr("Record")
                             font.pixelSize: Appearance.font.pixelSize.larger
                             font.weight: Font.DemiBold
                             color: Appearance.colors.colOnLayer0
@@ -169,8 +173,23 @@ Scope {
                         }
                     }
 
-                    RowLayout {
+                    Loader { // Only while editing: its video stops with it
+                        active: !!win.edited
+                        visible: active
                         Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.topMargin: 4
+                        sourceComponent: RecordingEditor {
+                            file: win.edited?.file ?? ""
+                            focus: true
+                            onFinished: ScreenRecorder.editFile = ""
+                        }
+                    }
+
+                    RowLayout {
+                        visible: !win.edited
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
                         spacing: 18
 
                         // ── Left: what, sound, options, Start ──
@@ -178,7 +197,7 @@ Scope {
                             id: left
                             Layout.preferredWidth: 420
                             Layout.maximumWidth: 420
-                            Layout.alignment: Qt.AlignTop
+                            Layout.fillHeight: true
                             spacing: 8
 
                             RowLayout {
@@ -310,6 +329,7 @@ Scope {
                                 }
                             }
 
+                            Item { Layout.fillHeight: true } // Start stays at the foot, level with the well's, as the window grows
                             StartButton {
                                 Layout.fillWidth: true
                                 Layout.topMargin: 6
@@ -375,16 +395,7 @@ Scope {
                                     visible: ScreenRecorder.recordings.length > 0
                                     anchors { fill: parent; margins: 6 }
                                     spacing: 0
-                                    RecordingTrimmer {
-                                        visible: !!win.trimmed
-                                        Layout.fillWidth: true
-                                        Layout.bottomMargin: 6
-                                        file: win.trimmed?.file ?? ""
-                                        seconds: win.trimmed?.seconds ?? 0
-                                        onFinished: ScreenRecorder.trimFile = ""
-                                    }
                                     Newest {
-                                        visible: !win.trimmed
                                         recording: ScreenRecorder.recordings[0] ?? null
                                     }
                                     ListView { // The rest
@@ -402,13 +413,28 @@ Scope {
                                         Layout.bottomMargin: 6
                                         text: (ScreenRecorder.recordings.length === 1 ? Translation.tr("1 recording") : Translation.tr("%1 recordings").arg(ScreenRecorder.recordings.length))
                                             + " · " + ScreenRecorder.size(ScreenRecorder.recordingsBytes)
-                                            + (ScreenRecorder.trimProgress >= 0 ? " · " + Translation.tr("Trimming %1 %").arg(Math.round(ScreenRecorder.trimProgress * 100)) : "")
+                                            + (ScreenRecorder.saveProgress >= 0 ? " · " + Translation.tr("Saving %1 %").arg(Math.round(ScreenRecorder.saveProgress * 100)) : "")
                                         font.pixelSize: Appearance.font.pixelSize.smaller
                                         color: Appearance.colors.colSubtextGlass
                                     }
                                 }
                             }
                         }
+                    }
+                }
+                // Its corners resize it (on top of the content; the border past them is Hyprland's)
+                Repeater {
+                    model: [Qt.TopEdge | Qt.LeftEdge, Qt.TopEdge | Qt.RightEdge, Qt.BottomEdge | Qt.LeftEdge, Qt.BottomEdge | Qt.RightEdge]
+                    MouseArea {
+                        required property int modelData
+                        readonly property bool atRight: modelData & Qt.RightEdge
+                        readonly property bool atBottom: modelData & Qt.BottomEdge
+                        x: atRight ? card.width - width : 0
+                        y: atBottom ? card.height - height : 0
+                        width: 18
+                        height: 18
+                        cursorShape: atRight === atBottom ? Qt.SizeFDiagCursor : Qt.SizeBDiagCursor
+                        onPressed: card.Window.window?.startSystemResize(modelData)
                     }
                 }
             }
@@ -693,7 +719,7 @@ Scope {
                 }
                 StyledToolTip { text: recDisc.tip }
             }
-            // The newest: big, Play on it, when and how long on a chip, Trim and Show in its corner
+            // The newest: big, Play on it, when and how long on a chip, Edit and Show in its corner
             component Newest: ClippingRectangle {
                 id: newest
                 property var recording
@@ -701,6 +727,7 @@ Scope {
                 Timer { id: newestCopied; interval: 1500; onTriggered: newest.copied = false }
                 Layout.fillWidth: true
                 implicitHeight: width * 9 / 16
+                Layout.maximumHeight: Math.max(120, (parent?.height ?? 0) - 110) // In a wide, short window the rows keep some room
                 radius: 16
                 color: Appearance.recess(0.3)
                 Image {
@@ -741,10 +768,10 @@ Scope {
                     spacing: 4
                     RecDisc {
                         overArt: true
-                        symbol: "content_cut"
-                        tip: Translation.tr("Trim")
-                        enabled: ScreenRecorder.trimProgress < 0 && (newest.recording?.seconds ?? 0) >= 2
-                        onClicked: ScreenRecorder.trimFile = newest.recording.file
+                        symbol: "movie_edit"
+                        tip: Translation.tr("Edit")
+                        enabled: ScreenRecorder.saveProgress < 0 && (newest.recording?.seconds ?? 0) >= 2
+                        onClicked: ScreenRecorder.editFile = newest.recording.file
                     }
                     RecDisc {
                         overArt: true
@@ -752,11 +779,21 @@ Scope {
                         tip: Translation.tr("Copy, to paste in a chat")
                         onClicked: { ScreenRecorder.copy(newest.recording.file); newest.copied = true; newestCopied.restart(); }
                     }
+                    RecDisc { // A link to it through Immich, copied (while it goes up, the cloud, then a tick). With Immich set up
+                        overArt: true
+                        readonly property string file: newest.recording?.file ?? ""
+                        readonly property bool going: ScreenRecorder.sharing === file
+                        visible: ScreenRecorder.canShare
+                        enabled: !going && ScreenRecorder.sharing === ""
+                        symbol: going ? "cloud_upload" : ScreenRecorder.shared === file ? "check" : "link"
+                        tip: going ? Translation.tr("Uploading to Immich…") : Translation.tr("Share a link (Immich)")
+                        onClicked: ScreenRecorder.share(file)
+                    }
                     RecDisc { overArt: true; symbol: "folder_open"; tip: Translation.tr("Show in folder"); onClicked: ScreenRecorder.show(newest.recording.file) }
                     RecDisc { overArt: true; symbol: "delete"; tip: Translation.tr("Move to the Trash"); onClicked: win.trash(newest.recording.file) }
                 }
             }
-            // One of the rest: its frame, name over when · length · size, Play, Trim, Show
+            // One of the rest: its frame, name over when · length · size, Play, Edit, Show
             component RecordingRow: Item {
                 id: recRow
                 required property var modelData
@@ -807,15 +844,24 @@ Scope {
                     spacing: 0
                     RecDisc { lead: true; symbol: "play_arrow"; tip: Translation.tr("Play"); onClicked: ScreenRecorder.play(recRow.modelData.file) }
                     RecDisc {
-                        symbol: "content_cut"
-                        tip: Translation.tr("Trim")
-                        enabled: ScreenRecorder.trimProgress < 0 && recRow.modelData.seconds >= 2
-                        onClicked: ScreenRecorder.trimFile = recRow.modelData.file
+                        symbol: "movie_edit"
+                        tip: Translation.tr("Edit")
+                        enabled: ScreenRecorder.saveProgress < 0 && recRow.modelData.seconds >= 2
+                        onClicked: ScreenRecorder.editFile = recRow.modelData.file
                     }
                     RecDisc {
                         symbol: recRow.copied ? "check" : "content_copy"
                         tip: Translation.tr("Copy, to paste in a chat")
                         onClicked: { ScreenRecorder.copy(recRow.modelData.file); recRow.copied = true; rowCopied.restart(); }
+                    }
+                    RecDisc { // A link to it through Immich, copied (while it goes up, the cloud, then a tick). With Immich set up
+                        readonly property string file: recRow.modelData.file
+                        readonly property bool going: ScreenRecorder.sharing === file
+                        visible: ScreenRecorder.canShare
+                        enabled: !going && ScreenRecorder.sharing === ""
+                        symbol: going ? "cloud_upload" : ScreenRecorder.shared === file ? "check" : "link"
+                        tip: going ? Translation.tr("Uploading to Immich…") : Translation.tr("Share a link (Immich)")
+                        onClicked: ScreenRecorder.share(file)
                     }
                     RecDisc { symbol: "folder_open"; tip: Translation.tr("Show in folder"); onClicked: ScreenRecorder.show(recRow.modelData.file) }
                     RecDisc { symbol: "delete"; tip: Translation.tr("Move to the Trash"); onClicked: win.trash(recRow.modelData.file) }
