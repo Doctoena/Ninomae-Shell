@@ -181,7 +181,7 @@ Scope {
                 id: contentColumn
                 x: osdRoot.sideMargin + osdRoot.padding
                 y: osdRoot.drawerY + osdRoot.padding
-                spacing: 10
+                spacing: 3 // The warning joins the row as a piece under it
                 opacity: 1 - osdRoot.offsetScale
                 transform: [
                     BarSideFlip { size: contentColumn.height }, // Upright in a flipped stage
@@ -192,6 +192,12 @@ Scope {
                     active: osdRoot.visible
                     source: root.indicators.find(i => i.id === root.shownIndicator)?.sourceUrl
                     transform: Translate { id: swapShift }
+                    Binding {
+                        target: osdIndicatorLoader.item
+                        property: "joinedBelow"
+                        value: root.protectionMessage !== ""
+                        when: osdIndicatorLoader.item !== null
+                    }
                     SequentialAnimation {
                         id: swapAnim
                         ParallelAnimation {
@@ -206,12 +212,16 @@ Scope {
                         }
                     }
                 }
-                Rectangle { // Volume protection warning
+                Rectangle { // Volume protection warning: a red piece joined under the row
                     visible: root.protectionMessage !== ""
                     width: osdIndicatorLoader.width
-                    height: protectionRow.implicitHeight + 16
-                    radius: 12
+                    height: protectionRow.implicitHeight + 18
+                    topLeftRadius: 6
+                    topRightRadius: 6
+                    bottomLeftRadius: 18
+                    bottomRightRadius: 18
                     color: ColorUtils.transparentize(Appearance.colors.colError, 0.85)
+                    border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colError, 0.75) }
                     Row {
                         id: protectionRow
                         anchors.centerIn: parent
