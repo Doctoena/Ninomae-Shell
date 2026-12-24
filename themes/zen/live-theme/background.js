@@ -24,9 +24,10 @@ function themeFor(c) {
       toolbar_bottom_separator: c["surface-4"],     // --nino-surface-4
       popup_text: c.text,                           // --nino-text
       sidebar_border: c.subtext,                    // --nino-subtext
-      toolbar_vertical_separator: c.outline,        // --nino-outline
+      toolbar_vertical_separator: c.outline,        // Firefox's own separators
       tab_line: c.primary,                          // --nino-primary
       toolbar_field_highlight_text: c["on-primary"], // --nino-on-primary
+      toolbar_field_border_focus: c.window || c.bg, // --nino-window (94 % with glass on, solid with it off)
       // The rest, for anything userChrome.css doesn't restyle
       frame_inactive: c.bg,
       tab_background_text: c.text,
@@ -40,7 +41,6 @@ function themeFor(c) {
       toolbar_field_focus: c["surface-2"],
       toolbar_field_text_focus: c.text,
       toolbar_field_border: "transparent",
-      toolbar_field_border_focus: c.primary,
       toolbar_field_highlight: c.primary,
       toolbar_top_separator: "transparent",
       icons: c.text,

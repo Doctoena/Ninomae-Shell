@@ -12,36 +12,29 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="$HERE/chrome"
 EXT_ID="ninomae-live-theme@ninomae"
 
-# The palette as JSON for the extension: {"bg": "#14121c", "surface-2": …} from ninomae-colors.css
+# Glass (Settings → Appearance → Glass panels): the shell passes it as NINOMAE_GLASS=1/0 when it changes
+# (services/GlassBlur.qml), before config.json may be saved; otherwise (matugen) it's read from there, on
+# by default like the setting
+glass_on() {
+    case "${NINOMAE_GLASS:-}" in 1) return 0 ;; 0) return 1 ;; esac
+    python3 -c '
+import json, os, sys
+try:
+    on = json.load(open(os.path.expanduser("~/.config/ninomae-shell/config.json"))).get("appearance", {}).get("glass", True)
+except (OSError, ValueError):
+    on = True
+sys.exit(0 if on else 1)'
+}
+# The palette as JSON for the extension: {"bg": "#14121c", "surface-2": …} from ninomae-colors.css, plus
+# "window": the colour behind the toolbar and tabs, 94 % with glass on like the other windows (Hyprland
+# blurs behind it), solid with it off
 colors_json() {
+    local alpha=""
+    glass_on && alpha="f0"
     sed -n 's/^ *--nino-\([a-z0-9-]*\): *\(#[0-9a-fA-F]\{6\}\);.*/"\1": "\2"/p' "$SRC/ninomae-colors.css" |
+        sed "s/^\"bg\": \"\\(#[0-9a-fA-F]*\\)\"\$/&\n\"window\": \"\\1$alpha\"/" |
         paste -sd, | sed 's/^/{/; s/$/}/'
 }
-# Immich's server (host[:port]) for chrome/immich.css.in, or "": from the keyring, where Settings → Games
-# keeps its URL, so the address isn't in the dotfiles. The keyring can be locked when this runs (matugen
-# at login): then the last one found, kept in local state (also outside the dotfiles)
-immich_host() {
-    local cache="${XDG_STATE_HOME:-$HOME/.local/state}/ninomae-shell/immich-host"
-    local unlocked="$HERE/../../config/quickshell/Ninomae/scripts/keyring/is_unlocked.sh"
-    if "$unlocked" 2>/dev/null; then
-        local host
-        host=$(secret-tool lookup application ninomae-shell 2>/dev/null | python3 -c '
-import json, re, sys, urllib.parse
-try:
-    url = json.load(sys.stdin).get("gameLauncher", {}).get("immichUrl", "").strip()
-except ValueError:
-    sys.exit()
-host = urllib.parse.urlsplit(url if "//" in url else "https://" + url).netloc if url else ""
-print(host if re.fullmatch(r"[A-Za-z0-9.:-]+", host) else "")  # It goes inside a CSS string
-' 2>/dev/null) || host=""
-        mkdir -p "$(dirname "$cache")"
-        if [ -n "$host" ]; then printf '%s\n' "$host" > "$cache"; else rm -f "$cache"; fi
-    fi
-    [ -f "$cache" ] && head -1 "$cache"
-    return 0
-}
-IMMICH_HOST="$(immich_host)"
-
 # Adds a pref to a profile's user.js unless it already sets it
 add_pref() {
     grep -qs "\"$2\"" "$1/user.js" || echo "user_pref(\"$2\", $3);" >> "$1/user.js"
@@ -53,6 +46,9 @@ for root in "$HOME/.var/app/app.zen_browser.zen/.zen" "$HOME/.zen"; do
     ext="$root/ninomae-live-theme"
     mkdir -p "$ext"
     cp -f "$HERE/live-theme/manifest.json" "$HERE/live-theme/background.js" "$ext/"
+    # Left from the website styles (removed): the add-on's button, its page script and the site sheets
+    rm -rf "$ext/sites" "$ext/sites.json" "$ext/page.js" "$ext/popup.html" "$ext/popup.css" "$ext/popup.js" \
+        "$ext/icon.svg" "$ext/check.svg"
     if [ -f "$SRC/ninomae-colors.css" ]; then
         colors_json > "$ext/colors.json.tmp"
         mv -f "$ext/colors.json.tmp" "$ext/colors.json" # Whole, never half-written
@@ -62,10 +58,6 @@ for root in "$HOME/.var/app/app.zen_browser.zen/.zen" "$HOME/.zen"; do
         [ -d "$prof" ] || continue
         mkdir -p "$prof/chrome" "$prof/extensions"
         cp -f "$SRC/userChrome.css" "$SRC/userContent.css" "$prof/chrome/"
-        # Immich's styles, for your server only (the host is checked to be plain [A-Za-z0-9.:-] above)
-        [ -n "$IMMICH_HOST" ] && sed "s/@IMMICH_HOST@/$IMMICH_HOST/g" "$SRC/immich.css.in" >> "$prof/chrome/userContent.css"
-        # Tuta Mail's styles (its public address, so nothing to fill in)
-        cat "$SRC/tuta.css" >> "$prof/chrome/userContent.css"
         [ -f "$SRC/ninomae-colors.css" ] && cp -f "$SRC/ninomae-colors.css" "$prof/chrome/"
         # Proxy file: the extension is loaded from the folder it names
         printf '%s\n' "$ext" > "$prof/extensions/$EXT_ID"
@@ -75,5 +67,7 @@ for root in "$HOME/.var/app/app.zen_browser.zen/.zen" "$HOME/.zen"; do
         add_pref "$prof" xpinstall.signatures.required false
         # Zen ignores browser themes (the extension's included) unless this is off
         add_pref "$prof" zen.theme.disable-lightweight false
+        # A see-through window, like the other windows: userChrome.css keeps the web page solid
+        add_pref "$prof" zen.widget.linux.transparency true
     done < <(sed -n 's/^Path=//p' "$root/profiles.ini")
 done

@@ -267,20 +267,9 @@ ContentPage {
                     placeholderText: "https://"
                     text: KeyringStorage.get("gameLauncher", "immichUrl") || Config.options.gameLauncher.immichUrl
                     onEditingFinished: if (text.trim() !== KeyringStorage.get("gameLauncher", "immichUrl")) {
-                        immichUrlSaved.pending = true;
                         KeyringStorage.set("gameLauncher", "immichUrl", text.trim());
                         Config.options.gameLauncher.immichUrl = "";
                     }
-                }
-            }
-            Connections { // The Zen theme styles Immich on this server: once it's in the keyring, it puts the address in the profiles' copy
-                id: immichUrlSaved
-                property bool pending: false
-                target: KeyringStorage
-                function onSaved(ok) {
-                    if (!immichUrlSaved.pending) return;
-                    immichUrlSaved.pending = false;
-                    if (ok) Quickshell.execDetached(["bash", "-c", 'bash "$(realpath "$0")/../../../themes/zen/apply-theme.sh"', Quickshell.shellDir]);
                 }
             }
             SettingRow {

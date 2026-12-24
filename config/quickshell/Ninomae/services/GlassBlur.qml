@@ -13,6 +13,8 @@ import qs.modules.common.functions
  * The glass blurs what's really behind it (a window). The bar sits above its glass drawers (Bar.qml), so their blur
  * doesn't take it in; the bar itself has xray (only the wallpaper is ever behind it), so its blur doesn't take the
  * drawers in either. Layer rules reach a layer when it maps: restart the shell for the bar.
+ * Zen follows it too: its toolbar and tabs are see-through like the other windows while glass is on, solid while it's off
+ * (themes/zen/apply-theme.sh writes the colour; Zen's live theme extension picks it up within a second).
  */
 Singleton {
     id: root
@@ -20,7 +22,13 @@ Singleton {
     readonly property bool on: Config.options.appearance.glass
 
     function load() { root.write(); }
-    onOnChanged: write()
+    onOnChanged: {
+        root.write();
+        // Zen's window: told the new state directly, as config.json may not be saved yet
+        if (Config.ready)
+            Quickshell.execDetached(["bash", "-c", 'NINOMAE_GLASS="$1" bash "$(realpath "$0")/../../../themes/zen/apply-theme.sh"',
+                Quickshell.shellDir, root.on ? "1" : "0"]);
+    }
 
     function write() {
         if (!Config.ready) return;
