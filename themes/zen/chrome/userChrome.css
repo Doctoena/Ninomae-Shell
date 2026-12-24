@@ -248,6 +248,11 @@ toolbar .toolbarbutton-1:not([disabled]):is([open], [checked]) > :is(.toolbarbut
 #nav-bar {
   padding-inline: 8px !important;
 }
+/* With the sidebar collapsed, the bar's first piece starts on the same line as the sidebar's circles
+   (12 px in: 36 px circles in Zen's 60 px column); Zen leaves 12 px more than that before the bar */
+:root:not([zen-sidebar-expanded="true"]) #nav-bar {
+  margin-inline-start: -12px !important;
+}
 
 /* Back, forward and reload: one joined piece */
 #nav-bar :is(#back-button, #forward-button, #reload-button, #stop-button) > .toolbarbutton-icon {
