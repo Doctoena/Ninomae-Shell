@@ -3,10 +3,11 @@ import qs.modules.common.widgets
 import qs.services
 import QtQuick
 import QtQuick.Layouts
-// Bar clock: the time bold in the accent and a muted date, on its lit segment at the bar's right end (BarContent),
+// Bar clock: the time bold in the accent and a muted date, on its piece at the bar's right end (BarContent),
 // the accent line under it while pointed at (which also shows the clock/weather drawer)
 Item {
     id: root
+    readonly property bool open: drawer.wanted // Its drawer: the piece lights (BarContent)
     implicitWidth: pill.width
     implicitHeight: pill.height
 
@@ -44,6 +45,7 @@ Item {
         hoverEnabled: true
         acceptedButtons: Qt.NoButton
         ClockWidgetTooltip {
+            id: drawer
             hoverTarget: mouseArea
         }
     }

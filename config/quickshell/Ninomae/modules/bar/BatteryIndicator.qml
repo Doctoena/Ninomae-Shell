@@ -8,6 +8,7 @@ import QtQuick
 // as its segment (BarContent) lights then.
 MouseArea {
     id: root
+    readonly property bool open: drawer.wanted // Its drawer: the piece lights (BarContent)
     property color statusColor: Battery.isLowAndUnplugged ? Appearance.colors.colError
         : Battery.isCharging ? Appearance.colors.colPrimary
         : Appearance.colors.colOnLayer0
@@ -64,6 +65,7 @@ MouseArea {
     }
 
     BatteryPopup {
+        id: drawer
         hoverTarget: root
     }
 }

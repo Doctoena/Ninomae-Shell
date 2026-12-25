@@ -128,7 +128,7 @@ Item { // Bar content region
             }
         }
     }
-    // The bar's pieces, 30 px and centred on the strip: glass segments (BarSegment), some lit
+    // The bar's pieces, 30 px and centred on the strip (BarSegment), some lit
     component BarPiece: BarSegment {
         visible: Config.options.bar.showBackground && width > 0 && opacity > 0
         anchors.verticalCenter: barBackground.verticalCenter
@@ -140,8 +140,8 @@ Item { // Bar content region
         roundEnd: true
     }
     // The right side: while something shares the screen its capsule, then the tray, the battery, the status button and
-    // the clock as segments 3 px apart, the outer ends round. Each lights while it has something to say: sharing (red),
-    // the tray open, charging (red when low), the sidebar open; the clock always
+    // the clock as pieces 3 px apart, the outer ends round. Plain, each lights only while it's open or has something to
+    // say: sharing (red), charging (red when low)
     readonly property real rightX: barRightSideMouseArea.x + rightSectionRowLayout.x
     BarPiece {
         visible: recordWidget.visible
@@ -172,7 +172,7 @@ Item { // Bar content region
         x: root.rightX + batteryWidget.x
         width: batteryWidget.width
         roundStart: !recordWidget.visible && !shareWidget.visible && !trayPart.visible
-        lit: Battery.isCharging || Battery.isLowAndUnplugged
+        lit: Battery.isCharging || Battery.isLowAndUnplugged || batteryWidget.open
         tone: Battery.isLowAndUnplugged ? Appearance.colors.colError : Appearance.colors.colPrimary
     }
     BarPiece {
@@ -185,7 +185,7 @@ Item { // Bar content region
         x: root.rightX + rightClock.x
         width: rightClock.width
         roundEnd: true
-        lit: true
+        lit: rightClock.open
     }
     BarPiece {
         visible: nextEventPart.visible
@@ -234,8 +234,8 @@ Item { // Bar content region
         }
     }
     Item { // Middle: what's playing, truly centred on the bar. It comes and goes in three steps, each way the other's
-        // reverse. In: the cover's disc fades in growing, the words' segment unfolds out of it (both ends opening from
-        // the middle), the words fade in. Out: the words fade, the segment folds back into the disc, the disc fades away
+        // reverse. In: the cover's disc fades in growing, the other pieces unfold out of it (both ends opening from
+        // the middle), the words fade in. Out: the words fade, the pieces fold back into the disc, the disc fades away
         // shrinking. The last track stays on it till then (Media.qml)
         id: middleSection
         anchors.centerIn: parent
@@ -287,13 +287,13 @@ Item { // Bar content region
                 NumberAnimation { target: middleSection; property: "scale"; to: 0.5; duration: 240; easing.type: Easing.InOutQuad }
             }
         }
-        // Its segments: the cover's lit in its colour, the ring concentric with its round end, then the words' on glass
+        // Its pieces: the cover's and the track's lit in its colour, the words' plain between them
         BarPiece {
             id: coverPiece
             anchors.verticalCenter: parent.verticalCenter
             width: mediaWidget.coverSegmentWidth
             roundStart: true
-            roundEnd: wordsPiece.width < 1 // Folded: the cover's segment round on its own
+            roundEnd: middleSection.width - width - mediaWidget.segmentGap < 1 // Folded: round on its own
             lit: true
             tone: mediaWidget.accentColour
         }
@@ -301,12 +301,22 @@ Item { // Bar content region
             id: wordsPiece
             anchors.verticalCenter: parent.verticalCenter
             x: coverPiece.width + mediaWidget.segmentGap
-            width: Math.max(0, parent.width - x)
+            width: Math.max(0, parent.width - x - (mediaWidget.stepsWidth > 0 ? mediaWidget.stepsWidth + mediaWidget.segmentGap : 0))
             opacity: Math.min(1, width / 12) // Its last sliver fades rather than pinching to a dot
+            roundEnd: mediaWidget.stepsWidth < 1
+        }
+        BarPiece { // The track's steps
+            anchors.verticalCenter: parent.verticalCenter
+            x: wordsPiece.x + wordsPiece.width + Math.min(mediaWidget.segmentGap, wordsPiece.width)
+            width: Math.max(0, Math.min(mediaWidget.stepsWidth, parent.width - x))
+            opacity: Math.min(1, width / 12)
             roundEnd: true
+            lit: true
+            tone: mediaWidget.accentColour
         }
         Media {
             id: mediaWidget
+            roomForSteps: root.useShortenedForm === 0
             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
         }
     }
@@ -348,9 +358,9 @@ Item { // Bar content region
                 Layout.fillWidth: false
                 implicitWidth: Math.ceil(indicatorsRowLayout.implicitWidth) + 9 * 2 // Whole pixels (as every right part, or those left of it blur). The icons' own boxes pad them a little more
                 // Its segment (BarSegment, under it) is its background: lit while the sidebar is open, with the icons
-                // in the accent and a short accent line under them
+                // in the accent
                 implicitHeight: 30
-                buttonRadius: 4
+                buttonRadius: 5
                 colBackground: "transparent"
                 colBackgroundHover: "transparent"
                 colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7)
@@ -367,20 +377,9 @@ Item { // Bar content region
                     GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
                 }
                 HoverLine { shown: rightSidebarButton.hovered && !rightSidebarButton.toggled; capsule: true }
-                Rectangle { // Open: the short accent line under the icons
-                    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 3 }
-                    width: rightSidebarButton.toggled ? 16 : 0
-                    height: 2
-                    radius: 1
-                    color: Appearance.colors.colPrimary
-                    opacity: rightSidebarButton.toggled ? 1 : 0
-                    Behavior on width { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-                    Behavior on opacity { NumberAnimation { duration: 120 } }
-                }
                 RowLayout {
                     id: indicatorsRowLayout
                     anchors.centerIn: parent
-                    anchors.verticalCenterOffset: rightSidebarButton.toggled ? -1 : 0 // Room for the line
                     property real realSpacing: 10
                     spacing: 0
                     Revealer {
@@ -484,7 +483,7 @@ Item { // Bar content region
                                 height: 22
                                 radius: 11
                                 color: GlobalStates.sysTrayOpen ? Appearance.colors.colPrimary
-                                    : ColorUtils.transparentize(Appearance.colors.colPrimary, trayToggleMa.containsMouse ? 0.66 : 0.78)
+                                    : Appearance.ink(trayToggleMa.containsMouse ? 0.13 : 0.07)
                                 Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
                                 MaterialSymbol {
                                     anchors.centerIn: parent
@@ -500,7 +499,7 @@ Item { // Bar content region
                                     leftPadding: 5
                                     rightPadding: 6
                                     text: root.trayCount
-                                    color: Appearance.colors.colPrimary
+                                    color: Appearance.colors.colOnLayer0
                                     font.pixelSize: Appearance.font.pixelSize.smallie
                                     font.family: Appearance.font.family.numbers
                                     font.variableAxes: ({ "wght": 500 }) // Medium, as the battery's percentage
@@ -551,8 +550,8 @@ Item { // Bar content region
     }
 
 
-    // Wi-Fi / Bluetooth in the status segment: no background of their own, the icon turns accent while
-    // connected (like the small sidebar tiles), and every icon is accent while the sidebar is open
+    // Wi-Fi / Bluetooth in the status segment: no background of their own, the icon is filled while
+    // connected, faint while off, and every icon is accent while the sidebar is open
     component StatusChip: Item {
         id: chip
         property string icon
@@ -568,7 +567,6 @@ Item { // Bar content region
             iconSize: Appearance.font.pixelSize.large
             fill: chip.on ? 1 : 0
             color: chip.sidebarOpen ? rightSidebarButton.colText
-                : chip.on ? Appearance.colors.colPrimary
                 : chip.dim ? Appearance.colors.colOnLayer1Inactive : Appearance.colors.colOnLayer0
         }
     }

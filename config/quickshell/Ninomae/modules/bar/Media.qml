@@ -9,11 +9,11 @@ import Quickshell.Widgets
 import Quickshell.Services.Mpris
 
 /**
- * Bar player, in the middle of the bar while something plays, on two segments (BarContent): the cover's, lit in
- * the colour of its cover (CoverTint), and the words', glass. The cover, round, is the play/pause button, a fine ring
- * round it, concentric with its segment's round end, showing how far through the track you are over a faint full
- * circle (quieter while paused); pointed at or paused, the cover darkens with play/pause on it. Then one line: the
- * title, a dot, the artist in a soft shade of the cover's colour.
+ * Bar player, in the middle of the bar while something plays, on three joined pieces (BarContent): the cover's and the
+ * track's, both lit in the colour of the cover (CoverTint), and the words' between them. The cover, round, is the
+ * play/pause button: pointed at or paused, it darkens with play/pause on it. Then one line: the title, a dot, the
+ * artist in a soft shade of the cover's colour. Last the track in steps, as in the media drawer (none without a
+ * length: a stream).
  * Left click opens the media panel (previous / next are there), middle click plays/pauses, right click (or mouse
  * forward) skips, mouse back goes to the previous track.
  */
@@ -37,15 +37,33 @@ Item {
     readonly property bool isPlaying: gone ? lastPlaying : livePlaying
     readonly property string cleanedTitle: StringUtils.cleanMusicTitle(activePlayer?.trackTitle, activePlayer?.trackArtist)
     readonly property string artistText: (activePlayer?.trackArtist ?? "") || AppSearch.playerName(activePlayer)
-    // Kept through the gaps where a browser drops the length (TrackTiming.qml); none at all: no ring
+    // Kept through the gaps where a browser drops the length (TrackTiming.qml); none at all: no steps
     TrackTiming { id: timing; player: root.activePlayer }
     readonly property real maxMediaWidth: 420
     // The cover's colour as it glides between tracks: the cover's segment behind the player is lit with it (BarContent)
     readonly property color accentColour: accentFade.color
-    // The cover's segment (its round end round the ring, 2 px clear of it on every side), then 3 px to the words'
-    // segment (BarContent draws both)
+    // The track's steps, where there's room for them. Held while a closed player fades out, as the rest
+    property bool roomForSteps: true
+    readonly property real liveFraction: timing.length > 0 ? timing.position / timing.length : 0
+    property bool hasSteps: false
+    property real trackFraction: 0
+    function noteTrack() {
+        if (activePlayer === null) return;
+        hasSteps = timing.hasLength;
+        trackFraction = liveFraction;
+    }
+    onLiveFractionChanged: noteTrack()
+    readonly property bool hasLength: timing.hasLength
+    onHasLengthChanged: noteTrack()
+    // The cover's piece, 3 px, the words', 3 px, the steps' (BarContent draws them)
     readonly property int coverSegmentWidth: 30
     readonly property int segmentGap: 3
+    readonly property real stepsWidth: stepsRoom.width // 0 without steps; glides as they come and go
+    Item {
+        id: stepsRoom
+        width: root.hasSteps && root.roomForSteps ? steps.implicitWidth + 11 + 14 : 0 // A little more by its round end
+        Behavior on width { enabled: (root.parent?.opacity ?? 1) === 1; NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+    }
 
     // ── Album art (fetched by services/CoverArt.qml, shared with the media panel and the sidebar) ──
     readonly property string artUrl: activePlayer?.trackArtUrl ?? ""
@@ -53,7 +71,10 @@ Item {
     // The cover shown: the last one stays while the next downloads (its path is empty until then), so a track
     // change doesn't flash the note badge in between
     property string shownArt: ""
-    onDisplayedArtFilePathChanged: if (!gone && (displayedArtFilePath !== "" || artUrl === "")) shownArt = displayedArtFilePath
+    function noteArt() { if (!gone && (displayedArtFilePath !== "" || artUrl === "")) shownArt = displayedArtFilePath; }
+    // Once both have changed: the path empties before the address does, and a player without a cover kept the last one's
+    onDisplayedArtFilePathChanged: Qt.callLater(noteArt)
+    onArtUrlChanged: Qt.callLater(noteArt)
     readonly property bool hasArt: shownArt !== ""
     CoverTint { id: tint; cover: root.shownArt }
     // The cover's colours, gliding to the next cover's (through hidden Rectangles' own colour, as in the drawer)
@@ -62,6 +83,7 @@ Item {
     Component.onCompleted: {
         lastPlaying = livePlaying; // Already playing as it loads: the handler only sees later changes
         shownArt = displayedArtFilePath;
+        noteTrack();
         settle();
     }
 
@@ -109,10 +131,22 @@ Item {
         }
     }
 
-    implicitWidth: pill.width
+    implicitWidth: pill.width + (stepsWidth > 0 ? segmentGap + stepsWidth : 0)
     implicitHeight: pill.height
 
-    Item {
+    TrackSteps {
+        id: steps
+        x: pill.width + root.segmentGap + 11
+        anchors.verticalCenter: parent.verticalCenter
+        height: 14
+        fraction: root.trackFraction
+        accent: accentFade.color
+        unlit: Appearance.ink(0.15)
+        playing: root.isPlaying
+        opacity: root.stepsWidth > 0 ? root.wordsOpacity * Math.min(1, root.stepsWidth / implicitWidth) : 0
+        visible: opacity > 0
+    }
+    Item { // The cover and the words
         id: pill
         anchors.verticalCenter: parent.verticalCenter
         height: 36 // As every part of the bar
@@ -123,6 +157,7 @@ Item {
 
         MouseArea {
             anchors.fill: parent
+            anchors.rightMargin: -(root.implicitWidth - pill.width) // The steps too
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton | Qt.BackButton | Qt.ForwardButton
@@ -141,7 +176,7 @@ Item {
             anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 0; rightMargin: 12 }
             spacing: root.segmentGap + 12
 
-            // ── The cover, round, in its progress ring: the play/pause button, on its own segment ──
+            // ── The cover, round: the play/pause button, on its own piece ──
             Item {
                 id: coverButton
                 Layout.alignment: Qt.AlignVCenter
@@ -149,27 +184,11 @@ Item {
                 implicitHeight: 30
                 readonly property bool showControl: playMouse.containsMouse || !root.isPlaying
 
-                UsageRing { // How far through the track, from the top, clockwise, over a faint full circle: 2 px inside
-                    // the segment's round end, concentric with it
-                    x: 2
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 26
-                    height: 26
-                    visible: timing.hasLength
-                    size: 26
-                    stroke: 1.5
-                    fraction: timing.length > 0 ? timing.position / timing.length : 0
-                    colour: accentFade.color
-                    trackColour: ColorUtils.transparentize(accentFade.color, 0.82)
-                    icon: ""
-                    opacity: root.isPlaying ? 1 : 0.55
-                    Behavior on opacity { NumberAnimation { duration: 250 } }
-                }
                 Item {
-                    x: 5 // Centred in the ring (even: an odd size sat half a pixel off)
+                    x: 3 // Concentric with the piece's round end (even: an odd size sat half a pixel off)
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 20
-                    height: 20
+                    width: 24
+                    height: 24
                     Rectangle { // Badge when there's no art
                         anchors.fill: parent
                         radius: width / 2
@@ -179,7 +198,7 @@ Item {
                             anchors.centerIn: parent
                             text: "music_note"
                             fill: 1
-                            iconSize: 12
+                            iconSize: 14
                             color: Appearance.colors.colPrimary
                             opacity: coverButton.showControl ? 0 : 1
                             Behavior on opacity { NumberAnimation { duration: 150 } }
@@ -197,7 +216,7 @@ Item {
                             id: oldCover
                             anchors.fill: parent
                             fillMode: Image.PreserveAspectCrop
-                            sourceSize: Qt.size(44, 44)
+                            sourceSize: Qt.size(48, 48)
                         }
                         StyledImage {
                             id: cover
@@ -205,7 +224,7 @@ Item {
                             source: root.shownArt
                             fillMode: Image.PreserveAspectCrop
                             retainWhileLoading: false // Empty until the new one's ready, so it can fade in over the old
-                            sourceSize: Qt.size(44, 44)
+                            sourceSize: Qt.size(48, 48)
                             property string lastSource: ""
                             onSourceChanged: {
                                 oldCover.source = lastSource;
@@ -226,7 +245,7 @@ Item {
                         anchors.centerIn: parent
                         text: root.isPlaying ? "pause" : "play_arrow"
                         fill: 1
-                        iconSize: 14
+                        iconSize: 16
                         color: "white"
                         opacity: coverButton.showControl ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: 150 } }

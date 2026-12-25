@@ -357,36 +357,14 @@ Item {
                 height: parent.height
                 roundLeft: height / 2
                 pointed: seekArea.containsMouse && root.canSeek
-                readonly property int pitch: 7 // A step and its gap
-                readonly property int count: Math.max(1, Math.floor((width - 28 + stepRow.spacing) / pitch))
-                readonly property int lit: Math.max(1, Math.round(count * seek.fraction))
-                Rectangle { // The newest step's glow (one, gliding to it)
-                    x: stepRow.x + (track.lit - 1) * track.pitch - 3
-                    y: stepRow.y - 3
-                    width: 10
-                    height: stepRow.height + 6
-                    radius: width / 2
-                    color: ColorUtils.transparentize(root.accent, 0.7)
-                    opacity: root.isPlaying ? 1 : 0
-                    Behavior on x { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
-                    Behavior on opacity { NumberAnimation { duration: 200 } }
-                }
-                Row {
-                    id: stepRow
+                TrackSteps {
+                    id: steps
                     x: Math.round((track.width - width) / 2) // Whole pixels: every step as sharp
                     y: Math.round((track.height - height) / 2)
-                    spacing: 3
-                    Repeater {
-                        model: track.count
-                        Rectangle {
-                            required property int index
-                            width: track.pitch - stepRow.spacing
-                            height: 16
-                            radius: 2
-                            color: index >= track.lit ? Qt.rgba(1, 1, 1, 0.12)
-                                : index === track.lit - 1 ? root.accent : ColorUtils.transparentize(root.accent, 0.4)
-                        }
-                    }
+                    count: Math.max(1, Math.floor((track.width - 28 + spacing) / pitch))
+                    fraction: seek.fraction
+                    accent: root.accent
+                    playing: root.isPlaying
                 }
                 MouseArea { // Drag or click to seek, anywhere between the steps too; the track jumps there on release (no scroll: a stray one shouldn't jump it)
                     id: seekArea
@@ -395,7 +373,7 @@ Item {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     preventStealing: true
-                    function fractionAt(x) { return Math.max(0, Math.min(1, (x - stepRow.x) / stepRow.width)); }
+                    function fractionAt(x) { return Math.max(0, Math.min(1, (x - steps.x) / steps.width)); }
                     onPressed: event => { holdRelease.stop(); seek.held = fractionAt(event.x); }
                     onPositionChanged: event => { if (pressed) seek.held = fractionAt(event.x); }
                     onReleased: {

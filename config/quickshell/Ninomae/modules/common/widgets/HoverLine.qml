@@ -3,8 +3,7 @@ import QtQuick
 
 // The glass hover: a thin accent line along the bottom of the part pointed at, growing out from its middle.
 // On the bar's parts and app search's shortcuts, which have no card. `capsule`: a part on one of the bar's 30 px
-// pieces (its segments), centred on it: a short 16 px line inside the piece, 2 px above its foot, where the status
-// button's open marker is
+// pieces (its segments), centred on it: a short 16 px line inside the piece, 2 px above its foot
 Rectangle {
     id: root
     property bool shown: false
