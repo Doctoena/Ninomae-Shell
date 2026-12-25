@@ -164,7 +164,7 @@ Item {
 
     StyledFlickable {
         id: flick
-        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: calendarsButton.top; margins: 8 }
+        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: calendarsButton.top; bottomMargin: 12 }
         visible: !root.needsSetup && !root.failed
         contentHeight: list.implicitHeight + 8
         clip: true
@@ -199,28 +199,23 @@ Item {
                     }
                 }
             }
-            Rectangle { // The chosen day as one card: its date, its events in a well, then what's next at its foot
-                id: dayCard
+            Column { // The chosen day as a joined stack of pieces: its date, its events, then what's next at its foot
                 visible: root.query === ""
                 width: list.width
-                height: dayCol.implicitHeight + 8
-                radius: 16
-                readonly property bool isToday: root.dayStart === root.todayStart
-                border { width: 1; color: isToday ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.55) : ColorUtils.transparentize(Appearance.colors.colInk, 0.88) }
-                gradient: Gradient { // Lit from its top: the accent on today, a soft light on other days
-                    GradientStop { position: 0; color: dayCard.isToday ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.76) : Appearance.ink(0.14) }
-                    GradientStop { position: 0.55; color: Appearance.ink(0.08) }
-                    GradientStop { position: 1; color: Appearance.ink(0.07) }
-                }
-                EdgeLight { anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 30; rightMargin: 30 } strength: dayCard.isToday ? 0.45 : 0.3 }
-                Column {
-                    id: dayCol
-                    x: 4
-                    y: 2
-                    width: parent.width - 8
-                    Item { // The chosen day: a big number, its weekday and month, how it stands by a dot; its forecast on the right
-                        width: parent.width
-                        height: 58
+                spacing: 3
+                Rectangle { // Its date
+                    width: parent.width
+                    height: 62
+                    topLeftRadius: 15
+                    topRightRadius: 15
+                    bottomLeftRadius: 4
+                    bottomRightRadius: 4
+                    color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4)
+                    border { width: 1; color: Appearance.ink(0.08) }
+                    Item { // The chosen day: a big number, its weekday and date, how it stands by a dot; its forecast on the right
+                        x: 4
+                        width: parent.width - 8
+                        height: parent.height
                         StyledText {
                             id: bigDay
                             x: 6
@@ -237,7 +232,7 @@ Item {
                             StyledText {
                                 width: parent.width
                                 elide: Text.ElideRight
-                                text: Qt.formatDate(root.day, root.day.getFullYear() === root.today.getFullYear() ? "dddd, MMMM" : "dddd, MMMM yyyy")
+                                text: Qt.formatDate(root.day, root.day.getFullYear() === root.today.getFullYear() ? "dddd, d MMMM" : "dddd, d MMMM yyyy")
                                 font.pixelSize: 15
                                 font.weight: Font.DemiBold
                                 color: Appearance.colors.colOnLayer0
@@ -312,15 +307,18 @@ Item {
                             }
                         }
                     }
-                    Rectangle { // Its events set in a well; a free day says so, with Add
+                }
+                Rectangle { // Its events; a free day says so, with Add
                         width: parent.width
-                        height: wellCol.implicitHeight + 6
-                        radius: 12
+                        height: wellCol.implicitHeight + 8
+                        radius: 4
+                        bottomLeftRadius: nextCard.visible ? 4 : 15
+                        bottomRightRadius: bottomLeftRadius
                         color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4)
-                        border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.9) }
+                        border { width: 1; color: Appearance.ink(0.08) }
                         Column {
                             id: wellCol
-                            x: 3; y: 3; width: parent.width - 6
+                            x: 4; y: 4; width: parent.width - 8
                             Repeater {
                                 model: root.query === "" ? root.events : []
                                 EventRow {
@@ -340,7 +338,6 @@ Item {
                                     color: Appearance.colors.colSubtextGlass
                                 }
                                 RippleButton {
-                                    id: addDay
                                     visible: root.dayStart >= root.todayStart && CalendarService.writable.length > 0
                                     anchors { right: parent.right; rightMargin: 5; verticalCenter: parent.verticalCenter }
                                     implicitHeight: 30
@@ -363,61 +360,70 @@ Item {
                             }
                         }
                     }
-                    Item { width: 1; height: 2 }
-
-                    Item { width: 1; height: 4; visible: nextCard.visible }
-                    RippleButton { // What's next, tinted in its calendar's colour, with how long to go. Clicked, its day with it open
+                    RippleButton { // What's next: a piece tinted in its calendar's colour, its kind on a solid disc in a glow
+                        // ring, how long to go in a solid pill. Clicked, its day with it open
                         id: nextCard
                         readonly property var event: root.nextEvent
                         readonly property color colour: event?.colour ?? Appearance.colors.colPrimary
+                        // Ink on its solid colour: dark on a light colour, white on a deep one
+                        readonly property color inkOnColour: (colour.r * 0.299 + colour.g * 0.587 + colour.b * 0.114) > 0.55 ? Qt.rgba(0.08, 0.06, 0.12, 0.92) : "white"
                         visible: root.query === "" && event !== null
                         width: parent.width
-                        implicitHeight: 74
-                        buttonRadius: 12
+                        implicitHeight: 68
+                        buttonRadiusTop: 4
+                        buttonRadiusBottom: 15
                         padding: 0
-                        colBackground: ColorUtils.transparentize(colour, 0.94)
-                        colBackgroundHover: ColorUtils.transparentize(colour, 0.88)
-                        Rectangle { // Lit: its colour strongest at the left, fading across
-                            z: -0.5
-                            anchors.fill: parent
-                            radius: nextCard.buttonRadius
-                            gradient: Gradient {
-                                orientation: Gradient.Horizontal
-                                GradientStop { position: 0; color: ColorUtils.transparentize(nextCard.colour, 0.6) }
-                                GradientStop { position: 0.6; color: ColorUtils.transparentize(nextCard.colour, 0.88) }
-                                GradientStop { position: 1; color: ColorUtils.transparentize(nextCard.colour, 0.94) }
-                            }
-                        }
+                        colBackground: ColorUtils.transparentize(colour, 0.84)
+                        colBackgroundHover: ColorUtils.transparentize(colour, 0.78)
                         colRipple: ColorUtils.transparentize(colour, 0.65)
                         Rectangle { // Its rim, in its colour
                             anchors.fill: parent
-                            radius: nextCard.buttonRadius
+                            topLeftRadius: 4
+                            topRightRadius: 4
+                            bottomLeftRadius: 15
+                            bottomRightRadius: 15
                             color: "transparent"
-                            border { width: 1; color: ColorUtils.transparentize(nextCard.colour, nextCard.hovered ? 0.35 : 0.55) }
+                            border { width: 1; color: ColorUtils.transparentize(nextCard.colour, nextCard.hovered ? 0.45 : 0.65) }
                         }
                         onClicked: {
                             root.dayPicked(new Date(event.first));
                             root.opened = root.keyOf(event);
                         }
                         contentItem: Item {
-                            Column {
-                                anchors { left: parent.left; leftMargin: 16; right: nextLeft.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                                spacing: 1
-                                Row {
-                                    spacing: 6
-                                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 6; height: 6; radius: 3; color: nextCard.colour }
-                                    StyledText {
-                                        text: !nextCard.event ? "" : root.nextOn ? Translation.tr("On now") : Translation.tr("Next up") // How long: the figure beside
-                                        font.pixelSize: 11
-                                        font.weight: Font.DemiBold
-                                        color: Appearance.readable(nextCard.colour)
+                            Item { // Its kind on a solid disc in its colour, in a glow ring
+                                id: nextDisc
+                                x: 14
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 34
+                                height: 34
+                                Rectangle { anchors { fill: parent; margins: -3 } radius: width / 2; color: ColorUtils.transparentize(nextCard.colour, 0.72) }
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: width / 2
+                                    color: nextCard.colour
+                                    MaterialSymbol {
+                                        anchors.centerIn: parent
+                                        text: !nextCard.event ? "" : nextCard.event.born > 0 ? "cake" : root.nextOn ? "play_arrow" : nextCard.event.allDay ? "today" : "schedule"
+                                        iconSize: 18
+                                        fill: 1
+                                        color: nextCard.inkOnColour
                                     }
+                                }
+                            }
+                            Column {
+                                anchors { left: nextDisc.right; leftMargin: 12; right: nextLeft.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                                spacing: 0
+                                StyledText {
+                                    text: !nextCard.event ? "" : root.nextOn ? Translation.tr("On now") : Translation.tr("Next up") // How long: the pill beside
+                                    font.pixelSize: 11
+                                    font.weight: Font.DemiBold
+                                    color: Appearance.readable(nextCard.colour)
                                 }
                                 StyledText {
                                     width: parent.width
                                     elide: Text.ElideRight
                                     text: nextCard.event ? (nextCard.event.label ?? nextCard.event.title) : ""
-                                    font.pixelSize: 22
+                                    font.pixelSize: 19
                                     font.weight: Font.DemiBold
                                     color: Appearance.colors.colOnLayer0
                                 }
@@ -430,52 +436,62 @@ Item {
                                     color: Appearance.colors.colSubtextGlass
                                 }
                             }
-                            Column {
+                            Rectangle { // How long to go, in a solid pill in its colour
                                 id: nextLeft
-                                anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
-                                spacing: -2
-                                StyledText {
-                                    anchors.right: parent.right
-                                    text: root.nextLeft
-                                    font.pixelSize: 22
-                                    font.weight: Font.Light
-                                    color: Appearance.colors.colOnLayer0
-                                }
-                                StyledText {
-                                    anchors.right: parent.right
-                                    text: root.nextOn ? Translation.tr("until %1").arg(root.time(nextCard.event.end)) : Translation.tr("to go")
-                                    font.pixelSize: 11
-                                    color: Appearance.colors.colSubtextGlass
+                                anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                                width: Math.max(68, leftCol.implicitWidth + 24)
+                                height: 38
+                                radius: 19
+                                color: nextCard.colour
+                                Column {
+                                    id: leftCol
+                                    anchors.centerIn: parent
+                                    spacing: -3
+                                    StyledText {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: root.nextLeft
+                                        font.pixelSize: 14
+                                        font.weight: Font.Bold
+                                        color: nextCard.inkOnColour
+                                    }
+                                    StyledText {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        text: root.nextOn ? Translation.tr("until %1").arg(root.time(nextCard.event.end)) : Translation.tr("to go")
+                                        font.pixelSize: 10
+                                        color: nextCard.inkOnColour
+                                        opacity: 0.8
+                                    }
                                 }
                             }
                         }
                     }
-                    Item { width: 1; height: 2 }
-                }
             }
-            Item { width: 1; height: 6; visible: nextCard.visible }
+            Item { width: 1; height: 9; visible: root.query === "" }
 
-            Row { // The countdowns and birthdays coming: even tiles, how long in bold, what under it. Clicked, its day
+            Row { // The countdowns and birthdays coming: even pieces joined in a row, how long in bold, what under it. Clicked, its day
                 visible: root.query === "" && root.tiles.length > 0
-                spacing: 6
+                spacing: 3
                 Repeater {
                     model: root.tiles
                     RippleButton {
                         id: tile
                         required property var modelData
-                        implicitWidth: (list.width - 12) / 3
+                        required property int index
+                        implicitWidth: (list.width - 6) / 3
                         implicitHeight: 48
-                        buttonRadius: 14
+                        buttonRadiusLeft: index === 0 ? 15 : 4
+                        buttonRadiusRight: index === root.tiles.length - 1 ? 15 : 4
                         padding: 0
-                        colBackground: Appearance.ink(0.09)
-                        colBackgroundHover: Appearance.ink(0.13)
-                        colRipple: Appearance.ink(0.15)
+                        colBackground: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4)
+                        colBackgroundHover: Appearance.ink(0.08)
+                        colRipple: Appearance.ink(0.12)
                         onClicked: root.dayPicked(new Date(modelData.day))
-                        Rectangle { // The shell's fine rim, brighter when pointed at
+                        Rectangle { // The fine rim, brighter when pointed at
                             anchors.fill: parent
-                            radius: tile.buttonRadius
+                            topLeftRadius: tile.buttonRadiusLeft; bottomLeftRadius: tile.buttonRadiusLeft
+                            topRightRadius: tile.buttonRadiusRight; bottomRightRadius: tile.buttonRadiusRight
                             color: "transparent"
-                            border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, tile.hovered ? 0.8 : 0.88) }
+                            border { width: 1; color: Appearance.ink(tile.hovered ? 0.14 : 0.08) }
                         }
                         contentItem: Column {
                             topPadding: 7
@@ -540,7 +556,7 @@ Item {
                     }
                     Repeater {
                         model: section.modelData.days
-                        Rectangle { // A day: its date (clicked, shown in the month), its events beside it; the stack's ends round
+                        Item { // A day: its date a piece (clicked, shown in the month) joined to its events; the stack's ends round
                             id: comingDay
                             required property var modelData
                             required property int index
@@ -548,15 +564,30 @@ Item {
                             readonly property bool last: index === section.modelData.days.length - 1
                             width: section.width
                             height: Math.max(dayEvents.implicitHeight, 44) + 6
-                            topLeftRadius: first ? 14 : 6
-                            topRightRadius: topLeftRadius
-                            bottomLeftRadius: last ? 14 : 6
-                            bottomRightRadius: bottomLeftRadius
-                            color: Appearance.ink(0.09)
-                            border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.9) } // Each piece of the stack rimmed
+                            Rectangle { // The date's piece
+                                width: 46
+                                height: parent.height
+                                topLeftRadius: comingDay.first ? 15 : 4
+                                bottomLeftRadius: comingDay.last ? 15 : 4
+                                topRightRadius: 4
+                                bottomRightRadius: 4
+                                color: ColorUtils.transparentize(Appearance.m3colors.m3background, dateColumn.containsMouse ? 0.2 : 0.4)
+                                border { width: 1; color: Appearance.ink(0.08) }
+                            }
+                            Rectangle { // The events' piece
+                                x: 49
+                                width: parent.width - x
+                                height: parent.height
+                                topRightRadius: comingDay.first ? 15 : 4
+                                bottomRightRadius: comingDay.last ? 15 : 4
+                                topLeftRadius: 4
+                                bottomLeftRadius: 4
+                                color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4)
+                                border { width: 1; color: Appearance.ink(0.08) }
+                            }
                             MouseArea {
                                 id: dateColumn
-                                width: 50
+                                width: 46
                                 height: parent.height
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
@@ -581,7 +612,7 @@ Item {
                             }
                             Column {
                                 id: dayEvents
-                                x: 46
+                                x: 52
                                 anchors.verticalCenter: parent.verticalCenter // In the middle, as its date is
                                 width: parent.width - x - 3
                                 topPadding: 2
@@ -627,8 +658,7 @@ Item {
         height: calendarRows.implicitHeight + 12
         radius: 18
         color: Appearance.colors.colLayer2
-        border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.84) } // Over the agenda: the shell's rim keeps it apart
-        EdgeLight { anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 30; rightMargin: 30 } strength: 0.4 }
+        border { width: 1; color: Appearance.ink(0.12) } // Over the agenda: the fine rim keeps it apart
         MouseArea { anchors.fill: parent } // Clicks on it stay on it
         Column {
             id: calendarRows
@@ -702,18 +732,27 @@ Item {
         id: calendarsButton
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         visible: !root.needsSetup && CalendarService.calendars.length > 0
-        height: visible ? 46 : 0
+        height: visible ? 36 : 0
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: root.calendarsOpen = !root.calendarsOpen
         readonly property int hiddenCount: CalendarService.calendars.length - root.shownCalendars.length
-        Rectangle { x: 12; width: parent.width - 24; height: 1; color: Appearance.ink(0.08) }
-        Rectangle {
-            anchors { fill: parent; margins: 5; topMargin: 6 }
-            radius: 12
-            color: Appearance.ink(root.calendarsOpen ? 0.08 : calendarsButton.containsMouse ? 0.05 : 0)
+        Rectangle { // The calendars' piece
+            width: parent.width - 39
+            height: parent.height
+            topLeftRadius: 18; bottomLeftRadius: 18; topRightRadius: 4; bottomRightRadius: 4
+            color: root.calendarsOpen ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.88) : Appearance.ink(calendarsButton.containsMouse ? 0.08 : 0.045)
+            border { width: 1; color: root.calendarsOpen ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.68) : Appearance.ink(0.08) }
         }
-        readonly property bool named: calendarNames.implicitWidth <= width - 56
+        Rectangle { // Tune's piece
+            anchors.right: parent.right
+            width: 36
+            height: parent.height
+            topLeftRadius: 4; bottomLeftRadius: 4; topRightRadius: 18; bottomRightRadius: 18
+            color: root.calendarsOpen ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.88) : Appearance.ink(calendarsButton.containsMouse ? 0.08 : 0.045)
+            border { width: 1; color: root.calendarsOpen ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.68) : Appearance.ink(0.08) }
+        }
+        readonly property bool named: calendarNames.implicitWidth <= width - 39 - 28
         Row { // Named, while they fit
             id: calendarNames
             x: 16
@@ -771,7 +810,7 @@ Item {
         }
         MaterialSymbol {
             id: tune
-            anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+            anchors { right: parent.right; rightMargin: 9; verticalCenter: parent.verticalCenter }
             text: root.calendarsOpen ? "expand_more" : "tune"
             iconSize: 17
             color: root.calendarsOpen ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass
@@ -858,18 +897,18 @@ Item {
         // Under its name: waiting, where (its calendar says itself by its dot, and in it opened)
         readonly property string sub: [event.waiting ? Translation.tr("Waiting to send") : "", event.place ?? ""].filter(s => s).join(" · ")
         width: parent.width
-        height: head.height + (open ? details.implicitHeight + 10 : 0)
+        height: head.height + (open ? details.implicitHeight + 14 : 0)
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: root.opened = open ? "" : root.keyOf(event)
         opacity: over && !open ? 0.45 : 1
 
-        Rectangle { // A soft card when open or under the pointer
+        Rectangle { // Open: tinted in the accent, its rim in it; under the pointer, washed
             anchors.fill: parent
             radius: 12
             visible: row.open || row.containsMouse
-            color: Appearance.ink(row.open ? 0.08 : 0.05)
-            border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, row.open ? 0.85 : 0.9) }
+            color: row.open ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.88) : Appearance.ink(0.05)
+            border { width: 1; color: row.open ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.68) : Appearance.ink(0.08) }
         }
         Item {
             id: head
@@ -894,8 +933,8 @@ Item {
                     elide: Text.ElideRight
                     text: row.event.label ?? row.event.title
                     font.pixelSize: Appearance.font.pixelSize.small
-                    font.weight: row.next ? Font.DemiBold : Font.Normal
-                    color: Appearance.colors.colOnLayer0
+                    font.weight: row.next || row.open ? Font.DemiBold : Font.Normal
+                    color: row.open ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
                 }
                 StyledText {
                     width: parent.width
@@ -928,7 +967,7 @@ Item {
             id: details
             visible: row.open
             x: 26
-            y: head.height - 2
+            y: head.height + 2 // 8 px inside the well, as below its last line
             width: parent.width - x - 14
             spacing: 6
             Column {
@@ -1007,18 +1046,20 @@ Item {
                         row.event.last >= root.today.getTime(), row.rowDay !== root.dayStart]
                     readonly property int n: Math.max(1, shown.filter(x => x).length)
                     readonly property real w: (width - spacing * (n - 1)) / n
-                    readonly property bool iconsOnly: n > 3 // Four or more: their icons, named in a tooltip
-                    QuietButton { iconsOnly: moreRow.iconsOnly; visible: moreRow.shown[0]; width: moreRow.w; lit: true; symbol: "videocam"; label: Translation.tr("Join"); onClicked: Qt.openUrlExternally(moreRow.join) }
-                    QuietButton { iconsOnly: moreRow.iconsOnly; visible: moreRow.shown[1]; width: moreRow.w; symbol: "directions"; label: Translation.tr("Directions"); onClicked: Qt.openUrlExternally(moreRow.directions) }
-                    QuietButton { iconsOnly: moreRow.iconsOnly; visible: moreRow.shown[2]; width: moreRow.w; symbol: "content_copy"; label: Translation.tr("Duplicate"); onClicked: root.duplicateClicked(row.event) }
+                    // Four or more, or a name too long for its share of the row: their icons, named in a tooltip
+                    readonly property bool iconsOnly: n > 3 || [joinB, directionsB, duplicateB, countdownB, showB].some(b => b.visible && b.fullWidth > w)
+                    QuietButton { id: joinB; iconsOnly: moreRow.iconsOnly; visible: moreRow.shown[0]; width: moreRow.w; lit: true; symbol: "videocam"; label: Translation.tr("Join"); onClicked: Qt.openUrlExternally(moreRow.join) }
+                    QuietButton { id: directionsB; iconsOnly: moreRow.iconsOnly; visible: moreRow.shown[1]; width: moreRow.w; symbol: "directions"; label: Translation.tr("Directions"); onClicked: Qt.openUrlExternally(moreRow.directions) }
+                    QuietButton { id: duplicateB; iconsOnly: moreRow.iconsOnly; visible: moreRow.shown[2]; width: moreRow.w; symbol: "content_copy"; label: Translation.tr("Duplicate"); onClicked: root.duplicateClicked(row.event) }
                     QuietButton {
+                        id: countdownB
                         iconsOnly: moreRow.iconsOnly
                         visible: moreRow.shown[3]; width: moreRow.w
                         lit: CalendarService.isCountdown(row.event)
                         symbol: "hourglass_top"; label: lit ? Translation.tr("Counting down") : Translation.tr("Count down")
                         onClicked: CalendarService.toggleCountdown(row.event)
                     }
-                    QuietButton { iconsOnly: moreRow.iconsOnly; visible: moreRow.shown[4]; width: moreRow.w; symbol: "calendar_month"; label: Translation.tr("Show in month"); onClicked: root.dayPicked(new Date(row.rowDay)) }
+                    QuietButton { id: showB; iconsOnly: moreRow.iconsOnly; visible: moreRow.shown[4]; width: moreRow.w; symbol: "calendar_month"; label: Translation.tr("Show in month"); onClicked: root.dayPicked(new Date(row.rowDay)) }
                 }
             }
             Column { // Move: its new day
@@ -1053,6 +1094,16 @@ Item {
         property bool active: false
         implicitHeight: 32
         toggled: danger || active
+        colBackground: Appearance.ink(0.045)
+        colBackgroundHover: Appearance.ink(0.08)
+        colRipple: Appearance.ink(0.12)
+        Rectangle { // The fine rim, round its own corners; the accent's on Move while open, none on Delete armed
+            anchors.fill: parent
+            topLeftRadius: action.background.topLeftRadius; bottomLeftRadius: action.background.bottomLeftRadius
+            topRightRadius: action.background.topRightRadius; bottomRightRadius: action.background.bottomRightRadius
+            color: "transparent"
+            border { width: action.danger ? 0 : 1; color: action.active ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6) : Appearance.ink(action.hovered ? 0.14 : 0.08) }
+        }
         colBackgroundToggled: danger ? Appearance.colors.colError : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.72)
         colBackgroundToggledHover: danger ? Appearance.colors.colError : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.64)
         colRippleToggled: danger ? Appearance.colors.colErrorContainer : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5)
@@ -1080,20 +1131,21 @@ Item {
         property string label
         property bool lit: false
         property bool iconsOnly: false
+        readonly property real fullWidth: 16 + 5 + labelText.implicitWidth + 24 // Icon and name, with room at the ends
         implicitHeight: 32
         buttonRadius: 16
         padding: 0
-        colBackground: lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78) : Appearance.ink(0.05)
-        colBackgroundHover: lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7) : Appearance.ink(0.1)
-        colRipple: Appearance.ink(0.15)
+        colBackground: lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84) : Appearance.ink(0.045)
+        colBackgroundHover: lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78) : Appearance.ink(0.08)
+        colRipple: Appearance.ink(0.12)
         StyledToolTip { text: quiet.label; extraVisibleCondition: quiet.iconsOnly && quiet.hovered }
-        Rectangle { anchors.fill: parent; radius: 16; color: "transparent"; border { width: 1; color: quiet.lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : ColorUtils.transparentize(Appearance.colors.colInk, quiet.hovered ? 0.8 : 0.9) } }
+        Rectangle { anchors.fill: parent; radius: 16; color: "transparent"; border { width: 1; color: quiet.lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6) : Appearance.ink(quiet.hovered ? 0.14 : 0.08) } }
         contentItem: Item {
             Row {
                 anchors.centerIn: parent
                 spacing: 5
                 MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: quiet.symbol; iconSize: 16; color: Appearance.colors.colPrimary }
-                StyledText { visible: !quiet.iconsOnly; anchors.verticalCenter: parent.verticalCenter; text: quiet.label; font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colOnLayer1 }
+                StyledText { id: labelText; visible: !quiet.iconsOnly; anchors.verticalCenter: parent.verticalCenter; text: quiet.label; font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colOnLayer1 }
             }
         }
     }
@@ -1106,7 +1158,11 @@ Item {
         property bool links: false
         visible: text !== ""
         spacing: 8
-        MaterialSymbol { text: detail.symbol; iconSize: 15; color: Appearance.colors.colSubtextGlass }
+        Item { // The icon, centred on the text's first line
+            width: 16
+            height: detailText.contentHeight / Math.max(1, detailText.lineCount)
+            MaterialSymbol { anchors.centerIn: parent; text: detail.symbol; iconSize: 15; color: Appearance.colors.colSubtextGlass }
+        }
         StyledText {
             id: detailText
             width: detail.parent.width - 24

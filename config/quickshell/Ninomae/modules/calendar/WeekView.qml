@@ -213,7 +213,7 @@ Item {
         height: root.stripH
         radius: 10
         color: Appearance.ink(0.03)
-        border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.92) }
+        border { width: 1; color: Appearance.ink(0.08) }
     }
     Repeater {
         model: root.allDay.bars
@@ -277,7 +277,7 @@ Item {
             radius: 10
             color: index === root.todayIndex ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.92)
                 : Appearance.ink(day.getDay() === 0 || day.getDay() === 6 ? 0.015 : 0.03)
-            border { width: 1; color: index === root.todayIndex ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.55) : ColorUtils.transparentize(Appearance.colors.colInk, 0.92) }
+            border { width: 1; color: index === root.todayIndex ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.55) : Appearance.ink(0.08) }
             Rectangle {
                 readonly property bool gone: parent.day < root.today
                 visible: gone || parent.index === root.todayIndex
@@ -515,9 +515,8 @@ Item {
         height: cardCol.implicitHeight + 32
         radius: 18
         color: Appearance.colors.colLayer1
-        border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.85) }
+        border { width: 1; color: Appearance.ink(0.12) }
         MouseArea { anchors.fill: parent } // Clicks on it stay on it
-        EdgeLight { anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 40; rightMargin: 40 } strength: 0.4 }
         Rectangle { // Its calendar's colour along the top
             x: 18
             y: 0

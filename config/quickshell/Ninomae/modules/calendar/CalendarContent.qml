@@ -185,10 +185,9 @@ Item {
 
     Item {
         id: header
-        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
-        height: 56
+        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+        height: 40
         Row {
-            x: 6
             anchors.verticalCenter: parent.verticalCenter
             spacing: 3
             Piece { first: true; implicitWidth: 40; onClicked: root.step(-1); Glyph { symbol: "chevron_left" } }
@@ -267,8 +266,8 @@ Item {
             }
         }
         Row {
-            anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
-            spacing: 10
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            spacing: 8
             Row { // Month | Week | Year
                 spacing: 3
                 Repeater {
@@ -289,7 +288,7 @@ Item {
                             text: viewPiece.modelData[1]
                             font.pixelSize: Appearance.font.pixelSize.small
                             font.weight: viewPiece.lit ? Font.DemiBold : Font.Normal
-                            color: viewPiece.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
+                            color: viewPiece.lit ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
                         }
                     }
                 }
@@ -367,13 +366,22 @@ Item {
                         }
                     }
                 }
-                Piece {
+                MouseArea { // New event: a solid accent disc in a glow ring
+                    id: addButton
                     visible: CalendarService.writable.length > 0
-                    last: true
-                    lit: true
-                    implicitWidth: 46
+                    implicitWidth: 40
+                    implicitHeight: 40
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
                     onClicked: newEvent.open()
-                    StyledToolTip { text: Translation.tr("New event (Ctrl+N)") }
+                    StyledToolTip { text: Translation.tr("New event (Ctrl+N)"); extraVisibleCondition: addButton.containsMouse }
+                    Rectangle { anchors.fill: parent; radius: width / 2; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78) }
+                    Rectangle {
+                        anchors { fill: parent; margins: 3 }
+                        radius: width / 2
+                        color: addButton.pressed ? Appearance.colors.colPrimaryActive : addButton.containsMouse ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary
+                        Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
+                    }
                     Glyph { symbol: "add"; color: Appearance.colors.colOnPrimary }
                 }
             }
@@ -397,14 +405,13 @@ Item {
         }
         visible: false
         z: 21
-        x: header.x + 6 + titlePiece.x
-        y: header.y + header.height - 4
+        x: header.x + titlePiece.x
+        y: header.y + header.height + 6
         width: 300
         height: pickerCol.implicitHeight + 20
         radius: 18
         color: Appearance.colors.colLayer2
-        border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.84) } // Over the month: the shell's rim keeps it apart
-        EdgeLight { anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 30; rightMargin: 30 } strength: 0.4 }
+        border { width: 1; color: Appearance.ink(0.12) } // Over the month: the fine rim keeps it apart
         MouseArea { anchors.fill: parent } // Clicks on it stay on it
         Column {
             id: pickerCol
@@ -462,8 +469,8 @@ Item {
         }
     }
 
-    // A piece of the header: a flat ink piece, its outer ends round, the sides it shares 5 px; lit (the chosen view,
-    // +), solid accent; open (the month's picker, search while typing), a soft accent tint; a click does its thing
+    // A piece of the header: a flat ink piece with the shell's fine rim, its outer ends round, the sides it shares 4 px;
+    // lit (the chosen view) and open (the month's picker, search while typing), tinted in the accent
     component Piece: MouseArea {
         id: piece
         property bool first: false
@@ -478,19 +485,17 @@ Item {
             id: pieceBody
             anchors.fill: parent
             readonly property bool hovered: piece.containsMouse // For a tooltip set in it
-            topLeftRadius: piece.first ? height / 2 : 5
-            bottomLeftRadius: piece.first ? height / 2 : 5
-            topRightRadius: piece.last ? height / 2 : 5
-            bottomRightRadius: piece.last ? height / 2 : 5
-            color: piece.lit ? (piece.containsMouse ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary)
-                : piece.open ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
-                : Appearance.ink(piece.pressed ? 0.14 : piece.containsMouse ? 0.11 : 0.07)
-            // The shell's fine rim: light on the ink pieces (brighter under the pointer), the accent's own on lit and open ones
+            topLeftRadius: piece.first ? height / 2 : 4
+            bottomLeftRadius: piece.first ? height / 2 : 4
+            topRightRadius: piece.last ? height / 2 : 4
+            bottomRightRadius: piece.last ? height / 2 : 4
+            color: piece.lit || piece.open ? ColorUtils.transparentize(Appearance.colors.colPrimary, piece.containsMouse ? 0.78 : 0.84)
+                : Appearance.ink(piece.pressed ? 0.12 : piece.containsMouse ? 0.08 : 0.045)
+            // The fine rim: the accent's own on lit and open ones, brighter under the pointer
             border {
                 width: 1
-                color: piece.lit ? ColorUtils.transparentize("white", 0.82)
-                    : piece.open ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45)
-                    : ColorUtils.transparentize(Appearance.colors.colInk, piece.containsMouse ? 0.8 : 0.88)
+                color: piece.lit || piece.open ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.65)
+                    : Appearance.ink(piece.containsMouse ? 0.14 : 0.08)
             }
             Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
         }
@@ -510,16 +515,16 @@ Item {
         implicitWidth: 36
         implicitHeight: 36
         buttonRadius: 18
-        colBackground: Appearance.colors.colWellRowHover
-        colBackgroundHover: Appearance.colors.colWellRowActive
-        colRipple: Appearance.colors.colWellRowActive
+        colBackground: Appearance.ink(0.045)
+        colBackgroundHover: Appearance.ink(0.08)
+        colRipple: Appearance.ink(0.12)
         padding: 0
-        Rectangle { // Its rim, as Settings' close: brighter when pointed at
+        Rectangle { // Its fine rim, brighter when pointed at
             visible: roundButton.colBackground.a > 0
             anchors.fill: parent
             radius: width / 2
             color: "transparent"
-            border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, roundButton.hovered ? 0.8 : 0.88) }
+            border { width: 1; color: Appearance.ink(roundButton.hovered ? 0.14 : 0.08) }
         }
         contentItem: Item {
             id: roundBox
@@ -537,8 +542,8 @@ Item {
 
     CalendarCard {
         id: monthCard
-        anchors { left: parent.left; top: header.bottom; bottom: parent.bottom; leftMargin: 10; topMargin: 8; bottomMargin: 10 }
-        width: (root.weekly || root.yearly) && !root.searchShown ? root.width - 20 : Math.round((root.width - 30) * 0.71)
+        anchors { left: parent.left; top: header.bottom; bottom: parent.bottom; leftMargin: 12; topMargin: 12; bottomMargin: 12 }
+        width: (root.weekly || root.yearly) && !root.searchShown ? root.width - 24 : Math.round((root.width - 36) * 0.71)
         Loader { // The week, built while it's shown
             id: weekLoader
             anchors.fill: parent
@@ -582,9 +587,9 @@ Item {
         }
     }
 
-    CalendarCard {
+    Item { // The side list: its pieces straight on the window
         visible: !root.weekly && !root.yearly || root.searchShown
-        anchors { left: monthCard.right; right: parent.right; top: header.bottom; bottom: parent.bottom; leftMargin: 10; rightMargin: 10; topMargin: 8; bottomMargin: 10 }
+        anchors { left: monthCard.right; right: parent.right; top: header.bottom; bottom: parent.bottom; leftMargin: 12; rightMargin: 12; topMargin: 12; bottomMargin: 12 }
         DayList {
             anchors.fill: parent
             day: root.picked

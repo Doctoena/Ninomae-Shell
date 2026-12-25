@@ -406,10 +406,6 @@ Item {
         color: Appearance.colors.colLayer1
         border { width: 1; color: Appearance.ink(0.12) }
         MouseArea { anchors.fill: parent } // Clicks on the card stay on it
-        EdgeLight {
-            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 40; rightMargin: 40; topMargin: 1 }
-            strength: 0.45
-        }
         Flickable { // Scrolls only when the window is shorter than the card
             anchors { fill: parent; margins: 1 }
             clip: true
@@ -436,9 +432,11 @@ Item {
                             height: 40
                             radius: 20
                             color: Appearance.colors.colPrimary
-                            EdgeLight {
-                                anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 8; rightMargin: 8; topMargin: 1 }
-                                strength: 0.6
+                            Rectangle { // Its glow ring
+                                z: -1
+                                anchors { fill: parent; margins: -3 }
+                                radius: width / 2
+                                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78)
                             }
                             MaterialSymbol { anchors.centerIn: parent; text: root.editing ? "edit_calendar" : root.copyOf ? "content_copy" : "event"; iconSize: 21; fill: 1; color: Appearance.colors.colOnPrimary }
                         }
@@ -1224,19 +1222,14 @@ Item {
         implicitHeight: 96
         buttonRadius: 20
         padding: 0
-        colBackground: set ? ColorUtils.transparentize(Appearance.colors.colPrimary, open ? 0.76 : 0.84) : open ? Appearance.ink(0.08) : ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4)
+        colBackground: set ? ColorUtils.transparentize(Appearance.colors.colPrimary, open ? 0.76 : 0.84) : Appearance.ink(open ? 0.08 : 0.045)
         colBackgroundHover: set ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78) : Appearance.ink(0.08)
         colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7)
         Rectangle {
             anchors.fill: parent
             radius: 20
             color: "transparent"
-            border { width: 1; color: tile.set ? ColorUtils.transparentize(Appearance.colors.colPrimary, tile.open ? 0.2 : 0.45) : ColorUtils.transparentize(Appearance.colors.colInk, tile.open ? 0.8 : 0.9) }
-        }
-        EdgeLight {
-            visible: tile.set
-            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 24; rightMargin: 24; topMargin: 1 }
-            strength: 0.5
+            border { width: 1; color: tile.set ? ColorUtils.transparentize(Appearance.colors.colPrimary, tile.open ? 0.3 : 0.6) : Appearance.ink(tile.open ? 0.14 : 0.08) }
         }
         contentItem: Item {
             Row {
@@ -1289,9 +1282,8 @@ Item {
         width: parent.width
         height: wellRows.implicitHeight + 8
         radius: 20
-        color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4)
-        border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.9) }
-        EdgeLight { anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 30; rightMargin: 30 } strength: 0.2 }
+        color: Appearance.ink(0.045)
+        border { width: 1; color: Appearance.ink(0.08) }
         Column {
             id: wellRows
             y: 4
@@ -1352,13 +1344,9 @@ Item {
         color: Appearance.colors.colLayer2
         border { width: 1; color: Appearance.ink(0.12) }
         MouseArea { anchors.fill: parent } // Clicks on it stay on it
-        EdgeLight {
-            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 24; rightMargin: 24; topMargin: 1 }
-            strength: 0.45
-        }
     }
 
-    component SegmentBar: Rectangle { // Choices in one glass piece, the chosen lit
+    component SegmentBar: Rectangle { // Choices in one flat piece, the chosen solid
         id: bar
         property var choices: [] // { value, label }
         property var value
@@ -1366,8 +1354,8 @@ Item {
         width: barRow.implicitWidth + 8
         height: 38
         radius: 19
-        color: Appearance.ink(0.06)
-        border { width: 1; color: Appearance.ink(0.1) }
+        color: Appearance.ink(0.045)
+        border { width: 1; color: Appearance.ink(0.08) }
         Row {
             id: barRow
             anchors.centerIn: parent

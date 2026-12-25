@@ -5,9 +5,9 @@ import qs.modules.common.functions
 import QtQuick
 
 /**
- * The month: the days' names (today's in the accent, weekends a shade quieter), then the days, each of the month
- * a faint rimmed tile (fainter once gone by, none for the days either side): today lit (a tinted squircle, its number on an accent disc), the chosen day
- * outlined, the day under the pointer washed.
+ * The month: the days' names centred over their columns (today's in the accent, weekends a shade quieter), then the
+ * days, each of the month a flat piece with a fine rim (fainter once gone by, none for the days either side): today
+ * tinted, its number on a solid accent disc in a glow ring; the chosen day outlined, the day under the pointer washed.
  * Under the pointer, + adds an event on that day. Its events as bars in their calendars' colours (a solid block at the
  * start, a soft body; one with a time a quiet card, "8 AM Work"); one over several days is one bar across them, › where
  * it goes on into the next week. A long name on one day takes a second line rather than being cut; "+2 more" when more
@@ -34,7 +34,7 @@ Item {
             StyledText {
                 required property int index
                 width: grid.cellWidth
-                leftPadding: 10
+                horizontalAlignment: Text.AlignHCenter
                 readonly property int wd: (root.weekStart + index) % 7
                 text: Qt.locale().dayName(wd, Locale.ShortFormat)
                 font.pixelSize: Appearance.font.pixelSize.smaller
@@ -68,31 +68,38 @@ Item {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.dayChosen(day)
-                Rectangle { // A faint rimmed tile a day of the month, none for the days either side
+                Rectangle { // A flat piece a day of the month, none for the days either side
                     visible: cell.inMonth
                     anchors { fill: parent; margins: 3 }
                     radius: 12
-                    color: Appearance.ink(cell.past ? 0.02 : 0.045)
-                    border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, cell.past ? 0.94 : 0.9) }
+                    color: Appearance.ink(cell.past ? 0.025 : 0.05)
+                    border { width: 1; color: Appearance.ink(cell.past ? 0.05 : 0.08) }
                 }
                 Rectangle { // No tile a day: today tinted, the chosen day outlined, the one under the pointer washed
                     visible: cell.isToday || cell.isPicked || cell.hot
                     anchors { fill: parent; margins: 3 }
                     radius: 12
-                    color: cell.isToday ? ColorUtils.transparentize(Appearance.colors.colPrimary, cell.hot ? 0.72 : 0.78)
+                    color: cell.isToday ? ColorUtils.transparentize(Appearance.colors.colPrimary, cell.hot ? 0.84 : 0.9)
                         : Appearance.ink(cell.hot ? 0.05 : 0)
                     border { // Today's tint rimmed in the accent too
                         width: cell.isPicked && !cell.isToday ? 1.5 : cell.isToday ? 1 : 0
-                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, cell.isToday ? 0.5 : 0.35)
+                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, cell.isToday ? 0.6 : 0.35)
                     }
                 }
-                Rectangle { // The day's number: today's on an accent disc, the chosen day's in the accent
+                Rectangle { // The day's number: today's on a solid accent disc in a glow ring, the chosen day's in the accent
                     x: 7
                     y: 7
                     width: 26
                     height: 26
                     radius: 13
                     color: cell.isToday ? Appearance.colors.colPrimary : "transparent"
+                    Rectangle {
+                        visible: cell.isToday
+                        z: -1
+                        anchors { fill: parent; margins: -3 }
+                        radius: width / 2
+                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78)
+                    }
                     StyledText {
                         anchors.centerIn: parent
                         text: cell.day.getDate()
