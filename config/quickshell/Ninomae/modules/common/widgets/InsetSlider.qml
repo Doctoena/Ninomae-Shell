@@ -6,6 +6,7 @@ import QtQuick.Layouts
  * at the fill's end, a little bigger while it's held. Drag or click anywhere on it; every step comes out in moved(),
  * and `pressed` says when a drag ends. `meter` (0–1 of the track, −1 for none) puts a live level on it, a gate's
  * threshold being the knob: the fill to it goes faint (what's cut), the level is lit past it (let through), grey short of it.
+ * `accent` colours it (the media drawer's is its cover's), `overDark` is for a dark card whatever the theme.
  * `trackGradient` draws the track in colours instead (night light's warmth) with no fill, the knob ringed in `knobRing`.
  */
 Item {
@@ -17,7 +18,9 @@ Item {
     property bool dimmed: false // Muted
     property real meter: -1
     property Gradient trackGradient: null
-    property color knobRing: Appearance.colors.colPrimary
+    property color accent: Appearance.colors.colPrimary
+    property bool overDark: false
+    property color knobRing: accent
     readonly property bool metered: meter >= 0
     readonly property alias pressed: dragArea.pressed
     signal moved(real value)
@@ -38,7 +41,7 @@ Item {
         width: parent.width
         height: 6
         radius: 3
-        color: Appearance.ink(dragArea.containsMouse ? 0.16 : 0.11)
+        color: root.overDark ? Qt.rgba(1, 1, 1, dragArea.containsMouse ? 0.2 : 0.14) : Appearance.ink(dragArea.containsMouse ? 0.16 : 0.11)
         gradient: root.trackGradient
     }
     Rectangle { // The fill
@@ -47,7 +50,7 @@ Item {
         width: 9 + root.travel * root.fraction
         height: 6
         radius: 3
-        color: Appearance.colors.colPrimary
+        color: root.accent
         opacity: root.dimmed ? 0.4 : root.metered ? 0.3 : 1
     }
     Rectangle { // The live level, over the fill
@@ -57,7 +60,7 @@ Item {
         width: root.travel * reach + (reach > 0 ? 9 : 0)
         height: 6
         radius: 3
-        color: root.meter > root.fraction ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
+        color: root.meter > root.fraction ? root.accent : Appearance.colors.colSubtext
         // No glide: the level moves 30 times a second, a glide would never rest
     }
     Rectangle { // The knob

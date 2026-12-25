@@ -5,11 +5,11 @@ import QtQuick
 import QtQuick.Layouts
 
 /**
- * A thick capsule slider (the sidebar's and the control centre's): filled to its level in a lit accent gradient with a
+ * A thick capsule slider (a news video's volume): filled to its level in a lit accent gradient with a
  * light along its top, the symbol on the fill's left end and the figure at the right (it can be typed in). Drag,
  * click or scroll anywhere on it to set it; every step comes out in moved(). `canMute` makes the symbol a button
  * (muteClicked); `dimmed` (muted) dims the fill. `factor` turns the level into the figure (100: 0–1 as a %).
- * `colour` lights it (the accent; the media drawer's volume is white on its cover), `ink` is what sits on the fill.
+ * `colour` lights it, `ink` is what sits on the fill.
  */
 Item {
     id: root
@@ -25,13 +25,8 @@ Item {
     property bool canMute: false
     property bool dimmed: false
     property string tip: ""
-    property bool wheelEnabled: true
     property real stepSize: 0 // Snaps to it (0: smooth)
-    property int decimals: 0 // Of the figure
-    property bool showFigure: true // false: the figure is shown beside it instead (Settings' value chip)
-    // The left end's corners: -1 round, else this radius (the media drawer's volume, joined to the controls beside it)
-    property real startRadius: -1
-    property int figureSize: 20 // A size down in the sidebar, and in the media drawer to match its seek bar's times
+    property int figureSize: 20
     readonly property alias pressed: dragArea.pressed
     signal moved(real value)
     signal muteClicked()
@@ -52,8 +47,6 @@ Item {
     Rectangle { // The capsule
         anchors.fill: parent
         radius: height / 2
-        topLeftRadius: root.startRadius >= 0 ? root.startRadius : radius
-        bottomLeftRadius: topLeftRadius
         color: root.overDark ? Qt.rgba(1, 1, 1, 0.04) : Appearance.ink(0.04)
         border { width: 1; color: ColorUtils.transparentize(root.colour, 0.7) }
     }
@@ -64,8 +57,6 @@ Item {
         height: parent.height - 6
         width: root.knob + (root.inner - root.knob) * root.fraction
         radius: height / 2
-        topLeftRadius: root.startRadius >= 0 ? Math.max(2, root.startRadius - 2) : radius
-        bottomLeftRadius: topLeftRadius
         opacity: root.dimmed ? 0.45 : 1
         Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
         gradient: Gradient {
@@ -86,7 +77,6 @@ Item {
         onPressed: event => root.set(event.x)
         onPositionChanged: event => { if (pressed) root.set(event.x); }
         onWheel: event => {
-            if (!root.wheelEnabled) { event.accepted = false; return; }
             const step = (root.stepSize > 0 ? root.stepSize : (root.to - root.from) * 0.05) * (event.angleDelta.y > 0 ? 1 : -1);
             root.moved(Math.max(root.from, Math.min(root.to, root.level + step)));
         }
@@ -123,7 +113,6 @@ Item {
         id: figurePill
         readonly property bool onFillHere: fill.x + fill.width > figure.x + figure.width / 2
         readonly property color tint: onFillHere ? root.ink : (root.overDark || Appearance.m3colors.darkmode ? "white" : "black")
-        visible: root.showFigure
         anchors { fill: figure; leftMargin: -4; rightMargin: -4; topMargin: 2; bottomMargin: 2 }
         radius: height / 2
         color: ColorUtils.transparentize(tint, figure.typing ? 0.82 : 0.88)
@@ -133,7 +122,6 @@ Item {
     }
     NumberField {
         id: figure
-        visible: root.showFigure
         anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
         plain: true
         boxless: true // The pill above shows pointing and typing
@@ -144,7 +132,6 @@ Item {
         value: Math.round(root.level * root.factor)
         from: root.from * root.factor
         to: root.to * root.factor
-        decimals: root.decimals
         opacity: root.dimmed ? 0.6 : 1
         onFill: root.overDark && !Appearance.m3colors.darkmode
         fillInk: "white"
@@ -155,7 +142,7 @@ Item {
         height: parent.height
         clip: true
         Loader { // Made only while the fill reaches the figure (most of the time it doesn't)
-            active: root.showFigure && !root.dimmed && !figure.typing && fill.x + fill.width > figure.x
+            active: !root.dimmed && !figure.typing && fill.x + fill.width > figure.x
             x: figure.x
             y: figure.y
             sourceComponent: NumberField {
@@ -169,7 +156,6 @@ Item {
                 value: figure.value
                 from: figure.from
                 to: figure.to
-                decimals: figure.decimals
                 onFill: true
                 fillInk: root.ink
             }
