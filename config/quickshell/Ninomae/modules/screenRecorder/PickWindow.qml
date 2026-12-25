@@ -17,7 +17,8 @@ import Quickshell.Wayland
  */
 PanelWindow {
     id: root
-    readonly property string mode: ScreenRecorder.picking // "window" or "area"
+    required property RecorderService recorder
+    readonly property string mode: root.recorder.picking // "window" or "area"
     readonly property var hyprMonitor: HyprlandData.monitors.find(m => m.name === root.screen?.name) ?? null
     readonly property real offsetX: hyprMonitor?.x ?? 0
     readonly property real offsetY: hyprMonitor?.y ?? 0
@@ -46,15 +47,20 @@ PanelWindow {
     property real fromX
     property real fromY
     readonly property bool drawn: box.width >= 8 && box.height >= 8
+    // The recorder films 128 px at the least each way: a smaller box grows to that, so it's what you see that's filmed
+    function grown(b) {
+        const w = Math.max(128, b.width), h = Math.max(128, b.height);
+        return Qt.rect(Math.max(0, Math.min(b.x, width - w)), Math.max(0, Math.min(b.y, height - h)), w, h);
+    }
     function record() {
-        if (mode === "area" && drawn) ScreenRecorder.pickedArea(root.screen.name, box);
+        if (mode === "area" && drawn) root.recorder.pickedArea(root.screen.name, grown(box));
     }
 
     Item {
         anchors.fill: parent
         focus: true
         Keys.onPressed: event => {
-            if (event.key === Qt.Key_Escape) ScreenRecorder.cancelPick();
+            if (event.key === Qt.Key_Escape) root.recorder.cancelPick();
             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) root.record();
             else return;
             event.accepted = true;
@@ -92,7 +98,7 @@ PanelWindow {
                 onPositionChanged: mouse => root.hovered = root.windowAt(mouse.x, mouse.y)
                 onClicked: mouse => {
                     const w = root.windowAt(mouse.x, mouse.y);
-                    if (w) ScreenRecorder.pickedWindow(w.address);
+                    if (w) root.recorder.pickedWindow(w.address);
                 }
             }
         }
@@ -113,7 +119,10 @@ PanelWindow {
                 const x = Math.max(0, Math.min(mouse.x, root.width)), y = Math.max(0, Math.min(mouse.y, root.height));
                 root.box = Qt.rect(Math.min(root.fromX, x), Math.min(root.fromY, y), Math.abs(x - root.fromX), Math.abs(y - root.fromY));
             }
-            onReleased: root.drawing = false
+            onReleased: {
+                root.drawing = false;
+                if (root.drawn) root.box = root.grown(root.box);
+            }
         }
         AdjustBox {
             anchors.fill: parent
@@ -156,7 +165,7 @@ PanelWindow {
                     buttonRadius: 21
                     colBackground: Appearance.ink(0.07)
                     colBackgroundHover: Appearance.ink(0.12)
-                    onClicked: ScreenRecorder.cancelPick()
+                    onClicked: root.recorder.cancelPick()
                     contentItem: StyledText {
                         id: cancelText
                         anchors.centerIn: parent

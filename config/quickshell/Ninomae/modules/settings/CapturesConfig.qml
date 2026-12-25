@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import Quickshell.Io
 import qs.services
 import qs.modules.common
@@ -63,9 +62,9 @@ ContentPage {
         }
         ConfigComboBox {
             text: Translation.tr("Frame rate")
-            description: ScreenRecorder.fpsLine(Config.options.recorder.fps)
+            description: FrameRates.fpsLine(Config.options.recorder.fps)
             icon: "speed"
-            options: ScreenRecorder.frameRates
+            options: FrameRates.frameRates
             currentValue: Config.options.recorder.fps
             fallbackText: Translation.tr("%1 fps").arg(Config.options.recorder.fps)
             onSelected: v => Config.options.recorder.fps = v

@@ -7,12 +7,11 @@ import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
 import Quickshell.Widgets
 import Quickshell.Hyprland
 
 /**
- * The screen recorder's window (services/ScreenRecorder.qml records), opened by Super+Shift+R or app search. On the left,
+ * The screen recorder's window (RecorderService records), opened by Super+Shift+R or app search. On the left,
  * what to record as three lit round cards, the sound as rows in a well (each with its device and live level), the options
  * as a section, and Start in the game page's Play style saying what it'll do. On the right, your recordings: the newest
  * big with its buttons over it, the rest as rows with Play, Edit, Copy, Show and Trash, how many and their space at the foot.
@@ -24,21 +23,8 @@ Scope {
     id: root
     readonly property var options: Config.options.recorder
 
-    IpcHandler {
-        target: "recorder"
-        function open(): void { ScreenRecorder.open(); }
-        function toggle(): void { ScreenRecorder.toggle(); }
-        function stop(): void { ScreenRecorder.stop(); }
-        function pause(): void { ScreenRecorder.togglePause(); }
-        function screen(): void { ScreenRecorder.recordScreen(); }
-        function dismiss(): void { ScreenRecorder.dismiss(); }
-        function edit(path: string): void { ScreenRecorder.openEdit(path); }
-    }
-    GlobalShortcut {
-        name: "screenRecord"
-        description: "Opens the screen recorder, or stops a recording"
-        onPressed: ScreenRecorder.toggle()
-    }
+    readonly property alias service: rec
+    RecorderService { id: rec }
 
     // A short name for a sound device: "Speakers", "Built-in mic", "HDMI" for the laptop's own, else its own (as the
     // control centre's Sound page)
@@ -58,13 +44,13 @@ Scope {
     }
 
     Loader {
-        active: ScreenRecorder.cardOpen
+        active: rec.cardOpen
         sourceComponent: FloatingWindow {
             id: win
-            title: ScreenRecorder.windowTitle
+            title: rec.windowTitle
             // Shown once laid out: Hyprland centres a window by the size it first maps at
             visible: false
-            Component.onCompleted: { ScreenRecorder.listApps(); Qt.callLater(() => { win.visible = true; }); }
+            Component.onCompleted: { rec.listApps(); Qt.callLater(() => { win.visible = true; }); }
             // Its own size at the least (the left column sets the height: the recordings fit beside it), larger by its
             // corners or Hyprland's border, the recordings well taking the room
             readonly property size fit: Qt.size(880, head.implicitHeight + content.spacing + left.implicitHeight + 36)
@@ -73,7 +59,7 @@ Scope {
             minimumSize: fit
             readonly property bool glass: true // The rows' look in a glass window (RippleButtonWithIcon…)
             color: Appearance.colors.colWindowGlass
-            onClosed: ScreenRecorder.cardOpen = false // Closed by Hyprland (Super+Q…)
+            onClosed: rec.cardOpen = false // Closed by Hyprland (Super+Q…)
 
             readonly property var monitor: Hyprland.focusedMonitor
             readonly property var kinds: [
@@ -103,11 +89,11 @@ Scope {
                 return root.options.kind === "screen" ? [Translation.tr("Screen"), sound, count].join(" · ")
                     : [root.options.countdown > 0 ? Translation.tr("Then %1 s").arg(root.options.countdown) : Translation.tr("Then at once"), sound].join(" · ");
             }
-            // The recording being edited, the editor filling the window (ScreenRecorder.editFile: the notification's Edit opens it too)
-            readonly property var edited: ScreenRecorder.recordings.find(r => r.file === ScreenRecorder.editFile) ?? null
+            // The recording being edited, the editor filling the window (rec.editFile: the notification's Edit opens it too)
+            readonly property var edited: rec.recordings.find(r => r.file === rec.editFile) ?? null
             function trash(file) { // To the Trash (gio trash: it can be put back from there)
-                if (ScreenRecorder.editFile === file) ScreenRecorder.editFile = "";
-                ScreenRecorder.trash(file);
+                if (rec.editFile === file) rec.editFile = "";
+                rec.trash(file);
             }
 
             Item {
@@ -121,8 +107,8 @@ Scope {
                 EdgeLight { anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 120; rightMargin: 120 } strength: 0.4 }
                 Keys.onPressed: event => {
                     const o = root.options;
-                    if (event.key === Qt.Key_Escape) { if (ScreenRecorder.editFile !== "") ScreenRecorder.editFile = ""; else ScreenRecorder.cardOpen = false; }
-                    else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { if (!win.appMissing) ScreenRecorder.choose(); }
+                    if (event.key === Qt.Key_Escape) { if (rec.editFile !== "") rec.editFile = ""; else rec.cardOpen = false; }
+                    else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { if (!win.appMissing) rec.choose(); }
                     else if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) o.kind = win.step(win.kinds, o.kind, event.key === Qt.Key_Left ? -1 : 1);
                     else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) o.sound = win.step(win.sounds, o.sound, event.key === Qt.Key_Up ? -1 : 1);
                     else return;
@@ -154,7 +140,7 @@ Scope {
                             horizontalPadding: 0
                             colBackground: Appearance.ink(0.07)
                             colBackgroundHover: Appearance.ink(0.12)
-                            onClicked: ScreenRecorder.cardOpen = false
+                            onClicked: rec.cardOpen = false
                             contentItem: Item { // Two crossed bars: exactly centred, which the icon font's glyph isn't
                                 Repeater {
                                     model: [45, -45]
@@ -180,9 +166,10 @@ Scope {
                         Layout.fillHeight: true
                         Layout.topMargin: 4
                         sourceComponent: RecordingEditor {
+                            recorder: rec
                             file: win.edited?.file ?? ""
                             focus: true
-                            onFinished: ScreenRecorder.editFile = ""
+                            onFinished: rec.editFile = ""
                         }
                     }
 
@@ -223,13 +210,13 @@ Scope {
                                         SoundRow {}
                                     }
                                     Flow { // One app: the apps playing now, as chips
-                                        visible: root.options.sound === "app" && ScreenRecorder.apps.length > 0
+                                        visible: root.options.sound === "app" && rec.apps.length > 0
                                         Layout.fillWidth: true
                                         Layout.margins: 8
                                         Layout.topMargin: 2
                                         spacing: 6
                                         Repeater {
-                                            model: ScreenRecorder.apps
+                                            model: rec.apps
                                             RippleButton {
                                                 id: appChip
                                                 required property string modelData
@@ -311,10 +298,10 @@ Scope {
                                     OptionRow {
                                         symbol: "speed"
                                         name: Translation.tr("Frame rate")
-                                        line: ScreenRecorder.fpsLine(root.options.fps)
+                                        line: FrameRates.fpsLine(root.options.fps)
                                         StyledComboBox {
                                             implicitHeight: 30 // As the switches beside it
-                                            options: ScreenRecorder.frameRates
+                                            options: FrameRates.frameRates
                                             value: root.options.fps
                                             fallbackText: Translation.tr("%1 fps").arg(root.options.fps)
                                             onSelected: v => root.options.fps = v
@@ -353,7 +340,7 @@ Scope {
                                         anchors { fill: parent; margins: -4 }
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: ScreenRecorder.openFolder()
+                                        onClicked: rec.openFolder()
                                     }
                                 }
                             }
@@ -364,7 +351,7 @@ Scope {
 
                                 // None yet
                                 ColumnLayout {
-                                    visible: ScreenRecorder.recordings.length === 0
+                                    visible: rec.recordings.length === 0
                                     anchors.centerIn: parent
                                     width: parent.width - 60
                                     spacing: 6
@@ -392,11 +379,11 @@ Scope {
                                 }
 
                                 ColumnLayout {
-                                    visible: ScreenRecorder.recordings.length > 0
+                                    visible: rec.recordings.length > 0
                                     anchors { fill: parent; margins: 6 }
                                     spacing: 0
                                     Newest {
-                                        recording: ScreenRecorder.recordings[0] ?? null
+                                        recording: rec.recordings[0] ?? null
                                     }
                                     ListView { // The rest
                                         Layout.fillWidth: true
@@ -404,16 +391,16 @@ Scope {
                                         Layout.topMargin: 4
                                         clip: true
                                         boundsBehavior: Flickable.StopAtBounds
-                                        model: ScreenRecorder.recordings.slice(1)
+                                        model: rec.recordings.slice(1)
                                         delegate: RecordingRow {}
                                     }
                                     StyledText {
                                         Layout.leftMargin: 8
                                         Layout.topMargin: 4
                                         Layout.bottomMargin: 6
-                                        text: (ScreenRecorder.recordings.length === 1 ? Translation.tr("1 recording") : Translation.tr("%1 recordings").arg(ScreenRecorder.recordings.length))
-                                            + " · " + ScreenRecorder.size(ScreenRecorder.recordingsBytes)
-                                            + (ScreenRecorder.saveProgress >= 0 ? " · " + Translation.tr("Saving %1 %").arg(Math.round(ScreenRecorder.saveProgress * 100)) : "")
+                                        text: (rec.recordings.length === 1 ? Translation.tr("1 recording") : Translation.tr("%1 recordings").arg(rec.recordings.length))
+                                            + " · " + rec.size(rec.recordingsBytes)
+                                            + (rec.saveProgress >= 0 ? " · " + Translation.tr("Saving %1 %").arg(Math.round(rec.saveProgress * 100)) : "")
                                         font.pixelSize: Appearance.font.pixelSize.smaller
                                         color: Appearance.colors.colSubtextGlass
                                     }
@@ -531,9 +518,9 @@ Scope {
                 readonly property bool afterChosen: index > 0 && win.sounds[index - 1].id === root.options.sound
                 readonly property string line: modelData.id === "output" ? root.deviceName(Audio.sink)
                     : modelData.id === "both" ? `${root.deviceName(Audio.sink)} + ${root.deviceName(Audio.source)}`
-                    : modelData.id === "app" ? (ScreenRecorder.apps.length > 0 ? Translation.tr("%1 playing").arg(ScreenRecorder.apps.join(", ")) : Translation.tr("Nothing playing right now"))
+                    : modelData.id === "app" ? (rec.apps.length > 0 ? Translation.tr("%1 playing").arg(rec.apps.join(", ")) : Translation.tr("Nothing playing right now"))
                     : ""
-                readonly property var levels: modelData.id === "output" ? ScreenRecorder.outLevels : modelData.id === "both" ? ScreenRecorder.micLevels : null
+                readonly property var levels: modelData.id === "output" ? rec.outLevels : modelData.id === "both" ? rec.micLevels : null
                 Layout.fillWidth: true
                 implicitHeight: 48
                 buttonRadius: 22
@@ -543,7 +530,7 @@ Scope {
                 colBackgroundHover: chosen ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : Appearance.ink(0.06)
                 onClicked: {
                     root.options.sound = modelData.id;
-                    if (modelData.id === "app") ScreenRecorder.listApps();
+                    if (modelData.id === "app") rec.listApps();
                 }
                 Hairline { visible: soundRow.index > 0 && !soundRow.chosen && !soundRow.afterChosen }
                 contentItem: RowLayout {
@@ -656,7 +643,7 @@ Scope {
                 colBackground: ColorUtils.transparentize(Appearance.colors.colError, 0.8)
                 colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colError, 0.72)
                 colRipple: ColorUtils.transparentize(Appearance.colors.colError, 0.6)
-                onClicked: ScreenRecorder.choose()
+                onClicked: rec.choose()
                 contentItem: Item {
                     Rectangle {
                         id: disc
@@ -746,7 +733,7 @@ Scope {
                     horizontalPadding: 0
                     colBackground: Qt.rgba(0, 0, 0, 0.5)
                     colBackgroundHover: Qt.rgba(0, 0, 0, 0.65)
-                    onClicked: ScreenRecorder.play(newest.recording.file)
+                    onClicked: rec.play(newest.recording.file)
                     contentItem: MaterialSymbol { horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; text: "play_arrow"; iconSize: 28; fill: 1; color: "white" }
                 }
                 Rectangle {
@@ -758,7 +745,7 @@ Scope {
                     StyledText {
                         id: newestWhen
                         anchors.centerIn: parent
-                        text: newest.recording ? `${root.when(newest.recording.modified)} · ${ScreenRecorder.clock(newest.recording.seconds)}` : ""
+                        text: newest.recording ? `${root.when(newest.recording.modified)} · ${rec.clock(newest.recording.seconds)}` : ""
                         font.pixelSize: Appearance.font.pixelSize.smallest
                         color: "white"
                     }
@@ -770,16 +757,16 @@ Scope {
                         overArt: true
                         symbol: "movie_edit"
                         tip: Translation.tr("Edit")
-                        enabled: ScreenRecorder.saveProgress < 0 && (newest.recording?.seconds ?? 0) >= 2
-                        onClicked: ScreenRecorder.editFile = newest.recording.file
+                        enabled: rec.saveProgress < 0 && (newest.recording?.seconds ?? 0) >= 2
+                        onClicked: rec.editFile = newest.recording.file
                     }
                     RecDisc {
                         overArt: true
                         symbol: newest.copied ? "check" : "content_copy"
                         tip: Translation.tr("Copy, to paste in a chat")
-                        onClicked: { ScreenRecorder.copy(newest.recording.file); newest.copied = true; newestCopied.restart(); }
+                        onClicked: { rec.copy(newest.recording.file); newest.copied = true; newestCopied.restart(); }
                     }
-                    RecDisc { overArt: true; symbol: "folder_open"; tip: Translation.tr("Show in folder"); onClicked: ScreenRecorder.show(newest.recording.file) }
+                    RecDisc { overArt: true; symbol: "folder_open"; tip: Translation.tr("Show in folder"); onClicked: rec.show(newest.recording.file) }
                     RecDisc { overArt: true; symbol: "delete"; tip: Translation.tr("Move to the Trash"); onClicked: win.trash(newest.recording.file) }
                 }
             }
@@ -823,7 +810,7 @@ Scope {
                     StyledText {
                         width: parent.width
                         elide: Text.ElideRight
-                        text: [root.when(recRow.modelData.modified), ScreenRecorder.clock(recRow.modelData.seconds), ScreenRecorder.size(recRow.modelData.bytes)].join(" · ")
+                        text: [root.when(recRow.modelData.modified), rec.clock(recRow.modelData.seconds), rec.size(recRow.modelData.bytes)].join(" · ")
                         font.pixelSize: Appearance.font.pixelSize.smaller
                         color: Appearance.colors.colSubtextGlass
                     }
@@ -832,19 +819,19 @@ Scope {
                     id: actions
                     anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
                     spacing: 0
-                    RecDisc { lead: true; symbol: "play_arrow"; tip: Translation.tr("Play"); onClicked: ScreenRecorder.play(recRow.modelData.file) }
+                    RecDisc { lead: true; symbol: "play_arrow"; tip: Translation.tr("Play"); onClicked: rec.play(recRow.modelData.file) }
                     RecDisc {
                         symbol: "movie_edit"
                         tip: Translation.tr("Edit")
-                        enabled: ScreenRecorder.saveProgress < 0 && recRow.modelData.seconds >= 2
-                        onClicked: ScreenRecorder.editFile = recRow.modelData.file
+                        enabled: rec.saveProgress < 0 && recRow.modelData.seconds >= 2
+                        onClicked: rec.editFile = recRow.modelData.file
                     }
                     RecDisc {
                         symbol: recRow.copied ? "check" : "content_copy"
                         tip: Translation.tr("Copy, to paste in a chat")
-                        onClicked: { ScreenRecorder.copy(recRow.modelData.file); recRow.copied = true; rowCopied.restart(); }
+                        onClicked: { rec.copy(recRow.modelData.file); recRow.copied = true; rowCopied.restart(); }
                     }
-                    RecDisc { symbol: "folder_open"; tip: Translation.tr("Show in folder"); onClicked: ScreenRecorder.show(recRow.modelData.file) }
+                    RecDisc { symbol: "folder_open"; tip: Translation.tr("Show in folder"); onClicked: rec.show(recRow.modelData.file) }
                     RecDisc { symbol: "delete"; tip: Translation.tr("Move to the Trash"); onClicked: win.trash(recRow.modelData.file) }
                 }
             }
@@ -853,7 +840,7 @@ Scope {
 
     // ── Picking a window or an area, on the live screen ──
     Loader {
-        active: ScreenRecorder.picking !== ""
-        sourceComponent: PickWindow { screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0] }
+        active: rec.picking !== ""
+        sourceComponent: PickWindow { recorder: rec; screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0] }
     }
 }

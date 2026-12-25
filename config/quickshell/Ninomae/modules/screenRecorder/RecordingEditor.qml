@@ -15,11 +15,12 @@ import Quickshell.Widgets
  * the tools in a dock at the foot (Cut, Crop, Speed, Sound, the chosen one named) with their choices rising above it,
  * and Save copy at the dock's end. Cut splits the length at the playhead into parts and takes parts out; Crop draws a
  * box on the video, free or to a shape; Speed and Sound go for the whole. Saving makes "… (edit).mp4" beside it
- * (scripts/clips/export_clip.py edit, through ScreenRecorder.edit): the recording itself is never changed.
+ * (scripts/clips/export_clip.py edit, through RecorderService.edit): the recording itself is never changed.
  * `finished` either way.
  */
 Item {
     id: root
+    required property RecorderService recorder
     property string file
     signal finished()
 
@@ -77,7 +78,7 @@ Item {
     readonly property int cropW: Math.round(crop.width * srcW / 2) * 2
     readonly property int cropH: Math.round(crop.height * srcH / 2) * 2
     function partAt(ms) { return Math.max(0, parts.findIndex(p => ms >= p.from && ms < p.to)); }
-    function clock(ms) { return ScreenRecorder.clock(Math.round(ms / 1000)); }
+    function clock(ms) { return root.recorder.clock(Math.round(ms / 1000)); }
     function speedName(s) { return { 0.5: "½×", 1: "1×", 1.5: "1½×", 2: "2×", 4: "4×" }[s] ?? `${s}×`; }
 
     function split() { // At the playhead, the part there in two (each as it was)
@@ -121,7 +122,7 @@ Item {
             crop: cropped ? [Math.round(crop.x * srcW), Math.round(crop.y * srcH), cropW, cropH] : null,
             speed, sound: hasSound ? sound : "keep"
         };
-        ScreenRecorder.edit(file, spec);
+        root.recorder.edit(file, spec);
         finished();
     }
     focus: true
@@ -149,7 +150,7 @@ Item {
                 Video {
                     id: video
                     anchors.fill: parent
-                    source: root.file ? `file://${root.file}` : ""
+                    source: root.file ? root.recorder.uri(root.file) : ""
                     fillMode: VideoOutput.PreserveAspectFit
                     autoPlay: true
                     loops: MediaPlayer.Infinite
@@ -219,9 +220,11 @@ Item {
                                     const px = Math.max(0, Math.min(1, p.x / cropLayer.width)), py = Math.max(0, Math.min(1, p.y / cropLayer.height));
                                     const c = root.crop;
                                     const fx = atRight ? c.x : c.x + c.width, fy = atBottom ? c.y : c.y + c.height; // The far corner
-                                    let w = Math.max(0.08, Math.abs(px - fx)), h = Math.max(0.08, Math.abs(py - fy));
+                                    // 66 px at the least each way: export_clip.py leaves the crop out under 64
+                                    const [a, b] = root.shape === "free" ? [1, 1] : root.shape.split(":").map(Number);
+                                    let w = Math.max(0.08, 66 * Math.max(1, root.shape === "free" ? 1 : a / b) / root.srcW, Math.abs(px - fx));
+                                    let h = Math.max(0.08, 66 / root.srcH, Math.abs(py - fy));
                                     if (root.shape !== "free") { // Held to its shape: the height follows the width
-                                        const [a, b] = root.shape.split(":").map(Number);
                                         h = w * root.srcW / root.srcH * b / a;
                                         const room = atBottom ? 1 - fy : fy;
                                         if (h > room) { h = room; w = h * root.srcH / root.srcW * a / b; }
@@ -319,7 +322,7 @@ Item {
                             required property int index
                             width: film.width / root.frames
                             height: film.height
-                            source: root.stripPic ? `file://${root.stripPic}` : ""
+                            source: root.stripPic ? root.recorder.uri(root.stripPic) : ""
                             sourceClipRect: Qt.rect(index * root.tileW, 0, root.tileW, root.tileH)
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true // One picture, decoded once for all ten
@@ -612,7 +615,7 @@ Item {
                         buttonRadius: 19
                         padding: 0
                         horizontalPadding: 0
-                        enabled: root.length > 0 && ScreenRecorder.saveProgress < 0 && root.keptMs >= 500
+                        enabled: root.length > 0 && root.recorder.saveProgress < 0 && root.keptMs >= 500
                         opacity: enabled ? 1 : 0.55
                         colBackground: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7)
                         colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6)

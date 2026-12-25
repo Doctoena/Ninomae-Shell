@@ -147,7 +147,7 @@ Item { // Bar content region
         visible: recordWidget.visible
         x: root.rightX + recordWidget.x
         width: recordWidget.width
-        opacity: recordWidget.opacity // Fades with it as it closes up
+        opacity: recordWidget.item?.opacity ?? 1 // Fades with it as it closes up
         roundStart: true
         lit: true
         tone: ScreenRecorder.state === "saved" ? Appearance.colors.colPrimary : Appearance.colors.colError
@@ -524,9 +524,11 @@ Item { // Bar content region
                 Layout.alignment: Qt.AlignVCenter
             }
             // === The screen recorder: the count, then the time on a red segment; saved, a moment in the accent, then it closes up ===
-            RecordingIndicator {
+            Loader {
                 id: recordWidget
-                visible: ScreenRecorder.state !== "idle"
+                active: ScreenRecorder.state !== "idle"
+                visible: active
+                source: "RecordingIndicator.qml" // By its file: not loaded until there's a recording
                 Layout.alignment: Qt.AlignVCenter
             }
             // === The next event, a little apart: on its own piece, from half an hour before ===

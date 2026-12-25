@@ -89,9 +89,12 @@ def details(path, st, cache):
         try: os.remove(os.path.join(cache, key + ".jpg"))  # The old one, from ~1 s in
         except OSError: pass
         at = f"{max(0.0, meta['duration'] - before_end(path)):.2f}"
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", at, "-i", path, "-frames:v", "1",
-                        "-vf", "scale=480:-2", "-q:v", "4", thumb],
-                       capture_output=True, timeout=20)
+        try:
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", at, "-i", path, "-frames:v", "1",
+                            "-vf", "scale=480:-2", "-q:v", "4", thumb],
+                           capture_output=True, timeout=20)
+        except (OSError, subprocess.SubprocessError):
+            pass  # One slow or broken clip has no picture, the rest still list
     return meta, (thumb if os.path.exists(thumb) else "")
 
 

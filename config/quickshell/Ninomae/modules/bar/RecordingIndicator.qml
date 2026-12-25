@@ -6,12 +6,13 @@ import qs.modules.common.functions
 import qs.services
 import QtQuick
 
-// The screen recorder on the bar (services/ScreenRecorder.qml), on a segment lit in red (BarContent): the count before
+// The screen recorder on the bar (modules/screenRecorder), on a segment lit in red (BarContent): the count before
 // it starts (a click cancels), then a live dot, the time, the sound's level line, Pause and Stop. Saved, a tick pops in
-// with "Saved · 1:12" in the accent for a moment, then the capsule fades and closes up. The notification (Play, Trim,
-// Show in folder) is the service's
+// with "Saved · 1:12" in the accent for a moment, then the capsule fades and closes up. The notification (Play, Copy,
+// Edit, Show in folder) is the service's
 MouseArea {
     id: root
+    readonly property var recorder: ScreenRecorder.service // There as long as the capsule is (BarContent loads it)
     readonly property string phase: ScreenRecorder.state
     readonly property real fullWidth: row.implicitWidth + 4 + 8
     property bool closing: false
@@ -26,7 +27,7 @@ MouseArea {
     Behavior on opacity { NumberAnimation { duration: 300; easing.type: Easing.InQuad } }
     hoverEnabled: true
     cursorShape: root.phase === "counting" ? Qt.PointingHandCursor : Qt.ArrowCursor
-    onClicked: if (phase === "counting") ScreenRecorder.cancel()
+    onClicked: if (phase === "counting") root.recorder.cancel()
     Timer { // Saved: a moment to read it, then it closes
         running: root.phase === "saved" && !root.closing
         interval: 1600
@@ -35,7 +36,7 @@ MouseArea {
     Timer { // Closed up: done with it
         running: root.closing
         interval: 400
-        onTriggered: { ScreenRecorder.dismiss(); root.closing = false; }
+        onTriggered: { root.recorder.dismiss(); root.closing = false; }
     }
 
     HoverLine { shown: root.containsMouse && root.phase === "counting"; capsule: true }
@@ -98,7 +99,7 @@ MouseArea {
             radius: 11
             color: Appearance.colors.colError
             Rectangle { // Starting (the count done, the recorder not yet): a dot
-                visible: ScreenRecorder.count === 0
+                visible: root.recorder.count === 0
                 anchors.centerIn: parent
                 width: 8
                 height: 8
@@ -107,7 +108,7 @@ MouseArea {
             }
             StyledText {
                 anchors.centerIn: parent
-                text: ScreenRecorder.count > 0 ? ScreenRecorder.count : ""
+                text: root.recorder.count > 0 ? root.recorder.count : ""
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 font.weight: Font.Bold
                 font.family: Appearance.font.family.numbers
@@ -118,7 +119,7 @@ MouseArea {
             visible: root.phase === "counting"
             anchors.verticalCenter: parent.verticalCenter
             rightPadding: 6
-            text: ScreenRecorder.count > 0 ? Translation.tr("Recording soon") : Translation.tr("Starting")
+            text: root.recorder.count > 0 ? Translation.tr("Recording soon") : Translation.tr("Starting")
             font.pixelSize: Appearance.font.pixelSize.smaller
             font.weight: Font.DemiBold
             color: Appearance.colors.colOnLayer0
@@ -135,20 +136,20 @@ MouseArea {
                 width: 22
                 height: 22
                 radius: 11
-                color: ColorUtils.transparentize(Appearance.colors.colError, ScreenRecorder.paused ? 0.88 : 0.78)
+                color: ColorUtils.transparentize(Appearance.colors.colError, root.recorder.paused ? 0.88 : 0.78)
             }
             Rectangle { // The dot, dimming briefly with each second (only as the second turns, no steady animation)
-                visible: !ScreenRecorder.paused
+                visible: !root.recorder.paused
                 anchors.centerIn: parent
                 width: 8
                 height: 8
                 radius: 4
                 color: Appearance.colors.colError
-                opacity: ScreenRecorder.seconds % 2 === 0 ? 1 : 0.45
+                opacity: root.recorder.seconds % 2 === 0 ? 1 : 0.45
                 Behavior on opacity { NumberAnimation { duration: 450; easing.type: Easing.InOutQuad } }
             }
             Row { // Paused: two bars in red
-                visible: ScreenRecorder.paused
+                visible: root.recorder.paused
                 anchors.centerIn: parent
                 spacing: 2
                 Repeater {
@@ -160,16 +161,15 @@ MouseArea {
         StyledText {
             visible: root.phase === "recording"
             anchors.verticalCenter: parent.verticalCenter
-            text: ScreenRecorder.clock(ScreenRecorder.seconds)
+            text: root.recorder.clock(root.recorder.seconds)
             font.pixelSize: Appearance.font.pixelSize.smaller
             font.weight: Font.Bold
             font.family: Appearance.font.family.numbers
             font.features: { "tnum": 1 }
-            color: ScreenRecorder.paused ? Appearance.colors.colSubtextGlass : Appearance.colors.colOnLayer0
+            color: root.recorder.paused ? Appearance.colors.colSubtextGlass : Appearance.colors.colOnLayer0
         }
         Row { // The sound's level line: the last moments, older ones fainter, the newest on the right
-            id: levelLine
-            visible: root.phase === "recording" && !ScreenRecorder.paused && Config.options.recorder.sound !== "none"
+            visible: root.phase === "recording" && !root.recorder.paused && Config.options.recorder.sound !== "none"
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
             Repeater {
@@ -178,7 +178,7 @@ MouseArea {
                     required property int index
                     anchors.verticalCenter: parent.verticalCenter
                     width: 3
-                    height: 4 + (ScreenRecorder.levels[index] ?? 0) * 10
+                    height: 4 + (root.recorder.levels[index] ?? 0) * 10
                     radius: 1.5
                     color: Appearance.colors.colError
                     opacity: 0.35 + 0.65 * index / 7
@@ -186,7 +186,7 @@ MouseArea {
             }
         }
         StyledText {
-            visible: root.phase === "recording" && ScreenRecorder.paused
+            visible: root.phase === "recording" && root.recorder.paused
             anchors.verticalCenter: parent.verticalCenter
             text: Translation.tr("Paused")
             font.pixelSize: Appearance.font.pixelSize.smaller
@@ -198,14 +198,14 @@ MouseArea {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 4
             Disc {
-                symbol: ScreenRecorder.paused ? "play_arrow" : "pause"
-                onClicked: ScreenRecorder.togglePause()
-                StyledToolTip { text: ScreenRecorder.paused ? Translation.tr("Go on") : Translation.tr("Pause") }
+                symbol: root.recorder.paused ? "play_arrow" : "pause"
+                onClicked: root.recorder.togglePause()
+                StyledToolTip { text: root.recorder.paused ? Translation.tr("Go on") : Translation.tr("Pause") }
             }
             Disc {
                 symbol: "stop"
                 solid: true
-                onClicked: ScreenRecorder.stop()
+                onClicked: root.recorder.stop()
                 StyledToolTip { text: Translation.tr("Stop and save") }
             }
         }
@@ -226,7 +226,7 @@ MouseArea {
             visible: root.phase === "saved"
             anchors.verticalCenter: parent.verticalCenter
             rightPadding: 6
-            text: Translation.tr("Saved · %1").arg(ScreenRecorder.clock(ScreenRecorder.saved?.seconds ?? 0))
+            text: Translation.tr("Saved · %1").arg(root.recorder.clock(root.recorder.saved?.seconds ?? 0))
             font.pixelSize: Appearance.font.pixelSize.smaller
             font.weight: Font.DemiBold
             color: Appearance.colors.colOnLayer0
