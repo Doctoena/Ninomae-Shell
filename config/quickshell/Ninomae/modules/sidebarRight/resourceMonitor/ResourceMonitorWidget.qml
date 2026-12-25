@@ -567,9 +567,9 @@ Item {
             text: tile.detail
         }
         RowLayout { // The disc concentric with the round end, the name and the figure beside it
-            anchors { fill: parent; leftMargin: (parent.height - 26) / 2; rightMargin: tile.asleep ? (parent.height - 26) / 2 : 14 }
+            anchors { fill: parent; leftMargin: (parent.height - 26) / 2; rightMargin: tile.asleep ? (parent.height - 26) / 2 : 11 }
             opacity: tile.asleep && !tile.selected ? 0.6 : 1 // Asleep: a shade quieter, not missing
-            spacing: 10
+            spacing: 6
             Rectangle { // Its icon on a round disc, as the toggles': solid accent while its panel is open
                 implicitWidth: 26
                 implicitHeight: 26
@@ -590,6 +590,8 @@ Item {
                 Layout.alignment: Qt.AlignVCenter
                 text: tile.label
                 font.pixelSize: Appearance.font.pixelSize.smallie
+                fontSizeMode: Text.HorizontalFit // A long figure (100%) takes its room: a little smaller, never under it
+                minimumPixelSize: 9
                 font.weight: Font.DemiBold
                 color: Appearance.colors.colOnLayer3
             }
