@@ -19,7 +19,8 @@ Stages, in the order a launch usually goes through them:
               from Steam's console-linux.txt
   failed      Steam couldn't launch it ("error" is e.g. "AppError_19"); the script exits
   cancelled   the launch was called off while shaders processed (Steam's Cancel); the script exits
-  timeout     nothing settled in 10 minutes; the script exits
+  timeout     nothing changed for 10 minutes (a long update or shader pass that keeps moving never times
+              out); the script exits
 
 Usage: launch_watch.py steam <app id> <appmanifest path or "">
        launch_watch.py lutris <game name>
@@ -283,14 +284,16 @@ def main():
     started = time.time()
     state = {"stage": "preparing" if kind == "steam" else "starting", "progress": -1, "error": "", "log": ""}
     last = None
+    last_change = started  # The timeout counts from here: a launch still moving along never times out
 
     def emit(**changes):
-        nonlocal last
+        nonlocal last, last_change
         state.update(changes)
         out = json.dumps(state)
         if out != last:
             print(out, flush=True)
             last = out
+            last_change = time.time()
 
     emit()
     console = Follower(os.path.join(LOGS, "console_log.txt"), started - 3) if kind == "steam" else None
@@ -306,7 +309,7 @@ def main():
     stage_before = state["stage"]  # The stage the game's process showing up replaced
     last_progress_check = 0
 
-    while time.time() - started < TIMEOUT:
+    while time.time() - last_change < TIMEOUT:
         # Sleeps until a Hyprland event or the next poll
         if events and select.select([events], [], [], POLL)[0]:
             check_windows |= window_opened(events)
