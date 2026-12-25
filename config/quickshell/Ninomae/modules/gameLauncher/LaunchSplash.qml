@@ -13,13 +13,13 @@ import Quickshell.Widgets
 
 /**
  * Launch drawer: when a game is started from the launcher, a drawer slides out of the middle of the
- * bar (like the volume pop-up): the game's hero art with its logo big in the middle, and under it a capsule (S2L1)
- * with what Steam is doing right now (updating, cloud sync, processing shaders…), which fills with its progress as
- * the volume pop-up's does (a light runs along it while there's no number), its percentage and how long
- * it's been. scripts/game-launcher/launch_watch.py follows the launch. Once one of the game's own
+ * bar (like the volume pop-up): the game's hero art with its logo big in the middle, and joined under it the volume
+ * pop-up's row of flat pieces: what Steam is doing right now (updating, cloud sync, processing shaders…) over how
+ * long it's been, steps lit to its progress (a light runs along them while there's no number), then the percentage
+ * in its own piece. scripts/game-launcher/launch_watch.py follows the launch. Once one of the game's own
  * windows opens (Steam's dialogs and other apps don't count) it slides back at once, ticking
  * "Launched" on the way. It stays up until then, pointer or not. If the game quits before showing a
- * window, or Steam can't start it, it says so with Retry. Stays on the screen it opened on, and never
+ * window, or Steam can't start it, the row turns into one red piece that says why, with Retry. Stays on the screen it opened on, and never
  * takes keyboard focus.
  * While Steam processes Vulkan shaders it brings its main window up to ask about them: that waits on a hidden
  * workspace instead, and the drawer has Skip (Steam's, through the shell's plugin in Steam). A window rule the
@@ -56,11 +56,18 @@ Scope {
         case "cloud": return Translation.tr("Syncing cloud saves");
         case "shaders": return Translation.tr("Processing shaders");
         case "choose": return Translation.tr("Pick a launch option in Steam");
-        case "exited": return error ? Translation.tr("Closed: %1").arg(error) : Translation.tr("Closed before its window opened");
-        case "failed": return Translation.tr("Steam couldn't start it") + (error ? ` (${error})` : "");
+        case "exited": return error || Translation.tr("Closed before its window opened"); // Why, as the title
+        case "failed": return Translation.tr("Steam couldn't start it");
         case "launched": return Translation.tr("Launched");
         default: return elapsed >= 20 ? Translation.tr("Still starting") : Translation.tr("Starting");
         }
+    }
+    // The small line under it: how long it's been, or the rest of what went wrong
+    function stageDetail(stage) {
+        if (stage === "exited" && error) return Translation.tr("Closed before its window opened");
+        if (stage === "failed" && error) return error;
+        if (isFailure(stage) || stage === "launched") return Translation.tr("After %1").arg(elapsedText);
+        return Translation.tr("%1 so far").arg(elapsedText);
     }
     function stageIcon(stage) {
         switch (stage) {
@@ -143,7 +150,7 @@ Scope {
     // The game's window is up: get out of its way at once, showing the check as the drawer goes
     function _succeed() {
         root.stage = "launched";
-        root.progress = 1;
+        if (root.progress >= 0) root.progress = 1; // Without a number the steps just all light: the row keeps its layout
         dismiss();
     }
     function _onStatus(s) {
@@ -355,6 +362,9 @@ Scope {
         readonly property real sideMargin: 40 // Room for the gooey joins beside the drawer
         readonly property real padding: 10
         readonly property real bottomRadius: 34
+        readonly property real gap: 3 // Between the joined pieces
+        readonly property real outerCorner: bottomRadius - padding
+        readonly property real innerCorner: 6 // Where two pieces meet
         readonly property real hiddenExtra: 60
         readonly property real barBottom: GlobalStates.drawerTopOn(screen) // Below the bar, or near the top without one
         readonly property real panelWidth: card.width + padding * 2
@@ -375,7 +385,7 @@ Scope {
         readonly property real drawerHeight: fullHeight + Math.max(0, drawerTop) // Overshoot stretches
         readonly property real visibleHeight: Math.max(0, drawerY + drawerHeight)
 
-        // Entrance: the art settles, then the logo and the capsule arrive in turn
+        // Entrance: the art settles, then the logo and the row arrive in turn
         property real entrance: 1
         onOpeningChanged: if (opening) { entrance = 0; entranceAnim.restart(); }
         NumberAnimation {
@@ -407,7 +417,7 @@ Scope {
                 drawer.swapOpacity = 1;
                 drawer.swapShift = 0;
                 drawer.shownStage = root.stage;
-                if (launched) chipPop.restart();
+                if (launched) discPop.restart();
             }
         }
         SequentialAnimation {
@@ -476,15 +486,18 @@ Scope {
                 x: drawer.sideMargin + drawer.padding
                 y: drawer.drawerY + drawer.padding
                 width: 520
-                height: art.height + 8 + capsule.height
+                height: art.height + drawer.gap + row.height
                 opacity: 1 - drawer.offsetScale
                 transform: Matrix4x4 { matrix: background.deformMatrix } // Wobble with the blob
 
                 ClippingRectangle {
                     id: art
                     width: parent.width
-                    height: 132
-                    radius: drawer.bottomRadius - drawer.padding
+                    height: 140
+                    topLeftRadius: drawer.outerCorner
+                    topRightRadius: drawer.outerCorner
+                    bottomLeftRadius: drawer.innerCorner
+                    bottomRightRadius: drawer.innerCorner
                     color: Appearance.m3colors.darkmode ? Qt.rgba(1, 1, 1, 0.05) : Appearance.colors.colArtShade // Until the banner is there: its words are white
 
                     Image { // The banner: settles from a slight zoom, then drifts slowly side to side
@@ -510,9 +523,9 @@ Scope {
                             saturation: 0.35
                         }
                         SequentialAnimation on x {
-                            running: drawer.visible && hero.visible
+                            running: drawer.visible && hero.visible && !drawer.shownFailed // Still once it failed: nothing to redraw
                             loops: Animation.Infinite
-                            NumberAnimation { from: 0; to: card.width - hero.width; duration: 10000; easing.type: Easing.InOutSine }
+                            NumberAnimation { to: card.width - hero.width; duration: 10000; easing.type: Easing.InOutSine }
                             NumberAnimation { from: card.width - hero.width; to: 0; duration: 10000; easing.type: Easing.InOutSine }
                         }
                     }
@@ -539,13 +552,16 @@ Scope {
                     }
                     Rectangle { // Its fine rim
                         anchors.fill: parent
-                        radius: art.radius
+                        topLeftRadius: art.topLeftRadius
+                        topRightRadius: art.topRightRadius
+                        bottomLeftRadius: art.bottomLeftRadius
+                        bottomRightRadius: art.bottomRightRadius
                         color: "transparent"
                         border { width: 1; color: Qt.rgba(1, 1, 1, 0.14) }
                     }
 
                     Item { // Logo, else the name, with a soft shadow to stand out from the art
-                        anchors { fill: parent; leftMargin: 60; rightMargin: 60; topMargin: 14; bottomMargin: 14 }
+                        anchors { fill: parent; leftMargin: 60; rightMargin: 60; topMargin: 16; bottomMargin: 16 }
                         opacity: drawer.reveal(0.15)
                         transform: Translate { y: 8 * (1 - drawer.reveal(0.15)) }
                         layer.enabled: drawer.visible
@@ -584,169 +600,263 @@ Scope {
                     }
                 }
 
-                Rectangle { // What it's doing, filling with its progress. Or what went wrong, with Retry / Log / Dismiss
-                    id: capsule
+                Item { // What it's doing, the figure and Skip as joined pieces. Or what went wrong, in one red piece
+                    id: row
                     readonly property color tint: drawer.shownFailed ? Appearance.colors.colError : Appearance.colors.colPrimary
                     readonly property bool counted: root.progress >= 0 && !drawer.shownFailed
-                    y: art.height + 8
+                    readonly property bool skippable: root.canSkip && drawer.shownStage === "shaders"
+                    y: art.height + drawer.gap
                     width: parent.width
-                    height: 46
-                    radius: height / 2
-                    color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.45)
-                    border { width: 1; color: Appearance.ink(0.12) }
+                    height: 56
                     opacity: drawer.reveal(0.3)
                     transform: Translate { y: 8 * (1 - drawer.reveal(0.3)) }
 
-                    LitCapsule { // The progress, or all of it in red on a failure
-                        x: 3
-                        y: 3
-                        height: parent.height - 6
-                        width: Math.max(height, (parent.width - 6) * (drawer.shownFailed ? 1 : Math.min(1, Math.max(0, root.progress))))
-                        colour: capsule.tint
-                        strength: drawer.shownFailed ? 1.3 : 2
-                        opacity: capsule.counted || drawer.shownFailed ? 1 : 0
-                        Behavior on opacity { NumberAnimation { duration: 250 } }
-                        Behavior on width { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
-                    }
-                    Rectangle { // No number: a light that runs along
-                        id: sweep
-                        property real along: 0 // 0–1
-                        readonly property bool on: !capsule.counted && !drawer.shownFailed
-                        property real shown: on ? 1 : 0 // Animated apart from the sweep, which moves every frame
-                        Behavior on shown { NumberAnimation { duration: 250 } }
-                        x: 3 + (parent.width - 6 - width) * along
-                        y: 3
-                        width: 180
-                        height: parent.height - 6
-                        radius: height / 2
-                        visible: shown > 0
-                        opacity: shown * Math.min(1, along * 5, (1 - along) * 5) // Fades in and out at the ends
-                        gradient: Gradient {
-                            orientation: Gradient.Horizontal
-                            GradientStop { position: 0; color: "transparent" }
-                            GradientStop { position: 0.5; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6) }
-                            GradientStop { position: 1; color: "transparent" }
-                        }
-                        NumberAnimation on along {
-                            running: drawer.visible && sweep.visible
-                            loops: Animation.Infinite
-                            from: 0; to: 1
-                            duration: 1800
-                            easing.type: Easing.InOutQuad
-                        }
-                    }
-                    Rectangle { // The step, on a round
-                        id: chip
-                        x: 7
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 32
-                        height: 32
-                        radius: 16
-                        color: capsule.tint
+                    Rectangle { // The step
+                        id: main
+                        readonly property real endCorner: row.counted || row.skippable ? drawer.innerCorner : drawer.outerCorner
+                        width: parent.width - (row.counted ? figure.width + drawer.gap : 0) - (row.skippable ? skip.width + drawer.gap : 0)
+                        height: parent.height
+                        topLeftRadius: drawer.innerCorner
+                        topRightRadius: drawer.innerCorner
+                        bottomLeftRadius: drawer.outerCorner
+                        bottomRightRadius: endCorner
+                        color: drawer.shownFailed ? ColorUtils.transparentize(row.tint, 0.9) : Appearance.ink(0.045)
+                        border { width: 1; color: drawer.shownFailed ? ColorUtils.transparentize(row.tint, 0.78) : Appearance.ink(0.08) }
                         Behavior on color { ColorAnimation { duration: 200 } }
-                        MaterialSymbol {
-                            anchors.centerIn: parent
-                            text: root.stageIcon(drawer.shownStage)
-                            iconSize: 18
-                            fill: 1
-                            color: drawer.shownFailed ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
+
+                        Rectangle { // The disc's glow
+                            anchors { fill: disc; margins: -4 }
+                            radius: width / 2
+                            color: ColorUtils.transparentize(row.tint, 0.8)
+                        }
+                        Rectangle {
+                            id: disc
+                            x: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 38
+                            height: 38
+                            radius: 19
+                            color: row.tint
+                            Behavior on color { ColorAnimation { duration: 200 } }
+                            MaterialSymbol {
+                                anchors.centerIn: parent
+                                text: root.stageIcon(drawer.shownStage)
+                                iconSize: 18
+                                fill: 1
+                                color: drawer.shownFailed ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
+                                opacity: drawer.swapOpacity
+                            }
+                            SequentialAnimation {
+                                id: discPop
+                                NumberAnimation { target: disc; property: "scale"; to: 1.15; duration: 140; easing.type: Easing.OutCubic }
+                                NumberAnimation { target: disc; property: "scale"; to: 1; duration: 260; easing.type: Easing.OutBack }
+                            }
+                        }
+                        Column {
+                            anchors {
+                                left: disc.right; leftMargin: 14
+                                right: drawer.shownFailed ? failButtons.left : stepRow.left; rightMargin: 10
+                                verticalCenter: parent.verticalCenter
+                                verticalCenterOffset: drawer.swapShift
+                            }
                             opacity: drawer.swapOpacity
+                            StyledText {
+                                id: stepText
+                                width: parent.width
+                                text: root.stageText(drawer.shownStage)
+                                font.pixelSize: 14
+                                font.weight: Font.DemiBold
+                                color: Appearance.colors.colInk
+                                elide: Text.ElideRight
+                                HoverHandler { id: stepHover }
+                                StyledToolTip { // A reason that doesn't fit, in full
+                                    extraVisibleCondition: stepHover.hovered && stepText.truncated
+                                    text: stepText.text
+                                }
+                            }
+                            StyledText {
+                                width: parent.width
+                                text: root.stageDetail(drawer.shownStage)
+                                font.pixelSize: 11
+                                font.features: { "tnum": 1 } // Digits keep their width as it counts
+                                color: drawer.shownFailed ? ColorUtils.mix(Appearance.colors.colSubtextGlass, Appearance.colors.colError, 0.5) : Appearance.colors.colSubtextGlass
+                                elide: Text.ElideRight
+                            }
                         }
-                        SequentialAnimation {
-                            id: chipPop
-                            NumberAnimation { target: chip; property: "scale"; to: 1.25; duration: 140; easing.type: Easing.OutCubic }
-                            NumberAnimation { target: chip; property: "scale"; to: 1; duration: 260; easing.type: Easing.OutBack }
+
+                        Rectangle { // The newest step's glow, gliding to it
+                            x: stepRow.x + Math.max(0, stepRow.litCount - 1) * (6 + stepRow.spacing) - 3
+                            y: stepRow.y - 3
+                            width: 12
+                            height: 24
+                            radius: 6
+                            color: ColorUtils.transparentize(row.tint, 0.75)
+                            visible: row.counted && stepRow.litCount > 0
+                            Behavior on x { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
                         }
-                    }
-                    StyledText {
-                        id: stepText
-                        anchors {
-                            left: chip.right; leftMargin: 11
-                            right: drawer.shownFailed ? failButtons.left : side.left; rightMargin: 12
-                            verticalCenter: parent.verticalCenter
-                            verticalCenterOffset: drawer.swapShift
+                        Row { // Lit to the progress, or a light running along while there's no number
+                            id: stepRow
+                            readonly property int count: row.counted ? 15 : 22
+                            readonly property int litCount: root.launched ? count : Math.round(Math.min(1, Math.max(0, root.progress)) * count)
+                            property int head: 0 // The running light's middle
+                            anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                            spacing: 3
+                            visible: !drawer.shownFailed
+                            Timer { // Step by step, not every frame
+                                interval: 70
+                                repeat: true
+                                running: drawer.visible && stepRow.visible && !row.counted && !root.launched
+                                onTriggered: stepRow.head = stepRow.head > stepRow.count + 3 ? -3 : stepRow.head + 1
+                            }
+                            Repeater {
+                                model: stepRow.count
+                                Rectangle {
+                                    required property int index
+                                    readonly property int away: Math.abs(index - stepRow.head)
+                                    width: 6
+                                    height: 18
+                                    radius: 3
+                                    color: row.counted || root.launched
+                                        ? (index >= stepRow.litCount ? Appearance.ink(0.08)
+                                            : index === stepRow.litCount - 1 ? row.tint : ColorUtils.transparentize(row.tint, 0.4))
+                                        : away > 2 ? Appearance.ink(0.08) : ColorUtils.transparentize(row.tint, [0, 0.4, 0.75][away])
+                                    Behavior on color { ColorAnimation { duration: row.counted ? 140 : 50 } } // The running light moves on every 70 ms
+                                }
+                            }
                         }
-                        text: root.stageText(drawer.shownStage)
-                        font.pixelSize: Appearance.font.pixelSize.small
-                        font.weight: Font.DemiBold
-                        color: Appearance.colors.colInk
-                        opacity: drawer.swapOpacity
-                        elide: Text.ElideRight
-                        HoverHandler { id: stepHover }
-                        StyledToolTip { // A reason that doesn't fit, in full
-                            extraVisibleCondition: stepHover.hovered && stepText.truncated
-                            text: stepText.text
-                        }
-                    }
-                    Row { // The time, the number, and Skip while shaders process
-                        id: side
-                        anchors { right: parent.right; rightMargin: skip.visible ? 6 : 18; verticalCenter: parent.verticalCenter }
-                        spacing: 10
-                        opacity: drawer.shownFailed || drawer.shownStage === "launched" ? 0 : 1
-                        visible: opacity > 0
-                        Behavior on opacity { NumberAnimation { duration: 200 } }
-                        StyledText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: root.elapsedText
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            font.family: Appearance.font.family.numbers
-                            font.variableAxes: Appearance.font.variableAxes.numbersRegular
-                            font.features: { "tnum": 1 } // Digits keep their width as it counts
-                            color: ColorUtils.transparentize(Appearance.colors.colOnLayer0, 0.2)
-                        }
-                        StyledText {
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: capsule.counted
-                            text: Math.round(root.progress * 100) + "%"
-                            font.pixelSize: Appearance.font.pixelSize.normal
-                            font.family: Appearance.font.family.numbers
-                            font.weight: Font.Bold
-                            font.features: { "tnum": 1 }
-                            color: Appearance.colors.colInk
-                        }
-                        GlassStrip {
-                            id: skip
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: root.canSkip && drawer.shownStage === "shaders"
-                            color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4)
-                            StripAction {
-                                implicitHeight: 34
-                                first: true
-                                last: true
-                                lit: true
-                                enabled: !skipProc.running
-                                label: Translation.tr("Skip")
-                                tip: Translation.tr("Start now and build shaders while you play")
-                                onClicked: root.skipShaders()
+
+                        Row { // Retry, what it printed, close: joined, the icons' names on tooltips
+                            id: failButtons
+                            anchors { right: parent.right; rightMargin: 11; verticalCenter: parent.verticalCenter }
+                            spacing: 2
+                            enabled: drawer.shownFailed
+                            opacity: drawer.shownFailed ? 1 : 0
+                            visible: opacity > 0
+                            Behavior on opacity { NumberAnimation { duration: 220 } }
+                            Repeater {
+                                model: [
+                                    { key: "retry" },
+                                    { key: "log", symbol: "description", tip: Translation.tr("Open the log") }, // Its last lines are the likeliest why
+                                    { key: "close", symbol: "close", tip: Translation.tr("Dismiss") }
+                                ].filter(b => b.key !== "log" || root.logFile !== "")
+                                Rectangle {
+                                    id: failButton
+                                    required property var modelData
+                                    readonly property bool lead: modelData.key === "retry"
+                                    readonly property real startCorner: lead ? 17 : 5
+                                    readonly property real endCorner: modelData.key === "close" ? 17 : 5
+                                    width: lead ? retryLabel.implicitWidth + 28 : 34
+                                    height: 34
+                                    topLeftRadius: startCorner
+                                    bottomLeftRadius: startCorner
+                                    topRightRadius: endCorner
+                                    bottomRightRadius: endCorner
+                                    color: lead ? (failArea.containsMouse ? Qt.lighter(Appearance.colors.colPrimary, 1.1) : Appearance.colors.colPrimary)
+                                        : Appearance.ink(failArea.containsMouse ? 0.12 : 0.07)
+                                    border { width: lead ? 0 : 1; color: Appearance.ink(0.08) }
+                                    Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
+                                    StyledText {
+                                        id: retryLabel
+                                        visible: failButton.lead
+                                        anchors.centerIn: parent
+                                        text: Translation.tr("Retry")
+                                        font.pixelSize: 13
+                                        font.weight: Font.DemiBold
+                                        color: Appearance.colors.colOnPrimary
+                                    }
+                                    MaterialSymbol {
+                                        visible: !failButton.lead
+                                        anchors.centerIn: parent
+                                        text: failButton.modelData.symbol ?? ""
+                                        iconSize: 17
+                                        fill: 1
+                                        color: Appearance.colors.colInk
+                                    }
+                                    MouseArea {
+                                        id: failArea
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            const key = failButton.modelData.key;
+                                            if (key === "retry")
+                                                GameLauncherService.launchGame(root.game, GameLauncherService.lastLaunchOption[root.game?.id] ?? -1);
+                                            else if (key === "log")
+                                                Quickshell.execDetached(["xdg-open", root.logFile]);
+                                            else
+                                                root.dismiss();
+                                        }
+                                    }
+                                    StyledToolTip {
+                                        extraVisibleCondition: failArea.containsMouse && !failButton.lead
+                                        text: failButton.modelData.tip ?? ""
+                                    }
+                                }
                             }
                         }
                     }
-                    GlassStrip {
-                        id: failButtons
-                        anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
-                        color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4)
-                        enabled: drawer.shownFailed
-                        opacity: drawer.shownFailed ? 1 : 0
-                        visible: opacity > 0
-                        Behavior on opacity { NumberAnimation { duration: 220 } }
-                        StripAction {
-                            implicitHeight: 34
-                            first: true
-                            lit: true
-                            label: Translation.tr("Retry")
-                            onClicked: GameLauncherService.launchGame(root.game, GameLauncherService.lastLaunchOption[root.game?.id] ?? -1)
+
+                    Rectangle { // The percentage
+                        id: figure
+                        visible: row.counted
+                        x: main.width + drawer.gap
+                        width: 75
+                        height: parent.height
+                        radius: drawer.innerCorner
+                        bottomRightRadius: row.skippable ? drawer.innerCorner : drawer.outerCorner
+                        color: ColorUtils.transparentize(row.tint, 0.84)
+                        border { width: 1; color: Appearance.ink(0.08) }
+                        Row {
+                            anchors.centerIn: parent
+                            spacing: 1
+                            StyledText {
+                                id: number
+                                text: Math.round(root.progress * 100)
+                                font.pixelSize: Appearance.font.pixelSize.normal
+                                font.family: Appearance.font.family.numbers
+                                font.variableAxes: Appearance.font.variableAxes.numbersBold
+                                font.features: { "tnum": 1 }
+                                color: row.tint
+                            }
+                            StyledText {
+                                anchors.baseline: number.baseline
+                                text: "%"
+                                font.pixelSize: 11
+                                color: ColorUtils.transparentize(row.tint, 0.25)
+                            }
                         }
-                        StripAction { // What it printed, cleaned up (its last lines are the likeliest why)
-                            implicitHeight: 34
-                            visible: root.logFile !== ""
-                            label: Translation.tr("Log")
-                            onClicked: Quickshell.execDetached(["xdg-open", root.logFile])
+                    }
+
+                    Rectangle { // Skip, while shaders process
+                        id: skip
+                        visible: row.skippable
+                        anchors.right: parent.right
+                        width: Math.max(70, skipLabel.implicitWidth + 32)
+                        height: parent.height
+                        radius: drawer.innerCorner
+                        bottomRightRadius: drawer.outerCorner
+                        enabled: !skipProc.running
+                        opacity: enabled ? 1 : 0.5
+                        color: skipArea.containsMouse ? Qt.lighter(Appearance.colors.colPrimary, 1.1) : Appearance.colors.colPrimary
+                        Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
+                        StyledText {
+                            id: skipLabel
+                            anchors.centerIn: parent
+                            text: Translation.tr("Skip")
+                            font.pixelSize: 14
+                            font.weight: Font.DemiBold
+                            color: Appearance.colors.colOnPrimary
                         }
-                        StripAction {
-                            implicitHeight: 34
-                            last: true
-                            label: Translation.tr("Dismiss")
-                            onClicked: root.dismiss()
+                        MouseArea {
+                            id: skipArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.skipShaders()
+                        }
+                        StyledToolTip {
+                            extraVisibleCondition: skipArea.containsMouse
+                            text: Translation.tr("Start now and build shaders while you play")
                         }
                     }
                 }
