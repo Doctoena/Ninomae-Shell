@@ -123,7 +123,7 @@ Singleton {
     }
     Connections {
         target: KeyringStorage
-        function onLoadedChanged() { root.moveApiKeysToKeyring(); }
+        function onLoadedChanged() { root.moveApiKeysToKeyring(); root._firstScan(); }
         function onSaved(ok) { // Only blank config.json once the keyring really has them
             if (!root._keysMoving) return;
             if (ok) for (const k of root._keysMoving) Config.options.gameLauncher[k] = "";
@@ -178,6 +178,7 @@ Singleton {
     function _clone(obj) { return JSON.parse(JSON.stringify(obj)); }
     Component.onCompleted: {
         _moveOldSortOrder();
+        if (!KeyringStorage.loaded) KeyringStorage.fetchKeyringData(); // The first scan waits for it (_firstScan)
         _gamesCacheStore.load();
     }
     // ── Persistent data stores ──────────────────────────────────
@@ -738,14 +739,25 @@ Singleton {
             if (data.length > 0) {
                 let cached = data;
                 if (root.hideWithoutBoxArt)
-                    cached = cached.filter(game => game.boxArt);
+                    cached = cached.filter(game => game.boxArt || game.source === "Custom");
                 root.games = sortGames(cached);
                 root.loading = false;
                 refilter();
             }
             // Always refresh in background after loading cache
-            detectGamesProc.running = true;
+            root._firstScanDue = true;
+            if (KeyringStorage.loaded) root._firstScan();
+            else _firstScanTimer.restart();
         }
+    }
+    // The first scan waits for the keyring: without the Steam key in it, the scan lists every license
+    // Steam ever saw. A keyring that stays locked holds it up for a few seconds only
+    property bool _firstScanDue: false
+    function _firstScan() { if (root._firstScanDue) root.refreshGames(); }
+    Timer {
+        id: _firstScanTimer
+        interval: 5000
+        onTriggered: root._firstScan()
     }
     // ── File picker (zenity) ──
     // Lives in the Singleton so it survives the launcher window closing while the dialog is up.
@@ -1328,12 +1340,22 @@ Singleton {
         }
         onExited: if (Object.keys(root._flagsPending).length > 0) _flagsTimer.restart()
     }
+    // Steam's licenses changed (a game bought): it writes the new game's name a few seconds after
+    Timer {
+        id: _licenseTimer
+        interval: 10000
+        onTriggered: if (root.loading) root._watchMissed = true; else root.refreshGames()
+    }
     Process {
         id: watchGamesProc
         running: true
         command: [Quickshell.shellPath("scripts/game-launcher/watch_games.sh")]
         stdout: SplitParser {
             onRead: data => {
+                if (data.endsWith(" packageinfo.vdf")) {
+                    _licenseTimer.restart();
+                    return;
+                }
                 // An installed Steam game's manifest, rewritten: just its flags (above)
                 const manifest = data.match(/^(.*\/) (?:MODIFY|MOVED_TO|CREATE)\S* (appmanifest_(\d+)\.acf)$/);
                 if (manifest && (root.gamesById["steam_" + manifest[3]]?.stateFlags ?? 0) !== 0) {
@@ -1461,9 +1483,10 @@ Singleton {
     onSteamApiKeyChanged: {
         if (root.steamApiKey.length === 0) return;
         if (detectGamesProc.running) root._rescanForKey = true;
-        else root.refreshGames();
+        else Qt.callLater(root.refreshGames); // Now, the scan would still be given the old key: its environment changes after this
     }
     function refreshGames() {
+        root._firstScanDue = false;
         root.loading = true;
         detectGamesProc.running = true;
     }

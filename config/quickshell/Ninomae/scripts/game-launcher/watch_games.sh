@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # File watcher for game launcher auto-refresh
-# Watches Steam manifests and the Lutris database/configs for changes.
+# Watches Steam manifests, its licenses (packageinfo.vdf: a game bought) and the Lutris database/configs for changes.
 # Prints one inotify event per line ("dir/ EVENT file"); GameLauncherService debounces them.
 #
 # Watches are NOT recursive: everything we care about sits directly in these folders,
@@ -23,6 +23,7 @@ WATCH_PATHS=()
 # Steam library folders (manifests live directly in each steamapps/)
 if [[ -n "$STEAM_DIR" ]]; then
     WATCH_PATHS+=("$STEAM_DIR/steamapps")
+    [[ -d "$STEAM_DIR/appcache" ]] && WATCH_PATHS+=("$STEAM_DIR/appcache")
     if [[ -f "$STEAM_DIR/steamapps/libraryfolders.vdf" ]]; then
         while IFS= read -r lib_path; do
             [[ -n "$lib_path" ]] && [[ -d "$lib_path/steamapps" ]] && [[ "$lib_path/steamapps" != "$STEAM_DIR/steamapps" ]] \
@@ -47,6 +48,6 @@ if ! command -v inotifywait &>/dev/null; then
 fi
 
 exec inotifywait -m -q \
-    --include '(appmanifest_[0-9]+\.acf|pga\.db|\.yml|libraryfolders\.vdf)$' \
+    --include '(appmanifest_[0-9]+\.acf|packageinfo\.vdf|pga\.db|\.yml|libraryfolders\.vdf)$' \
     -e create -e modify -e delete -e moved_to -e moved_from \
     "${WATCH_PATHS[@]}"

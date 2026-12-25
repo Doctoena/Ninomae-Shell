@@ -451,18 +451,22 @@ detect_uninstalled_steam_games() {
             declare -A _family_apps=()
             local _sid _api_cache _mtime _own
             declare -A _asked=()
+            # The licenses there were when Steam last sent your list (it's kept a day): any since then are
+            # games just bought, shown without waiting for the next one. Missing: the list is asked for now
+            local _known_licenses="$CACHE_DIR/steam_licenses_at_api.txt"
             for _sid in "$steam_id" "${_family_ids[@]}"; do # The family list includes you: asked once
                 [[ -n "$_sid" && -z "${_asked[$_sid]:-}" ]] || continue
                 _asked[$_sid]=1
                 _own=false; [[ "$_sid" == "$steam_id" ]] && _own=true
                 _api_cache="$CACHE_DIR/steam_api_library_$_sid.json"
                 _mtime=$(stat -c %Y "$_api_cache" 2>/dev/null || echo 0)
-                if (( $(date +%s) - _mtime >= 86400 )); then # Re-asked once a day
+                if (( $(date +%s) - _mtime >= 86400 )) || { $_own && [[ ! -f "$_known_licenses" ]]; }; then # Re-asked once a day
                     curl -sL --max-time 10 --retry 1 --retry-delay 2 --variable %STEAM_API_KEY --expand-url \
                         "https://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/?key={{STEAM_API_KEY}}&steamid=${_sid}&include_played_free_games=1&include_appinfo=1&format=json" \
                         -o "$_api_cache.tmp" 2>/dev/null || true
                     if [[ -f "$_api_cache.tmp" ]] && jq -e '.response' "$_api_cache.tmp" >/dev/null 2>&1; then
                         mv "$_api_cache.tmp" "$_api_cache"
+                        if $_own && [[ -s "$LIBRARY_APPIDS_CACHE" ]]; then cp "$LIBRARY_APPIDS_CACHE" "$_known_licenses"; fi
                     else
                         rm -f "$_api_cache.tmp"
                     fi
@@ -490,6 +494,11 @@ detect_uninstalled_steam_games() {
                 while IFS= read -r appid; do
                     [[ -n "$appid" && -n "${_family_apps[$appid]:-}" ]] && UNINSTALLED_CANDIDATES[$appid]=1
                 done < "$LIBRARY_APPIDS_CACHE"
+                if [[ -s "$_known_licenses" ]]; then
+                    while IFS= read -r appid; do
+                        [[ -n "$appid" ]] && UNINSTALLED_CANDIDATES[$appid]=1
+                    done < <(grep -vxFf "$_known_licenses" "$LIBRARY_APPIDS_CACHE" || true)
+                fi
             fi
         fi
     fi
