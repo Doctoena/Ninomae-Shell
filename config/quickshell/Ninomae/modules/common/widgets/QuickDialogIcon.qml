@@ -11,7 +11,7 @@ Rectangle {
     property string icon
     property bool active: false
     property color accent: Appearance.colors.colPrimary
-    property color onAccent: Appearance.colors.colOnPrimary
+    property color inkOnAccent: Appearance.colors.colOnPrimary
     implicitWidth: 34
     implicitHeight: 34
     radius: 11
@@ -21,6 +21,6 @@ Rectangle {
         text: root.icon
         iconSize: 19
         fill: root.active ? 1 : 0
-        color: root.active ? root.onAccent : Appearance.colors.colOnLayer2
+        color: root.active ? root.inkOnAccent : Appearance.colors.colOnLayer2
     }
 }

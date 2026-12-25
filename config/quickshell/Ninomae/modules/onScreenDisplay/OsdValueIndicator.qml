@@ -78,7 +78,6 @@ Item {
         anchors.fill: parent
         spacing: 3
         Piece {
-            id: main
             width: parent.width - figure.width - parent.spacing
             height: parent.height
             roundLeft: height / 2

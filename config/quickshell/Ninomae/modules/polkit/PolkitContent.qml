@@ -26,7 +26,7 @@ ColumnLayout {
     property bool detailsOpen: false
     property color tint: wrong ? Appearance.colors.colError : Appearance.colors.colPrimary
     Behavior on tint { ColorAnimation { duration: 250 } }
-    readonly property color onTint: wrong ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
+    readonly property color inkOnTint: wrong ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
     readonly property color fill: ColorUtils.transparentize(tint, 0.84)
     readonly property color rim: ColorUtils.transparentize(tint, 1 - 0.25 * (Appearance.m3colors.darkmode ? 0.75 : 0.45))
 
@@ -141,7 +141,7 @@ ColumnLayout {
                     text: root.wrong ? "close" : "lock"
                     iconSize: 12
                     fill: 1
-                    color: root.onTint
+                    color: root.inkOnTint
                 }
             }
         }
@@ -390,7 +390,7 @@ ColumnLayout {
                 enabled: PolkitService.interactionAvailable
                 colBackground: root.tint
                 colBackgroundHover: ColorUtils.mix(root.tint, Appearance.colors.colInk, 0.88)
-                colRipple: ColorUtils.transparentize(root.onTint, 0.8)
+                colRipple: ColorUtils.transparentize(root.inkOnTint, 0.8)
                 onClicked: root.submit()
                 StyledToolTip { text: Translation.tr("Enter") }
                 contentItem: Item {
@@ -402,12 +402,12 @@ ColumnLayout {
                             text: root.asker.action
                             font.pixelSize: Appearance.font.pixelSize.smallie
                             font.weight: Font.DemiBold
-                            color: root.onTint
+                            color: root.inkOnTint
                         }
                         MaterialSymbol {
                             text: root.checking ? "progress_activity" : "arrow_forward"
                             iconSize: 18
-                            color: root.onTint
+                            color: root.inkOnTint
                             RotationAnimation on rotation {
                                 running: root.checking
                                 from: 0; to: 360

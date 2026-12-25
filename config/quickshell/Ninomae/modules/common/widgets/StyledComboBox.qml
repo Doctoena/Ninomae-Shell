@@ -213,7 +213,6 @@ ComboBox {
         }
         contentItem: Item {
             Item { // The chip's part: what it sets, the value, the arrow turned over
-                id: menuHead
                 x: parent.width - width // Right over the chip (the piece can be wider), so nothing moves as it opens
                 width: root.width
                 height: root.height

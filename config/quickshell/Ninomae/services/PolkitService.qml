@@ -54,7 +54,6 @@ Singleton {
         readonly property string supplementaryMessage: ""
         readonly property bool supplementaryIsError: false
         readonly property bool responseVisible: false
-        readonly property var selectedIdentity: null
         function answer(text) {
             if (asked.token === "" || reply.running) return;
             asked.answered = true;

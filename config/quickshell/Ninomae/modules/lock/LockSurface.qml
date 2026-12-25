@@ -723,7 +723,7 @@ MouseArea {
             anchors.bottomMargin: 32
             spacing: 3
             Repeater {
-                id: status
+                id: statusPieces // Not "status": the wallpaper fades in on its own status
                 model: [
                     { icon: "keyboard_alt", text: HyprlandXkb.currentLayoutCode, warn: false, shown: HyprlandXkb.currentLayoutCode.length > 0 },
                     { icon: Battery.icon, text: Battery.percent + "%", warn: Battery.isLowAndUnplugged, shown: Battery.available }
@@ -735,7 +735,7 @@ MouseArea {
                     width: statusText.implicitWidth + 50
                     height: 34
                     rl: index === 0 ? 17 : 8
-                    rr: index === status.count - 1 ? 17 : 8
+                    rr: index === statusPieces.count - 1 ? 17 : 8
                     Row {
                         anchors.centerIn: parent
                         spacing: 6

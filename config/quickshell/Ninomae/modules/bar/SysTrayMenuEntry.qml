@@ -25,7 +25,7 @@ RippleButton {
     readonly property bool danger: /^(quit|exit)\b/i.test(menuEntry.text ?? "")
     readonly property bool lit: hovered && enabled
     readonly property color accent: danger ? Appearance.colors.colError : Appearance.colors.colPrimary
-    readonly property color onAccent: danger ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
+    readonly property color inkOnAccent: danger ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
 
     enabled: menuEntry.enabled !== false
     opacity: enabled ? 1 : 0.45
@@ -85,7 +85,7 @@ RippleButton {
             text: root.menuEntry.text
             elide: Text.ElideRight
             font.pixelSize: Appearance.font.pixelSize.smallie
-            color: root.lit ? root.onAccent : root.danger ? ColorUtils.mix(root.accent, Appearance.colors.colInk, 0.75) : Appearance.colors.colOnLayer3
+            color: root.lit ? root.inkOnAccent : root.danger ? ColorUtils.mix(root.accent, Appearance.colors.colInk, 0.75) : Appearance.colors.colOnLayer3
             Behavior on color { ColorAnimation { duration: 120 } }
         }
         Loader { // On / off: a switch; one of a few choices: a radio button (made only for those rows)
@@ -97,7 +97,7 @@ RippleButton {
             visible: root.menuEntry.hasChildren || (root.lit && !root.isCheck && !root.isRadio)
             text: root.menuEntry.hasChildren ? "chevron_right" : "arrow_forward"
             iconSize: 17
-            color: root.lit ? root.onAccent : Appearance.colors.colSubtext
+            color: root.lit ? root.inkOnAccent : Appearance.colors.colSubtext
         }
     }
     Component {

@@ -18,7 +18,7 @@ BarDrawerPopup {
     readonly property real span: Battery.historySpan
     readonly property bool low: Battery.isLowAndUnplugged
     readonly property color accent: low ? Appearance.colors.colError : Appearance.colors.colPrimary
-    readonly property color onAccent: low ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
+    readonly property color inkOnAccent: low ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
     readonly property string stateText: {
         if (Battery.isFullyCharged) return Translation.tr("Full");
         if (Battery.isCharging) return Translation.tr("Charging");
@@ -133,7 +133,7 @@ BarDrawerPopup {
                             text: root.stateIcon
                             iconSize: 21
                             fill: 1
-                            color: root.onAccent
+                            color: root.inkOnAccent
                         }
                         StyledText {
                             anchors.verticalCenter: parent.verticalCenter
@@ -141,14 +141,14 @@ BarDrawerPopup {
                             font.family: Appearance.font.family.expressive
                             font.pixelSize: 30
                             font.weight: Font.DemiBold
-                            color: root.onAccent
+                            color: root.inkOnAccent
                         }
                         StyledText {
                             anchors.bottom: parent.bottom
                             anchors.bottomMargin: 6
                             text: "%"
                             font.pixelSize: 13
-                            color: root.onAccent
+                            color: root.inkOnAccent
                         }
                     }
                     Rectangle { // The seat: how long, and when
@@ -206,7 +206,7 @@ BarDrawerPopup {
                                     text: root.stateIcon
                                     iconSize: 17
                                     fill: 1
-                                    color: root.onAccent
+                                    color: root.inkOnAccent
                                 }
                             }
                             StyledText {

@@ -684,7 +684,7 @@ Item {
         property string label
         property bool lit: false
         property color tint: Appearance.colors.colPrimary
-        readonly property color onTint: tint === Appearance.colors.colError ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
+        readonly property color inkOnTint: tint === Appearance.colors.colError ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
         implicitHeight: 34
         implicitWidth: capsuleRow.implicitWidth + 28
         buttonRadius: height / 2
@@ -696,8 +696,8 @@ Item {
             id: capsuleRow
             anchors.centerIn: parent
             spacing: 6
-            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: capsule.symbol; iconSize: 17; color: capsule.lit ? capsule.onTint : Appearance.colors.colPrimary }
-            StyledText { anchors.verticalCenter: parent.verticalCenter; text: capsule.label; font.pixelSize: Appearance.font.pixelSize.small; font.weight: capsule.lit ? Font.DemiBold : Font.Normal; color: capsule.lit ? capsule.onTint : Appearance.colors.colOnLayer1 }
+            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: capsule.symbol; iconSize: 17; color: capsule.lit ? capsule.inkOnTint : Appearance.colors.colPrimary }
+            StyledText { anchors.verticalCenter: parent.verticalCenter; text: capsule.label; font.pixelSize: Appearance.font.pixelSize.small; font.weight: capsule.lit ? Font.DemiBold : Font.Normal; color: capsule.lit ? capsule.inkOnTint : Appearance.colors.colOnLayer1 }
         }
     }
     component NameField: TextField {

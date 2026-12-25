@@ -16,7 +16,20 @@ lint() {
     mapfile -t sh < <(git ls-files '*.sh')
     run "ShellCheck" shellcheck -S warning -x "${sh[@]}"
     run "Python (ruff)" ruff check --no-cache --select F,E9,B .
+    run "QML names" qml_names
     run "fish" each "fish -n" config/fish/config.fish
+}
+# Names QML takes for something else, without a word. An id called as a property that's read bare ("status ===
+# Image.Ready") takes its place everywhere in the file: it hid the lock screen's wallpaper. A property "onAccent" next
+# to an "accent" is read as its signal handler and never gets its value: text on the accent stayed black
+qml_names() {
+    local bad=0 file name prop
+    git grep -nE '^\s*id: (status|source|text|state|visible|enabled|opacity|width|height|parent|hovered|pressed)\b' -- '*.qml' && bad=1
+    while IFS=: read -r file name; do
+        name=${name##* on}; prop=${name,}
+        grep -qE "property \S+ $prop\b" "$file" && { echo "$file: on$name, next to $prop"; bad=1; }
+    done < <(git grep -oE 'property \S+ on[A-Z]\w*' -- '*.qml')
+    return $bad
 }
 data() {
     mapfile -t json < <(git ls-files 'config/*.json' 'themes/*.json')

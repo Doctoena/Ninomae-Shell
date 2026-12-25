@@ -504,7 +504,6 @@ RippleButton {
                     color: chip.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary
                 }
                 StyledText {
-                    id: chipName
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(implicitWidth, chip.width - 38)
                     text: chip.act?.name ?? ""
