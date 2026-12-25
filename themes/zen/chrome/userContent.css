@@ -1,4 +1,4 @@
-/* Ninomae theme for Zen's own pages (new tab, settings, about:*), in the shell's flat pieces like
+/* Ninomae theme for Zen's own pages (new tab, settings, about:*), in the same soft wells as
    userChrome.css. Colours from ninomae-colors.css, which Zen reads at startup; the new tab's main colours
    also follow the live theme as they change (below). */
 @import "ninomae-colors.css";
@@ -13,44 +13,41 @@
     --nino-text: var(--newtab-text-primary-color);
   }
   body {
-    --nino-piece: color-mix(in srgb, white 4.5%, var(--nino-bg));
-    --nino-rim: color-mix(in srgb, white 8%, transparent);
+    --nino-piece: color-mix(in srgb, var(--nino-text) 7%, var(--nino-bg));
+    --nino-rim: color-mix(in srgb, var(--nino-text) 8%, transparent);
     --newtab-background-color: var(--nino-bg) !important;
     --newtab-background-color-secondary: var(--nino-surface-2) !important;
     --newtab-text-primary-color: var(--nino-text) !important;
     --newtab-text-secondary-color: var(--nino-subtext) !important;
     --newtab-primary-action-background: var(--nino-primary) !important;
-    --newtab-element-hover-color: color-mix(in srgb, white 8%, var(--nino-bg)) !important;
+    --newtab-element-hover-color: color-mix(in srgb, var(--nino-text) 12%, var(--nino-bg)) !important;
     background-color: var(--nino-bg) !important;
     font-family: "Roboto Flex", "Roboto", sans-serif !important;
   }
-  /* The search box: a round piece */
+  /* The search box: a round well */
   .search-handoff-button, .search-wrapper input {
     background-color: var(--nino-piece) !important;
     border: none !important;
     border-radius: 999px !important;
-    box-shadow: inset 0 0 0 1px var(--nino-rim) !important;
+    box-shadow: none !important;
     color: var(--nino-text) !important;
   }
   .search-handoff-button:hover, .search-wrapper input:focus {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nino-primary) 35%, transparent),
-      0 0 0 3px color-mix(in srgb, var(--nino-primary) 22%, transparent) !important;
+    box-shadow: inset 0 0 0 1.5px var(--nino-primary) !important;
     outline: none !important;
   }
-  /* Top sites: round-cornered pieces, the icon on a quiet disc */
+  /* Top sites: soft wells, the icon on a quiet disc */
   .top-site-outer .tile {
     background-color: var(--nino-piece) !important;
     border-radius: 18px !important;
-    box-shadow: inset 0 0 0 1px var(--nino-rim) !important;
+    box-shadow: none !important;
   }
   .top-site-outer .tile .icon-wrapper {
-    background-color: color-mix(in srgb, white 7%, transparent) !important;
+    background-color: color-mix(in srgb, var(--nino-text) 7%, transparent) !important;
     border-radius: 999px !important;
   }
   .top-site-outer:hover .tile {
-    background-color: color-mix(in srgb, white 8%, var(--nino-bg)) !important;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nino-primary) 35%, transparent),
-      0 0 0 3px color-mix(in srgb, var(--nino-primary) 22%, transparent) !important;
+    background-color: color-mix(in srgb, var(--nino-text) 12%, var(--nino-bg)) !important;
   }
   .top-site-outer .title {
     color: var(--nino-subtext) !important;
@@ -60,12 +57,12 @@
 /* Settings and other about: pages */
 @-moz-document url-prefix("about:") {
   :root {
-    --nino-piece: color-mix(in srgb, white 4.5%, var(--nino-bg));
-    --nino-rim: color-mix(in srgb, white 8%, transparent);
+    --nino-piece: color-mix(in srgb, var(--nino-text) 7%, var(--nino-bg));
+    --nino-rim: color-mix(in srgb, var(--nino-text) 8%, transparent);
     --nino-tint: color-mix(in srgb, var(--nino-primary) 16%, transparent);
     --in-content-page-background: var(--nino-bg) !important;
     --in-content-box-background: var(--nino-piece) !important;
-    --in-content-box-background-hover: color-mix(in srgb, white 8%, var(--nino-bg)) !important;
+    --in-content-box-background-hover: color-mix(in srgb, var(--nino-text) 12%, var(--nino-bg)) !important;
     --in-content-box-border-color: var(--nino-rim) !important;
     --in-content-border-color: var(--nino-rim) !important;
     --in-content-text-color: var(--nino-text) !important;
@@ -85,21 +82,19 @@
     font-family: "Roboto Flex", "Roboto", sans-serif !important;
     accent-color: var(--nino-primary) !important;
   }
-  /* Buttons and fields: round pieces */
+  /* Buttons and fields: round */
   button, select, input:not([type="checkbox"], [type="radio"], [type="range"]) {
     border-radius: 999px !important;
   }
-  /* The page list on the left: the chosen page tinted in a glow ring */
+  /* The page list on the left: the chosen page tinted */
   .category {
     border-radius: 999px !important;
   }
   .category:hover {
-    background-color: color-mix(in srgb, white 8%, var(--nino-bg)) !important;
+    background-color: color-mix(in srgb, var(--nino-text) 12%, var(--nino-bg)) !important;
   }
   .category[selected] {
     background-color: var(--nino-tint) !important;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nino-primary) 35%, transparent),
-      0 0 0 3px color-mix(in srgb, var(--nino-primary) 22%, transparent) !important;
     color: var(--nino-primary) !important;
   }
   ::selection {
