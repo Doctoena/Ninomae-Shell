@@ -91,7 +91,10 @@ Rectangle {
         inputMethodHints: Qt.ImhFormattedNumbersOnly
         validator: RegularExpressionValidator { regularExpression: /^-?\d*[.,]?\d*$/ }
         onActiveFocusChanged: if (activeFocus) selectAll(); else root.keep()
-        onAccepted: { root.keep(); focus = false; }
+        function done(event) { root.keep(); focus = false; event.accepted = true; }
+        // Not onAccepted: the key would go on to the window, whose Enter may do something else (the recorder's Start)
+        Keys.onReturnPressed: event => done(event)
+        Keys.onEnterPressed: event => done(event)
         Keys.onEscapePressed: event => { text = root.shown; focus = false; event.accepted = true; }
         Keys.onUpPressed: event => { root.step(1); event.accepted = true; }
         Keys.onDownPressed: event => { root.step(-1); event.accepted = true; }

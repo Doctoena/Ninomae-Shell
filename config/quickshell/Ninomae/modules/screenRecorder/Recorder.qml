@@ -108,6 +108,7 @@ Scope {
                 Keys.onPressed: event => {
                     const o = root.options;
                     if (event.key === Qt.Key_Escape) { if (rec.editFile !== "") rec.editFile = ""; else rec.cardOpen = false; }
+                    else if (win.edited) return; // The rest is for what to record: Enter would start one and lose the edit
                     else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { if (!win.appMissing) rec.choose(); }
                     else if (event.key === Qt.Key_Left || event.key === Qt.Key_Right) o.kind = win.step(win.kinds, o.kind, event.key === Qt.Key_Left ? -1 : 1);
                     else if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) o.sound = win.step(win.sounds, o.sound, event.key === Qt.Key_Up ? -1 : 1);

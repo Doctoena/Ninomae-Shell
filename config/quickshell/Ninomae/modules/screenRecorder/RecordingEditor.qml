@@ -238,7 +238,7 @@ Item {
                                     width: 18; height: 4; radius: 2; color: "white"
                                 }
                                 Rectangle {
-                                    x: corner.atRight ? 16 : 6; y: corner.atBottom ? 6 : 6
+                                    x: corner.atRight ? 16 : 6; y: 6
                                     width: 4; height: 18; radius: 2; color: "white"
                                 }
                             }
@@ -362,12 +362,11 @@ Item {
                     }
                 }
                 Repeater { // The cuts: drag one to move it
-                    model: root.cuts
+                    model: root.cuts.length // How many, not the times: a changed one would remake the handle being dragged
                     MouseArea {
                         id: cutHandle
-                        required property real modelData
                         required property int index
-                        x: strip.xOf(modelData) - width / 2
+                        x: strip.xOf(root.cuts[index] ?? 0) - width / 2
                         y: -4
                         width: 16
                         height: film.height + 8

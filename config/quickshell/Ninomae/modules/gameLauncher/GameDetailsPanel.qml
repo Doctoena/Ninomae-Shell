@@ -2528,7 +2528,6 @@ Item {
             }
         }
         Item {
-            id: pane
             x: sd._shown - width // Slides with the drawer
             y: sd.menuTop
             width: sd.paneW
@@ -2588,7 +2587,6 @@ Item {
         function bounce() { cellBounce.start(); }
         implicitHeight: 36
         Rectangle {
-            id: piece
             anchors.fill: parent
             topLeftRadius: cell.roundL ? height / 2 : 5; bottomLeftRadius: topLeftRadius
             topRightRadius: cell.roundR ? height / 2 : 5; bottomRightRadius: topRightRadius

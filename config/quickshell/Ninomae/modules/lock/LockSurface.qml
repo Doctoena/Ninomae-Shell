@@ -158,7 +158,6 @@ MouseArea {
 
         // ── The well: the time, then the rows ──
         Rectangle {
-            id: well
             x: 14
             y: 14
             width: parent.width - 28

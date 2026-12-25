@@ -359,7 +359,6 @@ LauncherTopPanel {
                 HoverHandler { id: rowHover }
 
                 Rectangle { // What it is: its picture, name and line
-                    id: main
                     width: parent.width - share.width - 2; height: parent.height
                     topLeftRadius: row.topRadius; bottomLeftRadius: row.footRadius; topRightRadius: 5; bottomRightRadius: 5
                     color: row.flashing ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.75) : Appearance.ink(rowHover.hovered ? 0.08 : 0.045)

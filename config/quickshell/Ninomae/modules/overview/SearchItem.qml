@@ -207,7 +207,6 @@ RippleButton {
 
     // ── A plain line ──
     RowLayout {
-        id: line
         visible: opacity > 0
         opacity: 1 - Math.min(1, root.reveal * 2.5) // Gone before the card's contents arrive
         anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 8; rightMargin: 14 }

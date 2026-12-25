@@ -139,7 +139,6 @@ PanelWindow {
 
         // At the foot: what to do, Cancel, and for an area Record
         Rectangle {
-            id: foot
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 28 }
             width: footRow.implicitWidth + 16
             height: 58

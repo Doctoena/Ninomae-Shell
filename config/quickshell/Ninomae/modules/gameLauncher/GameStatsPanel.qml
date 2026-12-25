@@ -351,7 +351,6 @@ Item {
             }
             Row { // Three facts as one capsule of joined pieces: an icon disc, the figure bold, what it is small after; the
                 // last two weeks tinted, its disc solid with a glow
-                id: facts
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 spacing: 2
                 Repeater {
