@@ -6,6 +6,15 @@ millennium_enabled() { # millennium_enabled ID: on in Millennium's Settings → 
     python3 -I -c 'import json, sys; c = json.load(open(sys.argv[1])); sys.exit(sys.argv[2] not in c.get("plugins", {}).get("enabledPlugins", []))' \
         "$HOME/.config/millennium/config.json" "$1" 2>/dev/null
 }
+# Millennium is built against OpenSSL 3, which Fedora 45 replaced with 4: without it Steam opens unthemed, its plugins off
+need_openssl3() { ldd /usr/lib/millennium/libmillennium_x{64,86}.so 2>/dev/null | grep -qE 'lib(crypto|ssl)\.so\.3 => not found'; }
+millennium_openssl() {
+    need_openssl3 || return 0
+    spin "OpenSSL 3 (Millennium needs it)" sudo dnf install -y openssl3-libs openssl3-libs.i686 \
+        || { warn "Couldn't install OpenSSL 3, so Millennium can't load"; return 1; }
+    pgrep -x steam >/dev/null && needs_you "Steam: restart it (Exit Steam, then start it) to load Millennium"
+    return 0
+}
 comp_steam() {
     step "Steam"
     ensure_colours
@@ -19,19 +28,20 @@ comp_steam() {
         result skip "Left Steam open"; return
     fi
     info "Millennium (Steam client patcher), Material theme, notifications and Ninomae plugins:"
-    if run_visible "$DOTFILES/themes/steam/install-theme.sh"; then
+    if run_visible "$DOTFILES/themes/steam/install-theme.sh" && millennium_openssl; then
         result done "Theme, notifications and Ninomae plugins"
     else result fail "See the log"; fi
 }
 
 update_steam_plugin() {
-    local reopen_steam=0 millennium=-1 status=skip # reopen_steam: closed here to update Millennium, so opened again at the end
+    local reopen_steam=0 millennium=-1 status=skip openssl=0 # reopen_steam: closed here to update Millennium, so opened again at the end
     step "Steam: Millennium and plugins"
     remove_old_port_guard
     # The Ninomae plugin updates with this folder. It's put in here too if it isn't yet (turning it on
     # waits for Steam to be closed), and Steam has to restart to load a new copy
     if [[ -d /usr/lib/millennium ]]; then
         local plugin
+        millennium_openssl || openssl=1
         # Millennium itself first (sudo: it lives in /usr/lib). Steam has to be closed to swap it: on a yes
         # it's closed for the rest of this step (the plugins below then go in without a restart) and opened again
         run_visible "$DOTFILES/themes/steam/install-theme.sh" --update-millennium; millennium=$?
@@ -57,6 +67,7 @@ update_steam_plugin() {
     [[ $status == 10 ]] && (( ! reopen_steam )) && pgrep -x steam >/dev/null \
         && needs_you "Steam: restart it (Exit Steam, then start it) to load the updated notifications plugin"
     local mil=""; (( millennium == 10 )) && mil="Millennium updated · "
+    if (( openssl )); then result fail "Couldn't install OpenSSL 3 for Millennium, see the log"; return; fi
     case $status in
         skip) if [[ -n $mil ]]; then result done "${mil}notifications plugin not installed"
               else result none "Notifications plugin not installed"; fi ;;
@@ -78,6 +89,7 @@ check_steam() { # Millennium's theme, the notifications plugin and the Ninomae p
     for f in /usr/lib/millennium/libmillennium_{pvs64,luavm_*}; do
         [[ -f $f && ! -x $f ]] && { warn "Millennium's ${f##*/} isn't executable, so Steam won't open"; missing+=(millennium); break; }
     done
+    if need_openssl3; then warn "Millennium can't load without OpenSSL 3"; missing+=(millennium); fi
     if [[ -f $STEAM_THEME/skin.json ]]; then ok "Material theme"; else warn "Material theme missing"; missing+=(theme); fi
     if [[ -f $STEAM_PLUGIN ]] && millennium_enabled "$STEAM_PLUGIN_ID"; then ok "Notifications plugin"
     else warn "Notifications plugin missing or off (Steam keeps its own pop-ups)"; missing+=(notifications); fi
@@ -136,6 +148,7 @@ remove_old_port_guard() {
 
 ready_steam() {
     [[ -d /usr/lib/millennium && -f $STEAM_THEME/skin.json && -f $STEAM_PLUGIN ]] && millennium_enabled "$STEAM_PLUGIN_ID" || return 1
+    need_openssl3 && return 1
     case $(python3 -I "$STEAM_CONTROL" status) in on|installed) return 0 ;; esac
     return 1
 }

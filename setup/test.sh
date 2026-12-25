@@ -90,6 +90,19 @@ touch ~/mine.png; sed -i 's|"wallpaperPath": ".*"|"wallpaperPath": "~/mine.png"|
 check "then yours is kept" out "Colours from mine.png"
 check "and so is the mode" not hit "--mode"
 
+t "After a new Fedora"
+fresh; V=~/.local/state/quickshell/.venv
+python3 -m venv --without-pip "$V"; touch "$V/old" # As a new Python finds it: it starts, without pip
+(. /tmp/src/setup/lib.sh; DOTFILES=$S DRY_RUN=0 ASSUME_YES=1 REDO=1; . "$S/setup/common.sh"; . "$S/setup/components/shell.sh"; python_env) >/tmp/out 2>&1
+check "the Python environment is made again" "$V/bin/python" -m pip --version
+check "with nothing of the old one" not test -e "$V/old"
+openssl() { (. /tmp/src/setup/lib.sh; DOTFILES=$S DRY_RUN=0 ASSUME_YES=1 REDO=1; . "$S/setup/common.sh"; . "$S/setup/components/steam.sh"; millennium_openssl) >/tmp/out 2>&1; }
+stub ldd 'echo "libcrypto.so.3 => /lib64/libcrypto.so.3 (0x1)"'; : >$CALLS; openssl
+check "OpenSSL 3 is left alone when it's there" not hit "dnf install"
+stub ldd 'echo "libcrypto.so.3 => not found"'; openssl
+check "and put in when Millennium misses it" grep -qx openssl3-libs /tmp/rpms
+rm $BIN/ldd
+
 t "Interrupted"
 fresh; U=~/.local/state/ninomae-install/unfinished; echo cava >/tmp/nopkg
 inst -y --only packages,configs

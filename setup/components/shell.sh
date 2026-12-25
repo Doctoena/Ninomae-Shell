@@ -6,9 +6,10 @@ BLOBS="$DOTFILES/config/quickshell/plugins/ninomae-blobs"
 BLOBS_BUILT="$HOME/.local/lib/qt6/qml/Ninomae/Blobs/.built-against"
 PIP_STAMP="$VENV/.upgraded" # When the helpers were last upgraded
 python_env() { # python_env [--upgrade]: with it, also when they work but were last upgraded over a week ago
-    if [[ ! -x "$VENV/bin/python" ]]; then
+    # A new Fedora's Python leaves the old one's packages behind, pip too: made again from nothing
+    if ! "$VENV/bin/python" -m pip --version >/dev/null 2>&1; then
         run mkdir -p "$(dirname "$VENV")"
-        spin "Python environment" python3 -m venv "$VENV" || return 1
+        spin "Python environment" python3 -m venv --clear "$VENV" || return 1
     fi
     if python_works && [[ ${1:-} != --upgrade || -n $(find "$PIP_STAMP" -mtime -7 2>/dev/null) ]]; then
         ok "Python helpers (already set up)"; return 0
