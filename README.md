@@ -1,178 +1,173 @@
 <div align="center">
 
-<img src="assets/readme/banner-3.webp" alt="Ninomae: a Fedora + Hyprland desktop that colours itself from your wallpaper" width="100%">
-
-<br>
+<p><img src="assets/readme/banner-4.webp" alt="Ninomae: a Fedora + Hyprland desktop that colours itself from your wallpaper" width="100%"></p>
 
 A frosted-glass shell built on [Quickshell](https://quickshell.org), a game launcher that can take over from Steam,<br>
-and settings that apply the moment you change them.
+and not one config file to edit.
 
-![Fedora](https://img.shields.io/badge/Fedora-8b5cf6?style=flat-square&logo=fedora&logoColor=white)
-![Hyprland 0.57](https://img.shields.io/badge/Hyprland-0.57-8b5cf6?style=flat-square&logo=hyprland&logoColor=white)
-![Quickshell 0.3](https://img.shields.io/badge/Quickshell-0.3-8b5cf6?style=flat-square&logo=qt&logoColor=white)
-![kitty + fish](https://img.shields.io/badge/kitty-fish-8b5cf6?style=flat-square&logo=gnometerminal&logoColor=white)
-![Licence GPL-3.0](https://img.shields.io/badge/licence-GPL--3.0-8b5cf6?style=flat-square)
+<p><a href="#tour"><img src="assets/readme/nav-tour.webp" height="44" alt="Tour"></a><a href="#install"><img src="assets/readme/nav-install.webp" height="44" alt="Install"></a><a href="#getting-around"><img src="assets/readme/nav-around.webp" height="44" alt="Getting around"></a><a href="#gaming"><img src="assets/readme/nav-gaming.webp" height="44" alt="Gaming"></a><a href="#colours"><img src="assets/readme/nav-colours.webp" height="44" alt="Colours"></a><a href="#help"><img src="assets/readme/nav-help.webp" height="44" alt="Help"></a></p>
 
-**[Tour](#tour)** · **[Install](#install)** · **[Getting around](#getting-around)** · **[Gaming](#gaming)** · **[Colours](#colours)** · **[Help](#help)**
+<sub>Fedora · Hyprland 0.57 · Quickshell 0.3 · kitty + fish · GPL&#8209;3.0</sub>
 
 </div>
 
-<br>
-
 ## Tour
 
-<sub>Keys are for QWERTY. <a href="#getting-around">Getting around</a> has the Dvorak ones too.</sub>
+<img align="left" width="54%" src="assets/readme/desktop.webp" alt="Terminals over the wallpaper: fastfetch, and cava in the theme's colours">
 
-<table>
-<tr>
-<td width="58%"><img src="assets/readme/desktop-terminals.jpg" alt="The desktop with fastfetch, btop and cava tiled over the wallpaper"></td>
-<td>
+<br>
 
 ### Pick a wallpaper, everything follows
 
-The shell, window borders, cursor, folder icons, terminal, Steam, Discord, VS Code and
-the login screen all take its colours. Video wallpapers work too.
+The shell, window borders, cursor, folder icons, terminal, Steam, Discord, VS Code, Zen and the login screen take its colours. Video wallpapers work too.
 
 <sub>Settings → Appearance, or <code>/wallpaper</code> in app search</sub>
 
-</td>
-</tr>
-<tr>
-<td>
+<br clear="both">
 
-### Glass, lit by the accent
+<img align="right" width="54%" src="assets/readme/sidebar.webp" alt="The sidebar: system stats, toggles, volume and mic, notifications">
 
-Toggles, sound, notifications and system stats are one key away, and you can reply to messages from
-apps that allow it. Not into glass? Turn it off and the same design goes solid.
+<br>
 
-<sub><code>Super+S</code> opens the sidebar</sub>
+### The everyday things, one key away
 
-</td>
-<td width="58%"><img src="assets/readme/sidebar-panel.jpg" alt="The sidebar: system stats, quick toggles, volume and mic, and notifications"></td>
-</tr>
-<tr>
-<td width="58%"><img src="assets/readme/launcher-grid-2.jpg" alt="The game launcher's library: a row of cover art under a toolbar"></td>
-<td>
+Toggles, volume, system stats and your notifications, with replies for apps that allow them. The panels are frosted glass, or solid if you'd rather.
+
+<sub><kbd>Super+S</kbd> opens the sidebar</sub>
+
+<br clear="both">
+
+<img align="left" width="54%" src="assets/readme/search.webp" alt="App search dropping from the bar, the chosen app showing its actions">
+
+<br>
+
+### Search does more than open apps
+
+Settings, clipboard history, emoji, maths, the web and your Bitwarden logins are in there too.
+
+<sub><kbd>Super+D</kbd> opens app search</sub>
+
+<br clear="both">
+
+<img align="right" width="54%" src="assets/readme/control-centre.webp" alt="The control centre on its Sound page">
+
+<br>
+
+### Sound, sorted per app
+
+Send one app to your speakers and the rest to your headphones, pick a sound preset, and take the noise out of your mic. Wi-Fi, Bluetooth, screen and power are beside it.
+
+<sub><kbd>Ctrl+Super+.</kbd> opens the control centre</sub>
+
+<br clear="both">
+
+<img align="left" width="54%" src="assets/readme/launcher.webp" alt="The game launcher's library: a row of cover art under a toolbar">
+
+<br>
 
 ### All your games in one place
 
-Steam, Lutris and anything you add, with cover art, news, achievements, captures, ProtonDB, launch options
-and Steam's download queue.
+Steam, Lutris and anything you add. News, achievements, launch options and Steam's download queue are there, so Steam itself can stay closed to the tray.
 
-<sub><code>Super+Shift+S</code> opens the launcher</sub>
+<sub><kbd>Super+Shift+S</kbd> opens the launcher</sub>
 
-</td>
-</tr>
-<tr>
-<td>
+<br clear="both">
+
+<img align="right" width="54%" src="assets/readme/overlay.webp" alt="The in-game overlay: quick actions, CPU and GPU dials, volumes">
+
+<br>
 
 ### Never leave the game
 
-An overlay with CPU and GPU dials, each app's volume and the notifications you missed. Save the last
-minute as a clip, take a screenshot, or put up your own crosshair.
+See how your PC is doing, turn one app down and read what you missed. Save the last minute as a clip, or put up your own crosshair.
 
-<sub><code>Super+Shift+U</code> opens the overlay</sub>
+<sub><kbd>Super+Shift+U</kbd> opens the overlay</sub>
 
-</td>
-<td width="58%"><img src="assets/readme/overlay.jpg" alt="The in-game overlay over a game's menu: quick actions, CPU and GPU dials, volumes, captures and notifications"></td>
-</tr>
-<tr>
-<td width="58%"><img src="assets/readme/settings.jpg" alt="The Settings window on its Appearance page with the wallpaper carousel"></td>
-<td>
+<br clear="both">
+
+<img align="left" width="54%" src="assets/readme/recorder.webp" alt="The screen recorder's editor, a recording ready to cut">
+
+<br>
+
+### Record it, then trim it
+
+An area, a window or the screen, with sound from everything or just one app. Cut parts out, crop and speed it up without another program.
+
+<sub><kbd>Super+Shift+O</kbd> starts and stops</sub>
+
+<br clear="both">
+
+<img align="right" width="54%" src="assets/readme/settings.webp" alt="The Settings window on its Appearance page">
+
+<br>
 
 ### No config files to edit
 
-Every option is in one searchable window, with nothing to save or reload. Shortcuts, window rules and
-screens included.
+Every option, shortcut, window rule and screen is in one searchable window, and changes apply at once. Save it all to one file for your next PC.
 
-<sub><code>Super+G</code> opens Settings</sub>
+<sub><kbd>Super+G</kbd> opens Settings</sub>
 
-</td>
-</tr>
-<tr>
-<td>
+<br clear="both">
 
-### One folder, many machines
-
-The same setup on a desktop and a laptop. Screens arrange themselves, hardware you don't have stays
-hidden, and each machine keeps its own settings.
-
-<sub>Settings → Display</sub>
-
-</td>
-<td width="58%"><img src="assets/readme/control-centre.jpg" alt="The control centre on its Sound page, with Wi-Fi, Bluetooth, Display and Power down the side"></td>
-</tr>
-</table>
+<sub>Keys here are for QWERTY. <a href="#getting-around">Getting around</a> has the Dvorak ones too.</sub>
 
 <details>
 <summary><b>More screenshots</b></summary>
 
 <br>
 
-<div align="center">
-
 <table>
 <tr>
 <td width="50%" align="center">
-<img src="assets/readme/launcher-2.jpg" alt="A game's page in the launcher, its art behind Play, News, Captures, Achievements and ProtonDB"><br>
+<img src="assets/readme/media.webp" alt="The media panel under the bar's player"><br>
+<sub><b>Media panel</b> · any player, its track moving with the sound</sub>
+</td>
+<td width="50%" align="center">
+<img src="assets/readme/calendar.webp" alt="The calendar's month with the chosen day beside it"><br>
+<sub><b>Calendar</b> · your CalDAV calendars, with reminders</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" align="center">
+<img src="assets/readme/game.webp" alt="A game's page, its art behind Play, News, Captures and Achievements"><br>
 <sub><b>Game page</b> · news, captures, achievements, ProtonDB</sub>
 </td>
 <td width="50%" align="center">
-<img src="assets/readme/overview.jpg" alt="App search dropping from the bar, the chosen app showing its actions"><br>
-<sub><b>App search</b> · apps, clipboard, emoji, passwords, maths, web</sub>
-</td>
-</tr>
-<tr>
-<td align="center">
-<img src="assets/readme/stats.jpg" alt="Launcher stats: hours played, recently and most played, storage and captures"><br>
-<sub><b>Stats</b> · hours, recent and most played, storage</sub>
-</td>
-<td align="center">
-<img src="assets/readme/news.jpg" alt="A game's news: the list of posts and the chosen one open beside it"><br>
-<sub><b>News</b> · announcements and patch notes</sub>
-</td>
-</tr>
-<tr>
-<td align="center">
-<img src="assets/readme/launch-options.jpg" alt="Launch options for a game: GameMode, MangoHud, gamescope, Proton's switches and the launch line"><br>
+<img src="assets/readme/launch.webp" alt="Launch options for a game"><br>
 <sub><b>Launch options</b> · GameMode, MangoHud, gamescope, Proton</sub>
 </td>
-<td align="center">
-<img src="assets/readme/crosshair-2.jpg" alt="Settings on the Crosshair page: a big preview, styles, colours and the parts"><br>
+</tr>
+<tr>
+<td width="50%" align="center">
+<img src="assets/readme/news.webp" alt="A game's news, the chosen post open"><br>
+<sub><b>News</b> · announcements and patch notes</sub>
+</td>
+<td width="50%" align="center">
+<img src="assets/readme/stats.webp" alt="Launcher stats"><br>
+<sub><b>Stats</b> · hours, recent and most played, storage</sub>
+</td>
+</tr>
+<tr>
+<td width="50%" align="center">
+<img src="assets/readme/crosshair.webp" alt="Settings on the Crosshair page"><br>
 <sub><b>Crosshair</b> · start from a style, tune each part</sub>
 </td>
-</tr>
-<tr>
-<td align="center">
-<img src="assets/readme/power-menu-2.jpg" alt="The power menu dropping from the bar: lock, sleep, reboot and shut down with their keys"><br>
-<sub><b>Power menu</b> · a countdown before anything closes your apps</sub>
-</td>
-<td align="center">
-<img src="assets/readme/cursor-accent.jpg" alt="The cursor in four accents: lavender, teal, coral and grey" width="70%"><br>
-<sub><b>Cursor</b> · takes the wallpaper's accent, like the folder icons</sub>
+<td width="50%" align="center">
+<img src="assets/readme/zen.webp" alt="The Zen browser in the shell's colours"><br>
+<sub><b>Zen</b> · the browser in the same colours and shapes</sub>
 </td>
 </tr>
 <tr>
-<td colspan="2" align="center">
-<img src="assets/readme/calendar.jpg" alt="The calendar window: the month with each event as a coloured bar, and the chosen day and the weeks ahead beside it"><br>
-<sub><b>Calendar</b> · your CalDAV calendars, each in its own colour, with reminders</sub>
-</td>
-</tr>
-<tr>
-<td colspan="2" align="center">
-<img src="assets/readme/polkit.jpg" alt="The password prompt dropping from the bar, saying what is asking and why" width="100%"><br>
+<td width="50%" align="center">
+<img src="assets/readme/polkit.webp" alt="The password prompt, saying what is asking"><br>
 <sub><b>Password prompt</b> · says what's asking and why</sub>
 </td>
-</tr>
-<tr>
-<td colspan="2" align="center">
-<img src="assets/readme/area-picker.jpg" alt="The screenshot area picker over the dimmed screen, its toolbar at the bottom" width="100%"><br>
-<sub><b>Area picker</b> · screenshot it, draw on it, search it or copy its text</sub>
+<td width="50%" align="center">
+<img src="assets/readme/power.webp" alt="The power menu"><br>
+<sub><b>Power menu</b> · a countdown before anything closes your apps</sub>
 </td>
 </tr>
 </table>
-
-</div>
 
 </details>
 
@@ -195,7 +190,9 @@ git clone https://github.com/Doctoena/Ninomae-Shell.git ~/Ninomae-Shell
 
 **2.** Reboot and pick the **Hyprland** session on the login screen.
 
-**3.** A welcome window walks you through the look, screens, input, layout, weather, gaming and shortcuts.
+**3.** A welcome window walks you through the look, screens, input, weather, gaming and shortcuts.
+
+It works the same on a desktop and a laptop: screens arrange themselves, and hardware you don't have stays hidden.
 
 **What it changes.** It adds the [Terra](https://terra.fyralabs.com) and
 [lionheartp/Hyprland](https://copr.fedorainfracloud.org/coprs/lionheartp/Hyprland/) repositories, and links its
@@ -239,28 +236,33 @@ drivers, which clips need on AMD. **Steam** gets themed once you've signed in: a
 ## Getting around
 
 Shortcuts stay on the same *physical* keys whatever your layout, so the letters depend on it. Here they are for
-QWERTY and Dvorak. `Super+[` (Dvorak `Super+/`) lists them all in your own layout's letters, and you can
+QWERTY and Dvorak. <kbd>Super+[</kbd> (Dvorak <kbd>Super+/</kbd>) lists them all in your own layout's letters, and you can
 change any of them there.
 
 | | QWERTY | Dvorak | What's in it |
 |---|---|---|---|
-| **App search** | `Super+D` | `Super+E` | Apps, settings, clipboard, emoji, your Bitwarden logins, maths, the web |
-| **Sidebar** | `Super+S` | `Super+O` | Toggles, sound, notifications and stats. Click CPU or RAM to end the busiest apps |
-| **Game launcher** | `Super+Shift+S` | `Super+Shift+O` | Steam, Lutris and added games |
-| **In-game overlay** | `Super+Shift+U` | `Super+Shift+G` | Clips, screenshots, crosshair, performance and sound |
-| **Control centre** | `Ctrl+Super+.` | `Ctrl+Super+V` | Sound, network, Bluetooth, display and power |
-| **Screenshot** | `Super+Shift+A` | `Super+Shift+A` | Area, window or screen. Copy, save, mark it up, search it, copy its text |
-| **Record the screen** | `Super+Shift+O` | `Super+Shift+R` | Area, window or screen, with or without sound. Again to stop. Edit it from the notification: cut parts out, crop, speed, sound |
-| **Settings** | `Super+G` | `Super+I` | Every option, your own shortcuts and window rules |
-| **Lock** | `Super+P` | `Super+L` | Also locks after 5 minutes idle |
-| **Power menu** | `Ctrl+Alt+Delete` | `Ctrl+Alt+Delete` | Reboot and shut down wait 5 s so apps can save |
+| **App search** | <kbd>Super+D</kbd> | <kbd>Super+E</kbd> | Apps, settings, clipboard, emoji, logins, maths, the web |
+| **Sidebar** | <kbd>Super+S</kbd> | <kbd>Super+O</kbd> | Toggles, sound, notifications and stats. Click CPU or RAM to end the busiest apps |
+| **Game launcher** | <kbd>Super+Shift+S</kbd> | <kbd>Super+Shift+O</kbd> | Steam, Lutris and added games |
+| **In-game overlay** | <kbd>Super+Shift+U</kbd> | <kbd>Super+Shift+G</kbd> | Clips, screenshots, crosshair, performance and sound |
+| **Control centre** | <kbd>Ctrl+Super+.</kbd> | <kbd>Ctrl+Super+V</kbd> | Sound, network, Bluetooth, display and power |
+| **Screenshot** | <kbd>Super+Shift+A</kbd> | <kbd>Super+Shift+A</kbd> | Area, window or screen. Copy, save, mark it up, search it, copy its text |
+| **Record the screen** | <kbd>Super+Shift+O</kbd> | <kbd>Super+Shift+R</kbd> | Area, window or screen. Press it again to stop, then edit it from the notification |
+| **Settings** | <kbd>Super+G</kbd> | <kbd>Super+I</kbd> | Every option, your own shortcuts and window rules |
+| **Lock** | <kbd>Super+P</kbd> | <kbd>Super+L</kbd> | Also locks after 5 minutes idle |
+| **Power menu** | <kbd>Ctrl+Alt+Delete</kbd> | <kbd>Ctrl+Alt+Delete</kbd> | Reboot and shut down wait 5 s so apps can save |
 
-**On the bar**, click anything for more: the player for its controls, the battery for its graph, the clock for
-the weather and what's coming up. The **calendar** opens from app search and shows your CalDAV calendars
-(Nextcloud, Radicale, iCloud) once you add a server in **Settings → Calendar & weather**. Your **Bitwarden**
-logins (bitwarden.com or your own Vaultwarden) show in app search once you log in from **Settings → Search**:
-choosing one copies its password, cleared from the clipboard after 30 s. Unlocking asks in the shell's own password prompt. Not using Bitwarden? Turn it off there. While an app **shares your screen**, a red
-capsule on the bar says which, with Stop sharing in its drop-down.
+**Click anything on the bar for more.**
+
+| On the bar | What it opens |
+|---|---|
+| **Player** | Controls, the track and the app's own volume. It can show a visualizer instead of the track (**Settings → Bar**) |
+| **Clock** | The weather and what's coming up. Add your Nextcloud, Radicale or iCloud calendars in **Settings → Calendar & weather** |
+| **Battery** | Its graph, and the time left |
+| **Red capsule** | An app is sharing your screen. It says which, and stops it |
+
+**Bitwarden** logins, from bitwarden.com or your own Vaultwarden, show in app search once you log in from
+**Settings → Search**. Choosing one copies its password, and the clipboard forgets it after 30 seconds.
 
 <details>
 <summary><b>Everyday keys</b></summary>
@@ -269,36 +271,36 @@ capsule on the bar says which, with Stop sharing in its drop-down.
 
 | Apps | QWERTY | Dvorak |
 |---|---|---|
-| Terminal | `Super+Return` | `Super+Return` |
-| File manager | `Super+R` | `Super+P` |
-| Code editor | `Super+I` | `Super+C` |
-| Clipboard history | `Super+.` | `Super+V` |
-| Emoji picker | `Super+E` | `Super+.` |
-| Task manager | `Ctrl+Shift+Escape` | `Ctrl+Shift+Escape` |
+| Terminal | <kbd>Super+Return</kbd> | <kbd>Super+Return</kbd> |
+| File manager | <kbd>Super+R</kbd> | <kbd>Super+P</kbd> |
+| Code editor | <kbd>Super+I</kbd> | <kbd>Super+C</kbd> |
+| Clipboard history | <kbd>Super+.</kbd> | <kbd>Super+V</kbd> |
+| Emoji picker | <kbd>Super+E</kbd> | <kbd>Super+.</kbd> |
+| Task manager | <kbd>Ctrl+Shift+Escape</kbd> | <kbd>Ctrl+Shift+Escape</kbd> |
 
 | Windows and workspaces | QWERTY | Dvorak |
 |---|---|---|
-| Close window | `Super+X` | `Super+Q` |
-| Fullscreen | `Super+Y` | `Super+F` |
-| Maximise | `Super+H` | `Super+D` |
-| Float or tile | `Super+Shift+Space` | `Super+Shift+Space` |
-| Move or resize | `Super` + drag, left or right button | the same |
-| Go to workspace | `Super+1` … `0` | the same |
-| Move window there | `Super+Shift+1` … `0` | the same |
-| Scratchpad | `Super+;` | `Super+S` |
-| Send window to scratchpad | `Super+Alt+;` | `Super+Alt+S` |
+| Close window | <kbd>Super+X</kbd> | <kbd>Super+Q</kbd> |
+| Fullscreen | <kbd>Super+Y</kbd> | <kbd>Super+F</kbd> |
+| Maximise | <kbd>Super+H</kbd> | <kbd>Super+D</kbd> |
+| Float or tile | <kbd>Super+Shift+Space</kbd> | <kbd>Super+Shift+Space</kbd> |
+| Move or resize | <kbd>Super</kbd> + drag, left or right button | the same |
+| Go to workspace | <kbd>Super+1</kbd> … <kbd>0</kbd> | the same |
+| Move window there | <kbd>Super+Shift+1</kbd> … <kbd>0</kbd> | the same |
+| Scratchpad | <kbd>Super+;</kbd> | <kbd>Super+S</kbd> |
+| Send window to scratchpad | <kbd>Super+Alt+;</kbd> | <kbd>Super+Alt+S</kbd> |
 
 | Desktop | QWERTY | Dvorak |
 |---|---|---|
-| Show or hide the bar | `Super+C` | `Super+J` |
-| Search the screen with Google Lens | `Super+Shift+;` | `Super+Shift+S` |
-| Colour picker | `Super+Shift+I` | `Super+Shift+C` |
-| Zoom out | `Super+'` | `Super+-` |
-| Zoom in | `Super+]` | `Super+=` |
-| Mute sound | `Super+Shift+M` | `Super+Shift+M` |
-| Mute mic | `Super+Alt+M` | `Super+Alt+M` |
-| Sleep | `Super+Shift+P` | `Super+Shift+L` |
-| Restart the shell | `Ctrl+Super+O` | `Ctrl+Super+R` |
+| Show or hide the bar | <kbd>Super+C</kbd> | <kbd>Super+J</kbd> |
+| Search the screen with Google Lens | <kbd>Super+Shift+;</kbd> | <kbd>Super+Shift+S</kbd> |
+| Colour picker | <kbd>Super+Shift+I</kbd> | <kbd>Super+Shift+C</kbd> |
+| Zoom out | <kbd>Super+'</kbd> | <kbd>Super+-</kbd> |
+| Zoom in | <kbd>Super+]</kbd> | <kbd>Super+=</kbd> |
+| Mute sound | <kbd>Super+Shift+M</kbd> | <kbd>Super+Shift+M</kbd> |
+| Mute mic | <kbd>Super+Alt+M</kbd> | <kbd>Super+Alt+M</kbd> |
+| Sleep | <kbd>Super+Shift+P</kbd> | <kbd>Super+Shift+L</kbd> |
+| Restart the shell | <kbd>Ctrl+Super+O</kbd> | <kbd>Ctrl+Super+R</kbd> |
 
 </details>
 
@@ -326,28 +328,28 @@ Start a search with one of these to look in just one place:
 <tr><th width="50%">In the launcher</th><th width="50%">While you play</th></tr>
 <tr valign="top"><td>
 
-- **Library.** Steam, Lutris, Flatpaks and any app. Hover a cover for hours played. Updated games are marked.
-- **Game pages.** News, achievements, captures and ProtonDB. **Stats** shows your hours and what's using the disk.
-- **Launch options.** GameMode, MangoHud, gamescope and Proton, kept in step with Steam. On an ultrawide,
-  gamescope can run a game at 21:9 or 16:9 in the middle.
-- **Customize.** Background, cover, logo and particles from SteamGridDB or a file.
+- **Library.** Hover a cover for hours played. Updated games are marked.
+- **Stats.** Your hours, and what's using the disk.
+- **Launch options.** Kept in step with Steam. On an ultrawide, gamescope can run a game at 21:9 or 16:9 in
+  the middle.
+- **Customize.** Background, cover, logo and particles, from SteamGridDB or a file.
 - **Downloads.** Pause, resume and reorder Steam's queue.
 
 </td><td>
 
-- **Overlay** · `Super+Shift+U`. Dials, FPS, each app's volume, captures and notifications.
-- **Clip** · `` ` ``. The last minute with sound, and your mic if you turn it on. Only records in games.
-- **Screenshot** · `F12`. Works in any game, from Steam or not.
-- **Crosshair** · `Super+U`. Design it in Settings, turn it on per game.
+- **Overlay** · <kbd>Super+Shift+U</kbd>. Works over any game.
+- **Clip** · <kbd>`</kbd>. The last minute with sound, and your mic if you turn it on. Only records in games.
+- **Screenshot** · <kbd>F12</kbd>. From Steam or not.
+- **Crosshair** · <kbd>Super+U</kbd>. Design it in Settings, turn it on per game.
 - **Game mode** · in the sidebar. Turns off animations, blur and gaps.
 
 </td></tr>
 </table>
 
-<sub>Keys for QWERTY. On Dvorak the overlay is <code>Super+Shift+G</code> and the crosshair <code>Super+G</code>.</sub>
+<sub>Keys for QWERTY. On Dvorak the overlay is <kbd>Super+Shift+G</kbd> and the crosshair <kbd>Super+G</kbd>.</sub>
 
 Clips land in `~/Videos/Clips/<game>/` and screenshots in `~/Pictures/Screenshots/Games/<game>/`. Both show
-on the game's page, where `T` trims a clip and `Ctrl+C` copies it for Discord. **Settings → Games** installs
+on the game's page, where <kbd>T</kbd> trims a clip and <kbd>Ctrl+C</kbd> copies it for Discord. **Settings → Games** installs
 GE-Proton and removes versions no game uses.
 
 <details>
@@ -369,8 +371,10 @@ GE-Proton and removes versions no game uses.
 
 ## Colours
 
-[matugen](https://github.com/InioX/matugen) makes the colours from your wallpaper, and the rest of the
-desktop follows.
+<img src="assets/readme/colours.webp" alt="A wallpaper, its four main colours, and the theme each one makes" width="100%">
+
+[matugen](https://github.com/InioX/matugen) makes the colours from your wallpaper, and the rest of the desktop
+follows. If a wallpaper has several strong colours, choose which one leads in **Settings → Appearance**.
 
 | When | What updates |
 |---|---|
@@ -390,7 +394,7 @@ desktop follows.
 | Problem | Fix |
 |---|---|
 | Not sure what's wrong | `ninomae check` |
-| The shell is stuck or looks wrong | `Ctrl+Super+O` restarts it (Dvorak `Ctrl+Super+R`) |
+| The shell is stuck or looks wrong | <kbd>Ctrl+Super+O</kbd> restarts it (Dvorak <kbd>Ctrl+Super+R</kbd>) |
 | Something isn't working | `qs log -c Ninomae` shows the log |
 | A setup step failed | `ninomae update`, or run `./install.sh` again |
 | Colours didn't update | **Settings → Appearance → Colours look wrong?** |
