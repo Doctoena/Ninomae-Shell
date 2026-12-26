@@ -106,7 +106,7 @@ ApplicationWindow {
         }
         // Opens the best match for `text`, like pressing Enter in the search box
         function jump(text: string): void {
-            root.openResult(search.results(text)[0]);
+            root.openResult(searchIndex.results(text)[0]);
         }
         function open(page: string): void {
             const index = root.pageIndex(page);
@@ -118,45 +118,32 @@ ApplicationWindow {
     }
     // ── Search ──
     SettingsSearch {
-        id: search
+        id: searchIndex
         pages: root.pages
     }
     readonly property string query: headerBar.searchField.text
     property string shownQuery: "" // What the results panel shows: the last query, kept while the panel folds away
-    // The results by page, each page where its best result ranks, and in that order the list Up, Down and Enter go through
-    readonly property var shownGroups: {
-        const groups = [];
-        let at = 0;
-        for (const r of search.results(shownQuery)) {
-            let g = groups.find(x => x.page === r.page);
-            if (!g) { g = { page: r.page, items: [] }; groups.push(g); }
-            g.items.push(r);
+    // A page's results together, each page where its best one ranks
+    readonly property var shownResults: {
+        const groups = [], best = searchIndex.results(shownQuery);
+        for (const r of best) {
+            const group = groups.find(g => g[0].page === r.page);
+            if (group) group.push(r);
+            else groups.push([r]);
         }
-        for (const g of groups) {
-            g.first = at;
-            at += g.items.length;
-            // The same name twice on a page: its section tells them apart
-            for (const r of g.items) r.twice = g.items.some(o => o !== r && o.label === r.label);
-        }
-        return groups;
+        // The same name twice on a page: its section tells them apart
+        for (const group of groups) for (const r of group) r.twice = group.some(o => o !== r && o.label === r.label);
+        const all = [].concat(...groups); // No flat in this JS engine
+        all.total = best.total ?? 0;
+        return all;
     }
-    readonly property var shownResults: [].concat(...shownGroups.map(g => g.items)) // No flatMap in this JS engine
     readonly property var results: query !== "" ? shownResults : [] // What Up, Down and Enter act on
     property int selectedResult: 0
-    // A result's name with what you typed in bold accent (its first place, any case), as rich text
-    function marked(label, query) {
-        const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-        const q = query.trim();
-        const at = q ? label.toLowerCase().indexOf(q.toLowerCase()) : -1;
-        if (at < 0) return esc(label);
-        return esc(label.slice(0, at)) + `<font color="${Appearance.colors.colPrimary}"><b>` + esc(label.slice(at, at + q.length))
-            + "</b></font>" + esc(label.slice(at + q.length));
-    }
     onQueryChanged: {
         if (query === "") return; // Folding away: the panel keeps its rows and highlight
-        shownQuery = query;
         selectedResult = 0;
-        resultsList.contentY = 0;
+        shownQuery = query;
+        resultsPanel.toTop();
     }
     property var pendingJump: null // { label, section, keybind }: found and highlighted once its page has loaded
     function openResult(result) {
@@ -252,6 +239,8 @@ ApplicationWindow {
     readonly property bool glass: true
     readonly property bool insetLists: true
     readonly property bool wellLights: false // Its cards are flat: the rim alone, no light along the top
+    // How much lower the header is once the page has scrolled (ContentPage leaves that much room over its cards)
+    readonly property real headerRoom: 28
     readonly property real insetIndent: 16 // Its rows start with their name (the control centre's, with an icon)
     color: Appearance.colors.colWindowGlass
     Rectangle { // Glass: the edge light along the top, brightest in the middle, as the control centre's
@@ -297,12 +286,21 @@ ApplicationWindow {
                 clip: true
                 Item { // Lined up with the page's cards (ContentPage's column: 20 px margin, Appearance.pageColumnWidth)
                     id: pageHeader
-                    anchors { top: parent.top; left: parent.left; right: parent.right; topMargin: 20 } // Close sits as far from the top edge as from the right
-                    height: headerBar.implicitHeight + 18
+                    z: 1 // Over the search results' frame
+                    anchors { top: parent.top; left: parent.left; right: parent.right; topMargin: 20 - 10 * slim } // Close sits as far from the top edge as from the right
+                    height: headerBar.implicitHeight + 18 - 8 * slim
+                    // It draws in as fast as the page scrolls under it, so the page never jumps. Another page: it glides
+                    property real slim: Math.max(0, Math.min(1, pageLoader.scrolled / root.headerRoom))
+                    Behavior on slim { enabled: pageLoader.changing; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                     SettingsHeader {
                         id: headerBar
                         width: Appearance.pageColumnWidth(parent.width - 40)
                         x: (parent.width - width) / 2
+                        slim: pageHeader.slim
+                        joined: Math.min(1, resultsPanel.reveal)
+                        found: root.results.length
+                        foundInAll: root.results.total ?? 0
+                        section: pageLoader.item?.section ?? ""
                         page: pageLoader.shownPage // The page on screen: it changes as that one swaps in, not before
                         onCloseClicked: root.close()
                         onSearchMoved: step => root.selectedResult = Math.max(0, Math.min(root.selectedResult + step, root.results.length - 1))
@@ -312,11 +310,14 @@ ApplicationWindow {
                 Item { // The page: two loaders, the one shown and a spare that builds the next page while this one stays
                     id: pageLoader
                     anchors {
-                        top: pageHeader.bottom
+                        top: parent.top
+                        topMargin: 10 + headerBar.slimHeight + 10 // Under the header at its slimmest
                         left: parent.left
                         right: parent.right
                         bottom: parent.bottom
                     }
+                    property bool changing: false // To another page
+                    readonly property real scrolled: item?.contentY ?? 0
                     property PageLoader shown: loaderA
                     readonly property PageLoader spare: shown === loaderA ? loaderB : loaderA
                     readonly property var item: shown.item
@@ -330,6 +331,7 @@ ApplicationWindow {
                             if (!wanted(loader)) return;
                             swapAnim.from = shown;
                             swapAnim.to = loader;
+                            changing = true;
                             shown = loader;
                             swapAnim.start();
                         }
@@ -380,6 +382,7 @@ ApplicationWindow {
                     // The swap, once the new page is built: the old one fades out, then the new one fades in from a little lower
                     SequentialAnimation {
                         id: swapAnim
+                        onStopped: pageLoader.changing = false
                         property PageLoader from
                         property PageLoader to
                         NumberAnimation {
@@ -416,189 +419,33 @@ ApplicationWindow {
                         }
                     }
                 }
-                StyledRectangularShadow {
-                    target: resultsPanel
-                    visible: resultsPanel.visible
+                Rectangle { // The page has gone under the header: a fine line between them
+                    anchors { top: pageLoader.top; horizontalCenter: parent.horizontalCenter }
+                    width: headerBar.width
+                    height: 1
+                    color: Appearance.ink(0.12)
+                    opacity: Math.max(0, Math.min(1, (pageLoader.scrolled - root.headerRoom) / 20))
+                    visible: opacity > 0
                 }
-                Rectangle { // Search results, under the search box: glass, the results in a well by page, the chosen one tinted
+                MouseArea { // A click beside the results puts the search away
+                    anchors.fill: pageLoader
+                    enabled: root.query !== ""
+                    onClicked: headerBar.searchField.text = ""
+                }
+                SearchResults { // Round the search and Close, under them
                     id: resultsPanel
-                    readonly property bool open: root.query !== ""
-                    // Unfolds down out of the search box on the drawers' curves (as the tray menu and bar drawers)
-                    property real reveal: open ? 1 : 0
-                    Behavior on reveal {
-                        NumberAnimation {
-                            duration: resultsPanel.open ? Appearance.animationCurves.drawerOpenDuration : Appearance.animationCurves.drawerCloseDuration
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: resultsPanel.open ? Appearance.animationCurves.drawerOpen : Appearance.animationCurves.drawerClose
-                        }
-                    }
-                    readonly property real fullHeight: Math.min(resultColumn.implicitHeight + 24, parent.height - pageHeader.height - 20)
-                    visible: reveal > 0
-                    clip: true
-                    anchors { top: pageHeader.top; topMargin: headerBar.searchBox.y + headerBar.searchBox.height + 8; right: pageHeader.right; rightMargin: headerBar.x }
-                    width: Math.min(420, parent.width - 40)
-                    height: fullHeight * reveal
-                    radius: Math.min(Appearance.rounding.large, height / 2)
-                    // Near solid: Hyprland's blur is behind the window, so the page under the panel would show through sharp
-                    color: CF.ColorUtils.transparentize(Appearance.colors.colLayer0, 0.04)
-                    border { width: 1; color: Appearance.ink(0.12) }
-                    EdgeLight {
-                        anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: 40; rightMargin: 40 }
-                        strength: 0.3
-                    }
-                    GlassWell { // The results' well, its corners concentric with the panel's
-                        x: 6
-                        y: 6
-                        width: parent.width - 12
-                        height: resultsPanel.fullHeight - 12 // Full size from the start, as the list: the panel uncovers it
-                        radius: Math.max(0, Appearance.rounding.large - 6)
-                    }
-                    StyledFlickable {
-                        id: resultsList
-                        anchors { top: parent.top; left: parent.left; right: parent.right; margins: 12 }
-                        height: resultsPanel.fullHeight - 24 // Full size from the start: the panel uncovers it
-                        opacity: Math.min(1, resultsPanel.reveal * 1.4)
-                        contentHeight: resultColumn.implicitHeight
-                        clip: true
-                        ColumnLayout {
-                            id: resultColumn
-                            width: parent.width
-                            spacing: 0
-                            StyledText {
-                                visible: root.shownResults.length === 0
-                                Layout.fillWidth: true
-                                Layout.margins: 10
-                                wrapMode: Text.Wrap
-                                text: Translation.tr("Nothing matches \"%1\"").arg(root.shownQuery)
-                                font.pixelSize: Appearance.font.pixelSize.small
-                                color: Appearance.colors.colSubtextGlass
-                            }
-                            Repeater { // A page: its name in small accent capitals, its results joined in one piece under it
-                                model: root.shownGroups
-                                delegate: ColumnLayout {
-                                    id: group
-                                    required property var modelData
-                                    required property int index
-                                    readonly property var page: root.pages[modelData.page]
-                                    Layout.fillWidth: true
-                                    Layout.topMargin: index > 0 ? 8 : 0
-                                    spacing: 4
-                                    RowLayout {
-                                        Layout.leftMargin: 8
-                                        spacing: 6
-                                        MaterialSymbol {
-                                            text: group.page.icon
-                                            rotation: group.page.iconRotation || 0
-                                            iconSize: 14
-                                            color: Appearance.colors.colPrimary
-                                        }
-                                        StyledText {
-                                            text: group.page.name.toUpperCase()
-                                            font.pixelSize: 10
-                                            font.weight: Font.Bold
-                                            font.letterSpacing: 1.2
-                                            color: Appearance.colors.colPrimary
-                                        }
-                                    }
-                                    Rectangle {
-                                        Layout.fillWidth: true
-                                        implicitHeight: groupRows.implicitHeight + 4
-                                        radius: 14
-                                        color: Appearance.ink(0.04)
-                                        ColumnLayout {
-                                            id: groupRows
-                                            x: 2
-                                            y: 2
-                                            width: parent.width - 4
-                                            spacing: 0
-                                            Repeater {
-                                                model: group.modelData.items
-                                                delegate: RippleButton {
-                                                    id: resultButton
-                                                    required property int index
-                                                    required property var modelData
-                                                    readonly property bool lit: root.selectedResult === group.modelData.first + index
-                                                    Layout.fillWidth: true
-                                                    implicitHeight: 36
-                                                    buttonRadius: 12
-                                                    toggled: lit
-                                                    onToggledChanged: if (toggled) { // Up / Down past the edge: scroll it into view
-                                                        const top = mapToItem(resultColumn, 0, 0).y, bottom = top + height;
-                                                        if (top < resultsList.contentY) resultsList.contentY = top;
-                                                        else if (bottom > resultsList.contentY + resultsList.height) resultsList.contentY = bottom - resultsList.height;
-                                                    }
-                                                    colBackground: "transparent"
-                                                    colBackgroundHover: Appearance.colors.colWellRowHover
-                                                    colRipple: Appearance.colors.colWellRowActive
-                                                    colBackgroundToggled: CF.ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82)
-                                                    colBackgroundToggledHover: CF.ColorUtils.transparentize(Appearance.colors.colPrimary, 0.76)
-                                                    colRippleToggled: CF.ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7)
-                                                    onClicked: root.openResult(modelData)
-                                                    contentItem: RowLayout {
-                                                        spacing: 8
-                                                        StyledText { // What you typed in the accent
-                                                            Layout.fillWidth: true
-                                                            Layout.leftMargin: 10
-                                                            textFormat: Text.StyledText
-                                                            text: root.marked(resultButton.modelData.label, root.shownQuery)
-                                                            elide: Text.ElideRight
-                                                            font.pixelSize: Appearance.font.pixelSize.small
-                                                            color: Appearance.colors.colOnLayer1
-                                                        }
-                                                        StyledText {
-                                                            visible: resultButton.modelData.twice && !resultButton.modelData.keybind && resultButton.modelData.section !== ""
-                                                            text: resultButton.modelData.section
-                                                            font.pixelSize: Appearance.font.pixelSize.smaller
-                                                            color: Appearance.colors.colSubtextGlass
-                                                        }
-                                                        Row { // A keybind's keys
-                                                            visible: resultButton.modelData.keybind
-                                                            spacing: 3
-                                                            Repeater {
-                                                                model: resultButton.modelData.keys ?? []
-                                                                delegate: KeyChip {
-                                                                    required property string modelData
-                                                                    implicitHeight: 22
-                                                                    key: HyprlandKeybinds.chipText(modelData)
-                                                                    symbol: HyprlandKeybinds.chipIcon(modelData)
-                                                                }
-                                                            }
-                                                        }
-                                                        Rectangle { // Enter opens the chosen one
-                                                            visible: resultButton.lit
-                                                            Layout.rightMargin: 6
-                                                            implicitWidth: openRow.implicitWidth + 18
-                                                            implicitHeight: 24
-                                                            radius: 12
-                                                            color: CF.ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
-                                                            Row {
-                                                                id: openRow
-                                                                anchors.centerIn: parent
-                                                                spacing: 4
-                                                                StyledText {
-                                                                    anchors.verticalCenter: parent.verticalCenter
-                                                                    text: Translation.tr("Open")
-                                                                    font.pixelSize: Appearance.font.pixelSize.smaller
-                                                                    font.weight: Font.DemiBold
-                                                                    color: Appearance.colors.colPrimary
-                                                                }
-                                                                MaterialSymbol {
-                                                                    anchors.verticalCenter: parent.verticalCenter
-                                                                    text: "keyboard_return"
-                                                                    iconSize: Appearance.font.pixelSize.small
-                                                                    color: Appearance.colors.colPrimary
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    x: headerBar.x + headerBar.width - width + pad
+                    y: pageHeader.y + headerBar.searchTop - pad
+                    width: headerBar.searchWidth + pad * 2
+                    headHeight: headerBar.slimHeight
+                    endWidth: headerBar.closeWidth
+                    maxHeight: parent.height - y - 12
+                    results: root.shownResults
+                    pages: root.pages
+                    query: root.shownQuery
+                    selected: root.selectedResult
+                    open: root.query !== ""
+                    onChosen: result => root.openResult(result)
                 }
             }
         }

@@ -140,13 +140,20 @@ Item {
             }
         }
         scored.sort((a, b) => a.s - b.s);
+        // A letter or three is in the middle of many words: once a name has a word that starts with them, only those count
+        // ("ou" is "Outline", not "Mouse"). Longer, the middle is worth finding ("lock" in "Unlock")
+        const startsOnly = q.length < 4 && scored.length > 0 && scored[0].s < 2;
         // The same label twice (a section and its switch, "Monochrome icons" on two pages): keep both only when they're in different places
         const seen = new Set();
-        return scored.filter(r => {
+        const found = scored.filter(r => {
+            if (startsOnly && r.s >= 2) return false;
             const key = r.label + "|" + r.where;
             if (seen.has(key)) return false;
             seen.add(key);
             return true;
-        }).slice(0, 8);
+        });
+        const best = found.slice(0, 8);
+        best.total = found.length;
+        return best;
     }
 }

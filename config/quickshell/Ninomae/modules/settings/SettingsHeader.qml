@@ -8,113 +8,133 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 /**
- * Settings' header (and the control centre's): the page's icon on an accent squircle, its group small over its
- * name (large and bold) and the line about it, and the search box (Ctrl K) and Close on the right.
+ * Settings' header (and the control centre's): the page's icon on a softly tinted disc, its name and the line about it,
+ * and on the right the search box (Ctrl K) and Close, joined. As the page scrolls (`slim`, 0 to 1) it draws in to one
+ * line: the icon and name smaller, and the `section` you're in after them instead of the line about the page.
  * The search's keys come out as signals, so the window decides what Up, Down and Enter do. `searchable: false`
  * leaves the search out; children go on the right, before Close (the control centre's on/off switch).
  */
 Item {
     id: header
-    // In a glass window (`glass: true`: Settings, the control centre): Appearance's colWindowGlass* shades
-    readonly property bool glass: QsWindow.window?.glass ?? Window.window?.glass ?? false
-    // `insetLists` (Settings, the control centre): the icon on an accent circle, the name in the main font, a round Close
-    readonly property bool inset: glass && (QsWindow.window?.insetLists ?? Window.window?.insetLists ?? false)
     // A window's `headerIcon: false` (the control centre: its list lights the page already): no icon, the name alone
     readonly property bool showIcon: QsWindow.window?.headerIcon ?? Window.window?.headerIcon ?? true
-    required property var page // { name, group, icon, iconRotation, description }
+    required property var page // { name, icon, iconRotation, description }
+    property real slim: 0
+    property string section: ""
+    readonly property real fullHeight: 48
+    readonly property real slimHeight: 38 // The tools'
     property alias searchField: field
-    property alias searchBox: searchBox // The results panel hangs just under it
+    // For the search results, which grow round the search and Close: where those are, how far they've joined on (0 to 1,
+    // the corners towards them square up) and how many there are
+    readonly property real searchTop: tools.y
+    readonly property real searchWidth: searchBox.width + tools.spacing + closeButton.width
+    readonly property real closeWidth: closeButton.width
+    property real joined: 0
+    property int found: 0
+    property int foundInAll: 0 // With those the list has no room for
+    readonly property real footRadius: slimHeight / 2 - (slimHeight / 2 - 5) * joined
     property bool searchable: true
     default property alias extras: extraRow.data
     signal closeClicked()
     signal searchMoved(int step) // Up / Down in the results
     signal searchAccepted() // Enter
-    implicitHeight: row.implicitHeight
+    function between(full, small) { return full + (small - full) * slim; }
+    implicitHeight: between(fullHeight, slimHeight)
+
+    Rectangle { // Tinted: the solid one is the open page's in the list beside it. Drawn full size and scaled, so it glides
+        id: disc
+        readonly property real shownSize: header.showIcon ? width * scale : 0
+        visible: header.showIcon
+        anchors.verticalCenter: parent.verticalCenter
+        width: 44
+        height: 44
+        radius: 22
+        scale: header.between(1, 30 / 44)
+        transformOrigin: Item.Left
+        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84)
+        border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.76) }
+        MaterialSymbol {
+            anchors.centerIn: parent
+            text: header.page.icon
+            rotation: header.page.iconRotation || 0
+            iconSize: 23
+            fill: 1
+            color: Appearance.colors.colPrimary
+        }
+    }
+    Item { // The name and the line about the page, or the section
+        id: words
+        anchors { left: parent.left; leftMargin: disc.shownSize + (header.showIcon ? header.between(14, 11) : 0); right: tools.left; rightMargin: 16; top: parent.top; bottom: parent.bottom }
+        StyledText {
+            id: name
+            readonly property real fullY: about.text !== "" ? (words.height - height - about.height - 1) / 2 : (words.height - height) / 2
+            y: header.between(fullY, (words.height - height) / 2)
+            width: Math.min(implicitWidth, words.width)
+            scale: header.between(1, 0.75)
+            transformOrigin: Item.Left
+            renderType: Text.QtRendering // Stays sharp as it's scaled
+            text: header.page.name
+            font.pixelSize: 24
+            font.weight: Font.Bold
+            color: Appearance.colors.colOnLayer0
+            elide: Text.ElideRight
+        }
+        StyledText {
+            id: about
+            y: name.fullY + name.height + 1
+            width: words.width
+            opacity: Math.max(0, 1 - 2 * header.slim) // Gone halfway, when the section comes in
+            visible: opacity > 0
+            text: header.page.description ?? ""
+            font.pixelSize: Appearance.font.pixelSize.smallie
+            color: Appearance.colors.colSubtextGlass
+            elide: Text.ElideRight
+        }
+        Row {
+            id: crumb
+            x: name.width * name.scale + 6
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 6
+            opacity: header.section !== "" ? Math.max(0, 2 * header.slim - 1) : 0
+            visible: opacity > 0
+            MaterialSymbol {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "chevron_right"
+                iconSize: 17
+                color: Appearance.colors.colSubtextGlass
+            }
+            StyledText {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, Math.max(0, words.width - crumb.x - 23))
+                text: header.section
+                font.pixelSize: Appearance.font.pixelSize.small
+                color: Appearance.colors.colSubtextGlass
+                elide: Text.ElideRight
+            }
+        }
+    }
 
     RowLayout {
-        id: row
-        anchors { left: parent.left; right: parent.right }
-        spacing: 16
-
-        Rectangle {
-            visible: header.showIcon
-            Layout.alignment: header.inset ? Qt.AlignVCenter : Qt.AlignBottom
-            Layout.bottomMargin: header.inset ? 0 : 4
-            implicitWidth: header.inset ? 44 : 52
-            implicitHeight: implicitWidth
-            radius: header.inset ? width / 2 : Appearance.rounding.normal
-            color: Appearance.colors.colPrimary
-            Rectangle { // A soft ring round it, as what's in use has
-                visible: header.inset
-                z: -1
-                anchors { fill: parent; margins: -4 }
-                radius: width / 2
-                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
-            }
-            MaterialSymbol {
-                anchors.centerIn: parent
-                text: header.page.icon
-                rotation: header.page.iconRotation || 0
-                iconSize: header.inset ? 24 : 28
-                fill: 1
-                color: Appearance.colors.colOnPrimary
-            }
-        }
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 0
-            StyledText {
-                visible: (header.page.group ?? "") !== "" && !header.inset
-                text: header.page.group ?? ""
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                font.weight: Font.Medium
-                color: header.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
-            }
-            StyledText {
-                Layout.fillWidth: true
-                text: header.page.name
-                font.family: header.inset ? Appearance.font.family.main : Appearance.font.family.title
-                font.pixelSize: header.inset ? 24 : 34
-                font.weight: header.inset ? Font.Bold : Font.Black
-                color: Appearance.colors.colOnLayer0
-                elide: Text.ElideRight
-            }
-            StyledText {
-                Layout.fillWidth: true
-                Layout.topMargin: 2
-                text: header.page.description ?? ""
-                font.pixelSize: Appearance.font.pixelSize.smallie
-                color: header.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
-                elide: Text.ElideRight
-            }
-        }
-
+        id: tools
+        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+        height: header.slimHeight
+        spacing: 3 // Joined: search and Close
         RowLayout {
             id: extraRow
-            Layout.alignment: header.inset ? Qt.AlignVCenter : Qt.AlignTop
-            Layout.minimumHeight: 42 // As tall as Close: what's in it lines up with it
+            Layout.rightMargin: 5
             visible: children.length > 0
             spacing: 8
         }
-        Rectangle { // Search: any option on any page, and keybinds
+        InsetCapsule { // Search: any option on any page, and keybinds
             id: searchBox
             visible: header.searchable
-            Layout.alignment: header.inset ? Qt.AlignVCenter : Qt.AlignTop
             Layout.preferredWidth: Math.min(300, header.width * 0.36)
-            implicitHeight: header.inset ? 36 : 42
-            radius: height / 2
-            // Inset: on the glass, so the shell's well (as the groups'), its rim lit while you type
-            color: header.inset ? "transparent" : Appearance.m3colors.m3surfaceContainerHigh
-            border.width: header.inset ? 0 : field.activeFocus ? 2 : 0
-            border.color: field.activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) : Appearance.colors.colGlassFieldRim
-            GlassWell {
-                visible: header.inset
-                topLight: false
-                anchors.fill: parent
-                radius: height / 2
-                border.color: field.activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45)
-                    : ColorUtils.transparentize(Appearance.colors.colInk, searchHover.hovered ? 0.8 : 0.9)
-            }
+            Layout.fillHeight: true
+            topRightRadius: 5
+            bottomRightRadius: 5
+            bottomLeftRadius: header.footRadius
+            hovered: searchHover.hovered
+            active: field.activeFocus
             HoverHandler { id: searchHover; cursorShape: Qt.IBeamCursor }
             MaterialSymbol {
                 id: searchIcon
@@ -127,7 +147,7 @@ Item {
                 id: field
                 anchors {
                     left: searchIcon.right; leftMargin: 8
-                    right: field.text !== "" ? clearButton.left : keyHint.left; rightMargin: 8
+                    right: field.text === "" ? keyHint.left : count.visible ? count.left : clearButton.left; rightMargin: 8
                     verticalCenter: parent.verticalCenter
                 }
                 background: null
@@ -165,6 +185,14 @@ Item {
                     color: Appearance.colors.colSubtext
                 }
             }
+            StyledText {
+                id: count
+                visible: header.found > 0
+                anchors { right: clearButton.left; rightMargin: 2; verticalCenter: parent.verticalCenter }
+                text: header.foundInAll > header.found ? Translation.tr("%1 of %2").arg(header.found).arg(header.foundInAll) : Translation.tr("%1 found").arg(header.found)
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                color: Appearance.colors.colSubtextGlass
+            }
             RippleButton {
                 id: clearButton
                 visible: field.text !== ""
@@ -183,24 +211,23 @@ Item {
                 }
             }
         }
-        RippleButton { // Close: a compact squircle in the cards' shade; inset (Settings, the control centre), a round well as the search
+        RippleButton { // Close: the search's other end, or round on its own
             id: closeButton
-            Layout.alignment: header.inset ? Qt.AlignVCenter : Qt.AlignTop
-            Layout.topMargin: header.inset ? 0 : 6
-            implicitWidth: header.inset ? 36 : 30
-            implicitHeight: implicitWidth
-            buttonRadius: header.inset ? implicitWidth / 2 : 9
-            colBackground: header.inset ? "transparent" : header.glass ? Appearance.colors.colWellRowHover : Appearance.m3colors.m3surfaceContainer
-            colBackgroundHover: header.inset ? "transparent" : header.glass ? Appearance.colors.colWellRowActive : Appearance.m3colors.m3surfaceContainerHigh
-            colRipple: header.inset ? "transparent" : header.glass ? Appearance.colors.colWellRowActive : Appearance.m3colors.m3surfaceContainerHighest
+            Layout.preferredWidth: header.searchable ? 44 : header.slimHeight
+            Layout.fillHeight: true
+            buttonRadius: height / 2
+            colBackground: "transparent"
+            colBackgroundHover: "transparent"
+            colRipple: "transparent"
             onClicked: header.closeClicked()
-            GlassWell { // Under the cross: its rim brightens when pointed at, more when pressed
-                visible: header.inset
-                topLight: false
+            InsetCapsule {
                 z: -0.5
                 anchors.fill: parent
-                radius: width / 2
-                border.color: ColorUtils.transparentize(Appearance.colors.colInk, closeButton.down ? 0.65 : closeButton.hovered ? 0.8 : 0.9)
+                topLeftRadius: header.searchable ? 5 : height / 2
+                bottomLeftRadius: topLeftRadius
+                bottomRightRadius: header.footRadius
+                hovered: closeButton.hovered
+                active: closeButton.down
             }
             contentItem: MaterialSymbol {
                 anchors.centerIn: parent
