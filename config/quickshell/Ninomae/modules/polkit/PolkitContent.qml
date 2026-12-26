@@ -309,6 +309,8 @@ ColumnLayout {
             StyledTextInput {
                 id: inputField
                 Layout.fillWidth: true
+                Layout.fillHeight: true // All of the box's height takes a click
+                verticalAlignment: TextInput.AlignVCenter
                 clip: true
                 focus: true
                 enabled: PolkitService.interactionAvailable

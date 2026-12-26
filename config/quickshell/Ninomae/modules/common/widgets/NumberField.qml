@@ -73,6 +73,12 @@ Rectangle {
         if (kept !== root.value) root.accepted(kept);
     }
 
+    MouseArea { // Beside the digits: starts typing too
+        anchors.fill: parent
+        enabled: !root.boxless // What it sits in takes those clicks
+        cursorShape: Qt.IBeamCursor
+        onPressed: root.edit()
+    }
     StyledTextInput {
         id: input
         anchors.centerIn: parent

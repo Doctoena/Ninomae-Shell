@@ -143,13 +143,19 @@ Item {
                 iconSize: 18
                 color: Appearance.colors.colOnSurfaceVariant
             }
+            MouseArea { // Anywhere in the box starts typing: the icon and the shortcut too
+                anchors.fill: parent
+                cursorShape: Qt.IBeamCursor
+                onPressed: field.forceActiveFocus()
+            }
             TextField {
                 id: field
                 anchors {
                     left: searchIcon.right; leftMargin: 8
                     right: field.text === "" ? keyHint.left : count.visible ? count.left : clearButton.left; rightMargin: 8
-                    verticalCenter: parent.verticalCenter
+                    top: parent.top; bottom: parent.bottom // All of the box's height takes a click
                 }
+                verticalAlignment: TextInput.AlignVCenter
                 background: null
                 padding: 0
                 color: Appearance.colors.colOnLayer1

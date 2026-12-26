@@ -450,9 +450,15 @@ MouseArea { // Notification group area
                                     iconSize: 16
                                     color: root.wash
                                 }
+                                MouseArea { // The icon starts typing too
+                                    anchors.fill: parent
+                                    cursorShape: Qt.IBeamCursor
+                                    onPressed: replyInput.forceActiveFocus()
+                                }
                                 StyledTextInput {
                                     id: replyInput
-                                    anchors { left: parent.left; right: sendButton.left; leftMargin: 36; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                                    anchors { left: parent.left; right: sendButton.left; leftMargin: 36; rightMargin: 8; top: parent.top; bottom: parent.bottom } // All of the box's height takes a click
+                                    verticalAlignment: TextInput.AlignVCenter
                                     clip: true
                                     color: Appearance.colors.colOnSurface
                                     font.pixelSize: Appearance.font.pixelSize.smaller

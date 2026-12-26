@@ -191,16 +191,10 @@ ContentPage {
             visible: page.connected && CalendarService.calendars.length > 0
             text: Translation.tr("Calendars")
             description: Translation.tr("Click one to hide or show it")
-            Flow {
+            ChipFlow {
                 spacing: 6
-                readonly property real needed: { // All on one line
-                    let w = 0;
-                    for (let i = 0; i < calendarChips.count; i++) w += (calendarChips.itemAt(i)?.implicitWidth ?? 0) + (i > 0 ? spacing : 0);
-                    return Math.ceil(w);
-                }
-                Layout.preferredWidth: Math.min(needed, page.column.width * 0.62)
+                maxWidth: page.column.width * 0.62
                 Repeater {
-                    id: calendarChips
                     model: CalendarService.calendars
                     CalendarChip {
                         required property var modelData

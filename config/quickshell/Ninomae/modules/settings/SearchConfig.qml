@@ -237,16 +237,8 @@ ContentPage {
                 if (site !== "" && !sites.includes(site)) Config.options.search.excludedSites = [...sites, site];
                 adding = false;
             }
-            Flow {
-                id: sites
-                // As wide as they are on one line, up to 60 % of the row, then more lines
-                readonly property real oneLine: {
-                    let w = -spacing;
-                    for (const c of children) if (c.visible && c.implicitWidth > 0) w += c.implicitWidth + spacing;
-                    return w;
-                }
-                Layout.preferredWidth: Math.min(Math.ceil(oneLine), sitesRow.width * 0.6)
-                spacing: 8
+            ChipFlow {
+                maxWidth: sitesRow.width * 0.6
                 Repeater {
                     model: Config.options.search.excludedSites
                     RippleButtonWithIcon {
