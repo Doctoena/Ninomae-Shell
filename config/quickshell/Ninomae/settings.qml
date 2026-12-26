@@ -28,27 +28,27 @@ ApplicationWindow {
         { name: Translation.tr("Sidebar & notifications"), group: Translation.tr("Look"), icon: "side_navigation", component: "modules/settings/SidebarConfig.qml",
             description: Translation.tr("What's in the sidebar, quick toggles and pop-ups") },
         { name: Translation.tr("Display"), group: Translation.tr("Devices"), icon: "monitor", component: "modules/settings/DisplayConfig.qml",
-            description: Translation.tr("Resolution, refresh rate, scale and night light") },
+            description: Translation.tr("Resolution, brightness, HDR and night light") },
         { name: Translation.tr("Input"), group: Translation.tr("Devices"), icon: "mouse", component: "modules/settings/InputConfig.qml",
-            description: Translation.tr("Keyboard, mouse and touchpad") },
+            description: Translation.tr("Keyboard, mouse, touchpad and pointer") },
         { name: Translation.tr("Lock & power"), group: Translation.tr("Devices"), icon: "lock", component: "modules/settings/LockPowerConfig.qml",
             description: Battery.available ? Translation.tr("The lock screen and the battery") : Translation.tr("The lock screen") },
         { name: Translation.tr("Games"), group: Translation.tr("Gaming"), icon: "sports_esports", component: "modules/settings/GameLauncherConfig.qml",
-            description: Translation.tr("The launcher, the overlay, your Steam library, artwork and GE-Proton") },
+            description: Translation.tr("The launcher, the overlay, Steam and GE-Proton") },
         { name: Translation.tr("Crosshair"), group: Translation.tr("Gaming"), icon: "my_location", component: "modules/settings/CrosshairConfig.qml",
             description: Translation.tr("Its look, part by part, with a live preview") },
         { name: Translation.tr("Calendar & weather"), group: Translation.tr("Apps"), icon: "calendar_month", component: "modules/settings/CalendarConfig.qml",
-            description: Translation.tr("Your CalDAV calendars and the forecast") },
+            description: Translation.tr("The forecast, and your CalDAV calendars") },
         { name: Translation.tr("Search"), group: Translation.tr("Apps"), icon: "search", component: "modules/settings/SearchConfig.qml",
             description: Translation.tr("What app search finds and where the web goes") },
         { name: Translation.tr("Captures"), group: Translation.tr("Apps"), icon: "photo_camera", component: "modules/settings/CapturesConfig.qml",
-            description: Translation.tr("Screenshots, clips and backing them up") },
+            description: Translation.tr("Screenshots, recordings and clips, and where they go") },
         { name: Translation.tr("Windows"), group: Translation.tr("System"), icon: "select_window", component: "modules/settings/WindowRulesConfig.qml",
             description: Translation.tr("How windows look and tile, and rules for single apps") },
         { name: Translation.tr("Keybinds"), group: Translation.tr("System"), icon: "keyboard", component: "modules/settings/KeybindsConfig.qml",
             description: Translation.tr("Every shortcut, read live from Hyprland. Change them here") },
         { name: Translation.tr("Advanced"), group: Translation.tr("System"), icon: "construction", component: "modules/settings/AdvancedConfig.qml",
-            description: Translation.tr("Default apps and expert options") },
+            description: Translation.tr("Your default apps, a backup of your settings, and expert options") },
         { name: Translation.tr("About"), group: Translation.tr("System"), icon: "info", component: "modules/settings/About.qml",
             description: Translation.tr("Versions and system info") }
     ]
@@ -179,7 +179,7 @@ ApplicationWindow {
                 root.pendingJump = null;
                 return;
             }
-            // A page whose sections fold (the crosshair's parts) opens the result's first, then it's found a
+            // A page that shows one section at a time (the crosshair's parts) opens the result's first, then it's found a
             // moment later. Within its section: two options can share a name ("Gap from the centre")
             if (!jump.opened) { // The result's section, or the result when it's a section itself
                 jump.opened = true;
@@ -248,9 +248,10 @@ ApplicationWindow {
     height: openSize.height
     // Glass (Settings → Appearance → Glass panels): the bar's 80 % over Hyprland's window blur, as the control centre;
     // the rows (ContentSection, SettingsCard…) read `glass`, and `insetLists` gives it the control centre's look:
-    // each group one glass card, its name inside in accent capitals, the rows flat on it with hairlines from `insetIndent`
+    // each group one glass card under its name, the rows flat on it with hairlines from `insetIndent`
     readonly property bool glass: true
     readonly property bool insetLists: true
+    readonly property bool wellLights: false // Its cards are flat: the rim alone, no light along the top
     readonly property real insetIndent: 16 // Its rows start with their name (the control centre's, with an icon)
     color: Appearance.colors.colWindowGlass
     Rectangle { // Glass: the edge light along the top, brightest in the middle, as the control centre's

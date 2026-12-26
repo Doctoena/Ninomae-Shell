@@ -209,7 +209,7 @@ MouseArea {
                             color: Appearance.colors.colOnLayer0
                         }
                         StyledText {
-                            text: Qt.locale().toString(root.today, "MMMM d")
+                            text: Qt.locale().toString(root.today, DateTime.monthFirst ? "MMMM d" : "d MMMM")
                             font.pixelSize: Appearance.font.pixelSize.small
                             color: Appearance.colors.colSubtext
                         }

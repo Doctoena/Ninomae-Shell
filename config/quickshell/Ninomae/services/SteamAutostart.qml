@@ -4,7 +4,7 @@ import Quickshell
 import qs.modules.common
 
 /**
- * Starts Steam hidden (in the tray, no window) once per login, when Settings → Games → "Start Steam at login"
+ * Starts Steam hidden (in the tray, no window) once per login, when Settings → Games → "Start at login"
  * is on: games then start without waiting for Steam, and updates download before you play. Once per login
  * means a shell restart doesn't start it again, so quitting Steam keeps it closed until the next login
  */

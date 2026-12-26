@@ -46,6 +46,7 @@ LOCAL_COPIES=(
     "config/gtk-3.0/settings.ini|config/gtk-3.0/settings.default.ini"
     "config/gtk-4.0/settings.ini|config/gtk-4.0/settings.default.ini"
     "config/hypr/hyprland/keyboard.lua|config/hypr/hyprland/keyboard.default.lua"
+    "config/hypr/hypridle.conf|config/hypr/hypridle.default.conf"
 )
 # Yours, but in git once: kept across the pull that stops tracking them (the LOCAL_COPIES too)
 KEEP_ACROSS_PULL=(config/gtk-3.0/bookmarks)

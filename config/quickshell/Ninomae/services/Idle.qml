@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import qs.modules.common // Persistent
 pragma Singleton
@@ -23,6 +24,16 @@ Singleton {
     Connections {
         target: Persistent
         function onReadyChanged() { root.restore() }
+    }
+    // For Settings → Lock & power, a program of its own (ShellState)
+    readonly property string live: JSON.stringify({ awake: root.inhibit })
+    onLiveChanged: idleIpc.changed(live)
+    IpcHandler {
+        id: idleIpc
+        target: "idle"
+        signal changed(state: string)
+        function state(): string { return root.live; }
+        function setAwake(on: bool): void { if (on !== root.inhibit) root.toggleInhibit(); }
     }
     function toggleInhibit() {
         root.inhibit = !root.inhibit

@@ -2,12 +2,11 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
 import Quickshell.Hyprland
+import Quickshell.Io
 import Quickshell.Widgets
 import qs.services
 import qs.modules.common
-import qs.modules.common.functions
 import qs.modules.common.widgets
 
 // Settings → Display. Your screens drawn to scale: drag them to match your desk (they snap edge to
@@ -16,6 +15,8 @@ import qs.modules.common.widgets
 // keeps its settings on any machine, and applied live by services/DeviceSettings.qml over
 // hypr/hyprland/monitors.lua (one rule for every screen). Changes that could leave a screen unusable
 // ask to be kept and go back on their own after 15 seconds, like GNOME and KDE.
+// What a screen can do (variable refresh rate, HDR, brightness) is what Hyprland and the screen report, never
+// guessed from the graphics card, so the page is the same on AMD, NVIDIA and Intel.
 ContentPage {
     id: page
     // Saved settings: { "<monitor description>": { mode, scale, transform, vrr, position, disabled, mirror } }
@@ -49,6 +50,9 @@ ContentPage {
             if (event.name.startsWith("monitor") || event.name === "configreloaded") refreshLater.restart();
         }
     }
+
+    // Brightness and the night light: { brightness: { "<port>": 0–1 }, night: { active, due } } (services/DeviceSettings.qml)
+    ShellState { id: shell; target: "display" }
 
     function isMirror(m) { return !!m.mirrorOf && m.mirrorOf !== "none"; }
     function label(m) { return m.name.startsWith("eDP") ? Translation.tr("Built-in display") : (m.model || m.description || m.name); }
@@ -217,18 +221,43 @@ ContentPage {
         }
     }
 
-    // ── The screens, to scale ──
+    // A screen: the wallpaper in a frame
+    readonly property string picture: /\.(mp4|webm|mkv|avi|mov)$/i.test(Config.wallpaperPath) ? Config.thumbnailPath : Config.wallpaperPath
+    component ScreenPicture: Rectangle {
+        id: frame
+        property bool chosen: true
+        radius: Appearance.rounding.small
+        color: page.glass ? Appearance.colors.colWellRowActive : Appearance.colors.colLayer4
+        border.width: chosen ? 2 : 0
+        border.color: Appearance.colors.colPrimary
+        ClippingRectangle {
+            anchors { fill: parent; margins: 3 }
+            radius: Math.max(2, frame.radius - 3)
+            color: Appearance.colors.colLayer1
+            StyledImage {
+                anchors.fill: parent
+                source: page.picture
+                fillMode: Image.PreserveAspectCrop
+                sourceSize.width: 600
+                asynchronous: true
+                opacity: frame.chosen ? 1 : 0.5
+                Behavior on opacity { NumberAnimation { duration: 180 } }
+            }
+        }
+    }
+
+    // ── The screens, to scale: with more than one ──
     ContentSection {
-        title: page.monitors.length > 1 ? Translation.tr("Arrangement") : Translation.tr("Your screen")
+        visible: page.monitors.length > 1
+        title: Translation.tr("Arrangement")
         icon: "monitor"
-        spacing: 10
 
         Rectangle {
             id: arrangement
             Layout.fillWidth: true
-            implicitHeight: 240
+            implicitHeight: canDrag ? 240 : 212
             radius: Appearance.rounding.normal
-            color: page.glass ? Appearance.colors.colWellRowHover : Appearance.colors.colLayer2 // On glass: the soft card in its well
+            color: page.glass ? "transparent" : Appearance.colors.colLayer2 // On glass: straight on its well
             readonly property bool canDrag: page.layoutRects.length > 1
             readonly property real minX: Math.min(...page.layoutRects.map(r => r.x))
             readonly property real minY: Math.min(...page.layoutRects.map(r => r.y))
@@ -239,7 +268,6 @@ ContentPage {
             readonly property real factor: Math.min((width - margin * 2) / spanX, (height - margin * 2) / spanY)
             readonly property real offsetX: (width - spanX * factor) / 2
             readonly property real offsetY: (height - spanY * factor) / 2
-            readonly property string picture: /\.(mp4|webm|mkv|avi|mov)$/i.test(Config.wallpaperPath) ? Config.thumbnailPath : Config.wallpaperPath
 
             Repeater {
                 model: page.layoutRects
@@ -259,29 +287,11 @@ ContentPage {
                     Behavior on x { enabled: !tile.dragging; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
                     Behavior on y { enabled: !tile.dragging; NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
 
-                    Rectangle {
-                        id: tileFrame
+                    ScreenPicture {
                         anchors.fill: parent
-                        radius: Appearance.rounding.small
-                        color: page.glass ? Appearance.colors.colWellRowActive : Appearance.colors.colLayer4
-                        border.width: tile.chosen ? 2 : 0
-                        border.color: Appearance.colors.colPrimary
+                        chosen: tile.chosen
                         scale: tileMouse.pressed ? 0.98 : 1
                         Behavior on scale { NumberAnimation { duration: 120 } }
-                        ClippingRectangle {
-                            anchors { fill: parent; margins: 3 }
-                            radius: Math.max(2, tileFrame.radius - 3)
-                            color: Appearance.colors.colLayer1
-                            StyledImage {
-                                anchors.fill: parent
-                                source: arrangement.picture
-                                fillMode: Image.PreserveAspectCrop
-                                sourceSize.width: 400
-                                asynchronous: true
-                                opacity: tile.chosen ? 1 : 0.5
-                                Behavior on opacity { NumberAnimation { duration: 180 } }
-                            }
-                        }
                         Rectangle { // Its name
                             anchors { left: parent.left; bottom: parent.bottom; margins: 8 }
                             width: Math.min(tileLabel.implicitWidth + 16, parent.width - 16)
@@ -379,6 +389,8 @@ ContentPage {
             readonly property var entry: page.saved[description] ?? {}
             readonly property bool isOn: !m.disabled
             readonly property bool mirroring: page.isMirror(m)
+            readonly property bool ownPicture: isOn && !mirroring // Else its resolution and the like aren't its own
+            readonly property bool builtIn: m.name.startsWith("eDP")
             // "1920x1080@240.00Hz" → { res: "1920x1080", rate: "240.00" }
             readonly property var modes: (m.availableModes ?? []).map(s => {
                 const match = s.match(/^(\d+x\d+)@([\d.]+)Hz$/);
@@ -400,16 +412,18 @@ ContentPage {
             readonly property var mirrorSources: page.monitors.filter(o => o.description !== description && !o.disabled && !page.isMirror(o))
 
             title: page.label(m)
-            spacing: 10
 
-            StyledText {
-                visible: !section.m.name.startsWith("eDP") && section.description !== section.m.model
+            Item { // The only screen: its picture, on top of its settings
+                visible: page.monitors.length === 1
                 Layout.fillWidth: true
-                Layout.leftMargin: 10
-                elide: Text.ElideRight
-                text: section.description
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                color: Appearance.colors.colSubtext
+                implicitHeight: 188
+                ScreenPicture {
+                    readonly property bool turned: section.m.transform % 2 === 1
+                    readonly property real ratio: turned ? section.m.height / section.m.width : section.m.width / section.m.height
+                    anchors.centerIn: parent
+                    height: Math.min(148, 500 / ratio)
+                    width: height * ratio
+                }
             }
 
             ConfigSwitch {
@@ -433,8 +447,33 @@ ContentPage {
                     .concat(section.mirrorSources.map(o => ({ displayName: page.label(o), value: o.description })))
                 onSelected: v => page.change(section.description, { mirror: v === "" ? undefined : v }, true)
             }
+            SettingRow { // Only for a screen that lets it be set
+                id: brightnessRow
+                visible: section.isOn && saved !== undefined
+                text: Translation.tr("Brightness")
+                description: section.builtIn ? Translation.tr("How bright the screen is") : Translation.tr("The same as the screen's own buttons")
+                readonly property var saved: shell.value.brightness?.[section.m.name]
+                property real dragged: -1 // While dragging, and until the shell has it
+                onSavedChanged: if (!brightnessSlider.pressed) dragged = -1
+                function send() { if (dragged >= 0) shell.tell("setBrightness", section.m.name, dragged.toFixed(2)); }
+                Timer { id: brightnessLater; interval: 100; onTriggered: brightnessRow.send() }
+                CapsuleSlider {
+                    id: brightnessSlider
+                    Layout.fillWidth: false
+                    Layout.preferredWidth: 260 // The controls' column
+                    level: brightnessRow.dragged >= 0 ? brightnessRow.dragged : brightnessRow.saved ?? 0
+                    stepSize: 0.01
+                    figureScale: 100
+                    unit: "%"
+                    onMoved: value => {
+                        brightnessRow.dragged = value;
+                        if (!brightnessLater.running) brightnessLater.start();
+                    }
+                    onAccepted: figure => { brightnessRow.dragged = figure / 100; brightnessRow.send(); }
+                }
+            }
             ConfigComboBox {
-                visible: section.isOn && !section.mirroring // Its own picture: not while off or mirroring
+                visible: section.ownPicture
                 text: Translation.tr("Resolution")
                 icon: "aspect_ratio"
                 description: Translation.tr("How many pixels the screen shows")
@@ -446,7 +485,7 @@ ContentPage {
                     `${res}@${section.modes.filter(x => x.res === res).map(x => x.rate).sort((a, b) => parseFloat(b) - parseFloat(a))[0]}` }, true)
             }
             ConfigComboBox {
-                visible: section.isOn && !section.mirroring && (section.rates.length > 1)
+                visible: section.ownPicture && section.rates.length > 1
                 text: Translation.tr("Refresh rate")
                 icon: "speed"
                 description: Translation.tr("How many times a second the picture updates")
@@ -456,7 +495,24 @@ ContentPage {
                 onSelected: rate => page.change(section.description, { mode: `${section.currentRes}@${rate}` }, true)
             }
             ConfigComboBox {
-                visible: section.isOn && !section.mirroring // Its own picture: not while off or mirroring
+                visible: section.ownPicture
+                text: Translation.tr("Variable refresh rate")
+                icon: "animation"
+                available: section.m.vrr || (section.m.hardwareDetails?.vrrCapable ?? true)
+                description: available ? Translation.tr("Smoother games and video")
+                    : section.builtIn ? Translation.tr("This screen doesn't have it")
+                    : Translation.tr("Not available. Look for Adaptive Sync, FreeSync or G-Sync in the screen's own menu")
+                tooltip: available ? Translation.tr("Matches the refresh rate to what's drawn. Fullscreen only avoids the flicker some screens show on the desktop") : ""
+                currentValue: available ? section.entry.vrr ?? (section.m.vrr ? 1 : 0) : 0
+                options: [
+                    { displayName: Translation.tr("Off"), value: 0 },
+                    { displayName: Translation.tr("On"), value: 1 },
+                    { displayName: Translation.tr("Fullscreen only"), value: 2 }
+                ]
+                onSelected: v => page.change(section.description, { vrr: v }, false)
+            }
+            ConfigComboBox {
+                visible: section.ownPicture
                 text: Translation.tr("Scale")
                 icon: "zoom_in"
                 description: Translation.tr("How big text and windows are")
@@ -468,10 +524,10 @@ ContentPage {
                 onSelected: s => page.change(section.description, { scale: s }, true)
             }
             ConfigComboBox {
-                visible: section.isOn && !section.mirroring // Its own picture: not while off or mirroring
+                visible: section.ownPicture
                 text: Translation.tr("Rotation")
                 icon: "rotate_90_degrees_cw"
-                description: Translation.tr("Turn the picture for a screen on its side")
+                description: Translation.tr("For a screen on its side")
                 currentValue: section.m.transform
                 options: [
                     { displayName: Translation.tr("Normal"), value: 0 },
@@ -481,24 +537,17 @@ ContentPage {
                 ]
                 onSelected: t => page.change(section.description, { transform: t }, true)
             }
-            ConfigComboBox {
-                visible: section.isOn && !section.mirroring // Its own picture: not while off or mirroring
-                text: Translation.tr("Variable refresh rate")
-                icon: "animation"
-                description: Translation.tr("Smoother games and video")
-                tooltip: Translation.tr("Matches the refresh rate to what's drawn. Fullscreen only avoids the flicker some screens show on the desktop")
-                currentValue: section.entry.vrr ?? (section.m.vrr ? 1 : 0)
-                options: [
-                    { displayName: Translation.tr("Off"), value: 0 },
-                    { displayName: Translation.tr("On"), value: 1 },
-                    { displayName: Translation.tr("Fullscreen only"), value: 2 }
-                ]
-                onSelected: v => page.change(section.description, { vrr: v }, false)
+            ConfigSwitch {
+                visible: section.ownPicture && (section.m.hardwareDetails?.hdr ?? false)
+                text: Translation.tr("HDR in games")
+                description: Translation.tr("For fullscreen games with HDR on in their launch options")
+                option: "display.hdrInGames"
             }
             SettingRow { // The way out of what was changed here, as a row like the others
-                visible: page.saved[section.description] !== undefined
+                visible: ["mode", "scale", "transform", "vrr", "position", "disabled", "mirror"].some(field => field in section.entry)
                 text: Translation.tr("Back to defaults")
-                description: Translation.tr("Its best resolution, next to the others, at 100 %")
+                description: page.monitors.length > 1 ? Translation.tr("Its best resolution, next to the others, at 100 %")
+                    : Translation.tr("Its best resolution, at 100 %")
                 RippleButtonWithIcon {
                     materialIcon: "restart_alt"
                     mainText: Translation.tr("Reset")
@@ -529,31 +578,32 @@ ContentPage {
         }
     }
     ContentSection {
-        title: Translation.tr("Night light")
+        title: Translation.tr("Easier on the eyes")
         icon: "nightlight"
-        spacing: 10
         ConfigSwitch {
-            text: Translation.tr("Turn on automatically")
-            option: "light.night.automatic"
-            tooltip: Translation.tr("Between the times below. You can still switch it from the sidebar")
-        }
-        SettingRow { // From and to, side by side
-            visible: Config.options.light.night.automatic
-            text: Translation.tr("When")
-            description: Translation.tr("When it comes on, then when it goes off again")
-            RowLayout {
-                spacing: 8
-                TimeChip { key: "from"; icon: "bedtime" }
-                MaterialSymbol { text: "arrow_forward"; iconSize: 16; color: Appearance.colors.colSubtext }
-                TimeChip { key: "to"; icon: "wb_sunny" }
+            id: nightSwitch
+            readonly property var night: shell.value.night
+            readonly property var plan: Config.options.light.night
+            visible: night !== undefined
+            text: Translation.tr("Night light")
+            description: night?.active ? (night.due ? Translation.tr("On until %1").arg(plan.to) : Translation.tr("On"))
+                : plan.automatic && !night?.due ? Translation.tr("Off. Comes on at %1").arg(plan.from) : Translation.tr("Warmer colours for the evening")
+            checked: night?.active ?? false
+            onClicked: {
+                shell.tell("setNightLight", !(night?.active ?? false));
+                checked = Qt.binding(() => nightSwitch.night?.active ?? false);
             }
         }
-        SettingRow { // Colour temperature: the colours it goes through, the value beside them
+        SettingRow { // Warmth: the colours it goes through, the value beside them
             id: warmthRow
-            text: Translation.tr("Colour temperature")
-            description: Translation.tr("How warm night light makes the screen, cooler to warmer")
+            text: Translation.tr("Warmth")
+            description: Translation.tr("How orange night light gets")
             property real dragged: -1 // While dragging: where it is (saved when let go)
             readonly property real shown: dragged >= 0 ? dragged : Config.options.light.night.colorTemperature
+            // On screen as it's picked, night light on or off, and back a moment after it's let go
+            function preview(last) { shell.tell("previewWarmth", Math.round(shown), last); }
+            Timer { id: warmthPreview; interval: 100; onTriggered: warmthRow.preview(false) }
+            Timer { id: warmthPicked; interval: 150; onTriggered: warmthRow.preview(true) } // After the last of those
             CapsuleSlider { // As the other sliders, its track in night light's colours: right is warmer, 6500 K down to 1200 K
                 Layout.fillWidth: false
                 Layout.preferredWidth: 260 // The controls' column
@@ -566,18 +616,44 @@ ContentPage {
                 figureFrom: 1200
                 figureTo: 6500
                 figureStep: 100
-                onMoved: value => warmthRow.dragged = Math.round((6500 - value * 5300) / 100) * 100
+                onMoved: value => {
+                    const picked = Math.round((6500 - value * 5300) / 100) * 100;
+                    if (picked === warmthRow.dragged) return;
+                    warmthRow.dragged = picked;
+                    if (!warmthPreview.running) warmthPreview.start();
+                }
                 onPressedChanged: if (!pressed) { // Saved when let go
                     if (warmthRow.dragged >= 0) Config.options.light.night.colorTemperature = warmthRow.dragged;
                     warmthRow.dragged = -1;
+                    warmthPreview.stop();
+                    warmthPicked.restart();
                 }
-                onAccepted: figure => Config.options.light.night.colorTemperature = Math.round(figure / 100) * 100
+                onAccepted: figure => {
+                    Config.options.light.night.colorTemperature = Math.round(figure / 100) * 100;
+                    warmthPicked.restart();
+                }
             }
         }
         ConfigSwitch {
-            text: Translation.tr("Dim bright windows in dark mode")
+            text: Translation.tr("On a schedule")
+            option: "light.night.automatic"
+            description: Translation.tr("Comes on and goes off by itself")
+        }
+        SettingRow { // From and to, side by side
+            visible: Config.options.light.night.automatic
+            text: Translation.tr("When")
+            description: Translation.tr("On, then off again")
+            RowLayout {
+                spacing: 8
+                TimeChip { key: "from"; icon: "bedtime" }
+                MaterialSymbol { text: "arrow_forward"; iconSize: 16; color: Appearance.colors.colSubtext }
+                TimeChip { key: "to"; icon: "wb_sunny" }
+            }
+        }
+        ConfigSwitch {
+            text: Translation.tr("Dim for bright windows")
             option: "light.antiFlashbang.enable"
-            tooltip: Translation.tr("Lowers the brightness while a bright window, like a white web page, is on screen")
+            description: Translation.tr("Turns the screen down when something very bright is up, in dark mode")
         }
     }
 }

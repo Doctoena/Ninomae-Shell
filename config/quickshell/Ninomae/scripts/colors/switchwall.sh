@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Sets the wallpaper and regenerates every colour from it (or from one colour):
 #   switchwall.sh [--image] <path> [--mode dark|light] [--type scheme-…|auto]
+#   switchwall.sh --noswitch --source #rrggbb|strongest   which of the wallpaper's colours leads
 #   switchwall.sh --color [#rrggbb]   no colour given: pick one from the screen (hyprpicker)
 #   switchwall.sh --noswitch          regenerate from the current wallpaper
 # With no image and no colour, asks for one with a file dialog.
@@ -23,10 +24,11 @@ read_config() {
     [[ -f $SHELL_CONFIG_FILE ]] && mapfile -t values < <(jq -r '
         .appearance as $a | $a.wallpaperTheming as $w |
         $w.enableAppsAndShell, $a.themeTransition, $w.terminalGenerationProps.forceDarkMode,
-        $a.palette.type, .background.wallpaperPath
+        $a.palette.type, .background.wallpaperPath,
+        (if $a.palette.sourceWallpaper == .background.wallpaperPath then $a.palette.source else "" end)
         | if . == null then "" else tostring end' "$SHELL_CONFIG_FILE" 2>/dev/null)
     cfg_apps_shell=${values[0]-} cfg_transition=${values[1]-} cfg_force_dark=${values[2]-}
-    cfg_palette_type=${values[3]-} cfg_wallpaper=${values[4]-}
+    cfg_palette_type=${values[3]-} cfg_wallpaper=${values[4]-} cfg_source=${values[5]-}
 }
 
 # A file picked in the dialog moves into the Wallpapers folder, so it shows in Settings' wallpaper list.
@@ -200,7 +202,7 @@ switch() {
             if [[ -z $keep_wallpaper ]] || ! pgrep -x mpvpaper >/dev/null; then
                 start_video=1
             fi
-            # Colours come from the first frame (already extracted if auto scheme detection needed it)
+            # Colours come from the first frame (kept from last time)
             mkdir -p "$THUMBNAIL_DIR"
             local thumbnail
             thumbnail="$(video_thumbnail "$imgpath")"
@@ -218,12 +220,18 @@ switch() {
             matugen_args=(image "$thumbnail")
             gcm_args=(--path "$thumbnail")
         else
-            set_config_paths "$imgpath"
+            [[ -n $keep_wallpaper ]] || set_config_paths "$imgpath" # Else Settings may be saving it right now
             write_restore_script ""
             rm -rf "$THUMBNAIL_DIR" # Image wallpaper: no video frames needed
             matugen_args=(image "$imgpath")
             gcm_args=(--path "$imgpath")
         fi
+    fi
+
+    # Another of the wallpaper's colours leads
+    if [[ $color_flag != 1 && $source_flag =~ ^#[A-Fa-f0-9]{6}$ ]]; then
+        matugen_args=(color hex "$source_flag")
+        gcm_args=(--color "$source_flag")
     fi
 
     # No mode given: keep the current one
@@ -254,7 +262,7 @@ switch() {
     "$PYTHON" "$SCRIPT_DIR/generate_colors_material.py" "${gcm_args[@]}" \
         >"$GENERATED/material_colors.scss.new" \
         && mv -f "$GENERATED/material_colors.scss.new" "$GENERATED/material_colors.scss"
-    wait "$matugen_pid" && mv -f "$scheme.new" "$scheme" || { rm -f "$scheme.new"; echo "[switchwall] matugen failed" >&2; return 1; }
+    wait "$matugen_pid" && jq --arg image "$imgpath" '.image = $image' "$scheme.new" >"$scheme.tmp" && mv -f "$scheme.tmp" "$scheme" && rm -f "$scheme.new" || { rm -f "$scheme.new" "$scheme.tmp"; echo "[switchwall] matugen failed" >&2; return 1; }
     # The shell's own colours, to colors.next.json: the shell holds them till the reveal
     local next="$GENERATED/colors.next.json"
     matugen json "$scheme" "${render_args[@]}" -c "$SCRIPT_DIR/matugen-shell.toml" >/dev/null 2>&1 \
@@ -309,14 +317,25 @@ apply_wallpaper_video() {
     done
 }
 
+# One change at a time: two at once write the same files. Unlocked by hand on the way out: what it leaves running
+# (mpvpaper) has the lock file open too, and would keep it
+wait_turn() {
+    mkdir -p "$GENERATED"
+    echo $$ >"$GENERATED/switchwall.latest"
+    exec 9>"$GENERATED/switchwall.lock"
+    trap 'flock -u 9' EXIT
+    flock -w 30 9
+}
+
 main() {
-    local imgpath="" mode_flag="" type_flag="" color_flag="" color="" noswitch_flag=""
+    local imgpath="" mode_flag="" type_flag="" color_flag="" color="" noswitch_flag="" source_flag=""
     read_config
 
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --mode) mode_flag="$2"; shift 2 ;;
             --type) type_flag="$2"; shift 2 ;;
+            --source) source_flag="$2"; shift 2 ;;
             --color)
                 color_flag="1"
                 if [[ "$2" =~ ^#?[A-Fa-f0-9]{6}$ ]]; then
@@ -334,12 +353,6 @@ main() {
             *) [[ -z $imgpath ]] && imgpath="$1"; shift ;;
         esac
     done
-
-    type_flag="${type_flag:-${cfg_palette_type:-auto}}"
-    if [[ $type_flag != auto ]] && ! is_scheme "$type_flag"; then
-        echo "[switchwall.sh] Warning: Invalid type '$type_flag', defaulting to 'auto'" >&2
-        type_flag="auto"
-    fi
 
     # No wallpaper, colour or --noswitch: ask for a file
     if [[ -z $imgpath && -z $color_flag && -z $noswitch_flag ]]; then
@@ -360,25 +373,24 @@ main() {
         [[ -n $imgpath ]] && imgpath="$(move_into_wallpapers "$imgpath" "$pictures/Wallpapers")"
     fi
 
+    wait_turn
+    # Another colour style or main colour was clicked while this one waited: go straight to that one
+    [[ -n $noswitch_flag && -n $type_flag$source_flag && -z $mode_flag$color_flag && "$(<"$GENERATED/switchwall.latest")" != "$$" ]] && return 0
+    read_config # Again: the change before this one may have saved something
+    [[ -n $noswitch_flag ]] && imgpath="${cfg_wallpaper/#\~\//$HOME/}"
+    [[ -n $noswitch_flag ]] && source_flag="${source_flag:-$cfg_source}" # A new wallpaper starts on its strongest
+    type_flag="${type_flag:-${cfg_palette_type:-auto}}"
+    if [[ $type_flag != auto ]] && ! is_scheme "$type_flag"; then
+        echo "[switchwall.sh] Warning: Invalid type '$type_flag', defaulting to 'auto'" >&2
+        type_flag="auto"
+    fi
+
     # From here nothing on screen changes until the reveal, though all of it stays live: hold the shell's look
-    # first, so it can load the new wallpaper while the scheme is picked and the colours are made
+    # first, so it can load the new wallpaper while the colours are made
     prepare_theme_transition
 
-    # auto: pick the scheme that suits the image
-    if [[ $type_flag == auto ]]; then
-        local detected="" probe="$imgpath"
-        if [[ -n $probe ]] && is_video "$probe"; then # The detector reads images: use the first frame
-            probe="$(video_thumbnail "$imgpath")"
-            [[ $probe -nt $imgpath ]] || { mkdir -p "$THUMBNAIL_DIR" && ffmpeg -y -i "$imgpath" -vframes 1 "$probe" 2>/dev/null; }
-        fi
-        [[ -n $probe && -f $probe ]] && detected="$("$PYTHON" "$SCRIPT_DIR"/scheme_for_image.py "$probe" 2>/dev/null | tr -d '\n')"
-        if is_scheme "$detected"; then
-            type_flag="$detected"
-        else
-            echo "[switchwall] Warning: Could not auto-detect a scheme, defaulting to 'scheme-tonal-spot'" >&2
-            type_flag="scheme-tonal-spot"
-        fi
-    fi
+    # auto: the wallpaper's own colours
+    [[ $type_flag == auto ]] && type_flag=scheme-content
 
     switch "$imgpath" "$mode_flag" "$type_flag" "$color_flag" "$color"
     reveal_theme_transition

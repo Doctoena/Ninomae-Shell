@@ -12,11 +12,13 @@ import QtQuick.Layouts
 RowLayout {
     id: root
     property real level: 0
+    property string zeroText: "" // The figure's, for a 0 that means something (InsetFigure's)
     property real from: 0
     property real to: 1
     property real stepSize: 0
     property string unit: ""
     property int decimals: 0
+    property real figureWidth: 78 // Room for "1000 ms". Fixed: one that grew once laid out ("100 %") squeezed the slider to nothing
     property bool dimmed: false // Muted
     property real meter: -1 // A live level on the track (InsetSlider's)
     property alias trackGradient: slider.trackGradient // Colours on the track instead of a fill (InsetSlider's)
@@ -55,9 +57,10 @@ RowLayout {
     }
     InsetFigure {
         Layout.fillWidth: false
-        Layout.preferredWidth: 78 // Fixed: one that grew once laid out ("100 %") squeezed the slider to nothing
+        Layout.preferredWidth: root.figureWidth
         joined: true
         unit: root.unit
+        zeroText: root.zeroText
         value: root.figureValue
         from: root.figureFrom
         to: root.figureTo

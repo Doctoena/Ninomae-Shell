@@ -139,6 +139,10 @@ Scope {
         function open(): void {
             GlobalStates.sidebarRightOpen = true;
         }
+        function edit(): void { // Open, moving the quick toggles about (Settings' Edit)
+            GlobalStates.sidebarRightOpen = true;
+            if (sidebarContentLoader.item) sidebarContentLoader.item.editMode = true;
+        }
     }
     GlobalShortcut {
         name: "sidebarRightToggle"

@@ -232,7 +232,7 @@ ColumnLayout {
         // One row when each side of the arrows has room for what can be on it, measured from what doesn't change as the
         // carousel turns (not the name, and Use this counted even while it's hidden): else the row flipped while
         // scrolling and the whole page jumped
-        readonly property real leftWidth: 160 + modeChoice.implicitWidth // Room for a name, then Light and Dark
+        readonly property real leftWidth: 160 // Room for a name
         readonly property real rightWidth: useThisButton.implicitWidth + folderButton.implicitWidth + browseButton.implicitWidth + 16
         readonly property bool oneRow: !stepper.visible || width >= 2 * Math.max(leftWidth, rightWidth) + stepper.width + 32
         implicitHeight: oneRow ? Math.max(buttonsRow.implicitHeight, stepper.visible ? stepper.height : 0)
@@ -300,10 +300,9 @@ ColumnLayout {
             y: footer.oneRow ? (parent.height - height) / 2 : stepper.height + 8
             spacing: 8
             ColumnLayout {
-                Layout.fillWidth: false // As wide as the name (a layout fills by default), Light and Dark right after it
-                Layout.rightMargin: 8 // A little more room before Light and Dark
-                // In one row, it and Light/Dark kept clear of the arrows (a long name elides first)
-                Layout.maximumWidth: footer.oneRow && stepper.visible ? (footer.width - stepper.width) / 2 - 32 - modeChoice.implicitWidth : -1
+                Layout.fillWidth: false // As wide as the name (a layout fills by default)
+                // In one row, kept clear of the arrows (a long name elides first)
+                Layout.maximumWidth: footer.oneRow && stepper.visible ? (footer.width - stepper.width) / 2 - 32 : -1
                 Layout.leftMargin: 2
                 spacing: 1
                 StyledText {
@@ -322,17 +321,7 @@ ColumnLayout {
                     color: root.centredInUse ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
                 }
             }
-            ConfigSelectionArray { // Light or dark, beside the name (the file buttons at the far end): makes the colours again
-                id: modeChoice
-                Layout.fillWidth: false
-                currentValue: Appearance.m3colors.darkmode
-                onSelected: dark => Quickshell.execDetached(["bash", Directories.wallpaperSwitchScriptPath, "--mode", dark ? "dark" : "light", "--noswitch"])
-                options: [
-                    { displayName: Translation.tr("Light"), icon: "light_mode", value: false },
-                    { displayName: Translation.tr("Dark"), icon: "dark_mode", value: true }
-                ]
-            }
-            Item { Layout.fillWidth: true } // The file buttons at the right end, past the arrows
+            Item { Layout.fillWidth: true } // The buttons at the right end, past the arrows
             RippleButton { // The accent button: the one thing to do here
                 id: useThisButton
                 visible: !root.centredInUse && root.centred !== ""
@@ -370,7 +359,7 @@ ColumnLayout {
             RippleButtonWithIcon {
                 id: browseButton
                 materialIcon: "image_search"
-                mainText: Translation.tr("Browse…")
+                mainText: Translation.tr("Browse")
                 onClicked: Quickshell.execDetached(["bash", Directories.wallpaperSwitchScriptPath])
                 StyledToolTip {
                     text: Translation.tr("Any image or video from your files")

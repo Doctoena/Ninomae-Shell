@@ -13,6 +13,7 @@ SettingRow {
     property alias currentValue: comboBox.value
     property alias fallbackText: comboBox.fallbackText
     property alias icon: comboBox.icon // What it sets, on the chip
+    property alias available: comboBox.enabled // Off: the choice is dimmed, the line about it stays readable (why)
     signal selected(var newValue)
     readonly property bool sectionDropDown: true // Found by the others in its section, to match their widths
     readonly property real naturalWidth: comboBox.naturalWidth
@@ -21,6 +22,7 @@ SettingRow {
         Layout.fillWidth: false
         minimumWidth: Math.max(0, ...(root.parent?.children ?? []).filter(c => c.sectionDropDown).map(c => c.naturalWidth))
         lit: true
+        opacity: enabled ? 1 : 0.4
         onSelected: newValue => root.selected(newValue)
     }
 }

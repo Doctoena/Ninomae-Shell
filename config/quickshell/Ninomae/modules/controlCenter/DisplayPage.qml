@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -138,7 +137,7 @@ ColumnLayout {
         }
         SwitchRow {
             text: Translation.tr("Anti-flashbang")
-            description: Translation.tr("Dims a window that's far brighter than the rest. Experimental")
+            description: Translation.tr("Turns the screen down when something very bright is up, in dark mode")
             leading: RowSquircle { symbol: "flare" }
             on: Config.options.light.antiFlashbang.enable
             onSwitched: on => Config.set("light.antiFlashbang.enable", on)

@@ -79,8 +79,14 @@ Singleton {
     property var clipsCache: ({}) // The same for the Clips page: gameId → its clips list
 
     property string _immichAlbum: ""
-    function uploadToImmich(files, album) {
-        if (immichUploader.running || files.length === 0 || !immichReady) return;
+    property var _immichWaiting: [] // [{ files, album }]: a quit game's, while another upload runs
+    // `wait`: after the one running, instead of not at all
+    function uploadToImmich(files, album, wait = false) {
+        if (files.length === 0 || !immichReady) return;
+        if (immichUploader.running) {
+            if (wait) _immichWaiting = [..._immichWaiting, { files: files, album: album }];
+            return;
+        }
         _immichAlbum = album;
         immichUploader.command = [Quickshell.shellPath("scripts/game-launcher/immich_upload.py"), immichUrl, album, ...files];
         immichUploadState = "uploading";
@@ -89,6 +95,12 @@ Singleton {
     Timer { id: immichUploadStateTimer; interval: 2500; onTriggered: root.immichUploadState = "" }
     Process {
         id: immichUploader
+        onExited: {
+            const next = root._immichWaiting[0];
+            if (!next) return;
+            root._immichWaiting = root._immichWaiting.slice(1);
+            Qt.callLater(() => root.uploadToImmich(next.files, next.album, true));
+        }
         environment: ({ IMMICH_API_KEY: root.immichApiKey }) // Not an argument: any process can read those (ps)
         stdout: StdioCollector {
             onStreamFinished: {
@@ -1210,7 +1222,22 @@ Singleton {
     // A tag that's gone (its last game untagged, or removed everywhere) stops filtering, so the grid
     // never stays stuck on "No games tagged …" with no tag button left to clear it
     onAllTagsChanged: if (selectedTag !== "" && allTags.indexOf(selectedTag) < 0) selectedTag = ""
-    onHideWithoutBoxArtChanged: { _prevSearchQuery = ""; refilter(); }
+    onHideWithoutBoxArtChanged: {
+        _prevSearchQuery = "";
+        refilter();
+        // The last scan left the ones without art out of `games`: read them again, though nothing on disk changed
+        if (!hideWithoutBoxArt && _lastDetectOutput !== "") { _lastDetectOutput = ""; refreshGames(); }
+    }
+    // For Settings → Games, a program of its own (ShellState): how many games have no cover, and an auto-made one
+    property int withoutCover: -1 // -1 until the first scan
+    readonly property string live: JSON.stringify({ withoutCover: withoutCover, autoCover: games.filter(g => g.partialBoxArt).length })
+    onLiveChanged: libraryIpc.changed(live)
+    IpcHandler {
+        id: libraryIpc
+        target: "gameLibrary"
+        signal changed(state: string)
+        function state(): string { return root.live; }
+    }
     onHidePartialBoxArtChanged: { _prevSearchQuery = ""; refilter(); }
     onSortOrderChanged: {
         _prevSearchQuery = "";
@@ -1423,6 +1450,7 @@ Singleton {
                 }
                 try {
                     let parsedGames = JSON.parse(text);
+                    root.withoutCover = parsedGames.filter(game => !game.boxArt && game.source !== "Custom").length;
                     // Filter games without box art if configured
                     if (root.hideWithoutBoxArt) {
                         parsedGames = parsedGames.filter(game => game.boxArt || game.source === "Custom");

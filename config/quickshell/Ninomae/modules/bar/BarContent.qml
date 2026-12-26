@@ -13,7 +13,7 @@ Item { // Bar content region
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
     readonly property int useShortenedForm: (Appearance.sizes.barHellaShortenScreenWidthThreshold >= screen?.width) ? 2 : (Appearance.sizes.barShortenScreenWidthThreshold >= screen?.width) ? 1 : 0
     // Something playing: the player shows in the middle of the bar (empty otherwise; the clock stays on the right)
-    readonly property bool mediaShown: useShortenedForm < 2 && MprisController.activePlayer !== null
+    readonly property bool mediaShown: Config.options.media.showOnBar && useShortenedForm < 2 && MprisController.activePlayer !== null
     // Background
     Rectangle {
         id: barBackground
@@ -21,7 +21,7 @@ Item { // Bar content region
             fill: parent
             margins: Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0
         }
-        color: Config.options.bar.showBackground ? Appearance.colors.colLayer0 : "transparent"
+        color: Appearance.colors.colLayer0
         opacity: Appearance.colors.glassOn ? 0.8 : 0.92 // Glass: over Hyprland's blur (GlassBlur)
         radius: Config.options.bar.cornerStyle === 1 ? Appearance.rounding.windowRounding : 0
         border.width: Config.options.bar.cornerStyle === 1 ? 1 : 0
@@ -130,7 +130,7 @@ Item { // Bar content region
     }
     // The bar's pieces, 30 px and centred on the strip (BarSegment), some lit
     component BarPiece: BarSegment {
-        visible: Config.options.bar.showBackground && width > 0 && opacity > 0
+        visible: width > 0 && opacity > 0
         anchors.verticalCenter: barBackground.verticalCenter
     }
     BarPiece { // The workspaces': their first and last cells concentric with its round ends
@@ -207,6 +207,7 @@ Item { // Bar content region
         }
         implicitWidth: leftSectionRowLayout.implicitWidth
         implicitHeight: Appearance.sizes.baseBarHeight
+        scrolls: Config.options.bar.scroll
         onScrollDown: root.brightnessMonitor.setBrightness(root.brightnessMonitor.brightness - 0.05)
         onScrollUp: root.brightnessMonitor.setBrightness(root.brightnessMonitor.brightness + 0.05)
         onMovedAway: GlobalStates.osdBrightnessOpen = false
@@ -330,6 +331,7 @@ Item { // Bar content region
         }
         implicitWidth: Math.ceil(rightSectionRowLayout.implicitWidth)
         implicitHeight: Appearance.sizes.baseBarHeight
+        scrolls: Config.options.bar.scroll
         onScrollDown: Audio.stepVolume(false)
         onScrollUp: Audio.stepVolume(true)
         onMovedAway: GlobalStates.osdVolumeOpen = false;

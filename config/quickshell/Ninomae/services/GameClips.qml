@@ -58,9 +58,10 @@ Singleton {
 
     // ── Which game is running ──
     Process {
-        // For the clips, the crosshair while any game has it on (services/Crosshair.qml), and the in-game
+        // For the clips, backing up to Immich, the crosshair while any game has it on (services/Crosshair.qml), and the in-game
         // overlay, which only opens over a game
-        running: root.enabled || (Config.options.crosshair?.games?.length ?? 0) > 0
+        running: root.enabled || (Config.options.crosshair?.games?.length ?? 0) > 0 || Config.options.notifications.quietInGames || Config.options.power.performanceInGames
+            || root.backsUp
             || (Config.ready && (Config.options.gameLauncher.overlayEnabled ?? true))
         // With the launcher's hand-added games, so their clips record too
         command: ["python3", "-I", Quickshell.shellPath("scripts/clips/game_watch.py"), `${GameLauncherService.cacheDir}/custom_games.json`]
@@ -109,12 +110,16 @@ Singleton {
     // name and folder, and the last game's moments aren't saved as this one's
     property bool _restarting: false
     onGameChanged: {
+        Qt.callLater(root.noteSession); // Once its id is in too
         if (root.game === "") root.gameStarted = 0;
         else if (root.gameStarted === 0) root.gameStarted = Date.now();
         if (recorder.running) { _restarting = true; Qt.callLater(() => root._restarting = false); }
     }
     // Another game straight after one: its own play time (a rename below keeps the id, and the time)
-    onGameIdChanged: if (root.gameId !== "") root.gameStarted = Date.now()
+    onGameIdChanged: {
+        Qt.callLater(root.noteSession);
+        if (root.gameId !== "") root.gameStarted = Date.now();
+    }
     // Another window to record (the game's own after its launcher's): the recorder starts again on it. Its window
     // going away ends the portal's stream, and the recorder with it
     onCaptureChanged: if (root.game !== "") { _restarting = true; Qt.callLater(() => root._restarting = false); }
@@ -131,12 +136,9 @@ Singleton {
             root.game = g.name;
         }
     }
-    // Bitrate for the size recorded (the game's window, else the screen): 16 Mbps for 1080p, less for a smaller
-    // window, more for bigger screens, up to 50 Mbps (a 5120×1440 ultrawide, ~375 MB a minute)
-    readonly property int bitrateKbps: {
-        const w = gameRect[2] ?? Hyprland.focusedMonitor?.width ?? 1920, h = gameRect[3] ?? Hyprland.focusedMonitor?.height ?? 1080;
-        return Math.round(Math.max(8000, Math.min(50000, 16000 * w * h / (1920 * 1080)))); // 8 Mbps at least
-    }
+    // Bitrate for the size recorded: the game's window, else the screen
+    readonly property int bitrateKbps: FrameRates.clipKbps(gameRect[2] ?? Hyprland.focusedMonitor?.width ?? 1920,
+        gameRect[3] ?? Hyprland.focusedMonitor?.height ?? 1080)
     Process {
         id: recorder
         running: root.enabled && root.game !== "" && !root._restarting
@@ -182,6 +184,48 @@ Singleton {
             console.warn("[GameClips] gpu-screen-recorder exited", exitCode, ":", recorderErrors.text.trim().split("\n").slice(-3).join(" | "));
             Quickshell.execDetached(["notify-send", "-a", "Clips", "-i", "dialog-warning",
                 "Clip recorder stopped", `It couldn't keep recording ${root.game}, so clips won't save until the next game.`]);
+        }
+    }
+
+    // ── Back up to Immich when a game's quit (Settings → Captures) ──
+    // What was taken since it started: its new screenshots and clips, into its album
+    readonly property bool backsUp: Config.ready && (options?.immichAuto ?? false) && (options?.immichEnabled ?? false)
+    PersistentProperties { // Kept over a reload of the shell mid-game
+        id: played
+        reloadableId: "gamePlayed"
+        property var session: null // { key, id, name, appId, since (s) }
+    }
+    function noteSession() {
+        const key = root.game === "" ? "" : root.gameId || root.game;
+        const last = played.session;
+        if (last && last.key !== key) {
+            if (root.backsUp) backupJob.createObject(root, { session: last });
+            played.session = null;
+        }
+        if (key !== "") played.session = { key: key, id: root.gameId, name: root.game, appId: root.gameAppId,
+            since: played.session?.since ?? Math.floor(Date.now() / 1000) };
+    }
+    Component { // One for each game quit, so one straight after another doesn't drop the first's
+        id: backupJob
+        Scope {
+            id: job
+            required property var session
+            readonly property var entry: GameLauncherService.gamesById[session.id]
+            Component.onCompleted: KeyringStorage.fetchKeyringData() // The address and key may be new: Settings is its own process
+            Timer { running: true; interval: 8000; onTriggered: finder.running = true } // A clip saved as it closed gets there first
+            Process {
+                id: finder
+                command: ["bash", "-c", `python3 -I "$1" "\${@:4}" | awk -F '\\t' -v since="$2" 'NR > 1 && $1 >= since { print $4 }'
+                    find "$3" -maxdepth 1 -type f -name '*.mp4' -newermt "@$2" 2>/dev/null; :`, "new-captures",
+                    Quickshell.shellPath("scripts/game-launcher/find_screenshots.py"), String(job.session.since), root.folderFor(job.session.name),
+                    job.session.appId, job.entry?.gameDir ?? "", job.entry?.flatpakId ?? "", job.session.name]
+                stdout: StdioCollector {
+                    onStreamFinished: {
+                        GameLauncherService.uploadToImmich(text.split("\n").filter(f => f !== ""), job.entry?.name || job.session.name, true);
+                        job.destroy();
+                    }
+                }
+            }
         }
     }
 

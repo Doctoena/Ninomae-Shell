@@ -14,6 +14,7 @@ Singleton {
     readonly property bool enabled: Config.options.bar.weather.enable
     readonly property int fetchInterval: Config.options.bar.weather.fetchInterval * 60 * 1000
     readonly property string city: WeatherLocation.city
+    readonly property string _wanted: `${city}|${WeatherLocation.chosen?.place ?? ""}` // The city, and which one by that name
     readonly property bool useUSCS: Config.options.bar.weather.useUSCS
     // Off until the config has loaded: its built-in default is on, so reading it any sooner started the location
     // service for a moment at every start, even with GPS off in Settings
@@ -26,6 +27,7 @@ Singleton {
     property string resolvedCity: ""
     property string resolvedPlace: "" // "Paris, Île-de-France, France": which match the lookup picked
     property string _geocodedCity: "" // The city `lat`/`lon` were looked up for
+    property string _lookedUp: "" // The `_wanted` they're for
     property bool cityNotFound: false // The geocoder had no match for the city (a typo, say)
 
     // `real`, not `int`: Date.now() doesn't fit in 32 bits, which made the cache never hit
@@ -52,7 +54,8 @@ Singleton {
     function forecastOn(key) { return data.daily?.[key] ?? null; }
 
     onUseUSCSChanged: getData(true)
-    onCityChanged: {
+    on_WantedChanged: Qt.callLater(root.placeChanged) // Once both parts are in
+    function placeChanged() {
         root.cityNotFound = false;
         if (root.gpsActive) return;
         root.locationValid = false;
@@ -83,7 +86,7 @@ Singleton {
                 console.warn("[WeatherService] No GPS location and no city configured, skipping fetch");
                 return;
             }
-            if (!root.locationValid || root._geocodedCity !== root.city) {
+            if (!root.locationValid || root._lookedUp !== root._wanted) {
                 geocode();
                 return; // fetch() runs once the coordinates are known
             }
@@ -96,8 +99,21 @@ Singleton {
     }
 
     function geocode() {
+        const picked = WeatherLocation.chosen;
+        if (picked) { // Known already
+            root.lat = picked.lat;
+            root.lon = picked.lon;
+            root.resolvedCity = picked.name;
+            root.resolvedPlace = picked.place;
+            root._geocodedCity = root.city;
+            root._lookedUp = root._wanted;
+            root.locationValid = true;
+            root.getData(true);
+            return;
+        }
         if (geoProc.running) { geocodeAgain.restart(); return; } // The city changed mid-lookup
         geoProc.lookingUp = root.city;
+        geoProc.wanted = root._wanted;
         geoProc.command = ["curl", "-sf", "--max-time", "15",
             `https://geocoding-api.open-meteo.com/v1/search?count=1&name=${encodeURIComponent(root.city.trim())}`];
         geoProc.running = true;
@@ -105,17 +121,19 @@ Singleton {
     Process {
         id: geoProc
         property string lookingUp
+        property string wanted
         stdout: StdioCollector {
             onStreamFinished: {
                 if (text.length === 0) { // Offline (usually the network isn't up yet at login)
                     retryTimer.restart();
                     return;
                 }
+                if (geoProc.wanted !== root._wanted) return; // Another since: geocodeAgain
                 try {
                     const place = JSON.parse(text).results?.[0];
                     if (!place) {
                         console.warn(`[WeatherService] City not found: ${geoProc.lookingUp}`);
-                        if (geoProc.lookingUp === root.city) root.cityNotFound = true;
+                        if (geoProc.wanted === root._wanted) root.cityNotFound = true;
                         return;
                     }
                     root.lat = place.latitude;
@@ -124,6 +142,7 @@ Singleton {
                     root.resolvedPlace = [place.name, place.admin1, place.country].filter(Boolean).join(", ");
                     root.cityNotFound = false;
                     root._geocodedCity = geoProc.lookingUp;
+                    root._lookedUp = geoProc.wanted;
                     root.locationValid = true;
                     root.getData(true);
                 } catch (e) {
@@ -135,7 +154,7 @@ Singleton {
     }
 
     function fetch(key) {
-        if (weatherProc.running) return;
+        if (weatherProc.running) { weatherProc.again = weatherProc.key !== key; return; } // Elsewhere: after this one
         const units = root.useUSCS ? "&temperature_unit=fahrenheit&wind_speed_unit=mph" : "";
         weatherProc.key = key;
         weatherProc.command = ["curl", "-sf", "--max-time", "20", "https://api.open-meteo.com/v1/forecast"
@@ -149,8 +168,11 @@ Singleton {
     Process {
         id: weatherProc
         property string key
+        property bool again: false
+        onExited: if (again) { again = false; root.getData(true); }
         stdout: StdioCollector {
             onStreamFinished: {
+                if (weatherProc.again) return; // For the place before
                 if (text.length === 0) {
                     console.warn("[WeatherService] No response from Open-Meteo");
                     retryTimer.restart();

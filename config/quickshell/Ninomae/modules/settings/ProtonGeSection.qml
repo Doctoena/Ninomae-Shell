@@ -11,13 +11,27 @@ import qs.modules.common.widgets
  * its checksum and unpacked into Steam's compatibilitytools.d, where ProtonUp-Qt puts them too), and the
  * installed versions with their size and the games set to them, each removable once nothing uses it.
  * scripts/game-launcher/proton_ge.py does the work. Steam only looks for new versions when it starts, so
- * after an install it offers to restart it. A game's version is picked in its Launch options.
+ * after an install it offers to restart it. The default for every game is
+ * picked here, a game's own in its Launch options.
  */
 ContentSection {
     id: root
     title: Translation.tr("GE-Proton")
     icon: "rocket_launch"
-    spacing: 10
+    required property var steam // Steam's settings (GameLauncherConfig): the default is one of them
+    readonly property var defaults: (steam.current?.protonVersions ?? []).map(v => ({ displayName: shortName(v.label), value: v.name }))
+        .concat({ displayName: Translation.tr("Steam's own pick"), value: "" })
+    function shortName(name) { return name.replace(/-x86_64$/, ""); }
+    Connections { // A new default: which one the versions below say it is
+        target: root.steam
+        function onCurrentChanged() {
+            root.refresh();
+            // "Install and use": it's among the versions now, so it becomes the default
+            const next = root.useNext === "" ? undefined : root.defaults.find(v => v.displayName === root.useNext);
+            root.useNext = "";
+            if (next) defaultRow.selected(next.value);
+        }
+    }
 
     readonly property string script: Quickshell.shellPath("scripts/game-launcher/proton_ge.py")
     property var installed: []
@@ -28,6 +42,7 @@ ContentSection {
     property real progress: -1
     property string error: ""
     property bool needsRestart: false
+    property string useNext: "" // The version to make the default once it's installed
     readonly property bool latestInstalled: !!latest?.tag && installed.some(v => (v.version ?? v.name) === latest.tag)
 
     function size(bytes) {
@@ -87,153 +102,108 @@ ContentSection {
             }
         }
         onExited: {
+            if (root.error !== "" || !root.needsRestart) root.useNext = ""; // It didn't get installed
             root.busy = "";
             root.removing = "";
-            root.refresh();
+            root.steam.reload(); // The versions to pick from; the list below follows
         }
     }
 
-    // ── The latest release ──
-    SettingsCard {
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 10
-            MaterialSymbol {
-                text: "new_releases"
-                iconSize: Appearance.font.pixelSize.larger
-                color: Appearance.colors.colOnLayer1
+    ConfigComboBox { // For the games without a pick of their own
+        id: defaultRow
+        visible: root.steam.current !== null && root.defaults.length > 1
+        text: Translation.tr("Default for every game")
+        description: picked && root.steam.error !== "" ? root.steam.error
+            : root.steam.pending.proton !== undefined ? root.steam.restarting
+            : Translation.tr("A game's own launch options come first. Changing this restarts Steam")
+        property bool picked: false // The last change was made here: what went wrong with it shows here
+        descriptionColor: picked && root.steam.error !== "" ? Appearance.colors.colError : undefined
+        available: !root.steam.saving && root.busy === ""
+        currentValue: root.steam.shown.proton ?? ""
+        fallbackText: root.shortName(root.steam.shown.proton ?? "")
+        options: root.defaults
+        onSelected: value => {
+            picked = true;
+            root.needsRestart = false; // Steam finds a new version on the way
+            root.steam.change("proton", value);
+        }
+    }
+    // ── The latest release, until it's installed ──
+    SettingRow {
+        visible: !root.latestInstalled
+        text: root.latest === null ? Translation.tr("Checking for the latest version…")
+            : root.latest.tag ?? Translation.tr("Couldn't check for the latest version")
+        description: {
+            if (root.busy === "install")
+                return root.progress < 0 ? Translation.tr("Starting the download…")
+                    : root.progress < 0.9 ? Translation.tr("Downloading, %1 %").arg(Math.floor(root.progress / 0.9 * 100))
+                    : Translation.tr("Unpacking…");
+            if (!root.latest?.tag) return "";
+            return [Translation.tr("New"), new Date(root.latest.published).toLocaleDateString(Qt.locale(), "d MMMM"), root.size(root.latest.bytes)].join(" · ");
+        }
+        RippleButtonWithIcon {
+            visible: root.latest !== null && !root.latest.tag
+            materialIcon: "refresh"
+            mainText: Translation.tr("Try again")
+            onClicked: {
+                root.latest = null;
+                latestProc.running = true;
             }
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 0
-                StyledText {
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    color: Appearance.colors.colOnLayer1
-                    text: root.latest === null ? Translation.tr("Checking for the latest version…")
-                        : root.latest.tag ? Translation.tr("Latest: %1").arg(root.latest.tag)
-                        : Translation.tr("Couldn't check for the latest version")
-                }
-                StyledText {
-                    Layout.fillWidth: true
-                    visible: text !== ""
-                    wrapMode: Text.Wrap
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: Appearance.colors.colSubtext
-                    text: {
-                        if (root.busy === "install")
-                            return root.progress < 0 ? Translation.tr("Starting the download…")
-                                : root.progress < 0.9 ? Translation.tr("Downloading, %1%").arg(Math.floor(root.progress / 0.9 * 100))
-                                : Translation.tr("Unpacking…");
-                        if (!root.latest?.tag) return "";
-                        const date = new Date(root.latest.published).toLocaleDateString(Qt.locale(), "d MMMM yyyy");
-                        return Translation.tr("Released %1, a %2 download").arg(date).arg(root.size(root.latest.bytes));
-                    }
-                }
-            }
-            DialogButton {
-                visible: root.latest !== null && !root.latest.tag
-                colBackground: root.glass ? Appearance.colors.colWellRowHover : Appearance.colors.colLayer3
-                colBackgroundHover: root.glass ? Appearance.colors.colWellRowActive : Appearance.colors.colLayer3Hover
-                colRipple: root.glass ? Appearance.colors.colWellRowActive : Appearance.colors.colLayer3Active
-                buttonText: Translation.tr("Try again")
-                onClicked: {
-                    root.latest = null;
-                    latestProc.running = true;
-                }
-            }
-            DialogButton {
-                visible: !!root.latest?.tag
-                primary: !root.latestInstalled && root.busy === ""
-                enabled: !root.latestInstalled && root.busy === ""
-                buttonText: root.latestInstalled ? Translation.tr("Installed")
-                    : root.busy === "install" ? Translation.tr("Installing…") : Translation.tr("Install")
-                onClicked: root.run("install", ["install", root.latest.tag])
+        }
+        RippleButtonWithIcon { // For one game: picked in its launch options
+            visible: installAndUse.visible
+            enabled: root.busy === "" && !root.steam.saving
+            materialIcon: "download"
+            mainText: Translation.tr("Only install")
+            onClicked: root.run("install", ["install", root.latest.tag])
+        }
+        LitButton { // And the default for every game, which restarts Steam once
+            id: installAndUse
+            visible: !!root.latest?.tag && root.busy !== "install"
+            ready: root.busy === "" && !root.steam.saving && root.steam.current !== null
+            symbol: "download"
+            label: Translation.tr("Install and use")
+            onClicked: if (ready) {
+                root.needsRestart = false;
+                root.useNext = root.latest.tag;
+                root.run("install", ["install", root.latest.tag]);
             }
         }
     }
-
     // ── What's installed ──
-    ContentSubsection {
-        title: Translation.tr("Installed")
-        SettingsCard {
-            StyledText {
-                visible: root.installed.length === 0
-                text: Translation.tr("None yet")
-                color: Appearance.colors.colSubtext
-            }
-            Repeater {
-                model: root.installed
-                RowLayout {
-                    id: versionRow
-                    required property var modelData
-                    readonly property bool used: modelData.usedBy.length > 0
-                    Layout.fillWidth: true
-                    Layout.topMargin: 4
-                    spacing: 10
-                    MaterialSymbol {
-                        text: "wine_bar"
-                        iconSize: Appearance.font.pixelSize.larger
-                        color: Appearance.colors.colOnLayer1
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: versionRow.modelData.name
-                            color: Appearance.colors.colOnLayer1
-                        }
-                        StyledText {
-                            Layout.fillWidth: true
-                            wrapMode: Text.Wrap
-                            text: root.size(versionRow.modelData.bytes) + " · " + root.usedText(versionRow.modelData.usedBy)
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: Appearance.colors.colSubtext
-                        }
-                    }
-                    DialogButton {
-                        // A version a game is set to stays (the game would no longer start): no button, its line says why
-                        visible: !versionRow.used
-                        enabled: root.busy === ""
-                        colBackground: root.glass ? Appearance.colors.colWellRowHover : Appearance.colors.colLayer3
-                        colBackgroundHover: root.glass ? Appearance.colors.colWellRowActive : Appearance.colors.colLayer3Hover
-                        colRipple: root.glass ? Appearance.colors.colWellRowActive : Appearance.colors.colLayer3Active
-                        buttonText: root.removing === versionRow.modelData.name ? Translation.tr("Removing…") : Translation.tr("Remove")
-                        onClicked: {
-                            root.removing = versionRow.modelData.name;
-                            root.run("remove", ["remove", versionRow.modelData.name]);
-                        }
-                    }
+    Repeater {
+        model: root.installed
+        SettingRow {
+            id: versionRow
+            required property var modelData
+            readonly property bool used: modelData.usedBy.length > 0
+            text: root.shortName(modelData.name)
+            description: [(modelData.version ?? modelData.name) === root.latest?.tag ? Translation.tr("Newest") : Translation.tr("Installed"),
+                root.usedText(modelData.usedBy), root.size(modelData.bytes)].join(" · ")
+            RippleButtonWithIcon {
+                // A version a game is set to stays (the game would no longer start): no button, its line says why
+                visible: !versionRow.used
+                enabled: root.busy === ""
+                materialIcon: "delete"
+                mainText: root.removing === versionRow.modelData.name ? Translation.tr("Removing…") : Translation.tr("Remove")
+                onClicked: {
+                    root.removing = versionRow.modelData.name;
+                    root.run("remove", ["remove", versionRow.modelData.name]);
                 }
             }
         }
     }
 
     // ── After an install: Steam only sees it once it has restarted ──
-    SettingsCard {
-        visible: root.needsRestart && (root.steamRunning || root.busy === "restart")
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 10
-            MaterialSymbol {
-                text: "restart_alt"
-                iconSize: Appearance.font.pixelSize.larger
-                color: Appearance.colors.colPrimary
-            }
-            StyledText {
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                text: Translation.tr("Steam looks for new versions when it starts. Restart it to pick this one in a game's Launch options")
-                font.pixelSize: Appearance.font.pixelSize.small
-                color: Appearance.colors.colSubtext
-            }
-            DialogButton {
-                enabled: root.busy === ""
-                primary: true
-                buttonText: root.busy === "restart" ? Translation.tr("Restarting…") : Translation.tr("Restart Steam")
-                onClicked: root.run("restart", ["restart-steam"])
-            }
+    SettingRow {
+        visible: root.needsRestart && root.useNext === "" && (root.steamRunning || root.busy === "restart")
+        text: Translation.tr("Restart Steam to use it")
+        description: Translation.tr("Or pick it as the default above, which restarts it too")
+        LitButton {
+            ready: root.busy === ""
+            symbol: "restart_alt"
+            label: root.busy === "restart" ? Translation.tr("Restarting…") : Translation.tr("Restart Steam")
+            onClicked: if (ready) root.run("restart", ["restart-steam"])
         }
     }
 

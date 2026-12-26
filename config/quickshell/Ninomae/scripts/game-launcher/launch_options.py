@@ -12,10 +12,11 @@
                                               → installs an owned game without Steam's install dialog
   launch_options.py leftovers                 → JSON: Proton prefixes and shader caches of uninstalled games
   launch_options.py remove-leftovers <appid>… → deletes those (only for games that aren't installed)
-  launch_options.py downloads-get             → JSON: Steam's download settings
+  launch_options.py downloads-get             → JSON: Steam's download settings, and the Proton every game uses
+                                                ("proton", "" for Steam's own pick) with the ones there are
   launch_options.py downloads-set <json> [--restart]
                                               → writes them: {"duringGameplay": bool, "windowEnabled": bool,
-                                                "windowStart": hour, "windowEnd": hour}
+                                                "windowStart": hour, "windowEnd": hour, "proton": name}
   launch_options.py roundtrip                 → self-test: parse + rewrite Steam's files unchanged
 
 Launch options live in userdata/<account>/config/localconfig.vdf (…/apps/<appid>/LaunchOptions) and
@@ -362,11 +363,14 @@ def _int(value, default):
 def cmd_downloads_get():
     steam = path_in(read_vdf(CONFIG_VDF), STEAM_KEYS) if os.path.exists(CONFIG_VDF) else None
     get = lambda k: get_value(steam, k) if steam else None
+    default = path_in(read_vdf(CONFIG_VDF), [*COMPAT_KEYS, "0"]) if os.path.exists(CONFIG_VDF) else None
     print(json.dumps({
         "duringGameplay": get("AllowDownloadsDuringGameplay") == "1",
         "windowEnabled": get("AutoUpdateWindowEnabled") == "1",
         "windowStart": _int(get("AutoUpdateWindowStart"), 1) % 24, # Steam's own default is no window: 1–7 AM
         "windowEnd": _int(get("AutoUpdateWindowEnd"), 7) % 24,
+        "proton": (get_value(default, "name") if default else None) or "",
+        "protonVersions": proton_versions(),
         "steamRunning": steam_running(),
     }))
 
@@ -374,6 +378,8 @@ def _steam_game_running():
     return subprocess.run(["pgrep", "-f", "SteamLaunch AppId="], capture_output=True).returncode == 0
 
 def cmd_downloads_set(data, restart):
+    if data.get("proton") and not any(v["name"] == data["proton"] for v in proton_versions()):
+        print(json.dumps({"ok": False, "error": "no-such-proton"})); return 2
     if not os.path.exists(CONFIG_VDF):
         print(json.dumps({"ok": False, "error": "no-steam"})); return 1
     if restart and steam_running() and _steam_game_running(): # Closing Steam would end the game
@@ -390,6 +396,11 @@ def cmd_downloads_set(data, restart):
     for key, name in (("windowStart", "AutoUpdateWindowStart"), ("windowEnd", "AutoUpdateWindowEnd")):
         if key in data:
             set_value(steam, name, str(_int(data[key], 0) % 24))
+    if "proton" in data: # App 0 is every game without a pick of its own; 75 is the priority Steam gives it
+        mapping = path_in(tree, COMPAT_KEYS, create=True)
+        mapping[:] = [item for item in mapping if item[0] != "0"]
+        if data["proton"]:
+            mapping.insert(0, ["0", [["name", data["proton"]], ["config", ""], ["priority", "75"]]])
     write_vdf(CONFIG_VDF, tree)
     if restart:
         start_steam()

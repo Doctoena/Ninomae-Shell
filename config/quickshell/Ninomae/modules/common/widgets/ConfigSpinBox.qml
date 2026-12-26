@@ -76,6 +76,7 @@ SettingsCard {
                 to: root.to
                 stepSize: root.stepSize
                 unit: root.suffix
+                figureWidth: root.suffix === "" ? 48 : 78 // A plain count needs less
                 decimals: root.decimals
                 onMoved: value => {
                     root.value = value;

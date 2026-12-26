@@ -32,10 +32,11 @@ Singleton {
     }
     // get("gameLauncher", "steamApiKey") / set(…, value): one value in the stored JSON
     function get(group, key) { return root.keyringData?.[group]?.[key] ?? ""; }
-    function set(group, key, value) {
+    function set(group, key, value) { setAll(group, { [key]: value }); }
+    // Several at once, in one save: one asked for while another's being written is lost
+    function setAll(group, values) {
         const data = Object.assign({}, root.keyringData);
-        data[group] = Object.assign({}, data[group] ?? {});
-        data[group][key] = value;
+        data[group] = Object.assign({}, data[group] ?? {}, values);
         root.keyringData = data;
         saveKeyringData();
     }

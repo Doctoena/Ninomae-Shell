@@ -613,14 +613,14 @@ Singleton {
     }
 
     // ── What's next, for the bar ──
-    // A timed event starting in the next half hour (the soonest), else null. Kept while the window shows another month
+    // A timed event starting within Settings' barNextBefore minutes (the soonest), else null. Kept while the window shows another month
     // (its events aren't here then) until it starts
     property var soonEvent: null
     property real clock: Date.now() // The last tick
     function findSoon(now) {
         let best = null;
         for (const e of shown)
-            if (!e.allDay && e.start > now && e.start - now <= 30 * 60000 && (!best || e.start < best.start)) best = e;
+            if (!e.allDay && e.start > now && e.start - now <= Config.options.calendar.barNextBefore * 60000 && (!best || e.start < best.start)) best = e;
         if (!best && soonEvent && soonEvent.start > now && !shown.some(x => x.uid === soonEvent.uid)) best = soonEvent;
         soonEvent = best;
     }

@@ -77,9 +77,27 @@ Singleton {
 
     function load() { } // Dummy to force init
 
+    // Shows this warmth: starts hyprsunset, or tells the one that's running
+    function show(temperature) {
+        Quickshell.execDetached(["bash", "-c", 'if pidof hyprsunset >/dev/null; then hyprctl hyprsunset temperature "$1"; else hyprsunset --temperature "$1"; fi',
+            "hyprsunset", String(temperature)]);
+    }
+
     function enable() {
         root.active = true;
-        Quickshell.execDetached(["bash", "-c", 'pidof hyprsunset || hyprsunset --temperature "$1"', "hyprsunset", String(root.colorTemperature)]);
+        root.show(root.colorTemperature);
+    }
+
+    // A warmth being picked in Settings, on screen while it's dragged, night light on or off. Once it's let go
+    // (`last`) it stays a moment, so a single click shows it too. The long wait is for a Settings closed mid-drag
+    function preview(temperature, last) {
+        root.show(temperature);
+        previewEnd.interval = last ? 900 : 20000;
+        previewEnd.restart();
+    }
+    Timer {
+        id: previewEnd
+        onTriggered: root.active ? root.show(root.colorTemperature) : root.disable()
     }
 
     function disable() {
@@ -98,6 +116,7 @@ Singleton {
         stdout: StdioCollector {
             id: stateCollector
             onStreamFinished: {
+                if (previewEnd.running) return; // Not night light: a preview
                 const output = stateCollector.text.trim();
                 if (output.length == 0 || output.startsWith("Couldn't"))
                     root.active = false;

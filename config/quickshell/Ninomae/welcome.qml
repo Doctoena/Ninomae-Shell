@@ -425,7 +425,7 @@ ApplicationWindow {
                                 text: Translation.tr("Clock")
                                 WelcomeChoice {
                                     option: "time.format"
-                                    options: [{ displayName: Translation.tr("12-hour"), value: "h:mm AP" }, { displayName: Translation.tr("24-hour"), value: "HH:mm" }]
+                                    options: [{ displayName: Config.options.time.showAmPm ? "5:20 PM" : "5:20", value: "h:mm AP" }, { displayName: "17:20", value: "HH:mm" }]
                                 }
                             }
                             WelcomeRow {
@@ -433,7 +433,7 @@ ApplicationWindow {
                                 text: Translation.tr("Date")
                                 WelcomeChoice {
                                     option: "time.dateFormat"
-                                    options: [{ displayName: Translation.tr("Day first"), value: "ddd, dd/MM" }, { displayName: Translation.tr("Month first"), value: "ddd, MM/dd" }]
+                                    options: ["ddd, dd/MM", "ddd, MM/dd"].map(f => ({ displayName: DateTime.shortDate(new Date(2026, 11, 25), f), value: f }))
                                 }
                             }
                             WelcomeRow { symbol: "partly_cloudy_day"; text: Translation.tr("Weather"); option: "bar.weather.enable" }

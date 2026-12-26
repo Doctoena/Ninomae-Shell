@@ -6,6 +6,8 @@ asked first (bulk-upload-check), so those aren't sent again, but still go in the
 go up a few at a time.
 
 Usage: IMMICH_API_KEY=… immich_upload.py <server url> <game name or ""> <file>...
+       IMMICH_API_KEY=… immich_upload.py --check <server url>   (Settings: sends nothing, prints {"state": "ok" |
+         "key" (refused) | "permission" (the key lacks one) | "unreachable"})
   The key comes in the environment, not as an argument: any process can read those (ps). It needs
   the asset.upload permission, and album.read, album.create and albumAsset.create for the album
   (without those the screenshots are still uploaded, just not put in it). Immich 3.x API.
@@ -25,14 +27,14 @@ from datetime import datetime, timezone
 UPLOADS_AT_ONCE = 4
 
 
-def request(base, key, method, path, body=None, content_type="application/json"):
+def request(base, key, method, path, body=None, content_type="application/json", timeout=120):
     data = json.dumps(body).encode() if content_type == "application/json" and body is not None else body
     req = urllib.request.Request(base + "/api" + path, data=data, method=method,
                                  headers={"x-api-key": key, "Accept": "application/json",
                                           # Cloudflare (in front of many self-hosted servers) refuses Python's own (error 1010)
                                           "User-Agent": "Ninomae-Shell",
                                           **({"Content-Type": content_type} if data is not None else {})})
-    with urllib.request.urlopen(req, timeout=120) as resp:
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read() or b"null")
 
 
@@ -100,7 +102,22 @@ def why(e):
     return str(e)
 
 
+def check(base, key):
+    """Whether the server's there and takes the key: asks for an album, as an upload does."""
+    try:
+        query = urllib.parse.urlencode({"name": "Ninomae-Shell", "isOwned": "true"})
+        albums = request(base, key, "GET", "/albums?" + query, timeout=10)
+    except urllib.error.HTTPError as e:
+        return {401: "key", 403: "permission"}.get(e.code, "unreachable")
+    except Exception:  # No answer, not an address, or a page that isn't Immich's
+        return "unreachable"
+    return "ok" if isinstance(albums, list) else "unreachable"
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--check":
+        print(json.dumps({"state": check(sys.argv[2].rstrip("/"), os.environ.get("IMMICH_API_KEY", ""))}))
+        return
     base, game, files = sys.argv[1].rstrip("/"), sys.argv[2].strip(), sys.argv[3:]
     key = os.environ.get("IMMICH_API_KEY", "")
     out = {"uploaded": 0, "duplicates": 0, "failed": 0, "album": False, "error": ""}

@@ -11,6 +11,7 @@ Repeater {
     id: lines
     property Item rows
     property real rowsTop: rows?.y ?? 0
+    property real shift: 0 // How far in `rows` starts
     readonly property real indent: QsWindow.window?.insetIndent ?? Window.window?.insetIndent ?? 62
     model: {
         if (!rows) return [];
@@ -19,9 +20,9 @@ Repeater {
     }
     delegate: Rectangle {
         required property Item modelData
-        x: lines.indent
+        x: lines.indent + lines.shift
         y: lines.rowsTop + modelData.y
-        width: parent.width - x - (x < 20 ? x : 16)
+        width: parent.width - x - (x <= 20 ? x : 16)
         height: 1
         color: Appearance.ink(0.07)
     }

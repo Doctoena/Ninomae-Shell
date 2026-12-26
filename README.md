@@ -360,7 +360,7 @@ GE-Proton and removes versions no game uses.
   control downloads and launch options without restarting Steam. If a Steam update breaks it, the launcher
   opens Steam's own pages instead.
 - **Immich.** Set an [Immich](https://immich.app) server in **Settings → Captures** and the cloud button
-  backs captures up to an album per game.
+  backs captures up to an album per game, or let them go up on their own when you quit a game.
 - **API keys** for Steam and SteamGridDB are optional and fetch better art. They're kept in your keyring.
 
 </details>
@@ -393,7 +393,7 @@ desktop follows.
 | The shell is stuck or looks wrong | `Ctrl+Super+O` restarts it (Dvorak `Ctrl+Super+R`) |
 | Something isn't working | `qs log -c Ninomae` shows the log |
 | A setup step failed | `ninomae update`, or run `./install.sh` again |
-| Colours didn't update | **Settings → Appearance → Apply theming changes** |
+| Colours didn't update | **Settings → Appearance → Colours look wrong?** |
 
 Still stuck? [Open an issue](https://github.com/Doctoena/Ninomae-Shell/issues) with what `ninomae check` says.
 

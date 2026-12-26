@@ -5,9 +5,9 @@
   xkb_layouts.py board LAYOUT [VARIANT]  → [["1", "2"…], ["Q", "W"…], ["A"…], ["Z"…]] (JSON), the keys by row
   xkb_layouts.py labels LAYOUT [VARIANT] → {"<xkb keycode>": "<what's printed on that key>"} (JSON)
 
-`labels` covers the punctuation keys the shortcuts use. Away from US layouts those are bound by
-position (hypr/hyprland/keymap.lua), so Hyprland lists them as code:NN: this names them as the layout
-does (on German, code:47 is "Ö"). Needs xkbcomp. Without it, or for an unknown layout, it prints {}.
+`labels` covers the letter, number and punctuation keys. Away from US layouts the punctuation shortcuts are bound
+by position (hypr/hyprland/keymap.lua), so Hyprland lists them as code:NN: this names them as the layout does (on
+German, code:47 is "Ö"). The Keybinds page draws its keyboard with them too. Needs xkbcomp. Without it, or for an unknown layout, it prints {}.
 """
 import json
 import re
@@ -18,8 +18,9 @@ from functools import cache
 
 RULES = "/usr/share/X11/xkb/rules/evdev.lst"
 COMPOSE = "/usr/share/X11/locale/en_US.UTF-8/Compose"
-# The keys keymap.lua binds by position: - = [ ] ; ' , . / on a US keyboard
-CODES = {"AE11": 20, "AE12": 21, "AD11": 34, "AD12": 35, "AC10": 47, "AC11": 48, "AB08": 59, "AB09": 60, "AB10": 61}
+# xkb key name → keycode: the four rows, then ` \\ and the extra key beside the left Shift on European keyboards
+CODES = {f"{row}{n + 1:02}": first + n for row, first, count in (("AE", 10, 12), ("AD", 24, 12), ("AC", 38, 11), ("AB", 52, 10))
+         for n in range(count)} | {"TLDE": 49, "BKSL": 51, "LSGT": 94}
 NAMED = { # Keysym → what's printed on the key, for those whose name doesn't say
     "minus": "-", "equal": "=", "bracketleft": "[", "bracketright": "]", "semicolon": ";",
     "apostrophe": "'", "comma": ",", "period": ".", "slash": "/", "backslash": "\\", "grave": "`",

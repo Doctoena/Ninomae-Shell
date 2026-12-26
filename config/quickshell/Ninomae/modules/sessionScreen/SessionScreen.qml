@@ -366,7 +366,7 @@ Scope {
                                     Layout.fillWidth: true
                                     spacing: 4
                                     StyledText {
-                                        text: Qt.locale().toString(DateTime.clock.date, "dddd d MMMM")
+                                        text: Qt.locale().toString(DateTime.clock.date, DateTime.monthFirst ? "dddd MMMM d" : "dddd d MMMM")
                                         font.pixelSize: Appearance.font.pixelSize.smallest
                                         color: Appearance.colors.colSubtext
                                     }

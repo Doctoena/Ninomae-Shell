@@ -54,11 +54,6 @@ GroupButton {
             // A capsule of its own has a glass rim when not chosen
             border { width: !root.segmented && !root.toggled ? 1 : 0; color: Appearance.ink(0.1) }
             Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
-            EdgeLight {
-                visible: root.toggled && !root.piece
-                anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: parent.topLeftRadius; rightMargin: parent.topRightRadius }
-                strength: 0.6
-            }
         }
     }
     contentItem: Item {

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs.services
 import qs.modules.common
 import qs.modules.common.functions
@@ -7,6 +8,7 @@ import qs.modules.common.widgets
 ContentPage {
     id: page
     readonly property var toggles: Config.options.sidebar.quickToggles
+    readonly property var sliders: Config.options.sidebar.quickSliders
 
     component Well: Rectangle { // A GlassWell, small (the style tiles' sidebar)
         property real pad: 4
@@ -14,8 +16,20 @@ ContentPage {
         color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4)
         border { width: 1; color: Appearance.ink(0.1) }
     }
-    // A quick toggle style to pick: a little screen with the sidebar open on the right, drawn as it is now (system
-    // buttons, the resource rings, the controls' well, the notifications' well), its toggles that way. Android's are
+    component PowerDot: Rectangle {
+        property real size: 0
+        implicitWidth: size; implicitHeight: size; radius: size / 2
+        color: ColorUtils.transparentize(Appearance.colors.colError, 0.5)
+    }
+    component CardLines: Column { // A title and a fainter line under it
+        id: lines
+        property real dot: 8
+        spacing: dot * 0.3
+        Rectangle { width: lines.width * 0.55; height: Math.max(2, lines.dot * 0.35); radius: height / 2; color: Appearance.ink(0.25) }
+        Rectangle { width: lines.width * 0.85; height: Math.max(2, lines.dot * 0.3); radius: height / 2; color: Appearance.ink(0.12) }
+    }
+    // A quick toggle style to pick: a little screen with the sidebar open on the right, drawn as it is now (the
+    // resource monitor with power at its end, the controls' well, the notifications' well), its toggles that way. Android's are
     // your own tiles. Everything is sized from the panel, so it always fits (it's clipped too)
     component StyleTile: PreviewTile {
         id: tile
@@ -25,8 +39,11 @@ ContentPage {
         readonly property real gap: Math.max(3, Math.round(width * 0.02))
         Rectangle { // The sidebar
             id: panel
-            readonly property real pad: Math.round(tile.gap * 1.3)
-            readonly property real dot: Math.max(3, Math.round(width / 14)) // A round button's size
+            // A lot switched on: drawn smaller, so the notifications keep some room
+            readonly property bool crowded: [page.sliders.showVolume, page.sliders.showBrightness, page.sliders.showMic].filter(on => on).length
+                + (Config.options.sidebar.showMedia ? 2 : 0) > 3
+            readonly property real pad: Math.round(tile.gap * (crowded ? 1 : 1.3))
+            readonly property real dot: Math.max(3, Math.round(width / (crowded ? 18 : 14))) // A round button's size
             x: parent.width * 0.54
             y: tile.gap
             width: parent.width - x - tile.gap
@@ -38,20 +55,12 @@ ContentPage {
             ColumnLayout {
                 anchors { fill: parent; margins: panel.pad }
                 spacing: panel.pad * 0.6
-                RowLayout { // The system buttons: you, then a few round buttons
-                    Layout.fillWidth: true
-                    spacing: panel.dot * 0.45
-                    Rectangle {
-                        implicitWidth: panel.dot * 1.15; implicitHeight: implicitWidth; radius: implicitWidth / 2
-                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5)
-                    }
-                    Item { Layout.fillWidth: true }
-                    Repeater {
-                        model: 3
-                        Rectangle { implicitWidth: panel.dot; implicitHeight: implicitWidth; radius: implicitWidth / 2; color: Appearance.ink(0.12) }
-                    }
+                PowerDot { // Without the resource monitor: on its own, on the right
+                    visible: !Config.options.sidebar.resourceMonitor.enable
+                    Layout.alignment: Qt.AlignRight
+                    size: panel.dot * 1.2
                 }
-                Item { // The resource monitor's well: RAM, CPU and GPU, each a capsule with its level along its foot
+                Item { // The resource monitor's well: RAM, CPU and GPU, each a capsule with its level along its foot, then power
                     visible: Config.options.sidebar.resourceMonitor.enable
                     Layout.fillWidth: true
                     implicitHeight: panel.dot * 2.2
@@ -82,9 +91,10 @@ ContentPage {
                                 }
                             }
                         }
+                        PowerDot { size: panel.dot * 1.2 }
                     }
                 }
-                Item { // The controls' well: the toggles, then the volume
+                Item { // The controls' well: the toggles, what's playing, the sliders
                     Layout.fillWidth: true
                     implicitHeight: controls.implicitHeight + panel.pad * 1.6
                     Well { anchors.fill: parent; pad: panel.pad }
@@ -125,7 +135,7 @@ ContentPage {
                             readonly property int rows: Math.ceil(wide.length / 2) + Math.ceil(smallCount / smallPerRow)
                             readonly property real gap: Math.max(2, tile.gap * 0.6)
                             // Low enough that the notifications keep some room
-                            readonly property real rowHeight: Math.max(4, Math.min(panel.dot * 1.4, (panel.height * 0.26 - gap * (rows - 1)) / Math.max(1, rows)))
+                            readonly property real rowHeight: Math.max(4, Math.min(panel.dot * 1.4, (panel.height * (panel.crowded ? 0.21 : 0.26) - gap * (rows - 1)) / Math.max(1, rows)))
                             spacing: gap
                             Repeater { // The wide ones, in pairs
                                 model: Math.ceil(androidGrid.wide.length / 2)
@@ -173,15 +183,43 @@ ContentPage {
                                 }
                             }
                         }
-                        Rectangle { // The volume: a thick capsule, filled part way
-                            visible: Config.options.sidebar.quickSliders.showVolume
+                        RowLayout { // What's playing: its cover, title and artist
+                            visible: Config.options.sidebar.showMedia
                             Layout.fillWidth: true
-                            implicitHeight: panel.dot * 1.3
-                            radius: height / 2
-                            color: Appearance.ink(0.06)
+                            spacing: panel.dot * 0.5
                             Rectangle {
-                                width: parent.width * 0.6; height: parent.height; radius: height / 2
-                                color: Appearance.colors.colPrimary
+                                implicitWidth: panel.dot * 1.7; implicitHeight: implicitWidth
+                                radius: Math.max(2, panel.pad * 0.6)
+                                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.4)
+                            }
+                            CardLines { Layout.fillWidth: true; dot: panel.dot }
+                        }
+                        Repeater { // The sliders that are on: an icon and a slim track with its knob
+                            model: [
+                                { on: page.sliders.showVolume, level: 0.8 },
+                                { on: page.sliders.showBrightness, level: 0.65 },
+                                { on: page.sliders.showMic, level: 0.5 }
+                            ].filter(s => s.on)
+                            RowLayout {
+                                id: sliderRow
+                                required property var modelData
+                                Layout.fillWidth: true
+                                spacing: panel.dot * 0.5
+                                Rectangle { implicitWidth: panel.dot * 0.9; implicitHeight: implicitWidth; radius: implicitWidth / 2; color: Appearance.ink(0.2) }
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.rightMargin: panel.dot * 0.3
+                                    implicitHeight: Math.max(2, panel.dot * 0.3)
+                                    radius: height / 2
+                                    color: Appearance.ink(0.12)
+                                    Rectangle { width: parent.width * sliderRow.modelData.level; height: parent.height; radius: height / 2; color: Appearance.colors.colPrimary }
+                                    Rectangle {
+                                        x: parent.width * sliderRow.modelData.level - width / 2
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: panel.dot * 0.7; height: width; radius: width / 2
+                                        color: Appearance.colors.colPrimary
+                                    }
+                                }
                             }
                         }
                     }
@@ -206,11 +244,9 @@ ContentPage {
                                     width: panel.dot * 1.2; height: width; radius: width / 2
                                     color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5)
                                 }
-                                Column { // Its lines
+                                CardLines {
+                                    dot: panel.dot
                                     anchors { left: parent.left; leftMargin: panel.dot * 2.2; right: parent.right; rightMargin: panel.dot; verticalCenter: parent.verticalCenter }
-                                    spacing: panel.dot * 0.3
-                                    Rectangle { width: parent.width * 0.55; height: Math.max(2, panel.dot * 0.35); radius: height / 2; color: Appearance.ink(0.25) }
-                                    Rectangle { width: parent.width * 0.85; height: Math.max(2, panel.dot * 0.3); radius: height / 2; color: Appearance.ink(0.12) }
                                 }
                             }
                         }
@@ -223,13 +259,12 @@ ContentPage {
     ContentSection {
         title: Translation.tr("Quick toggles")
         icon: "toggle_on"
-        spacing: 10
         SettingsCard {
-            Item { // The two side by side in the middle, each the size of a bar shape tile (a third of the row)
+            Item { // The two side by side in the middle, each the size of a bar shape tile (a third of the row, up to 360 px)
                 id: styleRow
                 Layout.fillWidth: true
                 readonly property real spacing: 20
-                readonly property real tileWidth: (width - spacing * 2) / 3
+                readonly property real tileWidth: Math.min(360, (width - spacing * 2) / 3)
                 implicitHeight: styleTiles.implicitHeight
                 RowLayout {
                     id: styleTiles
@@ -240,19 +275,28 @@ ContentPage {
                 }
             }
         }
+        SettingRow {
+            visible: Config.options.sidebar.quickToggles.style === "android"
+            text: Translation.tr("Your toggles")
+            description: Translation.tr("Which ones, their order and size")
+            RippleButtonWithIcon {
+                materialIcon: "edit"
+                mainText: Translation.tr("Edit")
+                onClicked: Quickshell.execDetached(["qs", "-c", "Ninomae", "ipc", "call", "sidebarRight", "edit"])
+            }
+        }
     }
     ContentSection {
-        title: Translation.tr("Contents")
+        title: Translation.tr("In the sidebar")
         icon: "view_agenda"
-        spacing: 10
         ConfigSwitch {
             text: Translation.tr("Resource monitor")
-            description: Translation.tr("Memory, processor and graphics use at the top of the sidebar")
+            description: Translation.tr("Memory, processor and graphics, at the top")
             option: "sidebar.resourceMonitor.enable"
         }
         ConfigSpinBox {
             text: Translation.tr("Update every")
-            description: Translation.tr("How often the resource monitor reads the numbers")
+            description: Translation.tr("The resource monitor's figures")
             visible: Config.options.sidebar.resourceMonitor.enable
             option: "resources.updateInterval"
             factor: 0.001 // Stored in milliseconds
@@ -263,38 +307,56 @@ ContentPage {
         }
         ConfigSwitch {
             text: Translation.tr("Media player")
-            description: Translation.tr("What's playing, with its cover, under the quick toggles")
+            description: Translation.tr("What's playing, with its cover")
             option: "sidebar.showMedia"
         }
+    }
+    ContentSection {
+        title: Translation.tr("Sliders")
+        icon: "tune"
         ConfigSwitch {
-            text: Translation.tr("Volume slider")
-            description: Translation.tr("The speakers or headphones in use, under the quick toggles")
+            text: Translation.tr("Volume")
+            description: Translation.tr("The speakers or headphones in use")
             option: "sidebar.quickSliders.showVolume"
         }
         ConfigSwitch {
-            text: Translation.tr("Brightness slider")
-            description: Translation.tr("The screen's brightness, under the quick toggles")
+            text: Translation.tr("Brightness")
+            description: Translation.tr("The screen's backlight")
             option: "sidebar.quickSliders.showBrightness"
         }
         ConfigSwitch {
-            text: Translation.tr("Microphone slider")
-            description: Translation.tr("The mic in use, under the quick toggles")
+            text: Translation.tr("Microphone")
+            description: Translation.tr("The mic in use")
             option: "sidebar.quickSliders.showMic"
         }
     }
     ContentSection {
-        title: Translation.tr("Notifications")
+        title: Translation.tr("Pop-ups")
         icon: "notifications"
-        spacing: 10
         ConfigSpinBox {
-            text: Translation.tr("Pop-ups stay for")
-            description: Translation.tr("How long a notification shows before it tucks away")
+            text: Translation.tr("Notifications stay for")
+            description: Translation.tr("Then they wait in the sidebar")
             option: "notifications.timeout"
             factor: 0.001 // Stored in milliseconds
             suffix: Translation.tr("/ s")
             from: 1
             to: 30
-            stepSize: 1
+            stepSize: 1 // Whole seconds: a half step showed every figure with a decimal ("3.0")
+        }
+        ConfigSwitch {
+            text: Translation.tr("Urgent ones always show")
+            description: Translation.tr("Even in do not disturb, like a nearly empty battery")
+            option: "notifications.urgentAlways"
+        }
+        ConfigSpinBox {
+            text: Translation.tr("Volume and brightness stay for")
+            description: Translation.tr("After the last change")
+            option: "osd.timeout"
+            factor: 0.001 // Stored in milliseconds
+            suffix: Translation.tr("/ s")
+            from: 1
+            to: 5
+            stepSize: 1 // Whole seconds: a half step showed every figure with a decimal ("3.0")
         }
     }
 }

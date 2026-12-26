@@ -6,12 +6,13 @@ import qs.modules.common
 import qs.modules.common.widgets
 ContentPage {
     ContentSection {
-        title: Translation.tr("Shape")
+        title: Translation.tr("Shape & position")
         icon: "rounded_corner"
-        spacing: 10
         SettingsCard {
-            RowLayout { // The three shapes share the card's width
+            RowLayout { // The three shapes, in the middle: up to 360 px each, however wide the window
                 Layout.fillWidth: true
+                Layout.maximumWidth: 360 * 3 + spacing * 2
+                Layout.alignment: Qt.AlignHCenter
                 spacing: 20
                 uniformCellSizes: true
                 BarShapeTile { shape: 0; name: Translation.tr("Hug") }
@@ -21,124 +22,173 @@ ContentPage {
         }
         ConfigChoiceRow {
             text: Translation.tr("Position")
-            description: Translation.tr("Along the top or the bottom of the screen. Its drawers open from there")
+            description: Translation.tr("The drawers open from there")
             option: "bar.bottom"
             options: [
                 { displayName: Translation.tr("Top"), icon: "arrow_upward", value: false },
                 { displayName: Translation.tr("Bottom"), icon: "arrow_downward", value: true }
             ]
         }
+        SettingRow { // Which screens have it, with more than one (bar.screenList: their names, empty for all of them)
+            id: screensRow
+            readonly property var screens: Quickshell.screens
+            readonly property var listed: Config.options.bar.screenList
+            readonly property var shown: screens.map(s => s.name).filter(n => listed.length === 0 || listed.includes(n))
+            visible: screens.length > 1
+            text: Translation.tr("Screens")
+            description: Translation.tr("Which ones have the bar")
+            function label(screen) {
+                const model = screen.name.startsWith("eDP") ? Translation.tr("Built-in display") : screen.model || screen.name;
+                return screens.some(s => s.name !== screen.name && s.model === screen.model) ? `${model} (${screen.name})` : model; // Two alike
+            }
+            function toggle(name) {
+                const connected = screens.map(s => s.name);
+                const now = shown.includes(name) ? shown.filter(n => n !== name) : [...shown, name];
+                if (now.length === 0) return; // One always keeps it
+                const away = listed.filter(n => !connected.includes(n)); // Unplugged ones keep their place
+                Config.set("bar.screenList", now.length === connected.length ? [] : [...away, ...now]);
+            }
+            Repeater {
+                model: screensRow.screens
+                SelectionGroupButton {
+                    required property var modelData
+                    segmented: false
+                    Layout.fillWidth: false; Layout.fillHeight: false // Its own size, not the row's
+                    toggled: screensRow.shown.includes(modelData.name)
+                    buttonIcon: toggled ? "check" : ""
+                    buttonText: screensRow.label(modelData)
+                    onClicked: screensRow.toggle(modelData.name)
+                }
+            }
+        }
         ConfigChoiceRow { // Only with a screen wider than 21:9 connected (GlobalStates.barInsetOn)
             visible: Quickshell.screens.some(s => s.width / Math.max(1, s.height) > 2.5)
             text: Translation.tr("On a wide screen")
-            description: Translation.tr("The bar, its drop-downs, the sidebar and notifications keep to the middle, as on a screen of that shape")
+            description: Translation.tr("How much of it the bar and its drawers use")
             option: "bar.wideMiddle"
             options: [
+                { displayName: Translation.tr("Whole width"), value: "" },
                 { displayName: Translation.tr("21:9 middle"), value: "21:9" },
-                { displayName: Translation.tr("16:9 middle"), value: "16:9" },
-                { displayName: Translation.tr("Whole width"), value: "" }
+                { displayName: Translation.tr("16:9 middle"), value: "16:9" }
             ]
-        }
-        ConfigSwitch {
-            text: Translation.tr("Bar background")
-            option: "bar.showBackground"
-            description: Translation.tr("Off: the bar's items sit straight on the wallpaper")
-        }
-    }
-    ContentSection {
-        title: Translation.tr("Clock")
-        icon: "schedule"
-        spacing: 10
-        ConfigChoiceRow {
-            text: Translation.tr("Time")
-            option: "time.format"
-            options: [{ displayName: Translation.tr("12-hour"), value: "h:mm AP" }, { displayName: Translation.tr("24-hour"), value: "HH:mm" }]
-        }
-        ConfigChoiceRow {
-            text: Translation.tr("Date")
-            option: "time.dateFormat"
-            options: [{ displayName: Translation.tr("Day first"), value: "ddd, dd/MM" }, { displayName: Translation.tr("Month first"), value: "ddd, MM/dd" }]
         }
     }
     ContentSection {
         title: Translation.tr("On the bar")
         icon: "widgets"
-        spacing: 10
         ConfigSpinBox {
-            text: Translation.tr("Workspaces shown")
-            description: Translation.tr("How many workspace dots the bar has")
+            text: Translation.tr("Workspaces")
+            description: Translation.tr("How many dots")
             option: "bar.workspaces.shown"
             from: 1
             to: 20
             stepSize: 1
         }
         ConfigSwitch {
-            text: Translation.tr("Unread notification count")
-            description: Translation.tr("A number on the bell while notifications wait")
-            option: "bar.indicators.notifications.showUnreadCount"
-        }
-        ConfigSwitch {
             text: Translation.tr("Battery")
-            description: Translation.tr("The charge level, with the time left when you point at it")
+            description: Translation.tr("Point at it for the time left")
             visible: Battery.available
             option: "bar.indicators.battery.show"
         }
         ConfigSwitch {
-            text: Translation.tr("Player in the cover's colours")
-            description: Translation.tr("The player, the glow behind it and its drop-down take the colours of what's playing. Off: the shell's accent")
+            text: Translation.tr("Unread count")
+            description: Translation.tr("A number on the notification bell")
+            option: "bar.indicators.notifications.showUnreadCount"
+        }
+        ConfigSwitch {
+            text: Translation.tr("Screen sharing")
+            description: Translation.tr("A red piece while an app shares your screen")
+            option: "bar.screenShare"
+        }
+        ConfigChoiceRow { // Two options in one: the hours, and AM/PM after them
+            text: Translation.tr("Time")
+            description: Translation.tr("12 or 24 hours, with or without AM/PM")
+            currentValue: !/AP/i.test(Config.options.time.format) ? "24" : Config.options.time.showAmPm ? "12 AM/PM" : "12"
+            options: [{ displayName: "5:20", value: "12" }, { displayName: "5:20 PM", value: "12 AM/PM" }, { displayName: "17:20", value: "24" }]
+            onSelected: choice => {
+                Config.set("time.format", choice === "24" ? "HH:mm" : "h:mm AP");
+                if (choice !== "24") Config.set("time.showAmPm", choice === "12 AM/PM");
+            }
+        }
+        ConfigChoiceRow {
+            text: Translation.tr("Date")
+            description: Translation.tr("Day or month first, or no date")
+            currentValue: Config.options.bar.showDate ? Config.options.time.dateFormat : ""
+            options: ["ddd, dd/MM", "ddd, MM/dd"].map(f => ({ displayName: DateTime.shortDate(new Date(2026, 11, 25), f), value: f }))
+                .concat([{ displayName: Translation.tr("Off"), value: "" }])
+            onSelected: format => {
+                Config.set("bar.showDate", format !== "");
+                if (format !== "") Config.set("time.dateFormat", format); // Off keeps the order: the lock screen has it too
+            }
+        }
+        ConfigSwitch {
+            text: Translation.tr("Scroll to adjust")
+            description: Translation.tr("Brightness on the left side, volume on the right")
+            option: "bar.scroll"
+        }
+    }
+    ContentSection {
+        title: Translation.tr("Player")
+        icon: "music_note"
+        ConfigSwitch {
+            text: Translation.tr("Show the player")
+            description: Translation.tr("In the middle, while something plays")
+            option: "media.showOnBar"
+        }
+        ConfigSwitch {
+            text: Translation.tr("Cover's colours")
+            description: Translation.tr("Off: the shell's accent")
             option: "media.coverColours"
+        }
+        ConfigSwitch {
+            visible: Config.options.media.showOnBar
+            text: Translation.tr("Track in steps")
+            description: Translation.tr("Off: a ring round the cover")
+            option: "media.barSteps"
         }
     }
     ContentSection {
         title: Translation.tr("System tray")
         icon: "more_horiz"
-        spacing: 10
         ConfigSwitch {
-            text: Translation.tr("Screen sharing")
-            description: Translation.tr("A red capsule while an app shares your screen, with Stop sharing in its drop-down")
-            option: "bar.screenShare"
-        }
-        ConfigSwitch {
-            text: Translation.tr("Show new tray icons on the bar")
+            text: Translation.tr("Show new icons on the bar")
+            description: Translation.tr("Off: they start behind the arrow")
             option: "bar.tray.invertPinnedItems"
-            tooltip: Translation.tr("Off: they start hidden behind the ‹ arrow, and you pin the ones you want")
         }
         ConfigSwitch {
-            text: Translation.tr("Hide idle tray icons")
-            description: Translation.tr("Icons the app marks as passive, with nothing to show right now")
+            text: Translation.tr("Hide idle icons")
+            description: Translation.tr("Ones with nothing to show right now")
             option: "bar.tray.filterPassive"
-            tooltip: Translation.tr("Icons the app marks as passive (nothing to show right now)")
         }
         ConfigSwitch {
             text: Translation.tr("Monochrome icons")
-            description: Translation.tr("In one colour, to match the rest of the shell")
+            description: Translation.tr("In one colour, to match the shell")
             option: "bar.tray.monochromeIcons"
         }
     }
     ContentSection {
         title: Translation.tr("Dock")
         icon: "dock_to_bottom"
-        spacing: 10
         ConfigSwitch {
             text: Translation.tr("Show the dock")
             option: "dock.enable"
-            tooltip: Translation.tr("Running and pinned apps along the bottom of the screen")
+            description: Translation.tr("Running and pinned apps along the bottom")
         }
         ConfigSwitch {
             text: Translation.tr("Keep it open at login")
-            description: Translation.tr("Off: it stays hidden until you call it up")
+            description: Translation.tr("Off: hidden until you call it up")
             visible: Config.options.dock.enable
             option: "dock.pinnedOnStartup"
         }
         ConfigSwitch {
             text: Translation.tr("Show it on hover")
-            description: Translation.tr("Point at the bottom edge of the screen to bring it up")
+            description: Translation.tr("Point at the screen's bottom edge")
             visible: Config.options.dock.enable
             option: "dock.hoverToReveal"
         }
         ConfigSpinBox {
             text: Translation.tr("Hover area height")
-            description: Translation.tr("How close to the edge the pointer has to be")
+            description: Translation.tr("How close the pointer has to be")
             visible: Config.options.dock.enable && Config.options.dock.hoverToReveal
             option: "dock.hoverRegionHeight"
             suffix: "px"
@@ -148,7 +198,6 @@ ContentPage {
         }
         ConfigSpinBox {
             text: Translation.tr("Height")
-            description: Translation.tr("How tall the dock is")
             visible: Config.options.dock.enable
             option: "dock.height"
             suffix: "px"
@@ -158,7 +207,7 @@ ContentPage {
         }
         ConfigSwitch {
             text: Translation.tr("Monochrome icons")
-            description: Translation.tr("In one colour, to match the rest of the shell")
+            description: Translation.tr("In one colour, to match the shell")
             visible: Config.options.dock.enable
             option: "dock.monochromeIcons"
         }

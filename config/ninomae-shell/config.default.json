@@ -2,7 +2,7 @@
   "appearance": {
     "extraBackgroundTint": true,
     "palette": {
-      "type": "scheme-content"
+      "type": "auto"
     },
     "themeTransition": true,
     "glass": true,
@@ -17,6 +17,7 @@
   },
   "apps": {
     "bluetooth": "~/.config/hypr/hyprland/scripts/launch_first_available.sh \"blueman-manager\" \"kitty -1 bluetoothctl\"",
+    "codeEditor": "",
     "network": "nm-connection-editor",
     "networkEthernet": "nm-connection-editor",
     "taskManager": "kitty -1 btop",
@@ -43,6 +44,8 @@
   },
   "bar": {
     "bottom": false,
+    "showDate": true,
+    "scroll": true,
     "cornerStyle": 1,
     "indicators": {
       "battery": {
@@ -57,10 +60,11 @@
       "memoryWarningThreshold": 95
     },
     "screenList": [],
-    "showBackground": true,
     "tray": {
       "filterPassive": true,
-      "hiddenItems": ["easyeffects"],
+      "hiddenItems": [
+        "easyeffects"
+      ],
       "invertPinnedItems": true,
       "monochromeIcons": true,
       "pinnedItems": [],
@@ -138,24 +142,26 @@
     "clipKey": "grave",
     "clipKeyLabel": "`",
     "clipMic": false,
+    "clipQuality": "normal",
     "clipSeconds": 60,
     "clipsEnabled": true,
-    "overlayEnabled": true,
     "clipsFolder": "~/Videos/Clips",
     "fallbackToIcons": false,
     "hidePartialBoxArt": true,
     "hideWithoutBoxArt": true,
+    "immichAuto": false,
     "immichEnabled": true,
     "immichUrl": "",
     "launchAnimation": true,
-    "particleDepth": true,
-    "particleParallax": false,
     "newsUpdatesOnly": false,
     "newsVideoVolume": 1,
-    "sortOrder": "recency",
+    "overlayEnabled": true,
+    "particleDepth": true,
+    "particleParallax": false,
     "showOnly": "all",
-    "steamAtLogin": false,
+    "sortOrder": "recency",
     "steamApiKey": "",
+    "steamAtLogin": false,
     "steamGridDbApiKey": ""
   },
   "hacks": {
@@ -163,6 +169,7 @@
   },
   "input": {
     "keyboard": {
+      "capsLock": "caps",
       "numlockByDefault": true,
       "repeatDelay": 250,
       "repeatRate": 35
@@ -173,6 +180,12 @@
       "naturalScroll": false,
       "scrollFactor": 1,
       "sensitivity": 0
+    },
+    "pointer": {
+      "focus": true,
+      "hideWhenStill": false,
+      "hideWhileTyping": false,
+      "size": 24
     },
     "touchpad": {
       "clickfinger": false,
@@ -194,6 +207,9 @@
       "touchpadScrollFactor": 450
     }
   },
+  "display": {
+    "hdrInGames": true
+  },
   "light": {
     "antiFlashbang": {
       "enable": false
@@ -213,6 +229,7 @@
     },
     "launchOnStartup": false,
     "materialShapeChars": false,
+    "screenOffAfter": 30,
     "security": {
       "requirePasswordToPower": false,
       "unlockKeyring": true
@@ -220,13 +237,21 @@
   },
   "media": {
     "filterDuplicatePlayers": true,
-    "coverColours": true
+    "coverColours": true,
+    "barSteps": true,
+    "showOnBar": true
+  },
+  "power": {
+    "awakeForDownloads": true,
+    "performanceInGames": false
   },
   "networking": {
     "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36"
   },
   "notifications": {
-    "timeout": 5000
+    "timeout": 5000,
+    "quietInGames": false,
+    "urgentAlways": false
   },
   "osd": {
     "timeout": 1000
@@ -254,6 +279,9 @@
     "updateInterval": 3000
   },
   "search": {
+    "clipboard": {
+      "keep": 300
+    },
     "engineBaseUrl": "https://www.google.com/search?q=",
     "excludedSites": [
       "quora.com",
@@ -263,7 +291,12 @@
       "imageSearchEngineBaseUrl": "https://lens.google.com/uploadbyurl?url=",
       "useCircleSelection": false
     },
-    "nonAppResultDelay": 30,
+    "mostUsedFirst": true,
+    "offer": {
+      "command": false,
+      "math": false,
+      "web": false
+    },
     "prefix": {
       "action": "/",
       "app": ">",
@@ -271,10 +304,8 @@
       "emojis": ":",
       "math": "=",
       "shellCommand": "$",
-      "showDefaultActionsWithoutPrefix": false,
       "webSearch": "?"
-    },
-    "sloppy": false
+    }
   },
   "sidebar": {
     "keepRightSidebarLoaded": true,
@@ -321,10 +352,16 @@
     "showAmPm": false
   },
   "windows": {
-    "layoutPreset": "auto",
+    "borderSize": 2,
     "gapsIn": 4,
     "gapsOut": 5,
-    "borderSize": 2,
+    "layoutPreset": "auto",
+    "mainWindow": 50,
+    "columnWidth": 33,
+    "newIsMain": false,
+    "attention": true,
+    "animations": true,
+    "dim": 2.5,
     "rounding": 8
   }
 }

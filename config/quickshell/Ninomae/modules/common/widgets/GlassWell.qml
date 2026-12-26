@@ -10,12 +10,13 @@ import QtQuick
  */
 Rectangle {
     id: root
+    property bool topLight: true // Off (Settings): the rim alone
     radius: Appearance.rounding.normal
     color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4)
     border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colInk, 0.9) }
 
     EdgeLight {
-        visible: root.width > 96 // Narrower, all that's left between the margins is a dot (the selector's rail)
+        visible: root.topLight && root.width > 96 // Narrower, all that's left between the margins is a dot (the selector's rail)
         anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 24; rightMargin: 24 }
         strength: 0.22
     }

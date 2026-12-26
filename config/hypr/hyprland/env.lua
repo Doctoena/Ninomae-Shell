@@ -68,9 +68,9 @@ hl.env("QML_IMPORT_PATH", os.getenv("HOME") .. "/.local/lib/qt6/qml")
 local accentCursor = io.open(os.getenv("HOME") .. "/.local/share/icons/Ninomae-Cursor-accent/manifest.hl")
 if accentCursor then accentCursor:close() end
 hl.env("XCURSOR_THEME", accentCursor and "Ninomae-Cursor-accent" or "BreezeX-RosePine-Linux")
-hl.env("XCURSOR_SIZE", "24")
+hl.env("XCURSOR_SIZE", require("hyprland/vars").pointerSize)
 hl.env("HYPRCURSOR_THEME", accentCursor and "Ninomae-Cursor-accent" or "rose-pine-hyprcursor")
-hl.env("HYPRCURSOR_SIZE", "24")
+hl.env("HYPRCURSOR_SIZE", require("hyprland/vars").pointerSize)
 
 -- Quickshell virtual environment
 hl.env("NINOMAE_SHELL_VIRTUAL_ENV", os.getenv("HOME") .. "/.local/state/quickshell/.venv") -- Full path: scripts use it as-is

@@ -21,7 +21,7 @@ hl.on("hyprland.start", function()
 
     -- Core components (secrets, idle/lock daemon, location for weather/night light)
     hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
-    hl.exec_cmd("hypridle")
+    hl.exec_cmd("~/.config/quickshell/" .. qs .. "/scripts/idle/start.sh") -- hypridle
     hl.exec_cmd("~/.config/hypr/hyprland/scripts/start_geoclue_agent.sh")
 
     -- GTK theme (needs the adw-gtk3-theme package). Set here so a fresh install is themed
@@ -34,7 +34,7 @@ hl.on("hyprland.start", function()
         ["icon-theme"]   = "Ninomae-Icons-accent",
         -- Rosé Pine in the accent once recolor_cursor.py has made it (see env.lua)
         ["cursor-theme"] = accentCursor and "Ninomae-Cursor-accent" or "BreezeX-RosePine-Linux",
-        ["cursor-size"]  = "24",
+        ["cursor-size"]  = require("hyprland/vars").pointerSize,
     }
     for key, value in pairs(gtk) do
         hl.exec_cmd("gsettings set org.gnome.desktop.interface " .. key .. " '" .. value .. "'")

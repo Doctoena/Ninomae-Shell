@@ -44,6 +44,7 @@ TextField {
     background: Item {
         GlassWell {
             visible: root.well
+            topLight: false
             anchors.fill: parent
             radius: height / 2
             border.color: root.typing ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45)

@@ -18,21 +18,23 @@ Singleton {
         { displayName: Translation.tr("Auto"), value: "auto",
             about: Translation.tr("Centred on an ultrawide monitor, Normal on anything narrower") },
         { displayName: Translation.tr("Centred"), value: "centred",
-            about: Translation.tr("The main window in the middle at half the width, others at the sides") },
+            about: Translation.tr("The main window in the middle, others at the sides") },
         { displayName: Translation.tr("Side by side"), value: "sideBySide",
-            about: Translation.tr("Two windows split the screen in half, more stack on the right") },
+            about: Translation.tr("Two windows beside each other, more stack on the right") },
         { displayName: Translation.tr("Columns"), value: "columns",
-            about: Translation.tr("Scrolling columns, each a third of the screen wide") },
+            about: Translation.tr("Columns beside each other, more scroll in from the side") },
         { displayName: Translation.tr("Normal"), value: "normal",
             about: Translation.tr("Regular tiling, for normal-width monitors") }
     ]
     // Each layout's windows: [x, y, width, height] as parts of the space under the bar, and whether it's the
-    // focused one. Columns' fourth one runs off the edge, as it scrolls
+    // focused one
+    readonly property real main: Math.max(30, Math.min(80, Config.options.windows.mainWindow)) / 100 // The main window's part
+    readonly property real column: Config.options.windows.columnWidth === 33 ? 1 / 3 : Config.options.windows.columnWidth / 100
     readonly property var windows: ({
         normal: [[0, 0, 0.5, 1, true], [0.5, 0, 0.5, 0.5], [0.5, 0.5, 0.25, 0.5], [0.75, 0.5, 0.25, 0.5]],
-        centred: [[0.25, 0, 0.5, 1, true], [0, 0, 0.25, 1], [0.75, 0, 0.25, 1]],
-        sideBySide: [[0, 0, 0.5, 1, true], [0.5, 0, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5]],
-        columns: [[0, 0, 0.333, 1], [0.333, 0, 0.333, 1, true], [0.667, 0, 0.333, 1], [1, 0, 0.333, 1]]
+        centred: [[(1 - main) / 2, 0, main, 1, true], [0, 0, (1 - main) / 2, 1], [(1 + main) / 2, 0, (1 - main) / 2, 1]],
+        sideBySide: [[0, 0, main, 1, true], [main, 0, 1 - main, 0.5], [main, 0.5, 1 - main, 0.5]],
+        columns: [0, 1, 2, 3, 4].filter(i => i * column < 1).map(i => [i * column, 0, column, 1, i === 1])
     })
     function drawn(value) { return value === "auto" ? (root.ultrawide ? "centred" : "normal") : value; }
     function about(value) { return root.choices.find(c => c.value === value)?.about ?? ""; }

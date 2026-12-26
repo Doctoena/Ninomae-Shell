@@ -109,7 +109,11 @@ Singleton {
     property var popupList: list.filter((notif) => notif.popup);
     // Pop-ups held for a while without do not disturb (the screen recorder while it records), not saved
     property bool held: false
-    property bool popupInhibited: (GlobalStates?.sidebarRightOpen ?? false) || silent || held
+    readonly property bool quietGame: Config.options.notifications.quietInGames && GameClips.game !== ""
+    function popupInhibited(notification) {
+        if ((GlobalStates?.sidebarRightOpen ?? false) || held) return true;
+        return (silent || quietGame) && !(Config.options.notifications.urgentAlways && notification.urgency === NotificationUrgency.Critical);
+    }
     // Debounce file writes to reduce I/O
     Timer {
         id: saveDebounceTimer
@@ -184,7 +188,7 @@ Singleton {
             });
 			root.list = root.trimmed([...root.list, newNotifObject]);
             // Popup
-            if (!root.popupInhibited) {
+            if (!root.popupInhibited(notification)) {
                 newNotifObject.popup = true;
                 if (notification.expireTimeout != 0) {
                     newNotifObject.timer = notifTimerComponent.createObject(root, {

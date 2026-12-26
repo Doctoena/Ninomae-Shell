@@ -17,6 +17,7 @@ import qs.modules.common.functions
  * ~/.local/state/quickshell/user/window_rules.lua (hypr/hyprland/Windowrules.lua loads it) and reloads Hyprland,
  * only when that file would change.
  * A rule: { name, note, enabled, match: { class, title, xwayland, float… }, effects: { float, opacity, size… } }.
+ * One of your own can have a `kind` ("shell", "games"…): it's listed with the shipped ones of that kind.
  * match and effects are Hyprland's own fields (patterns are regular expressions), so anything Settings doesn't
  * show a control for is kept as it is.
  */
@@ -83,6 +84,30 @@ Singleton {
         if (name === undefined) return;
         const c = Object.assign({}, root.changed); delete c[name];
         root.save(c, root.removed, root.added);
+    }
+    // ── The built-in ones, by name. One removed before counts as off ──
+    function shippedOn(name) {
+        return !root.removed.includes(name) && (root.changed[name] ?? root.defaults.find(d => d.name === name))?.enabled !== false;
+    }
+    // `kind`: your own rules of that kind too (Settings → Windows, under Built-in fixes)
+    function setShippedOn(names, on, kind) {
+        const c = Object.assign({}, root.changed);
+        for (const name of names) {
+            const shipped = root.defaults.find(d => d.name === name);
+            if (!shipped) continue;
+            const rule = Object.assign({}, c[name] ?? shipped, { enabled: on });
+            if (root.same(rule, shipped)) delete c[name]; else c[name] = rule;
+        }
+        root.save(c, root.removed.filter(n => !names.includes(n)),
+            root.added.map(r => kind && r.kind === kind ? Object.assign({}, r, { enabled: on }) : r));
+    }
+    // Without the tiled windows' shadow: that's a switch of its own, under Layout
+    readonly property var builtinNames: root.defaults.filter(d => d.builtin && d.name !== "tiled-no-shadow").map(d => d.name)
+    readonly property bool builtinChanged: root.builtinNames.some(n => root.changed[n] !== undefined || root.removed.includes(n))
+    function restoreBuiltin() {
+        const c = Object.assign({}, root.changed);
+        for (const n of root.builtinNames) delete c[n];
+        root.save(c, root.removed.filter(n => !root.builtinNames.includes(n)), root.added);
     }
 
     // Same rule, whatever the order of its fields

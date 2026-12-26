@@ -1,64 +1,299 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Quickshell.Io
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-// Settings → Captures: screenshots (where they're saved), recordings, clips while a game runs and backing both up to Immich
+// Settings → Captures: where screenshots, recordings and clips are saved (their folders, and Immich), then how
+// recordings and clips while a game runs are made
 ContentPage {
+    id: page
+    readonly property var opts: Config.options.gameLauncher
     Component.onCompleted: KeyringStorage.fetchKeyringData() // Immich's address and key are in the keyring
-    ContentSection {
-        title: Translation.tr("Screenshots")
-        icon: "screenshot_region"
-        spacing: 10
-        ConfigSwitch {
-            text: Translation.tr("Also save them to a folder")
-            option: "regionSelector.save"
-            tooltip: Translation.tr("They're always copied to the clipboard")
+
+    // The keys that take one, as they're bound (they go by the keyboard's layout)
+    function boundKeys(comment) {
+        for (const column of HyprlandKeybinds.keybinds.children ?? [])
+            for (const section of column.children ?? [])
+                for (const bind of section.keybinds ?? [])
+                    if (bind.comment === comment) return [...bind.mods, bind.key];
+        return [];
+    }
+    function size(bytes) { return bytes >= 1e9 ? Translation.tr("%1 GB").arg((bytes / 1e9).toFixed(1)) : Translation.tr("%1 MB").arg(Math.max(1, Math.round(bytes / 1e6))); }
+
+    // ── Immich: whether the server answers and takes the key, asked as the page opens and after a change ──
+    readonly property string immichUrl: (KeyringStorage.get("gameLauncher", "immichUrl") || opts.immichUrl).trim().replace(/\/+$/, "")
+    readonly property string immichKey: KeyringStorage.get("gameLauncher", "immichApiKey")
+    readonly property string immichHost: immichUrl.replace(/^https?:\/\//, "").replace(/\/.*$/, "")
+    readonly property bool immichReady: immichUrl !== "" && immichKey !== ""
+    readonly property string immichLogin: opts.immichEnabled && immichReady ? immichUrl + "\n" + immichKey : ""
+    property string immichState: "" // "", "checking", "ok", "key", "permission", "unreachable"
+    property bool immichForm: false // Its address and key shown, to set up or change
+    onImmichLoginChanged: checkImmich()
+    function checkImmich() {
+        immichCheck.running = false;
+        immichState = immichLogin === "" ? "" : "checking";
+        if (immichLogin !== "") Qt.callLater(() => immichCheck.running = page.immichLogin !== "");
+    }
+    Process {
+        id: immichCheck
+        command: [Quickshell.shellPath("scripts/game-launcher/immich_upload.py"), "--check", page.immichUrl]
+        environment: ({ IMMICH_API_KEY: page.immichKey }) // Not an argument: any process can read those (ps)
+        stdout: StdioCollector {
+            onStreamFinished: { try { page.immichState = JSON.parse(text).state; } catch (e) {} } // Nothing: stopped for a newer one
         }
-        SettingRow {
-            visible: Config.options.regionSelector.save
-            text: Translation.tr("Folder")
-            description: Translation.tr("Where screenshots are saved")
-            ChipField {
-                icon: "folder"
-                Layout.preferredWidth: 320
-                text: Config.options.regionSelector.saveDir
-                onTextChanged: Config.options.regionSelector.saveDir = text
+    }
+
+    // A kind of capture as a tile: how many are saved, the key that takes one, and its folder
+    component FolderTile: Rectangle {
+        id: tile
+        required property string name
+        required property string symbol
+        required property string folder // Its option
+        property var keys: []
+        readonly property string path: Config.get(folder) ?? ""
+        property int count: -1 // -1: not counted yet
+        property real bytes: 0
+        property bool wrong: false // What's typed isn't a folder's path
+        Layout.fillWidth: true
+        implicitHeight: 126
+        radius: Appearance.rounding.inWell
+        color: Appearance.ink(0.04)
+        onPathChanged: recount()
+        Component.onCompleted: recount()
+        function recount() {
+            counter.running = false;
+            Qt.callLater(() => counter.running = true);
+        }
+        Process { // The pictures and videos in it, a game's own folders too
+            id: counter
+            command: ["bash", "-c", `find -L "$1" -maxdepth 4 -type f -regextype posix-extended -iregex '.*\\.(png|jpe?g|webp|avif|mp4|mkv|webm|mov|gif)' -printf '%s\\n' 2>/dev/null | awk '{ n++; b += $1 } END { printf "%d %.0f\\n", n, b }'`,
+                "count", Config.expandHome(tile.path)]
+            stdout: SplitParser { onRead: line => [tile.count, tile.bytes] = line.split(" ").map(Number) }
+        }
+        ColumnLayout {
+            anchors { fill: parent; leftMargin: 14; rightMargin: 12; topMargin: 12; bottomMargin: 12 }
+            spacing: 0
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 12
+                Rectangle {
+                    implicitWidth: 38
+                    implicitHeight: 38
+                    radius: 19
+                    color: Appearance.ink(0.08)
+                    MaterialSymbol {
+                        anchors.centerIn: parent
+                        text: tile.symbol
+                        iconSize: 20
+                        fill: 1
+                        color: Appearance.colors.colPrimary
+                    }
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 1
+                    StyledText {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        text: tile.name
+                        color: Appearance.colors.colOnLayer1
+                    }
+                    StyledText {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        text: tile.wrong ? Translation.tr("Start with ~ or /") : tile.count < 0 ? "" : tile.count === 0 ? Translation.tr("None yet")
+                            : Translation.tr("%1 saved, %2").arg(tile.count).arg(page.size(tile.bytes))
+                        font.pixelSize: Appearance.font.pixelSize.smaller
+                        color: tile.wrong ? Appearance.colors.colError : Appearance.colors.colSubtextGlass
+                    }
+                }
+                Row {
+                    spacing: 4
+                    Repeater {
+                        model: tile.keys
+                        KeyChip {
+                            required property string modelData
+                            key: HyprlandKeybinds.chipText(modelData)
+                            symbol: HyprlandKeybinds.chipIcon(modelData)
+                        }
+                    }
+                }
+            }
+            Item { Layout.fillHeight: true }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                ChipField {
+                    Layout.fillWidth: true
+                    icon: "folder"
+                    text: tile.path
+                    onTextEdited: tile.wrong = false
+                    onEditingFinished: { // Kept once it's all typed. Emptied: as it was
+                        const typed = text.trim().replace(/(.)\/+$/, "$1");
+                        tile.wrong = typed !== "" && !/^(~(\/|$)|\/)/.test(typed);
+                        if (tile.wrong) return;
+                        if (typed !== "") Config.set(tile.folder, typed);
+                        text = Qt.binding(() => tile.path);
+                    }
+                }
+                RippleButtonWithIcon { // Made if it isn't there: nothing's been saved yet
+                    materialIcon: "folder_open"
+                    mainText: Translation.tr("Open")
+                    onClicked: Quickshell.execDetached(["sh", "-c", 'mkdir -p -- "$1" && xdg-open "$1"', "open-folder", Config.expandHome(tile.path)])
+                }
+            }
+        }
+    }
+
+    ContentSection {
+        title: Translation.tr("Where they go")
+        tooltip: Translation.tr("The folder each is saved in. A new folder starts empty: what you have stays in the old one")
+        icon: "folder"
+        GridLayout { // Side by side, or one under the other
+            Layout.fillWidth: true
+            Layout.margins: 6
+            columns: width >= 900 ? 3 : 1
+            columnSpacing: 4
+            rowSpacing: 4
+            uniformCellWidths: true
+            FolderTile {
+                name: Translation.tr("Screenshots")
+                symbol: "screenshot_region"
+                folder: "regionSelector.saveDir"
+                keys: page.boundKeys("Screenshot")
+            }
+            FolderTile {
+                name: Translation.tr("Recordings")
+                symbol: "radio_button_checked"
+                folder: "recorder.folder"
+                keys: page.boundKeys("Record, or stop recording")
+            }
+            FolderTile {
+                name: Translation.tr("Clips")
+                symbol: "videocam"
+                folder: "gameLauncher.clipsFolder"
+                keys: page.opts.clipsEnabled ? (page.opts.clipKeyLabel || "`").split("+") : []
+            }
+        }
+        ConfigSwitch {
+            text: Translation.tr("Save screenshots to their folder")
+            option: "regionSelector.save"
+            description: Translation.tr("They're always copied to the clipboard")
+        }
+        SettingRow { // Not in the folder above: the launcher shows a game's screenshots on its page
+            id: gameShotRow
+            readonly property var keys: page.boundKeys("Screenshot (in a game)")
+            visible: keys.length > 0
+            text: Translation.tr("Screenshots in a game")
+            description: Translation.tr("Kept with the game, in Screenshots/Games or its own folder")
+            Repeater {
+                model: gameShotRow.keys
+                KeyChip {
+                    required property string modelData
+                    key: HyprlandKeybinds.chipText(modelData)
+                    symbol: HyprlandKeybinds.chipIcon(modelData)
+                }
+            }
+        }
+        SettingRow { // On or off, and how it stands. Its address and key show to set it up or change them
+            readonly property bool on: page.opts.immichEnabled
+            readonly property string st: page.immichState
+            text: Translation.tr("Immich backup")
+            description: !on ? Translation.tr("A cloud button on a game's captures, an album for each game")
+                : !page.immichReady ? (KeyringStorage.loaded ? Translation.tr("Not set up yet") : "")
+                : st === "ok" ? Translation.tr("Connected to %1. An album for each game").arg(page.immichHost)
+                : st === "key" ? Translation.tr("%1 doesn't accept the key").arg(page.immichHost)
+                : st === "permission" ? Translation.tr("The key is missing a permission")
+                : st === "unreachable" ? Translation.tr("Can't reach Immich at %1").arg(page.immichHost)
+                : Translation.tr("Checking %1").arg(page.immichHost)
+            descriptionColor: ["key", "permission", "unreachable"].includes(st) ? Appearance.colors.colError : undefined
+            leading: Rectangle {
+                readonly property bool lit: page.immichState === "ok"
+                implicitWidth: 34
+                implicitHeight: 34
+                radius: 17
+                color: lit ? Appearance.colors.colPrimary : Appearance.ink(0.08)
+                MaterialSymbol {
+                    anchors.centerIn: parent
+                    text: parent.lit ? "cloud_done" : ["key", "permission", "unreachable"].includes(page.immichState) ? "cloud_off" : "cloud"
+                    iconSize: 18
+                    fill: 1
+                    color: parent.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary
+                }
             }
             RippleButtonWithIcon {
-                materialIcon: "folder_open"
-                mainText: Translation.tr("Open")
-                onClicked: Qt.openUrlExternally(`file://${Config.expandHome(Config.options.regionSelector.saveDir)}`)
+                visible: page.immichState === "unreachable"
+                materialIcon: "refresh"
+                mainText: Translation.tr("Try again")
+                onClicked: page.checkImmich()
             }
+            RippleButtonWithIcon {
+                visible: page.opts.immichEnabled
+                materialIcon: page.immichForm ? "check" : page.immichReady ? "edit" : "login"
+                mainText: page.immichForm ? Translation.tr("Done") : page.immichReady ? Translation.tr("Change") : Translation.tr("Set up")
+                onClicked: page.immichForm = !page.immichForm
+            }
+            StyledSwitch {
+                checked: page.opts.immichEnabled
+                onClicked: page.opts.immichEnabled = !page.opts.immichEnabled
+            }
+        }
+        SettingRow {
+            visible: page.opts.immichEnabled && page.immichForm
+            text: Translation.tr("Address")
+            description: Translation.tr("Like https://photos.example.com")
+            SecretChip { // In the keyring too: it's your server's address, kept out of the dotfiles
+                secret: false
+                icon: "link"
+                enabled: KeyringStorage.loaded
+                placeholderText: "https://"
+                text: page.immichUrl
+                onEditingFinished: {
+                    let link = text.trim().replace(/\/+$/, "");
+                    if (link !== "" && !/^https?:\/\//i.test(link)) link = "https://" + link;
+                    if (link !== page.immichUrl) {
+                        KeyringStorage.set("gameLauncher", "immichUrl", link);
+                        page.opts.immichUrl = "";
+                    }
+                    text = Qt.binding(() => page.immichUrl);
+                }
+            }
+        }
+        SettingRow {
+            visible: page.opts.immichEnabled && page.immichForm
+            text: Translation.tr("API key")
+            description: Translation.tr("From Immich → Account Settings → API Keys")
+            tooltip: Translation.tr("Give it asset.upload, asset.read, asset.view, asset.download, album.read, album.create and albumAsset.create. The address and key are kept in your system keyring")
+            SecretChip { // Hidden until shown: they're personal credentials
+                enabled: KeyringStorage.loaded
+                placeholderText: Translation.tr("Paste your key")
+                text: page.immichKey
+                onEditingFinished: {
+                    if (text.trim() !== page.immichKey) KeyringStorage.set("gameLauncher", "immichApiKey", text.trim());
+                    text = Qt.binding(() => page.immichKey);
+                }
+            }
+        }
+        ConfigSwitch {
+            visible: page.opts.immichEnabled && page.immichReady
+            text: Translation.tr("Back up on its own")
+            description: Translation.tr("A game's new screenshots and clips go to Immich when you quit it")
+            option: "gameLauncher.immichAuto"
         }
     }
     ContentSection {
         title: Translation.tr("Recordings")
         icon: "radio_button_checked"
-        spacing: 10
-        SettingRow {
-            text: Translation.tr("Folder")
-            description: Translation.tr("Where screen recordings are saved")
-            ChipField {
-                icon: "folder"
-                Layout.preferredWidth: 320
-                text: Config.options.recorder.folder
-                onTextChanged: Config.options.recorder.folder = text
-            }
-            RippleButtonWithIcon {
-                materialIcon: "folder_open"
-                mainText: Translation.tr("Open")
-                onClicked: Qt.openUrlExternally(`file://${Config.expandHome(Config.options.recorder.folder)}`)
-            }
-        }
-        ConfigSpinBox {
+        ConfigChoiceRow {
             text: Translation.tr("Count before it starts")
-            description: Translation.tr("Seconds to get ready after you press Start, 0 for none")
             option: "recorder.countdown"
-            from: 0
-            to: 60
-            suffix: "s"
+            options: { // One set by hand is kept as a choice too
+                const own = Config.options.recorder.countdown;
+                return [0, 3, 5, 10].concat([0, 3, 5, 10].includes(own) ? [] : [own]).sort((a, b) => a - b)
+                    .map(n => ({ displayName: n === 0 ? Translation.tr("Off") : Translation.tr("%1 s").arg(n), value: n }));
+            }
         }
         ConfigComboBox {
             text: Translation.tr("Frame rate")
@@ -73,22 +308,19 @@ ContentPage {
             text: Translation.tr("Show the pointer")
             option: "recorder.cursor"
         }
+        ConfigSwitch {
+            text: Translation.tr("Hold notifications")
+            description: Translation.tr("So they aren't in the video")
+            option: "recorder.holdNotifications"
+        }
     }
     ContentSection {
         title: Translation.tr("Clips")
         icon: "videocam"
-        spacing: 10
         ConfigSwitch {
             text: Translation.tr("Record clips while playing")
             option: "gameLauncher.clipsEnabled"
-            tooltip: Translation.tr("While a game runs, the last moments are kept in memory. Press %1 to save them to %2. Nothing records outside games")
-                .arg(Config.options.gameLauncher.clipKeyLabel || "`").arg(Config.options.gameLauncher.clipsFolder)
-        }
-        ConfigSwitch {
-            text: Translation.tr("Include my mic")
-            visible: Config.options.gameLauncher.clipsEnabled
-            option: "gameLauncher.clipMic"
-            tooltip: Translation.tr("Your voice mixed in with the game and voice chat. Applies from the next game")
+            description: Translation.tr("Press the key to save what just happened")
         }
         // The save key: click, then press the new key (or combo). Stored as Hyprland writes it; services/GameClips.qml
         // binds it (pass-through, so it still types). Key names where they exist, so it reads well in the
@@ -99,7 +331,7 @@ ContentPage {
             property bool recording: false
             readonly property bool isDefault: (Config.options.gameLauncher.clipKey || "grave") === "grave"
             text: recording ? Translation.tr("Press the new key or combo. Esc cancels") : Translation.tr("Save key")
-            tooltip: recording ? "" : Translation.tr("Saves the clip while a game runs. It still types normally everywhere")
+            tooltip: recording ? "" : Translation.tr("It still types normally")
             labelColor: recording ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
             Repeater { // The key, as in the Keybinds list
                 model: clipKeyRow.recording ? [] : (Config.options.gameLauncher.clipKeyLabel || "`").split("+")
@@ -132,6 +364,7 @@ ContentPage {
             }
             Item {
                 id: keyCatcher
+                parent: clipKeyRow // Not in the row of buttons: its gap left Change short of the row's end
                 width: 0; height: 0
                 onActiveFocusChanged: if (!activeFocus) clipKeyRow.recording = false
                 readonly property var named: ({
@@ -234,7 +467,8 @@ ContentPage {
         ConfigChoiceRow {
             visible: Config.options.gameLauncher.clipsEnabled
             text: Translation.tr("Clip length")
-            description: Translation.tr("How much of what just happened a clip keeps")
+            description: Translation.tr("Up to %1 a clip on your screen, held in memory while you play")
+                .arg(page.size(FrameRates.largestClipKbps * 1000 / 8 * Config.options.gameLauncher.clipSeconds))
             option: "gameLauncher.clipSeconds"
             options: [
                 { displayName: Translation.tr("30 s"), value: 30 },
@@ -243,46 +477,22 @@ ContentPage {
                 { displayName: Translation.tr("5 min"), value: 300 }
             ]
         }
-    }
-    ContentSection {
-        title: Translation.tr("Immich backup")
-        icon: "cloud_upload"
-        spacing: 10
-        ConfigSwitch {
-            text: Translation.tr("Back up to Immich")
-            option: "gameLauncher.immichEnabled"
-            tooltip: Translation.tr("A cloud button on a game's screenshots and clips uploads them to your own Immich server, in an album named after the game")
+        ConfigChoiceRow {
+            visible: Config.options.gameLauncher.clipsEnabled
+            text: Translation.tr("Clip quality")
+            description: Translation.tr("From the next game")
+            option: "gameLauncher.clipQuality"
+            options: [
+                { displayName: Translation.tr("Smaller"), value: "small" },
+                { displayName: Translation.tr("Normal"), value: "normal" },
+                { displayName: Translation.tr("Best"), value: "best" }
+            ]
         }
-        ContentSubsection {
-            title: Translation.tr("Immich server")
-            visible: Config.options.gameLauncher.immichEnabled
-            SettingRow {
-                text: Translation.tr("Address")
-                description: Translation.tr("Your Immich server, like https://photos.example.com")
-                SecretChip { // In the keyring too: it's your server's address, kept out of the dotfiles
-                    secret: false
-                    icon: "link"
-                    enabled: KeyringStorage.loaded
-                    placeholderText: "https://"
-                    text: KeyringStorage.get("gameLauncher", "immichUrl") || Config.options.gameLauncher.immichUrl
-                    onEditingFinished: if (text.trim() !== KeyringStorage.get("gameLauncher", "immichUrl")) {
-                        KeyringStorage.set("gameLauncher", "immichUrl", text.trim());
-                        Config.options.gameLauncher.immichUrl = "";
-                    }
-                }
-            }
-            SettingRow {
-                text: Translation.tr("API key")
-                description: Translation.tr("Made in Immich → Account Settings → API Keys")
-                tooltip: Translation.tr("Give it asset.upload, asset.read, asset.view, asset.download, album.read, album.create and albumAsset.create. The address and key are kept in your system keyring")
-                SecretChip { // Hidden until shown: they're personal credentials
-                    enabled: KeyringStorage.loaded
-                    placeholderText: Translation.tr("Paste your key")
-                    text: KeyringStorage.get("gameLauncher", "immichApiKey")
-                    onEditingFinished: if (text.trim() !== KeyringStorage.get("gameLauncher", "immichApiKey"))
-                        KeyringStorage.set("gameLauncher", "immichApiKey", text.trim())
-                }
-            }
+        ConfigSwitch {
+            text: Translation.tr("Include my mic")
+            visible: Config.options.gameLauncher.clipsEnabled
+            option: "gameLauncher.clipMic"
+            tooltip: Translation.tr("From the next game")
         }
     }
 }

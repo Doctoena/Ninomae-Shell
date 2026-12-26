@@ -12,8 +12,8 @@ import Quickshell.Services.Mpris
  * Bar player, in the middle of the bar while something plays, on three joined pieces (BarContent): the cover's and the
  * track's, both lit in the colour of the cover (CoverTint), and the words' between them. The cover, round, is the
  * play/pause button: pointed at or paused, it darkens with play/pause on it. Then one line: the title, a dot, the
- * artist in a soft shade of the cover's colour. Last the track in steps, as in the media drawer (none without a
- * length: a stream).
+ * artist in a soft shade of the cover's colour. Last the track in steps, as in the media drawer, or without them
+ * (Settings → Bar, media.barSteps, or a narrow screen) a fine ring round the cover. Neither without a length (a stream).
  * Left click opens the media panel (previous / next are there), middle click plays/pauses, right click (or mouse
  * forward) skips, mouse back goes to the previous track.
  */
@@ -37,19 +37,21 @@ Item {
     readonly property bool isPlaying: gone ? lastPlaying : livePlaying
     readonly property string cleanedTitle: StringUtils.cleanMusicTitle(activePlayer?.trackTitle, activePlayer?.trackArtist)
     readonly property string artistText: (activePlayer?.trackArtist ?? "") || AppSearch.playerName(activePlayer)
-    // Kept through the gaps where a browser drops the length (TrackTiming.qml); none at all: no steps
+    // Kept through the gaps where a browser drops the length (TrackTiming.qml); none at all: no steps or ring
     TrackTiming { id: timing; player: root.activePlayer }
     readonly property real maxMediaWidth: 420
     // The cover's colour as it glides between tracks: the cover's segment behind the player is lit with it (BarContent)
     readonly property color accentColour: accentFade.color
-    // The track's steps, where there's room for them. Held while a closed player fades out, as the rest
+    // The track: in steps where there's room for them (and they're on), else a ring round the cover. Held while a closed player fades out, as the rest
     property bool roomForSteps: true
     readonly property real liveFraction: timing.length > 0 ? timing.position / timing.length : 0
-    property bool hasSteps: false
+    property bool hasTrack: false
+    readonly property bool showSteps: hasTrack && roomForSteps && Config.options.media.barSteps
+    readonly property bool showRing: hasTrack && !showSteps
     property real trackFraction: 0
     function noteTrack() {
         if (activePlayer === null) return;
-        hasSteps = timing.hasLength;
+        hasTrack = timing.hasLength;
         trackFraction = liveFraction;
     }
     onLiveFractionChanged: noteTrack()
@@ -61,7 +63,7 @@ Item {
     readonly property real stepsWidth: stepsRoom.width // 0 without steps; glides as they come and go
     Item {
         id: stepsRoom
-        width: root.hasSteps && root.roomForSteps ? steps.implicitWidth + 11 + 14 : 0 // A little more by its round end
+        width: root.showSteps ? steps.implicitWidth + 11 + 14 : 0 // A little more by its round end
         Behavior on width { enabled: (root.parent?.opacity ?? 1) === 1; NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
     }
 
@@ -134,17 +136,23 @@ Item {
     implicitWidth: pill.width + (stepsWidth > 0 ? segmentGap + stepsWidth : 0)
     implicitHeight: pill.height
 
-    TrackSteps {
-        id: steps
-        x: pill.width + root.segmentGap + 11
-        anchors.verticalCenter: parent.verticalCenter
-        height: 14
-        fraction: root.trackFraction
-        accent: accentFade.color
-        unlit: Appearance.ink(0.15)
-        playing: root.isPlaying
-        opacity: root.stepsWidth > 0 ? root.wordsOpacity * Math.min(1, root.stepsWidth / implicitWidth) : 0
-        visible: opacity > 0
+    Item { // The steps, cut to their piece as it opens and closes
+        x: pill.width + root.segmentGap
+        width: root.stepsWidth
+        height: parent.height
+        clip: width < steps.width + 11 + 14
+        visible: width > 0
+        TrackSteps {
+            id: steps
+            x: 11
+            anchors.verticalCenter: parent.verticalCenter
+            height: 14
+            fraction: root.trackFraction
+            accent: accentFade.color
+            unlit: Appearance.ink(0.15)
+            playing: root.isPlaying
+            opacity: root.wordsOpacity * Math.min(1, root.stepsWidth / implicitWidth)
+        }
     }
     Item { // The cover and the words
         id: pill
@@ -184,11 +192,26 @@ Item {
                 implicitHeight: 30
                 readonly property bool showControl: playMouse.containsMouse || !root.isPlaying
 
-                Item {
-                    x: 3 // Concentric with the piece's round end (even: an odd size sat half a pixel off)
+                UsageRing { // How far through the track, without the steps: from the top, clockwise, over a faint full
+                    // circle, 2 px inside the piece's round end
+                    x: 2
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 24
-                    height: 24
+                    width: 26
+                    height: 26
+                    size: 26
+                    stroke: 1.5
+                    fraction: root.trackFraction
+                    colour: accentFade.color
+                    trackColour: ColorUtils.transparentize(accentFade.color, 0.82)
+                    icon: ""
+                    visible: opacity > 0
+                    opacity: !root.showRing ? 0 : root.isPlaying ? 1 : 0.55
+                    Behavior on opacity { NumberAnimation { duration: 250 } }
+                }
+                Item { // Concentric with the piece's round end, a little smaller in the ring (even sizes: an odd one sat half a pixel off)
+                    anchors.centerIn: parent
+                    width: root.showRing ? 20 : 24
+                    height: width
                     Rectangle { // Badge when there's no art
                         anchors.fill: parent
                         radius: width / 2

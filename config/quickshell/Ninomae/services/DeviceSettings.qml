@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import Quickshell.Services.UPower
 
 /**
  * Settings → Display and Settings → Input, applied to Hyprland with `hyprctl eval`. Like WindowLayout:
@@ -24,7 +25,10 @@ Singleton {
     // ── Input ──
     readonly property string inputLua: {
         const i = Config.options.input;
-        return `hl.config(${root.toLua({ input: {
+        // Caps Lock's key: left alone unless it's changed here, so kb_options set in a custom file stay
+        const caps = ({ escape: "caps:escape", ctrl: "ctrl:nocaps" })[i.keyboard.capsLock];
+        return `hl.config(${root.toLua({ input: Object.assign(caps ? { kb_options: caps } : {}, {
+            follow_mouse: i.pointer.focus ? 1 : 2, // 2: a click moves the keyboard, scrolling still goes where it points
             repeat_rate: i.keyboard.repeatRate,
             repeat_delay: i.keyboard.repeatDelay,
             numlock_by_default: i.keyboard.numlockByDefault,
@@ -41,6 +45,9 @@ Singleton {
                 clickfinger_behavior: i.touchpad.clickfinger,
                 tap_and_drag: i.touchpad.tapAndDrag,
             },
+        }), cursor: {
+            hide_on_key_press: i.pointer.hideWhileTyping,
+            inactive_timeout: i.pointer.hideWhenStill ? 5 : 0,
         } })})`;
     }
     function applyInput() {
@@ -48,6 +55,20 @@ Singleton {
     }
     // A settings change arrives as a whole config file reload, so many values change at once: apply once
     onInputLuaChanged: inputDebounce.restart()
+    readonly property string capsLock: Config.options.input.keyboard.capsLock
+    property string capsWas: ""
+    onCapsLockChanged: { // Back to Caps Lock: a reload puts back what the config files say
+        if (Config.ready && root.capsWas !== "" && root.capsLock === "caps") Quickshell.execDetached(["hyprctl", "reload"]);
+        root.capsWas = Config.ready ? root.capsLock : "";
+    }
+    // The pointer's size: at login env.lua has it, so only when it's changed
+    readonly property int pointerSize: Config.options.input.pointer.size
+    property int pointerSizeWas: 0
+    onPointerSizeChanged: {
+        if (Config.ready && root.pointerSizeWas > 0)
+            Quickshell.execDetached(["python3", "-I", Quickshell.shellPath("scripts/colors/recolor_cursor.py"), "--size"]);
+        if (Config.ready) root.pointerSizeWas = root.pointerSize;
+    }
     Timer { id: inputDebounce; interval: 150; onTriggered: root.applyInput() }
 
     // ── Display ──
@@ -113,8 +134,48 @@ Singleton {
         }
     }
 
+    // HDR for fullscreen games that ask for it: Hyprland turns the screen to HDR while one is up
+    readonly property string hdrLua: `hl.config({ render = { cm_auto_hdr = ${Config.options.display.hdrInGames ? 1 : 0} } })`
+    function applyHdr() {
+        if (Config.ready) Quickshell.execDetached(["hyprctl", "eval", root.hdrLua]);
+    }
+    onHdrLuaChanged: applyHdr()
+
+    // ── Power ──
+    // Performance while a game runs: power-profiles-daemon holds it for as long as this process lives, then goes back
+    // to the mode that's set. `cat` ends with the shell, so a crash can't leave it on
+    Process {
+        running: Config.ready && Config.options.power.performanceInGames && GameClips.game !== "" && PowerProfiles.hasPerformanceProfile
+        command: ["powerprofilesctl", "launch", "--profile", "performance", "--reason", "A game is running", "cat"]
+        stdinEnabled: true
+    }
+
+    // ── For Settings, a program of its own ──
+    // The brightness of the screens that can set it (by port name, 0–1) and the night light, as they are in the shell.
+    // An external screen has to answer over DDC. One that doesn't is left out, whatever the graphics card
+    readonly property string live: JSON.stringify({
+        brightness: Object.assign({}, ...Brightness.monitors
+            .filter(m => m.ready && isFinite(m.brightness) && (m.isDdc || /^(eDP|LVDS|DSI)/.test(m.screen?.name ?? "")))
+            .map(m => ({ [m.screen.name]: m.brightness }))),
+        night: { active: Hyprsunset.active, due: Hyprsunset.automatic && Hyprsunset.shouldBeOn },
+    })
+    onLiveChanged: displayIpc.changed(live)
+    IpcHandler {
+        id: displayIpc
+        target: "display"
+        signal changed(state: string)
+        function state(): string { return root.live; }
+        function setBrightness(screen: string, level: real): void {
+            Brightness.monitors.find(m => m.screen?.name === screen)?.setBrightness(level);
+        }
+        function setNightLight(on: bool): void { Hyprsunset.toggle(on); }
+        function previewWarmth(kelvin: int, last: bool): void { Hyprsunset.preview(Math.max(1200, Math.min(6500, kelvin)), last); }
+    }
+
     function load() {
+        if (Config.ready) { root.capsWas = root.capsLock; root.pointerSizeWas = root.pointerSize; }
         root.applyInput();
+        root.applyHdr();
         root.applyDisplay();
     }
     Connections {

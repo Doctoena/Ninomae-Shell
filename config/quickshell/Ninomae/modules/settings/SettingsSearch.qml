@@ -58,10 +58,10 @@ Item {
         let sectionDepth = -1; // The depth its block opened at (-1: none open)
         let tooltipNext = false; // Just inside a StyledToolTip: its text describes the entry before
         let owner = ""; // The type of the last block opened: whose `text:` a line sets
-        const settingTypes = /^(ConfigSwitch|ConfigSpinBox|ConfigComboBox|ConfigChoiceRow|SettingRow|PrefixRow|RowText|ContentSection|ContentSubsection|StyledTextField|PartRow|Num|PartSwitch)$/
+        const settingTypes = /^(ConfigSwitch|ConfigSpinBox|ConfigComboBox|ConfigChoiceRow|SettingRow|RowText|ContentSection|ContentSubsection|StyledTextField|PartSettings|Num|PartSwitch|AppTile)$/
         const tr = /(\w+)\s*:\s*Translation\.tr\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')\s*\)/g;
         for (const line of source.split("\n")) {
-            if (/\b(ContentSection|PartRow)\s*\{/.test(line)) { sectionNext = true; sectionDepth = depth; } // PartRow: the crosshair's parts
+            if (/\b(ContentSection|PartSettings)\s*\{/.test(line)) { sectionNext = true; sectionDepth = depth; } // PartSettings: the crosshair's parts
             if (/\bStyledToolTip\s*\{/.test(line)) tooltipNext = true;
             const opened = line.match(/\b([A-Z]\w*)\s*\{/);
             if (opened) owner = opened[1];
@@ -116,6 +116,11 @@ Item {
             if (s < 0) {
                 const other = root.score([e.words ? Translation.tr(e.words) : "", section, pageName].join(" "), q);
                 if (other >= 0) s = 3 + other;
+                else { // "start steam": its words, wherever each is (the page's description too), first where the name has one
+                    const words = q.split(/\s+/);
+                    const all = [label, e.words, section, pageName, root.pages[e.page].description ?? ""].join(" ").toLowerCase();
+                    if (words.every(word => all.includes(word))) s = words.some(word => label.toLowerCase().includes(word)) ? 6 : 7;
+                }
             }
             if (s >= 0) scored.push({ s, page: e.page, label, section, where: section ? `${pageName} › ${section}` : pageName, keybind: false });
         }
@@ -124,9 +129,12 @@ Item {
         for (const column of HyprlandKeybinds.keybinds.children ?? []) {
             for (const section of column.children ?? []) {
                 for (const bind of section.keybinds ?? []) {
-                    const s = root.score(bind.comment, q);
-                    if (s >= 0) scored.push({ s: s + 0.5, page: keybindsPage, label: bind.comment,
-                        section: section.name, where: `${root.pages[keybindsPage].name} › ${section.name}`, keybind: true,
+                    const name = KeybindInfo.nameOf(bind.description); // As the page names it, found by either
+                    const group = KeybindInfo.groupOf(bind.description) || section.name;
+                    const named = root.score(name, q);
+                    const s = named >= 0 ? named : root.score(bind.comment, q);
+                    if (s >= 0) scored.push({ s: s + 0.5, page: keybindsPage, label: name,
+                        section: group, where: `${root.pages[keybindsPage].name} › ${group}`, keybind: true,
                         keys: [...bind.mods, bind.key].filter(k => k !== "Super_L" && k !== "Super_R") });
                 }
             }

@@ -2,14 +2,13 @@ pragma Singleton
 import qs.modules.common
 import qs.modules.common.functions
 import Quickshell
+import Quickshell.Io
 /**
  * - Eases fuzzy searching for applications by name
  * - Guesses icon name for window class name
  */
 Singleton {
     id: root
-    property bool sloppySearch: Config.options?.search.sloppy ?? false
-    property real scoreThreshold: 0.2
     property var substitutions: ({
         "code-url-handler": "visual-studio-code",
         "Code": "visual-studio-code",
@@ -57,6 +56,15 @@ Singleton {
         if (!u) return 0;
         return u.count * Math.pow(0.5, (Date.now() - u.last) / (14 * 86400000));
     }
+    readonly property string usageState: JSON.stringify({ apps: Object.keys(root.usage).length })
+    onUsageStateChanged: usageIpc.changed(usageState)
+    IpcHandler { // Settings → Search: how many it remembers, and forgetting them
+        id: usageIpc
+        target: "appUsage"
+        signal changed(state: string)
+        function state(): string { return root.usageState; }
+        function forget(): void { _usageStore.commit({}); }
+    }
     readonly property list<DesktopEntry> list: Array.from(DesktopEntries.applications.values)
         .sort((a, b) => a.name.localeCompare(b.name))
     readonly property var preppedNames: list.map(a => ({
@@ -68,21 +76,31 @@ Singleton {
         entry: a
     }))
     function fuzzyQuery(search: string): var { // Idk why list<DesktopEntry> doesn't work
-        if (root.sloppySearch) {
-            const results = list.map(obj => ({
-                entry: obj,
-                score: Levendist.computeScore(obj.name.toLowerCase(), search.toLowerCase())
-            })).filter(item => item.score > root.scoreThreshold)
-                .sort((a, b) => b.score - a.score)
-            return results
-                .map(item => item.entry)
-        }
         return Fuzzy.go(search, preppedNames, {
             all: true,
             key: "name"
         }).map(r => {
             return r.obj.entry
         });
+    }
+    // For a search that found no app: the ones with a word that starts as typed but for a typo ("setam": Steam), two
+    // from 8 letters on. Closest first. Under 4 letters nearly everything's a typo away, and sums aren't names
+    function typoMatches(search: string): var {
+        const q = search.trim().toLowerCase();
+        if (q.length < 4 || /[^\p{L} ]/u.test(q)) return [];
+        const allowed = q.length < 8 ? 1 : 2;
+        const found = [];
+        for (const entry of root.list) {
+            const words = entry.name.toLowerCase().split(/[\s\-_.]+/);
+            let best = allowed + 1;
+            for (let i = 0; i < words.length; ++i) { // From each word on, so "visaul studio" is one too
+                const from = words.slice(i).join(" ");
+                for (let n = q.length - allowed; n <= q.length + allowed; ++n)
+                    best = Math.min(best, StringUtils.typos(q, from.slice(0, n)));
+            }
+            if (best <= allowed) found.push({ entry: entry, typos: best });
+        }
+        return found.sort((a, b) => a.typos - b.typos).map(f => f.entry);
     }
     function iconExists(iconName) {
         if (!iconName || iconName.length == 0) return false;

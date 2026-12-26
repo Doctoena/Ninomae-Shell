@@ -100,15 +100,16 @@ Singleton {
         }
     }
 
-    // On startup, game mode counts as on when animations are off (as the toggles always did)
+    // On startup, game mode counts as on when shadows are off: nothing else turns those off
     Process {
         running: true
-        command: ["hyprctl", "getoption", "animations:enabled", "-j"]
+        command: ["hyprctl", "getoption", "decoration:shadow:enabled", "-j"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
                     const o = JSON.parse(text);
                     root.active = !(o.bool ?? (o.int !== 0));
+                    if (root.active) root.apply(root.gameModeValues()); // The rest of it, as the shell just set its own
                 } catch (e) {}
             }
         }

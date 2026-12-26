@@ -16,7 +16,8 @@ Rectangle {
     readonly property string prefixSymbol: {
         const p = Config.options.search.prefix;
         const symbols = [[p.action, "settings_suggest"], [p.app, "apps"], [p.clipboard, "content_paste_search"],
-            [p.emojis, "add_reaction"], [p.math, "calculate"], [p.shellCommand, "terminal"], [p.webSearch, "travel_explore"]];
+            [p.emojis, "add_reaction"], [p.math, "calculate"], [p.shellCommand, "terminal"], [p.webSearch, "travel_explore"],
+            [root.widget?.vaultOn ? p.vault : "", "key"]];
         return symbols.find(([prefix]) => prefix && root.searchingText.startsWith(prefix))?.[1] ?? "";
     }
 

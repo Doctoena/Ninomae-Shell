@@ -28,9 +28,10 @@ Rectangle {
         }
         StyledText {
             visible: root.key !== ""
-            anchors.verticalCenter: parent.verticalCenter
+            readonly property bool tick: root.key === "`" // A speck at the top of the chip at the usual size
+            anchors { verticalCenter: parent.verticalCenter; verticalCenterOffset: tick ? 5 : 0 }
             font.family: Appearance.font.family.monospace
-            font.pixelSize: Appearance.font.pixelSize.smaller
+            font.pixelSize: tick ? 22 : Appearance.font.pixelSize.smaller
             font.weight: Font.Medium
             color: root.textColor
             text: root.key

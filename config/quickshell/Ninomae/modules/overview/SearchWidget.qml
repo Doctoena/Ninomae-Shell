@@ -194,12 +194,9 @@ Item { // Wrapper
     }
     Timer {
         id: nonAppResultsTimer
-        interval: Config.options.search.nonAppResultDelay
+        interval: 30 // Not qalc on every key of a quick typist
         onTriggered: {
-            let expr = root.searchingText;
-            if (expr.startsWith(Config.options.search.prefix.math)) {
-                expr = expr.slice(Config.options.search.prefix.math.length);
-            }
+            const expr = StringUtils.cleanPrefix(root.searchingText, Config.options.search.prefix.math);
             mathProcess.calculateExpression(expr);
         }
     }
@@ -266,14 +263,18 @@ Item { // Wrapper
         }
     }
     // ---- The results, for the segment ----
-    // Apps for the query (or all, most used first, with none), without game shortcuts: Apps and All share them
+    // Apps for the query (or all, most used first, with none), without game shortcuts: Apps and All share them. Nothing
+    // found: the ones a typo away
     function appEntries(query) {
+        const mine = e => !root.isGameShortcut(e) && e.id !== root.pavucontrolId;
+        let found = query.trim() === "" ? [] : AppSearch.fuzzyQuery(query).filter(mine);
+        if (found.length === 0 && query.trim() !== "") found = AppSearch.typoMatches(query).filter(mine);
         const list = query.trim() === ""
             ? AppSearch.list.filter(e => !root.isGameShortcut(e))
-                .map(entry => ({ entry: entry, score: AppSearch.usageScore(entry) }))
+                .map(entry => ({ entry: entry, score: Config.options.search.mostUsedFirst ? AppSearch.usageScore(entry) : 0 }))
                 .sort((a, b) => b.score - a.score || a.entry.name.localeCompare(b.entry.name))
                 .map(({ entry }) => entry)
-            : root.byWordStart(AppSearch.fuzzyQuery(query).filter(e => !root.isGameShortcut(e) && e.id !== root.pavucontrolId), query);
+            : root.byWordStart(found, query);
         return list.map(entry => {
             entry.clickActionName = Translation.tr("Launch");
             entry.type = Translation.tr("App");
@@ -370,8 +371,18 @@ Item { // Wrapper
     function allEntries() {
         if (!root.typing) return root.appEntries("");
         ////////////////// Init ///////////////////
-        // qalc only when the result is shown (a number or the maths prefix), not on every keystroke
-        if (/^\d/.test(root.searchingText) || root.searchingText.startsWith(Config.options.search.prefix.math))
+        // Whether it starts with that prefix (an emptied one: never)
+        const startsWith = prefix => prefix !== "" && root.searchingText.startsWith(prefix);
+        const offer = Config.options.search.offer;
+        const startsWithNumber = /^\d/.test(root.searchingText);
+        const startsWithMathPrefix = startsWith(Config.options.search.prefix.math);
+        const startsWithShellCommandPrefix = startsWith(Config.options.search.prefix.shellCommand);
+        const startsWithWebSearchPrefix = startsWith(Config.options.search.prefix.webSearch);
+        // Offered: a sum that starts with something else, "sqrt(2)" or "(3 + 4) * 2"
+        const offersMath = offer.math && !startsWithNumber && !startsWithMathPrefix && !startsWithShellCommandPrefix
+            && !startsWithWebSearchPrefix && /\d/.test(root.searchingText);
+        // qalc only when the result is shown, not on every keystroke
+        if (startsWithNumber || startsWithMathPrefix || offersMath)
             nonAppResultsTimer.restart();
         const mathResultObject = {
             key: `Math result: ${root.mathResult}`,
@@ -453,10 +464,6 @@ Item { // Wrapper
         }).filter(Boolean);
         //////// Prioritized by prefix /////////
         let result = [];
-        const startsWithNumber = /^\d/.test(root.searchingText);
-        const startsWithMathPrefix = root.searchingText.startsWith(Config.options.search.prefix.math);
-        const startsWithShellCommandPrefix = root.searchingText.startsWith(Config.options.search.prefix.shellCommand);
-        const startsWithWebSearchPrefix = root.searchingText.startsWith(Config.options.search.prefix.webSearch);
         if (startsWithNumber || startsWithMathPrefix) {
             result.push(mathResultObject);
         } else if (startsWithShellCommandPrefix) {
@@ -478,11 +485,9 @@ Item { // Wrapper
         if (root.vaultOn && vault.inAll && !(vault.hideWhileSharing && ScreenShare.active) && Vault.vaultState === "unlocked" && appQuery.trim().length >= 2)
             result = result.concat(root.vaultEntries(appQuery).slice(0, 4));
         /// Math result, command, web search ///
-        if (Config.options.search.prefix.showDefaultActionsWithoutPrefix) {
-            if (!startsWithShellCommandPrefix) result.push(commandResultObject);
-            if (!startsWithNumber && !startsWithMathPrefix) result.push(mathResultObject);
-            if (!startsWithWebSearchPrefix) result.push(webSearchResultObject);
-        }
+        if (offer.command && !startsWithShellCommandPrefix) result.push(commandResultObject);
+        if (offersMath && root.mathResult !== "") result.push(mathResultObject);
+        if (offer.web && !startsWithWebSearchPrefix) result.push(webSearchResultObject);
         return result;
     }
     readonly property var results: {
@@ -515,7 +520,7 @@ Item { // Wrapper
         const r = root.results;
         if (root.effectiveMode === "apps") return r.map((e, i) => i === 0 ? (root.typing ? "" : Translation.tr("All apps")) : "");
         if (root.effectiveMode !== "all") return r.map(() => "");
-        if (!root.typing) return r.map((e, i) => i === 0 ? Translation.tr("Most used") : "");
+        if (!root.typing) return r.map((e, i) => i === 0 ? (Config.options.search.mostUsedFirst && Object.keys(AppSearch.usage).length > 0 ? Translation.tr("Most used") : Translation.tr("All apps")) : "");
         return r.map((e, i) => i === 0 ? Translation.tr("Best match")
             : (i === 1 || root.sectionOf(e) !== root.sectionOf(r[i - 1])) ? root.sectionOf(e) : "");
     }

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
 import Quickshell.Widgets
+import Quickshell.Services.UPower
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
@@ -11,45 +12,38 @@ ContentPage {
     id: page
     readonly property var lock: Config.options.lock
     readonly property var battery: Config.options.battery
-    // One of hypridle's timeouts as a dropdown piece, in the away row
-    component IdlePiece: StyledComboBox {
+    // One of hypridle's timeouts
+    component IdleRow: ConfigComboBox {
         required property string kind
         required property var choices // Seconds
         readonly property int seconds: IdleTimes[kind]
         visible: seconds > 0
-        Layout.fillWidth: false
-        // The three one width, the widest one's
-        minimumWidth: Math.max(lockPiece.naturalWidth, screenPiece.naturalWidth, sleepPiece.naturalWidth)
-        lit: true
-        value: seconds
+        currentValue: seconds
         fallbackText: page.duration(seconds)
-        options: choices.map(s => ({ displayName: page.duration(s), value: s }))
+        options: choices.concat(IdleTimes.never).map(s => ({ displayName: page.duration(s), value: s }))
         onSelected: v => IdleTimes.set(kind, v)
     }
-    // The arrow between two of them: one leads to the next
-    component Then: MaterialSymbol {
-        text: "chevron_right"
-        iconSize: 16
-        color: Appearance.colors.colSubtext
-    }
+    ShellState { id: idle; target: "idle" } // Stay awake
     function duration(seconds) { // "5 min", "1 h"
+        if (seconds >= IdleTimes.never) return Translation.tr("Never");
         if (seconds >= 3600 && seconds % 3600 === 0)
             return Translation.tr("%1 h").arg(seconds / 3600);
+        if (seconds < 60) return Translation.tr("%1 s").arg(seconds);
         return Translation.tr("%1 min").arg(Math.round(seconds / 60));
     }
 
     ContentSection {
         title: Translation.tr("Lock and login screen")
         icon: "lock"
-        spacing: 10
         // A little lock screen as yours looks, beside the look, so a change shows right there
         RowLayout {
             Layout.fillWidth: true
-            spacing: 16
+            spacing: 0
             // The wallpaper (blurred as set) and the panel on the right
             ClippingRectangle {
                 id: lockPreview
-                Layout.preferredWidth: 320
+                Layout.leftMargin: 16 // Under the section's name
+                Layout.preferredWidth: 284 // As tall as the rows beside it, with a little room
                 Layout.preferredHeight: Math.round(width * 9 / 16)
                 Layout.alignment: Qt.AlignVCenter
                 radius: Appearance.rounding.small
@@ -61,15 +55,15 @@ ContentPage {
                     fillMode: Image.PreserveAspectCrop
                     sourceSize.width: 560
                     asynchronous: true
-                    visible: !page.lock.blur.enable
+                    visible: blurRow.shown === 0
                 }
                 MultiEffect { // The blur, scaled down to the preview's size
                     anchors.fill: parent
-                    visible: page.lock.blur.enable
+                    visible: blurRow.shown > 0
                     source: previewWallpaper
                     blurEnabled: true
                     blurMax: 32
-                    blur: Math.min(1, page.lock.blur.radius * (lockPreview.width / 1920) / 8)
+                    blur: Math.min(1, blurRow.shown * (lockPreview.width / 1920) / 8)
                 }
                 Rectangle { // The lock screen's shade: light at the top, deeper at the foot
                     anchors.fill: parent
@@ -163,58 +157,50 @@ ContentPage {
                 Layout.topMargin: 0
                 ConfigSwitch {
                     text: Translation.tr("Shapes instead of dots")
-                    description: Translation.tr("Each letter you type is a small shape")
+                    description: Translation.tr("What your password looks like as you type")
                     option: "lock.materialShapeChars"
                 }
                 ConfigSwitch {
                     text: Translation.tr("Your next event")
-                    description: Translation.tr("Its name shows to anyone at the lock screen")
+                    description: Translation.tr("Anyone at the screen can read its name")
                     option: "lock.nextEvent"
                 }
-                ConfigSwitch {
-                    text: Translation.tr("Blur the wallpaper")
-                    description: Translation.tr("Off, only behind the glass")
-                    option: "lock.blur.enable"
-                }
-                ConfigSpinBox {
-                    text: Translation.tr("Blur amount")
-                    enabled: page.lock.blur.enable // Greyed out, not hidden: the rows stay beside the preview
-                    controlWidth: 200
-                    option: "lock.blur.radius"
-                    suffix: "px"
-                    from: 0
-                    to: 200
-                    stepSize: 10
+                SettingRow { // One slider for lock.blur's switch and amount: 0 is off (then only behind the glass)
+                    id: blurRow
+                    text: Translation.tr("Wallpaper blur")
+                    description: Translation.tr("0 is sharp")
+                    property real dragged: -1 // While dragging (saved when let go)
+                    readonly property real shown: dragged >= 0 ? dragged : page.lock.blur.enable ? Math.min(60, page.lock.blur.radius) : 0
+                    function save(amount) {
+                        page.lock.blur.enable = amount > 0;
+                        if (amount > 0) page.lock.blur.radius = amount;
+                    }
+                    CapsuleSlider {
+                        Layout.fillWidth: false
+                        Layout.preferredWidth: 200
+                        level: blurRow.shown
+                        to: 60 // The lock screen's blur is at its strongest there
+                        stepSize: 5
+                        unit: "px"
+                        onMoved: value => blurRow.dragged = Math.round(value)
+                        onPressedChanged: if (!pressed) {
+                            if (blurRow.dragged >= 0) blurRow.save(blurRow.dragged);
+                            blurRow.dragged = -1;
+                        }
+                        onAccepted: figure => blurRow.save(Math.round(figure))
+                    }
                 }
             }
         }
-        // The login screen, the lock screen's twin: in step, or a button to set it up (once, your password)
-        SettingRow {
+        SettingRow { // The login screen, the lock screen's twin: only when it has to be set up or updated (your password, once)
             id: login
-            readonly property string state: LoginScreen.state
-            readonly property bool action: state === "missing" || state === "old"
-            visible: state !== "none" && state !== "checking"
+            readonly property bool old: LoginScreen.state === "old"
+            visible: old || LoginScreen.state === "missing"
             text: Translation.tr("Login screen")
-            description: action ? Translation.tr("Opens a terminal to install it, which asks for your password once")
-                : Translation.tr("Looks the same and follows these settings")
-            Rectangle { // In step
-                visible: !login.action
-                implicitHeight: 32
-                implicitWidth: loginRow.implicitWidth + 24
-                radius: 16
-                color: Appearance.ink(0.07)
-                Row {
-                    id: loginRow
-                    anchors.centerIn: parent
-                    spacing: 6
-                    MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "check_circle"; fill: 1; iconSize: 16; color: Appearance.colors.colPrimary }
-                    StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("In step"); font.pixelSize: Appearance.font.pixelSize.small; color: Appearance.colors.colOnLayer1 }
-                }
-            }
+            description: Translation.tr("To look like this one. Opens a terminal, which asks for your password once")
             RippleButtonWithIcon {
-                visible: login.action
-                materialIcon: login.state === "old" ? "sync" : "login"
-                mainText: login.state === "old" ? Translation.tr("Update") : Translation.tr("Set up")
+                materialIcon: login.old ? "sync" : "login"
+                mainText: login.old ? Translation.tr("Update") : Translation.tr("Set up")
                 onClicked: LoginScreen.setUp()
             }
         }
@@ -223,17 +209,68 @@ ContentPage {
         visible: IdleTimes.loaded
         title: Translation.tr("When you're away")
         icon: "timer"
-        SettingRow {
-            text: Translation.tr("Lock, screen off, sleep")
-            description: Translation.tr("Idle this long for each. Super+L locks now")
-            RowLayout {
-                spacing: 4
-                IdlePiece { id: lockPiece; kind: "lock"; icon: "lock_clock"; choices: [60, 120, 180, 300, 600, 900, 1800, 3600] }
-                Then { visible: lockPiece.visible && (screenPiece.visible || sleepPiece.visible) }
-                IdlePiece { id: screenPiece; kind: "screenOff"; icon: "desktop_access_disabled"; choices: [120, 300, 600, 900, 1800, 3600] }
-                Then { visible: screenPiece.visible && sleepPiece.visible }
-                IdlePiece { id: sleepPiece; kind: "sleep"; icon: "bedtime"; choices: [300, 600, 900, 1800, 3600, 7200] }
+        IdleRow {
+            kind: "lock"
+            text: Translation.tr("Lock after")
+            icon: "lock_clock"
+            description: Translation.tr("Super+L locks straight away")
+            choices: [60, 120, 180, 300, 600, 900, 1800, 3600]
+        }
+        IdleRow {
+            kind: "screenOff"
+            text: Translation.tr("Screen off after")
+            icon: "desktop_access_disabled"
+            description: Translation.tr("Any key or the mouse wakes it")
+            choices: [120, 300, 600, 900, 1800, 3600]
+        }
+        ConfigComboBox {
+            text: Translation.tr("Screen off when locked")
+            icon: "lock"
+            description: Translation.tr("Sooner, so the lock screen doesn't stand still for long")
+            currentValue: page.lock.screenOffAfter
+            fallbackText: page.duration(page.lock.screenOffAfter)
+            options: [10, 30, 60, 120, 300].map(s => ({ displayName: page.duration(s), value: s }))
+                .concat({ displayName: Translation.tr("As above"), value: 0 })
+            onSelected: v => page.lock.screenOffAfter = v
+        }
+        IdleRow {
+            kind: "sleep"
+            text: Translation.tr("Sleep after")
+            icon: "bedtime"
+            description: Translation.tr("Nothing runs while it sleeps")
+            choices: [300, 600, 900, 1800, 3600, 7200]
+        }
+        ConfigSwitch {
+            text: Translation.tr("Wait for downloads")
+            description: Translation.tr("It sleeps once Steam is done. The screen still locks and turns off")
+            option: "power.awakeForDownloads"
+        }
+        ConfigSwitch {
+            visible: idle.value.awake !== undefined
+            text: Translation.tr("Stay awake")
+            description: Translation.tr("None of these happen until you turn it off or restart")
+            checked: idle.value.awake ?? false
+            onClicked: {
+                idle.tell("setAwake", !(idle.value.awake ?? false));
+                checked = Qt.binding(() => idle.value.awake ?? false);
             }
+        }
+    }
+    ContentSection {
+        title: Translation.tr("Power")
+        icon: "bolt"
+        ConfigChoiceRow { // The control centre's
+            text: Translation.tr("Power mode")
+            description: PowerProfiles.profile === PowerProfile.PowerSaver ? Translation.tr("Quieter and cooler, but slower")
+                : PowerProfiles.profile === PowerProfile.Performance ? Translation.tr("Full speed for games, louder fans")
+                : Translation.tr("Fast when it needs to be")
+            currentValue: PowerProfiles.profile
+            options: [
+                { displayName: Translation.tr("Power saver"), icon: "eco", value: PowerProfile.PowerSaver },
+                { displayName: Translation.tr("Balanced"), icon: "balance", value: PowerProfile.Balanced },
+                { displayName: Translation.tr("Performance"), icon: "bolt", value: PowerProfile.Performance }
+            ].filter(m => m.value !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile)
+            onSelected: value => PowerProfiles.profile = value
         }
     }
     ContentSection {
@@ -245,12 +282,12 @@ ContentPage {
             option: "lock.launchOnStartup"
         }
         ConfigSwitch {
-            text: Translation.tr("Unlocking also unlocks the keyring")
-            description: Translation.tr("Where saved passwords and the game launcher's API keys are kept")
+            text: Translation.tr("Unlock the keyring too")
+            description: Translation.tr("Where apps keep your passwords. Off, they ask for it")
             option: "lock.security.unlockKeyring"
         }
         ConfigSwitch {
-            text: Translation.tr("Ask for the password to power off")
+            text: Translation.tr("Password to power off")
             description: Translation.tr("For the power buttons on the lock screen")
             option: "lock.security.requirePasswordToPower"
         }
@@ -260,7 +297,6 @@ ContentPage {
         title: Translation.tr("Battery")
         icon: "battery_full"
         visible: Battery.available // Only on machines with one
-        spacing: 10
         // The battery as a slim bar filled to its level, each threshold a tick on it with its name under
         SettingsCard {
             Item {

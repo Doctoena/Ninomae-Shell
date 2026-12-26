@@ -14,9 +14,12 @@ esac
 # One at a time, and never while cliphist_compact.sh is swapping the database
 exec 9>"${XDG_RUNTIME_DIR:-/tmp}/cliphist.lock"
 flock 9
-cliphist -max-items 300 store || exit
+# How many it keeps: Settings → Search
+keep="$(jq -r '.search.clipboard.keep // 300' "${XDG_CONFIG_HOME:-$HOME/.config}/ninomae-shell/config.json" 2>/dev/null)"
+[[ $keep =~ ^[1-9][0-9]*$ ]] || keep=300
+cliphist -max-items "$keep" store || exit
 # Images are capped separately: a few 3-4 MB photos had made up 77 MB of a 106 MB history.
-# The newest 40 stay (~17 MB); text entries keep the 300 limit
+# The newest 40 stay (~17 MB); text entries have the whole limit
 cliphist list | grep -P '^\d+\t\[\[ binary data' | tail -n +41 | cliphist delete
 # The database file never shrinks on its own: rebuild it if it's grown well past that
 db="${XDG_CACHE_HOME:-$HOME/.cache}/cliphist/db"

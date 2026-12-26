@@ -299,7 +299,7 @@ BarDrawerPopup {
                         }
                         StyledText {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: Qt.locale().toString(root.now, "dddd, d MMM")
+                            text: Qt.locale().toString(root.now, DateTime.monthFirst ? "dddd, MMM d" : "dddd, d MMM")
                             font.pixelSize: Appearance.font.pixelSize.smaller
                             color: Appearance.colors.colSubtextGlass
                         }

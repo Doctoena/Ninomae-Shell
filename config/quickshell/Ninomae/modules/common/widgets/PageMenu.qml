@@ -3,6 +3,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
+import Quickshell
 import QtQuick.Layouts
 
 /**
@@ -49,6 +50,7 @@ Item {
     function startsGroup(index) { return index > 0 && (pages[index].group ?? "") !== (pages[index - 1].group ?? ""); }
 
     GlassWell { // The shell's well, as the pages' groups
+        topLight: QsWindow.window?.wellLights ?? Window.window?.wellLights ?? true
         anchors.fill: parent
     }
     ColumnLayout {

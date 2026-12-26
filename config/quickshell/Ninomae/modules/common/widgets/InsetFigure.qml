@@ -18,6 +18,8 @@ Item {
     property int decimals: 0
     property string unit: ""
     property bool dimmed: false // Muted
+    property string zeroText: "" // Said instead of 0, where 0 means something ("Same")
+    readonly property bool saysZero: zeroText !== "" && value === 0 && !typing
     // Joined to the slider's capsule before it (Settings): the pill always there, 5 px corners where they meet
     property bool joined: false
     readonly property bool typing: field.typing
@@ -50,6 +52,7 @@ Item {
     NumberField {
         id: field
         anchors.centerIn: parent
+        opacity: root.saysZero ? 0 : 1
         plain: true
         boxless: true
         tabular: true
@@ -64,5 +67,13 @@ Item {
         stepSize: root.stepSize
         decimals: root.decimals
         onAccepted: newValue => root.accepted(newValue)
+    }
+    StyledText {
+        anchors.centerIn: parent
+        visible: root.saysZero
+        text: root.zeroText
+        font.pixelSize: field.textSize
+        font.weight: field.textWeight
+        color: field.textColor
     }
 }

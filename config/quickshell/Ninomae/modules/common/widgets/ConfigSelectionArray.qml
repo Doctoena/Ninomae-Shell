@@ -32,13 +32,11 @@ Item {
         for (let i = 0; i < flow.children.length; i++) if (flow.children[i].isChoice) items.push(flow.children[i]);
         return items;
     }
-    // More than one line: separate capsules (a segmented capsule only reads on one line)
-    property bool wraps: false
-    function checkWraps() {
-        if (root.oneLine) return;
-        const ys = choices().map(c => c.y);
-        root.wraps = ys.length > 1 && ys.some(y => y !== ys[0]);
-    }
+    // More than one line: separate capsules (a segmented capsule only reads on one line). From the widths, not from
+    // where the choices ended up: separate capsules need more room, so a row that wrapped while loading stayed wrapped
+    readonly property real capsulePadding: pieces ? 0 : 3
+    readonly property bool wraps: !oneLine && options.length > 1 && width > 0
+        && width < Math.max(minimumWidth, labelsWidth + 2 * segmentPadding * options.length + 2 * capsulePadding + (pieces ? gaps : 0)) - 0.5
     // The labels alone, and the padding each side of them: 14, drawn in (to 2) when the row is short of room
     readonly property real labelsWidth: choices().reduce((w, c) => w + c.labelWidth, 0)
     // Pieces on one line: only as wide as their words need, at the end of the row (a narrow row draws them in)
@@ -47,11 +45,24 @@ Item {
     // On one line: the choices side by side in the capsule (a Flow's own implicit width follows its set width)
     readonly property real naturalWidth: choices().reduce((w, c) => w + c.implicitWidth, gaps)
     // Unstretched (each choice's own label and padding): what a section's rows match their widths to
-    readonly property real tightWidth: choices().reduce((w, c) => w + c.labelWidth + 2 * c.horizontalPadding, gaps) + 2 * flow.padding
+    readonly property real tightWidth: choices().reduce((w, c) => w + c.labelWidth + 2 * c.horizontalPadding, gaps) + 2 * capsulePadding
     implicitWidth: oneLine ? fitWidth : Math.max(minimumWidth, naturalWidth)
     readonly property real endOffset: pieces && oneLine && !stretch && !overflows ? width - naturalWidth : 0 // Pieces: at the end
     implicitHeight: flow.implicitHeight
     readonly property bool overflows: oneLine && naturalWidth > width + 0.5
+
+    // How wide to make the choices at least so they fill `room` exactly: one that needs more than its even share keeps
+    // what it needs, and the others split the rest (equal shares made that row wider than the others in its section)
+    function shareOut(room) {
+        const needs = choices().map(c => c.labelWidth + 2 * segmentPadding).sort((a, b) => b - a);
+        let left = needs.length;
+        for (const need of needs) {
+            if (need <= room / left) break;
+            room -= need;
+            if (--left === 0) return 0;
+        }
+        return left > 0 ? Math.max(0, room / left - 0.01) : 0;
+    }
 
     // The chosen one into view, when the capsule scrolls
     function reveal(animate) {
@@ -101,10 +112,10 @@ Item {
         Flow {
             id: flow
             width: root.oneLine ? Math.max(root.width, root.naturalWidth) : root.width
-            padding: root.wraps || root.pieces ? 0 : 3
+            padding: root.wraps ? 0 : root.capsulePadding
             spacing: root.wraps ? 6 : root.pieces ? 2 : 0
             readonly property real cellMin: root.options.length > 0 && !(root.pieces && root.oneLine && !root.stretch)
-                ? ((root.oneLine ? root.fitWidth : root.minimumWidth) - root.gaps) / root.options.length : 0
+                ? root.shareOut((root.oneLine ? root.fitWidth : root.minimumWidth) - root.gaps) : 0
             Repeater {
                 model: root.options
                 delegate: SelectionGroupButton {
@@ -118,7 +129,6 @@ Item {
                     last: index === root.options.length - 1
                     horizontalPadding: root.segmentPadding
                     minWidth: flow.cellMin
-                    onYChanged: Qt.callLater(root.checkWraps)
                     buttonIcon: modelData.icon || ""
                     buttonText: modelData.displayName
                     toggled: root.currentValue == modelData.value

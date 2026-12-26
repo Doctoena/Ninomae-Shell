@@ -44,10 +44,12 @@ Item {
             implicitHeight: implicitWidth
             radius: header.inset ? width / 2 : Appearance.rounding.normal
             color: Appearance.colors.colPrimary
-            EdgeLight { // Glass: a light along its top, as the shell's other accent squircles
-                visible: header.glass
-                anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 8; rightMargin: 8; topMargin: 1 }
-                strength: 0.6
+            Rectangle { // A soft ring round it, as what's in use has
+                visible: header.inset
+                z: -1
+                anchors { fill: parent; margins: -4 }
+                radius: width / 2
+                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
             }
             MaterialSymbol {
                 anchors.centerIn: parent
@@ -107,6 +109,7 @@ Item {
             border.color: field.activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) : Appearance.colors.colGlassFieldRim
             GlassWell {
                 visible: header.inset
+                topLight: false
                 anchors.fill: parent
                 radius: height / 2
                 border.color: field.activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45)
@@ -193,6 +196,7 @@ Item {
             onClicked: header.closeClicked()
             GlassWell { // Under the cross: its rim brightens when pointed at, more when pressed
                 visible: header.inset
+                topLight: false
                 z: -0.5
                 anchors.fill: parent
                 radius: width / 2

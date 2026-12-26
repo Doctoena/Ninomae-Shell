@@ -34,6 +34,10 @@ Singleton {
     property int minutes: 0
     readonly property var formats: [timeFormat, Config.options?.time?.showAmPm, Config.options?.time?.dateFormat]
     onFormatsChanged: refresh()
+    // time.dateFormat says which comes first, the day or the month: "Fri 25 Dec" or "Fri Dec 25"
+    function isMonthFirst(format) { return /M.*d/.test(format ?? ""); }
+    readonly property bool monthFirst: isMonthFirst(Config.options?.time?.dateFormat)
+    function shortDate(day, format) { return Qt.locale().toString(day, isMonthFirst(format) ? "ddd MMM d" : "ddd d MMM"); }
     function refresh() {
         const d = clock.date;
         if (!d) return; // None for a moment at startup
@@ -42,7 +46,7 @@ Singleton {
         timeNoAmPm = formatted.replace(/\s*[AaPp]\.?\s?[Mm]\.?(?=\s|$)/g, "").trim();
         time = (Config.options?.time?.showAmPm ?? true) ? formatted : timeNoAmPm;
         amPm = is12Hour ? Qt.locale().toString(d, "AP") : "";
-        date = Qt.locale().toString(d, Config.options?.time?.dateFormat ?? "dddd, dd/MM") ?? "";
+        date = shortDate(d, Config.options?.time?.dateFormat) ?? "";
         hours = clock.hours;
         minutes = clock.minutes;
     }

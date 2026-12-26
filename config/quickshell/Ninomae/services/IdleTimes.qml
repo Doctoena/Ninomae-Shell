@@ -8,12 +8,13 @@ import Quickshell.Io
  * When the machine locks, turns the screen off and sleeps while idle: the timeouts in your hypridle.conf (your own
  * copy, not in git), read and written in place. hypridle reads its file only when it starts, so a change restarts it
  * (through Hyprland, so it gets the session's environment). Settings → Lock & power.
- *   lock, screenOff, sleep: seconds (0: no such listener in the file)
+ *   lock, screenOff, sleep: seconds (0: no such listener in the file, never: longer than anyone is away)
  *   set("lock", 600)
  */
 Singleton {
     id: root
     readonly property string path: `${Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config"}/hypr/hypridle.conf`
+    readonly property int never: 2000000 // 23 days: hypridle has no "never", and counts in milliseconds up to 2^31
     property int lock: 0
     property int screenOff: 0
     property int sleep: 0
@@ -43,7 +44,7 @@ Singleton {
         const text = file.text();
         const re = /listener\s*\{([^}]*)\}/g;
         const next = text.replace(re, (whole, body) => kindOf(body.replace(/#.*$/gm, "")) !== kind ? whole
-            : whole.replace(/^(\s*timeout\s*=\s*)\d+.*$/m, `$1${seconds} # ${seconds % 60 ? seconds + "s" : seconds / 60 + "mins"}`));
+            : whole.replace(/^(\s*timeout\s*=\s*)\d+.*$/m, `$1${seconds} # ${seconds >= never ? "never" : seconds % 60 ? seconds + "s" : seconds / 60 + "mins"}`));
         if (next === text) return;
         file.setText(next);
         parse(next);
@@ -60,6 +61,6 @@ Singleton {
     Timer { // Once the file's written: hypridle only reads it at start
         id: restartTimer
         interval: 300
-        onTriggered: Quickshell.execDetached(["bash", "-c", `pkill -x hypridle; sleep 0.3; hyprctl dispatch 'hl.dsp.exec_cmd("hypridle")'`])
+        onTriggered: Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.exec_cmd("${Quickshell.shellPath("scripts/idle/start.sh")} --restart")`])
     }
 }

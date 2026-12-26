@@ -58,6 +58,21 @@ Scope {
             lockContext.reset();
         }
     }
+    // The screen goes off sooner while it's locked (hypridle's own time still counts for the unlocked one).
+    // Hyprland wakes it at a key or the mouse
+    IdleMonitor {
+        property bool off: false
+        enabled: GlobalStates.screenLocked && Config.options.lock.screenOffAfter > 0 && !Idle.inhibit
+        respectInhibitors: false // Music behind the lock doesn't need the screen. Stay awake does (above)
+        timeout: Math.max(1, Config.options.lock.screenOffAfter)
+        function turn(on) {
+            if (off === !on) return;
+            off = !on;
+            Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.dpms({ action = "${on ? "on" : "off"}" })`]);
+        }
+        onIsIdleChanged: turn(!isIdle)
+        onEnabledChanged: if (!enabled) turn(true) // Unlocked without a key, as with a finger
+    }
     WlSessionLock {
         id: lock
         locked: GlobalStates.screenLocked

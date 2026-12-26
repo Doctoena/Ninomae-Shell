@@ -5,117 +5,151 @@ import Quickshell
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.common.functions
-// Keybinds (formerly the cheatsheet overlay): one card per category, read live from Hyprland.
-// Binds come from the `description` in keybinds.lua ("Category: What it does"). Each row's Edit changes its keys
-// or turns it off, and Add shortcut adds your own (services/KeybindOverrides.qml, which hands them to Hyprland).
+/**
+ * Keybinds (formerly the cheatsheet overlay): your keyboard with the shortcuts on it (KeybindBoard), and under it all of
+ * them by group, read live from Hyprland (KeybindInfo names them). A click on one opens it underneath, to change its
+ * keys or turn it off (your own: all of it), and Add a shortcut adds your own (services/KeybindOverrides.qml, which hands them to Hyprland).
+ */
 ContentPage {
     id: page
     property string query: ""
     // Settings search opens this page on a keybind: fill the search with it
     function applyQuery(text) { searchField.text = text; }
-    // Shorter names for some binds, here only: the descriptions in keybinds.lua stay as they are, as your changed keys
-    // (keybinds.json) and the welcome window find binds by them
-    readonly property var shortNames: ({
-        "Toggle right sidebar": Translation.tr("Sidebar"),
-        "Toggle bar": Translation.tr("Bar"),
-        "Toggle overview/launcher": Translation.tr("Overview"),
-        "Toggle game launcher": Translation.tr("Game launcher"),
-        "Show/hide crosshair": Translation.tr("Crosshair"),
-        "Toggle scratchpad": Translation.tr("Scratchpad"),
-        "Close active window": Translation.tr("Close window"),
-        "Forcefully kill active window": Translation.tr("Force quit window"),
-        "Increase volume": Translation.tr("Volume up"),
-        "Decrease volume": Translation.tr("Volume down"),
-        "Play/pause media": Translation.tr("Play or pause"),
-        "Mute/unmute output audio": Translation.tr("Mute sound"),
-        "Mute/unmute input audio": Translation.tr("Mute the mic"),
-    })
-    function shown(comment) { return page.shortNames[comment] ?? comment; }
-    readonly property list<string> categoryOrder: ["Shell", "Apps", "Window", "Workspace", "Screen", "Media", "Session"]
-    readonly property var categoryIcons: ({
-        "Shell": "widgets",
-        "Window": "select_window",
-        "Workspace": "space_dashboard",
-        "Media": "music_note",
-        "Session": "power_settings_new",
-        "Screen": "screenshot_region",
-        "Apps": "apps",
-    })
-    // Flatten the service's columns into one list of sections, filtered by the search
-    readonly property var sections: {
-        const q = page.query.trim().toLowerCase();
-        const result = [];
-        for (const column of HyprlandKeybinds.keybinds.children) {
-            for (const section of column.children) {
-                const binds = section.keybinds.filter(bind => q.length === 0
-                    || bind.comment.toLowerCase().includes(q) || page.shown(bind.comment).toLowerCase().includes(q)
-                    || section.name.toLowerCase().includes(q)
-                    || [...bind.mods, bind.key].join(" ").toLowerCase().includes(q));
-                const merged = [];
-                for (const bind of binds) {
-                    const keys = [...bind.mods, bind.key].filter(k => k !== "Super_L" && k !== "Super_R");
-                    const same = merged.find(m => m.comment === bind.comment);
-                    if (same) same.combos.push(keys);
-                    else merged.push({ comment: bind.comment, description: bind.description, combos: [keys] });
-                }
-                if (merged.length > 0) result.push({ name: section.name, keybinds: merged });
-            }
-        }
-        const rank = name => {
-            const i = page.categoryOrder.indexOf(name);
-            return i < 0 ? page.categoryOrder.length : i;
-        };
-        return result.sort((a, b) => rank(a.name) - rank(b.name));
-    }
-
+    readonly property var groups: KeybindInfo.all
+        .map(group => ({ name: group.name, rows: group.rows.filter(row => KeybindInfo.matches(row, page.query)) }))
+        .filter(group => group.rows.length > 0)
 
     // ── Editing ──
-    property string editingRow: "" // The bind whose edit buttons are open, by description
+    property string openRow: "" // The row that's open underneath
     property bool adding: false // The Add a shortcut form is open
     // What's being recorded: a bind's description, "add" for a new shortcut, or "" for nothing
     property string capturing: ""
     property string captureMessage: ""
+    // The keys pressed while recording, when something has them already: { mods, key, name, description, movable }
+    property var taken: null
+    // The form's (KeybindForm): adding one, or changing your own that's open
+    property int formIndex: -1 // In KeybindOverrides.added, or -1 for a new one
     property string newName: ""
-    property string newCommand: ""
-    // A row can be changed when it's one shortcut of letters and modifiers (not the 1–0 rows or mouse binds)
-    function editable(row) {
-        if (row.combos.length !== 1 || page.fixed(row.description)) return false;
-        const key = row.combos[0][row.combos[0].length - 1] ?? "";
-        return !/^(code:|mouse)/.test(key) && key !== "1–0";
+    property bool ownName: false // You typed the name, so it stays whatever you choose
+    // What it opens, as KeybindTarget offers it: { kind: "app" | "web" | "folder" | "command", app, name, command, typed }
+    property var newTarget: null
+    function choose(target, typed) {
+        page.newTarget = target ? Object.assign({}, target, { typed: typed }) : null;
+        if (!page.ownName) page.newName = target?.name ?? "";
     }
-    function isCustom(description) { return (description ?? "").startsWith("Custom: "); }
-    // Set somewhere else, so no edit buttons here: the clip key is in Settings → Captures
-    function fixed(description) { return description === "Shell: Save gameplay clip (while a game runs)"; }
-    function customIndex(description) {
-        const name = description.substring("Custom: ".length);
-        return KeybindOverrides.added.findIndex(b => (b.name || b.command) === name);
+    property var newKeys: null // { mods: ["SUPER"…], key }
+    property bool newTakes: false // Its keys come from the one that has them, which turns off
+    // Its keys can be changed when it's one shortcut of letters and modifiers (not the 1–0 rows or mouse binds)
+    function editable(part) {
+        if (part.off || part.combos.length !== 1 || part.description === KeybindInfo.clip) return false;
+        return !part.combos[0].key.startsWith("mouse") && part.combos[0].key !== "1–0";
     }
+    // The clip key is set on the Captures page
+    function openCaptures() { Quickshell.execDetached(["qs", "-p", Quickshell.shellPath("settings.qml"), "ipc", "call", "settings", "open", "Captures"]); }
     function startCapture(what) {
+        page.stopCapture();
         page.capturing = what;
-        page.captureMessage = "";
         KeybindOverrides.startCapture();
         captureArea.forceActiveFocus();
         captureTimeout.restart();
     }
-    // A row's Edit: open its buttons and, when its keys can be changed, start listening for them straight away
-    function editRow(row) {
-        page.stopCapture();
-        page.captureMessage = "";
-        page.editingRow = row.description;
-        if (page.editable(row)) page.startCapture(row.description);
-    }
-    function closeRow() {
-        page.stopCapture();
-        page.captureMessage = "";
-        page.editingRow = "";
-    }
     function stopCapture() {
         page.previewKeys = [];
+        page.captureMessage = "";
+        page.taken = null;
         if (page.capturing === "") return;
         page.capturing = "";
         captureTimeout.stop();
         KeybindOverrides.stopCapture();
+    }
+    // A click on a row opens it, and starts listening for its new keys when there's just the one shortcut
+    function toggleRow(row) {
+        const open = page.openRow === row.id;
+        page.closeForm();
+        if (open) return;
+        page.openRow = row.id;
+        const index = row.id.startsWith(KeybindOverrides.own) ? KeybindOverrides.indexOf(row.id) : -1;
+        if (index >= 0) {
+            const shortcut = KeybindOverrides.added[index], combo = KeybindOverrides.comboOf(shortcut.keys);
+            page.formIndex = index;
+            page.newTarget = { kind: shortcut.kind ?? "command", app: shortcut.app, name: shortcut.name, command: shortcut.command, typed: shortcut.typed ?? shortcut.command };
+            page.newName = shortcut.name;
+            page.ownName = true;
+            page.newKeys = { mods: combo.mods.map(m => m.toUpperCase()), key: combo.key };
+        } else if (row.parts.length === 1 && page.editable(row.parts[0])) {
+            page.startCapture(row.parts[0].description);
+        }
+    }
+    function openForm(keys) {
+        page.closeForm();
+        page.newKeys = keys;
+        page.adding = true;
+    }
+    function closeForm() { // And the open row
+        page.stopCapture();
+        page.openRow = "";
+        page.adding = false;
+        page.formIndex = -1;
+        page.newName = "";
+        page.ownName = false;
+        page.newTarget = null;
+        page.newKeys = null;
+        page.newTakes = false;
+    }
+    function saveForm() {
+        const index = page.formIndex, target = page.newTarget, command = target.command.trim();
+        // An app's own search isn't worth keeping: it opens on the app
+        const shortcut = { name: page.newName.trim() || target.name || command, command: command, kind: target.kind, app: target.app ?? "",
+            typed: target.kind === "app" ? "" : target.typed.trim(), keys: page.combo(page.newKeys.mods, page.newKeys.key) };
+        const from = page.newTaken?.description;
+        page.closeForm();
+        if (from) KeybindOverrides.assign({ [from]: false });
+        KeybindOverrides.setShortcut(index, shortcut);
+    }
+    function addOn(mods, key) { // From a free key on the keyboard
+        page.openForm({ mods: mods.map(m => m.toUpperCase()), key: key });
+        page.contentY = 0;
+    }
+
+    // ── Keys something else has ──
+    readonly property bool canSwap: taken?.movable === true && capturing !== "add" && !KeybindOverrides.isOff(capturing)
+    function swap() {
+        const what = page.capturing, other = page.taken;
+        const mine = KeybindOverrides.comboText(HyprlandKeybinds.combosOf(what)[0]);
+        page.recorded(what, { [what]: page.combo(other.mods, other.key), [other.description]: mine });
+    }
+    function takeOver() { // The other one turns off
+        const what = page.capturing, other = page.taken;
+        page.recorded(what, { [what]: page.combo(other.mods, other.key), [other.description]: false });
+    }
+    function recorded(what, map) {
+        page.stopCapture();
+        KeybindOverrides.assign(map);
+        if (page.openRow === what) page.openRow = ""; // Done (a row of several stays open for the next)
+    }
+    // Back on, or back to the keys it came with. If something else has those now, that's yours to settle, as when recording
+    function bringBack(description, original) {
+        page.stopCapture();
+        const combos = original ? KeybindOverrides.original[description] ?? [] : KeybindOverrides.sleeping(description);
+        const only = combos.length === 1 ? { mods: combos[0].mods.map(m => m.toUpperCase()), key: combos[0].key } : null;
+        const other = only ? page.clash(only.mods, only.key, description) : null;
+        if (other) {
+            page.startCapture(description);
+            page.setTaken(only.mods, only.key, other);
+            return;
+        }
+        KeybindOverrides.assign({ [description]: original || !KeybindOverrides.kept[description] ? null : KeybindOverrides.kept[description] });
+    }
+    // Everything as it came. Your own stay, but one on keys that go back to their first shortcut turns off
+    function putAllBack() {
+        page.closeForm();
+        const map = {}, back = [];
+        for (const description of Object.keys(KeybindOverrides.changed)) {
+            map[description] = null;
+            for (const combo of KeybindOverrides.original[description] ?? []) back.push(KeybindOverrides.comboText(combo).toLowerCase());
+        }
+        for (const b of KeybindOverrides.added) if (back.includes(b.keys.toLowerCase())) map[KeybindOverrides.own + (b.name || b.command)] = false;
+        KeybindOverrides.assign(map);
     }
     Timer { id: captureTimeout; interval: 20000; onTriggered: page.stopCapture() } // Never leave Hyprland without its binds
     Component.onDestruction: page.stopCapture()
@@ -129,29 +163,52 @@ ContentPage {
         [Qt.Key_Slash]: "Slash", [Qt.Key_Period]: "Period", [Qt.Key_Comma]: "Comma", [Qt.Key_Semicolon]: "Semicolon",
         [Qt.Key_Apostrophe]: "Apostrophe", [Qt.Key_Minus]: "Minus", [Qt.Key_Equal]: "Equal",
         [Qt.Key_BracketLeft]: "BracketLeft", [Qt.Key_BracketRight]: "BracketRight", [Qt.Key_Backslash]: "Backslash",
-        [Qt.Key_QuoteLeft]: "grave",
-        // Shift turns a digit into its symbol: back to the digit
-        [Qt.Key_Exclam]: "1", [Qt.Key_At]: "2", [Qt.Key_NumberSign]: "3", [Qt.Key_Dollar]: "4", [Qt.Key_Percent]: "5",
-        [Qt.Key_AsciiCircum]: "6", [Qt.Key_Ampersand]: "7", [Qt.Key_Asterisk]: "8", [Qt.Key_ParenLeft]: "9", [Qt.Key_ParenRight]: "0"
+        [Qt.Key_QuoteLeft]: "grave", [Qt.Key_ScrollLock]: "Scroll_Lock", [Qt.Key_Pause]: "Pause", [Qt.Key_Menu]: "Menu",
+        [Qt.Key_Backtab]: "Tab",
+        [Qt.Key_VolumeUp]: "XF86AudioRaiseVolume", [Qt.Key_VolumeDown]: "XF86AudioLowerVolume", [Qt.Key_VolumeMute]: "XF86AudioMute",
+        [Qt.Key_MediaPlay]: "XF86AudioPlay", [Qt.Key_MediaTogglePlayPause]: "XF86AudioPlay", [Qt.Key_MediaPause]: "XF86AudioPause",
+        [Qt.Key_MediaStop]: "XF86AudioStop", [Qt.Key_MediaNext]: "XF86AudioNext", [Qt.Key_MediaPrevious]: "XF86AudioPrev"
     })
-    function keyName(key) {
+    readonly property list<int> modifierKeys: [Qt.Key_Meta, Qt.Key_Super_L, Qt.Key_Super_R, Qt.Key_Control, Qt.Key_Alt, Qt.Key_AltGr, Qt.Key_Shift, Qt.Key_CapsLock, Qt.Key_NumLock]
+    // Letters, numbers and punctuation go by where the key is (event.nativeScanCode), as Shift makes another character
+    // of it (; → :) and other layouts have letters with no name here (Ö)
+    function keyName(event) {
+        const key = event.key, code = event.nativeScanCode ?? 0;
+        if (page.modifierKeys.includes(key)) return "";
+        if (KeyboardLayout.typed(code) || KeyboardLayout.keypad[code]) return KeyboardLayout.hyprKey(code);
         if (key >= Qt.Key_A && key <= Qt.Key_Z) return String.fromCharCode(key);
         if (key >= Qt.Key_0 && key <= Qt.Key_9) return String.fromCharCode(key);
         if (key >= Qt.Key_F1 && key <= Qt.Key_F24) return "F" + (key - Qt.Key_F1 + 1);
         return page.keyNames[key] ?? "";
     }
-    // The bind already on these keys, if any (not the one being changed)
-    function clash(mods, key) {
+    // The bind already on these keys, if any, but for `except`: { name, description, movable }
+    function clash(mods, key, except) {
         const mask = (mods.includes("SUPER") ? 64 : 0) | (mods.includes("CTRL") ? 4 : 0) | (mods.includes("ALT") ? 8 : 0) | (mods.includes("SHIFT") ? 1 : 0);
-        const global = b => (b.submap ?? "global") === "global" && b.modmask === mask && b.description !== page.capturing;
         // The workspace keys (Super, Super+Shift, Super+Alt with 1–0) are bound by position, so Hyprland lists
         // them with no key: find them by their description instead
-        const workspaceKey = b => /^\d$/.test(key) && (b.key ?? "") === "" && (b.description ?? "").includes("1-10");
-        const found = HyprlandKeybinds.raw.find(b => global(b) && ((b.key ?? "").toLowerCase() === key.toLowerCase() || workspaceKey(b)));
-        if (!found) return "";
-        return (found.description ?? "").replace(/^\[hidden\]\s*/, "") || Translation.tr("another shortcut");
+        const number = /^(\d|code:1\d)$/.test(key);
+        const workspaceKey = b => number && (b.key ?? "") === "" && (b.description ?? "").includes("1-10");
+        // By what's printed on the key: punctuation is bound by position away from US layouts
+        const label = HyprlandKeybinds.label(key).toLowerCase();
+        const all = HyprlandKeybinds.raw.filter(b => (b.submap ?? "global") === "global" && b.modmask === mask && b.description !== except
+            && (HyprlandKeybinds.label(HyprlandKeybinds.keyName(b)).toLowerCase() === label || workspaceKey(b)));
+        const hidden = b => (b.description ?? "").startsWith("[hidden]");
+        const found = all.find(b => !hidden(b)) ?? all[0];
+        if (!found) return null;
+        const part = KeybindInfo.partOf(found.description);
+        return {
+            name: KeybindInfo.nameOf((found.description ?? "").replace(/^\[hidden\]\s*/, "")) || Translation.tr("another shortcut"),
+            description: found.description,
+            movable: part !== null && page.editable(part)
+        };
     }
-    function pretty(mods, key) { return [...mods.map(m => m === "SUPER" ? "Super" : m === "CTRL" ? "Ctrl" : m === "ALT" ? "Alt" : "Shift"), HyprlandKeybinds.keySubstitutions[key] ?? key].join("+"); }
+    function pretty(mods, key) { return [...mods.map(m => m[0] + m.slice(1).toLowerCase()), HyprlandKeybinds.label(key)].join(" "); }
+    function setTaken(mods, key, other) {
+        page.taken = Object.assign({ mods: mods, key: key }, other);
+        page.previewKeys = [...mods.map(m => m[0] + m.slice(1).toLowerCase()), key];
+        page.captureMessage = (other.movable ? Translation.tr("%1 is “%2” now. Press other keys, or:") : Translation.tr("%1 is “%2”, which has to stay there. Press other keys."))
+            .arg(page.pretty(mods, key)).arg(other.name);
+    }
     // What's held down while recording, as the key chips show it, so you see the shortcut build up
     property var previewKeys: []
     function updatePreview(event, released) {
@@ -164,88 +221,53 @@ ContentPage {
         else if (k === Qt.Key_Alt || k === Qt.Key_AltGr) held.Alt = !released;
         else if (k === Qt.Key_Shift) held.Shift = !released;
         const keys = Object.keys(held).filter(name => held[name]);
-        const name = released ? "" : page.keyName(k);
+        const name = released ? "" : page.keyName(event);
         page.previewKeys = name ? [...keys, name] : keys;
     }
     function handleKey(event) {
-        event.accepted = true;
+        event.accepted = page.capturing !== "";
+        if (!event.accepted) return;
+        captureTimeout.restart();
+        page.taken = null;
+        page.captureMessage = "";
         page.updatePreview(event, false);
-        if (event.key === Qt.Key_Escape) { page.stopCapture(); page.captureMessage = ""; page.editingRow = ""; return; }
-        const key = page.keyName(event.key);
-        if (key === "") return; // A modifier on its own: wait for the key
+        if (event.key === Qt.Key_Escape) { page.stopCapture(); return; }
+        const key = page.keyName(event);
+        if (key === "") { // A modifier on its own: wait for the key
+            if (!page.modifierKeys.includes(event.key)) page.captureMessage = Translation.tr("That key can't be used. Try another.");
+            return;
+        }
         const mods = [];
         if (event.modifiers & Qt.MetaModifier) mods.push("SUPER");
         if (event.modifiers & Qt.ControlModifier) mods.push("CTRL");
         if (event.modifiers & Qt.AltModifier) mods.push("ALT");
         if (event.modifiers & Qt.ShiftModifier) mods.push("SHIFT");
-        if (!mods.some(m => m !== "SHIFT") && !/^(F\d+|Print)$/.test(key)) {
+        if (!mods.some(m => m !== "SHIFT") && !/^(F\d+|Print|XF86\w+)$/.test(key)) {
             page.captureMessage = Translation.tr("Hold Super, Ctrl or Alt with the key, so it doesn't go off while you type.");
             return;
         }
-        const taken = page.clash(mods, key);
-        if (taken !== "") {
-            page.captureMessage = Translation.tr("%1 already does “%2”. Try another, or turn that one off first.").arg(page.pretty(mods, key)).arg(taken);
+        const what = page.capturing;
+        if (what === "add") { // The form says when they're taken
+            page.stopCapture();
+            page.newTakes = false;
+            page.newKeys = { mods: mods, key: key };
             return;
         }
-        const combo = [...mods, key].join(" + ");
-        const what = page.capturing;
-        page.stopCapture();
-        page.captureMessage = "";
-        page.editingRow = "";
-        if (what === "add") {
-            KeybindOverrides.addShortcut(page.newName.trim() || page.newCommand.trim(), page.newCommand.trim(), combo);
-            page.newName = ""; page.newCommand = "";
-            page.adding = false;
-        } else if (page.isCustom(what)) {
-            KeybindOverrides.setShortcutKeys(page.customIndex(what), combo);
-        } else {
-            KeybindOverrides.setKeys(what, combo);
-        }
+        const other = page.clash(mods, key, what);
+        if (other) page.setTaken(mods, key, other);
+        else page.recorded(what, { [what]: page.combo(mods, key) });
     }
+    function combo(mods, key) { return [...mods, key].join(" + "); }
+    readonly property var newTaken: page.newKeys ? page.clash(page.newKeys.mods, page.newKeys.key,
+        page.formIndex >= 0 ? KeybindOverrides.own + KeybindOverrides.added[page.formIndex]?.name : "") : null
     Item { // Takes the keys while recording
         id: captureArea
         Layout.preferredHeight: 0
         Keys.onPressed: event => page.handleKey(event)
-        Keys.onReleased: event => { event.accepted = true; if (page.capturing !== "") page.updatePreview(event, true); }
-    }
-    // While recording: the keys held so far, or what to do when none are
-    component KeyPreview: Row {
-        spacing: 4
-        StyledText {
-            visible: page.previewKeys.length === 0
-            anchors.verticalCenter: parent.verticalCenter
-            text: Translation.tr("Press the new shortcut. Esc cancels.")
-            font.pixelSize: Appearance.font.pixelSize.small
-            color: Appearance.colors.colPrimary
-        }
-        Repeater {
-            model: page.previewKeys
-            delegate: KeyChip {
-                required property string modelData
-                key: HyprlandKeybinds.chipText(modelData)
-                symbol: HyprlandKeybinds.chipIcon(modelData)
-            }
-        }
-    }
-    component IconAction: RippleButton {
-        id: iconAction
-        property string symbol
-        property string tip
-        implicitWidth: 32
-        implicitHeight: 32
-        buttonRadius: Appearance.rounding.small
-        colBackground: "transparent"
-        colBackgroundHover: page.glass ? Appearance.colors.colWellRowHover : Appearance.m3colors.m3surfaceContainerHighest
-        contentItem: MaterialSymbol {
-            horizontalAlignment: Text.AlignHCenter
-            text: iconAction.symbol
-            iconSize: 18
-            color: Appearance.colors.colOnSurfaceVariant
-        }
-        StyledToolTip { text: iconAction.tip }
+        Keys.onReleased: event => { event.accepted = page.capturing !== ""; if (event.accepted && page.taken === null) page.updatePreview(event, true); }
     }
 
-    // Search (a text box like the rest of Settings'), and Add shortcut
+    // Search (a text box like the rest of Settings'), and Add a shortcut
     RowLayout {
         Layout.fillWidth: true
         spacing: 10
@@ -260,277 +282,168 @@ ContentPage {
             Keys.onEscapePressed: text = ""
             Component.onCompleted: forceActiveFocus()
         }
-        RippleButtonWithIcon { // The settings' capsule. Adding: Cancel
-            materialIcon: page.adding ? "close" : "add"
-            mainText: page.adding ? Translation.tr("Cancel") : Translation.tr("Add shortcut")
-            onClicked: { page.closeRow(); page.adding = !page.adding; }
+        RippleButtonWithIcon {
+            visible: !page.adding
+            materialIcon: "add"
+            mainText: Translation.tr("Add a shortcut")
+            onClicked: page.openForm(null)
+        }
+        RippleButtonWithIcon { // Asks once more, as it undoes them all
+            id: allBack
+            readonly property int count: Object.keys(KeybindOverrides.changed).length
+            property bool sure: false
+            visible: count > 0
+            materialIcon: "undo"
+            mainText: !sure ? Translation.tr("Put them all back") : count === 1 ? Translation.tr("Undo 1 change?") : Translation.tr("Undo %1 changes?").arg(count)
+            onClicked: {
+                if (sure) page.putAllBack();
+                sure = !sure;
+            }
+            Timer { running: allBack.sure; interval: 4000; onTriggered: allBack.sure = false }
         }
     }
 
-    // ── Add a shortcut ──
     ContentSection {
         visible: page.adding
         title: Translation.tr("Add a shortcut")
-        icon: "add_circle"
-        spacing: 10
-        ColumnLayout {
+        KeybindForm { owner: page }
+    }
+
+    ContentSection { // Out of the way of the search's results
+        visible: page.query.trim() === ""
+        title: Translation.tr("Your keyboard")
+        KeybindBoard {
             Layout.fillWidth: true
-            SettingRow {
-                text: Translation.tr("Name")
-                ChipField {
-                    icon: "label"
-                    Layout.preferredWidth: 300
-                    text: page.newName
-                    onTextChanged: if (text !== page.newName) page.newName = text.replace(/\n/g, "")
-                }
-            }
-            SettingRow {
-                text: Translation.tr("Command")
-                tooltip: Translation.tr("What runs, like zen-browser or kitty -e btop")
-                ChipField {
-                    icon: "terminal"
-                    Layout.preferredWidth: 300
-                    text: page.newCommand
-                    onTextChanged: if (text !== page.newCommand) page.newCommand = text.replace(/\n/g, "")
-                }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                KeyPreview {
-                    Layout.fillWidth: true
-                    visible: page.capturing === "add"
-                }
-                Item { Layout.fillWidth: page.capturing !== "add" }
-                RippleButtonWithIcon {
-                    enabled: page.newCommand.trim() !== "" && page.capturing === ""
-                    opacity: enabled ? 1 : 0.5
-                    materialIcon: "keyboard"
-                    mainText: Translation.tr("Record the keys")
-                    onClicked: { page.closeRow(); page.startCapture("add"); }
-                }
-            }
+            Layout.margins: 14
+            owner: page
         }
-    }
-
-    // ── Turned off: shown while there are any, to turn them back on ──
-    ContentSection {
-        visible: Object.keys(KeybindOverrides.changed).some(d => KeybindOverrides.changed[d] === false)
-        title: Translation.tr("Turned off")
-        icon: "block"
-        spacing: 10
-        SettingsCard {
-            ColumnLayout {
-                Layout.fillWidth: true
-                Repeater {
-                    model: Object.keys(KeybindOverrides.changed).filter(d => KeybindOverrides.changed[d] === false)
-                    delegate: RowLayout {
-                        id: offRow
-                        required property string modelData
-                        Layout.fillWidth: true
-                        Layout.leftMargin: 4
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: offRow.modelData.replace(": ", " · ")
-                            color: Appearance.colors.colOnLayer1
-                        }
-                        RippleButtonWithIcon {
-                            materialIcon: "undo"
-                            mainText: Translation.tr("Turn back on")
-                            onClicked: KeybindOverrides.reset(offRow.modelData)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    StyledText { // Why a recorded shortcut wasn't taken (a row shows its own under it)
-        Layout.fillWidth: true
-        Layout.leftMargin: 4
-        visible: page.captureMessage !== "" && page.editingRow === ""
-        wrapMode: Text.Wrap
-        text: page.captureMessage
-        color: Appearance.colors.colError
     }
 
     StyledText {
         Layout.alignment: Qt.AlignHCenter
         Layout.topMargin: 20
-        visible: page.sections.length === 0
-        horizontalAlignment: Text.AlignHCenter
-        text: page.query.length > 0 ? Translation.tr("No keybinds match \"%1\"").arg(page.query) : Translation.tr("Loading keybinds…")
+        visible: page.groups.length === 0
+        text: page.query.trim() !== "" ? Translation.tr("No keybinds match \"%1\"").arg(page.query) : Translation.tr("Loading keybinds…")
         color: Appearance.colors.colSubtext
     }
 
     Repeater {
-        model: page.sections
-        delegate: ContentSection {
-            id: section
+        model: page.groups
+        ContentSection {
+            id: group
             required property var modelData
+            readonly property int opened: modelData.rows.findIndex(row => row.id === page.openRow)
             title: modelData.name
-            icon: page.categoryIcons[modelData.name] ?? "keyboard"
-            spacing: 0
-            SettingsCard {
-                GridLayout {
+            GridLayout {
+                id: grid
+                Layout.fillWidth: true
+                Layout.margins: 6
+                columns: width >= 1150 ? 3 : width >= 720 ? 2 : 1
+                columnSpacing: 12
+                rowSpacing: 0
+                uniformCellWidths: true
+                Repeater { // Holds the columns to the same width, however few shortcuts there are
+                    model: grid.columns
+                    Item {
+                        required property int index
+                        Layout.row: 0
+                        Layout.column: index
+                        Layout.fillWidth: true
+                    }
+                }
+                Repeater { // Every other line is for the opened one
+                    model: group.modelData.rows
+                    Rectangle {
+                        id: bindRow
+                        required property var modelData
+                        required property int index
+                        readonly property bool open: page.openRow === modelData.id
+                        readonly property bool off: modelData.parts.every(part => part.off)
+                        Layout.row: 1 + 2 * Math.floor(index / grid.columns)
+                        Layout.column: index % grid.columns
+                        Layout.fillWidth: true
+                        implicitHeight: 44
+                        radius: Appearance.rounding.small
+                        color: open ? Appearance.colors.colLayer3Accent : rowArea.containsMouse ? Appearance.colors.colWellRowHover : "transparent"
+                        MouseArea {
+                            id: rowArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: page.toggleRow(bindRow.modelData)
+                        }
+                        RowLayout {
+                            anchors { fill: parent; leftMargin: 10; rightMargin: 8 }
+                            spacing: 12
+                            opacity: bindRow.off ? 0.45 : 1
+                            KeybindIcon {
+                                symbol: bindRow.modelData.icon
+                                picture: bindRow.modelData.picture ?? ""
+                            }
+                            StyledText {
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                                text: bindRow.modelData.name
+                                color: Appearance.colors.colOnLayer1
+                            }
+                            StyledText {
+                                visible: bindRow.off
+                                text: Translation.tr("Off")
+                                font.pixelSize: Appearance.font.pixelSize.small
+                                color: Appearance.colors.colOnLayer1
+                            }
+                            KeybindKeys { parts: bindRow.modelData.parts }
+                        }
+                    }
+                }
+                Loader { // The opened one, across the whole width under its line
+                    Layout.row: 2 + 2 * Math.floor(Math.max(0, group.opened) / grid.columns)
+                    Layout.column: 0
+                    Layout.columnSpan: grid.columns
                     Layout.fillWidth: true
-                    columns: width >= 820 ? 2 : 1
-                    rows: Math.ceil(section.modelData.keybinds.length / columns)
-                    flow: GridLayout.TopToBottom // Down the first column, then the second, as you read
-                    columnSpacing: 24
-                    rowSpacing: 0
-                    uniformCellWidths: true
-                    Repeater {
-                        model: section.modelData.keybinds
-                        delegate: Rectangle {
-                            id: bindRow
-                            required property var modelData
-                            required property int index
-                            readonly property bool editing: page.editingRow === modelData.description
-                            readonly property bool recording: page.capturing !== "" && page.capturing === modelData.description
-                            readonly property bool custom: page.isCustom(modelData.description)
-                            Layout.fillWidth: true
-                            implicitHeight: 40 + (rowMessage.visible ? rowMessage.implicitHeight + 8 : 0)
-                            radius: Appearance.rounding.small
-                            color: rowHover.hovered || editing ? (page.glass ? Appearance.colors.colWellRowHover : Appearance.m3colors.m3surfaceContainerHigh) : "transparent"
-                            HoverHandler {
-                                id: rowHover
-                            }
-                            // The parts only the row being edited shows are built for that row alone: ~140 rows
-                            // with all of them built cost the window about 40 MB
-                            Loader { // Why the keys pressed weren't taken
-                                id: rowMessage
-                                anchors {
-                                    left: parent.left
-                                    right: parent.right
-                                    bottom: parent.bottom
-                                    leftMargin: 10
-                                    rightMargin: 8
-                                    bottomMargin: 8
-                                }
-                                active: bindRow.editing && page.captureMessage !== ""
-                                visible: active
-                                sourceComponent: StyledText {
-                                    wrapMode: Text.Wrap
-                                    text: page.captureMessage
-                                    font.pixelSize: Appearance.font.pixelSize.small
-                                    color: Appearance.colors.colError
-                                }
-                            }
-                            RowLayout {
-                                anchors {
-                                    left: parent.left
-                                    right: parent.right
-                                    top: parent.top
-                                    leftMargin: 10
-                                    rightMargin: 8
-                                }
-                                height: 40
-                                spacing: 12
-                                StyledText {
+                    active: group.opened >= 0
+                    visible: active
+                    sourceComponent: page.formIndex >= 0 ? ownForm : editor
+                }
+                Component {
+                    id: ownForm
+                    Rectangle {
+                        implicitHeight: ownFields.implicitHeight + 12
+                        color: "transparent"
+                        Rectangle {
+                            anchors { fill: parent; topMargin: 4; bottomMargin: 8 }
+                            radius: Appearance.rounding.inWell
+                            color: Appearance.ink(0.04)
+                        }
+                        KeybindForm {
+                            id: ownFields
+                            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 4 }
+                            owner: page
+                        }
+                    }
+                }
+                Component {
+                    id: editor
+                    Rectangle {
+                        implicitHeight: lines.implicitHeight + 28
+                        color: "transparent"
+                        Rectangle {
+                            anchors { fill: parent; topMargin: 4; bottomMargin: 8 }
+                            radius: Appearance.rounding.inWell
+                            color: Appearance.ink(0.04)
+                        }
+                        ColumnLayout {
+                            id: lines
+                            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 10; rightMargin: 10; topMargin: 12 }
+                            spacing: 6
+                            Repeater {
+                                model: group.modelData.rows[group.opened]?.parts ?? []
+                                KeybindLine {
+                                    required property var modelData
                                     Layout.fillWidth: true
-                                    text: page.shown(bindRow.modelData.comment)
-                                    font.pixelSize: Appearance.font.pixelSize.small
-                                    color: Appearance.colors.colOnLayer1
-                                    elide: Text.ElideRight
-                                }
-                                Loader { // Recording this one
-                                    active: bindRow.recording
-                                    visible: active
-                                    sourceComponent: KeyPreview {}
-                                }
-                                Repeater { // Each combo, "or" between them
-                                    model: bindRow.modelData.combos
-                                    delegate: Row {
-                                        id: combo
-                                        required property var modelData
-                                        required property int index
-                                        visible: !bindRow.recording
-                                        spacing: 4
-                                        StyledText {
-                                            visible: combo.index > 0
-                                            anchors.verticalCenter: parent.verticalCenter
-                                            rightPadding: 2
-                                            text: Translation.tr("or")
-                                            font.pixelSize: Appearance.font.pixelSize.smaller
-                                            color: Appearance.colors.colSubtext
-                                        }
-                                        Repeater {
-                                            model: combo.modelData
-                                            delegate: KeyChip {
-                                                required property string modelData
-                                                key: HyprlandKeybinds.chipText(modelData)
-                                                symbol: HyprlandKeybinds.chipIcon(modelData)
-                                                StyledToolTip { // An icon alone: its name on hover
-                                                    text: HyprlandKeybinds.keySubstitutions[parent.modelData] ?? ""
-                                                    extraVisibleCondition: parent.key === "" && text !== ""
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                // Edit starts listening for the new keys at once, with this row's other buttons beside
-                                // it: turn it off (or remove your own), put it back, close
-                                Loader {
-                                    active: bindRow.editing
-                                    visible: active
-                                    sourceComponent: Row {
-                                        spacing: 12
-                                        IconAction { // Listen again (recording stops by itself after 20 s)
-                                            visible: !bindRow.recording && page.editable(bindRow.modelData)
-                                            symbol: "keyboard"
-                                            tip: Translation.tr("Change the keys")
-                                            onClicked: page.startCapture(bindRow.modelData.description)
-                                        }
-                                        IconAction {
-                                            visible: !bindRow.custom
-                                            symbol: "block"
-                                            tip: Translation.tr("Turn off")
-                                            onClicked: { page.closeRow(); KeybindOverrides.turnOff(bindRow.modelData.description); }
-                                        }
-                                        IconAction {
-                                            visible: bindRow.custom
-                                            symbol: "delete"
-                                            tip: Translation.tr("Remove")
-                                            onClicked: { page.closeRow(); KeybindOverrides.removeShortcut(page.customIndex(bindRow.modelData.description)); }
-                                        }
-                                        IconAction {
-                                            visible: KeybindOverrides.changed[bindRow.modelData.description] !== undefined
-                                            symbol: "undo"
-                                            tip: Translation.tr("Back to the original keys")
-                                            onClicked: { page.closeRow(); KeybindOverrides.reset(bindRow.modelData.description); }
-                                        }
-                                    }
-                                }
-                                Rectangle { // The clip key is set on the Captures page: a flat piece there, where the pencil would be
-                                    visible: page.fixed(bindRow.modelData.description)
-                                    implicitWidth: inGameRow.implicitWidth + 20
-                                    implicitHeight: 26
-                                    radius: height / 2
-                                    color: inGameArea.containsMouse ? Appearance.ink(0.11) : Appearance.ink(0.07)
-                                    Behavior on color { ColorAnimation { duration: 120 } }
-                                    Row {
-                                        id: inGameRow
-                                        anchors.centerIn: parent
-                                        spacing: 4
-                                        StyledText { anchors.verticalCenter: parent.verticalCenter; text: Translation.tr("Captures"); font.pixelSize: Appearance.font.pixelSize.smallest; color: Appearance.colors.colOnLayer1 }
-                                        MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "arrow_forward"; iconSize: 13; color: Appearance.colors.colPrimary }
-                                    }
-                                    MouseArea {
-                                        id: inGameArea
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: Quickshell.execDetached(["qs", "-p", Quickshell.shellPath("settings.qml"), "ipc", "call", "settings", "open", "Captures"])
-                                    }
-                                    StyledToolTip { text: Translation.tr("The clip key is set on the Captures page"); extraVisibleCondition: inGameArea.containsMouse }
-                                }
-                                IconAction { // Edit, or Close while open. Dim till the row's pointed at (a page of them was busy)
-                                    visible: !page.fixed(bindRow.modelData.description)
-                                    opacity: rowHover.hovered || bindRow.editing ? 1 : 0.3
-                                    Behavior on opacity { NumberAnimation { duration: 120 } }
-                                    symbol: bindRow.editing ? "close" : "edit"
-                                    tip: bindRow.editing ? Translation.tr("Close") : Translation.tr("Edit")
-                                    onClicked: bindRow.editing ? page.closeRow() : page.editRow(bindRow.modelData)
+                                    owner: page
+                                    part: modelData
+                                    alone: group.modelData.rows[group.opened]?.parts.length === 1
                                 }
                             }
                         }

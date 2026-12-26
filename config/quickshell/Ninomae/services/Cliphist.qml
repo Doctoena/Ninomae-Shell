@@ -11,8 +11,6 @@ Singleton {
     property string cliphistBinary: "cliphist"
     property real pasteDelay: 0.05
     property string pressPasteCommand: "wtype -M ctrl v -m ctrl" // wtype: no daemon needed (ydotool needed ydotoold, which was never running)
-    property bool sloppySearch: Config.options?.search.sloppy ?? false
-    property real scoreThreshold: 0.2
     property list<string> entries: []
     readonly property var preparedEntries: entries.map(a => ({
         name: Fuzzy.prepare(`${a.replace(/^\s*\S+\s+/, "")}`),
@@ -21,15 +19,6 @@ Singleton {
     function fuzzyQuery(search: string): var {
         if (search.trim() === "") {
             return entries;
-        }
-        if (root.sloppySearch) {
-            const results = entries.slice(0, 100).map(str => ({
-                entry: str,
-                score: Levendist.computeTextMatchScore(str.toLowerCase(), search.toLowerCase())
-            })).filter(item => item.score > root.scoreThreshold)
-                .sort((a, b) => b.score - a.score)
-            return results
-                .map(item => item.entry)
         }
         return Fuzzy.go(search, preparedEntries, {
             all: true,
@@ -84,7 +73,8 @@ Singleton {
     }
     Process {
         id: wipeProc
-        command: [root.cliphistBinary, "wipe"]
+        // Its lock: not in the middle of a copy being stored. The pictures decoded for the search go too
+        command: ["bash", "-c", `exec 9>"\${XDG_RUNTIME_DIR:-/tmp}/cliphist.lock"; flock 9; "$0" wipe && rm -f "$1"/*`, root.cliphistBinary, Directories.cliphistDecode]
         onExited: (exitCode, exitStatus) => {
             root.refresh();
         }

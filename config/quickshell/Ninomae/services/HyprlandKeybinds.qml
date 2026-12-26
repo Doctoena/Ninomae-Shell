@@ -47,6 +47,10 @@ Singleton {
         "BracketRight": "]",
         "Semicolon": ";",
         "Apostrophe": "'",
+        "Comma": ",",
+        "Backslash": "\\",
+        "Prior": "PgUp",
+        "Next": "PgDn",
         "Space": "Space",
         // Media keys, by what's printed on them (they show as their icon: keyIcons)
         "XF86AudioRaiseVolume": "Volume up",
@@ -80,7 +84,19 @@ Singleton {
         "mouse:274": ["mouse", true],
     })
     // A key's chip: its text ("" for one drawn as its icon alone) and its icon
-    function chipText(key) { return root.keyIcons[key] && !root.keyIcons[key][1] ? "" : root.keySubstitutions[key] ?? key; }
+    function chipText(key) { return root.keyIcons[key] && !root.keyIcons[key][1] ? "" : root.label(key); }
+    // What a key is called: "Semicolon" → ";", and one bound by position ("code:47") as your layout prints it
+    function label(key) {
+        if (key.startsWith("code:")) return KeyboardLayout.printed(Number(key.slice(5))) || key;
+        return root.keySubstitutions[key] ?? key;
+    }
+    // The keys a shortcut is on now, as Hyprland takes them: [{ mods: ["Super"…], key }]
+    function combosOf(description) {
+        return root.raw.filter(b => b.description === description).map(b => ({
+            mods: root.modsFromMask(b.modmask),
+            key: b.key || (description.includes("1-10") ? "1–0" : `code:${b.keycode || root.codes[description]}`)
+        }));
+    }
     function chipIcon(key) { return root.keyIcons[key]?.[0] ?? ""; }
 
     function modsFromMask(mask) {

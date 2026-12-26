@@ -8,7 +8,6 @@ import qs.modules.common
 import qs.modules.common.widgets
 Scope {
     id: bar
-    property bool showBarBackground: Config.options.bar.showBackground
     Variants {
         // Show bar on screens listed in Config.options.bar.screenList
         // If screenList is empty, show on all screens
@@ -101,7 +100,7 @@ Scope {
                         }
                         height: Appearance.rounding.screenRounding
                         opacity: Appearance.colors.glassOn ? 0.8 : 0.92 // As the strip (BarContent), or the curves show a shade darker
-                        active: showBarBackground && Config.options.bar.cornerStyle === 0 // Hug
+                        active: Config.options.bar.cornerStyle === 0 // Hug
                         states: State {
                             name: "bottom"
                             when: Config.options.bar.bottom
@@ -125,7 +124,7 @@ Scope {
                                     left: parent.left
                                 }
                                 implicitSize: Appearance.rounding.screenRounding
-                                color: showBarBackground ? Appearance.colors.colLayer0 : "transparent"
+                                color: Appearance.colors.colLayer0
                                 corner: RoundCorner.CornerEnum.TopLeft
                                 states: State {
                                     name: "bottom"
@@ -143,7 +142,7 @@ Scope {
                                     bottom: Config.options.bar.bottom ? parent.bottom : undefined
                                 }
                                 implicitSize: Appearance.rounding.screenRounding
-                                color: showBarBackground ? Appearance.colors.colLayer0 : "transparent"
+                                color: Appearance.colors.colLayer0
                                 corner: RoundCorner.CornerEnum.TopRight
                                 states: State {
                                     name: "bottom"

@@ -40,5 +40,6 @@ Scope {
         function open(): void { CalendarService.open(); }
         function toggle(): void { GlobalStates.calendarOpen = !GlobalStates.calendarOpen; }
         function close(): void { GlobalStates.calendarOpen = false; }
+        function refresh(): void { CalendarService.keepUp(true); } // Signed in or out in Settings
     }
 }

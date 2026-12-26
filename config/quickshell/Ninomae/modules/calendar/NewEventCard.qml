@@ -109,11 +109,15 @@ Item {
     function setAllDay(on) {
         allDay = on;
         pickingLast = false;
+        // The usual reminder's for timed ones: 10 min before a whole day is just before midnight
+        if (!source && on && alarms.join() === usualAlarms.join()) alarms = [];
+        else if (!source && !on && alarms.length === 0) alarms = usualAlarms;
     }
 
     // ── Remind me: each minutes before it starts, soonest first ──
     function alarmsOf(e) { return e ? (e.alarms ?? (e.alarm >= 0 ? [e.alarm] : [])).slice().sort((a, b) => a - b) : []; }
-    property var alarms: alarmsOf(source)
+    readonly property var usualAlarms: Config.options.calendar.defaultReminder >= 0 ? [Config.options.calendar.defaultReminder] : []
+    property var alarms: source ? alarmsOf(source) : usualAlarms
     readonly property var alarmChoices: { // "No reminder" (-1), the usual ones, and any it has besides
         const base = allDay ? [-1, 0, 420, 1440, 10080] : [-1, 0, 10, 30, 60, 1440];
         return [...new Set([...base, ...alarms])].sort((a, b) => a - b);

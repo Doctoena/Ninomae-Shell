@@ -7,15 +7,15 @@ import Quickshell.Io
 
 /**
  * The keyboard layout, as hypr/hyprland/keyboard.lua sets it (Settings → Input changes it). Writing it reloads
- * Hyprland, which applies the layout and moves the shortcuts to match (keymap.lua). Also names the keys the
- * shortcuts bind by position on this layout (labels), and sets the login screen's layout with localectl.
+ * Hyprland, which applies the layout and moves the shortcuts to match (keymap.lua). Also names the keys
+ * as this layout prints them (labels), and sets the login screen's layout with localectl.
  */
 Singleton {
     id: root
     readonly property string path: FileUtils.trimFileProtocol(`${Directories.config}/hypr/hyprland/keyboard.lua`)
     property string layout: "us"
     property string variant: ""
-    property var labels: ({}) // xkb keycode → the key as this layout prints it, for the punctuation binds
+    property var labels: ({}) // xkb keycode → the key as this layout prints it. Empty on US and US Dvorak
     property var layouts: [] // Every layout and its variants (loadLayouts())
     property string loginLayout: "" // The login screen's, as localectl gives it ("us" or "us:dvorak")
     readonly property string current: variant ? `${layout}:${variant}` : layout
@@ -48,6 +48,21 @@ Singleton {
     Process { id: writer }
 
     // Plain US and Dvorak bind every key by name, so there's nothing to label (and no helper to start)
+    readonly property var usRows: ["1234567890-=", "QWERTYUIOP[]", "ASDFGHJKL;'", "ZXCVBNM,./"]
+    readonly property var dvorakRows: ["1234567890[]", "',.PYFGCRL/=", "AOEUIDHTNS-", ";QJKXBMWVZ"]
+    // What's printed on the key with this keycode (a US one while the labels load, or without xkbcomp)
+    readonly property var keypad: ({ 63: "*", 79: "7", 80: "8", 81: "9", 82: "-", 83: "4", 84: "5", 85: "6", 86: "+", 87: "1", 88: "2", 89: "3", 90: "0", 91: ".", 104: "Enter", 106: "/" })
+    function printed(code) {
+        if (root.keypad[code]) return "Num " + root.keypad[code];
+        if (!root.typed(code)) return "";
+        const label = root.labels[String(code)];
+        if (label) return label;
+        if (code === 49) return "`";
+        if (code === 51) return "\\";
+        if (code === 94) return "<";
+        const row = code >= 52 ? 3 : code >= 38 ? 2 : code >= 24 ? 1 : 0;
+        return (root.current === "us:dvorak" ? root.dvorakRows : root.usRows)[row][code - [10, 24, 38, 52][row]] ?? "";
+    }
     onCurrentChanged: {
         labelsProc.running = false;
         if (root.layout === "us" && (root.variant === "" || root.variant === "dvorak")) { root.labels = {}; return; }
@@ -59,6 +74,17 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: { try { root.labels = JSON.parse(text); } catch (e) { root.labels = {}; } }
         }
+    }
+
+    // A letter, number or punctuation key
+    function typed(code) { return (code >= 10 && code <= 21) || (code >= 24 && code <= 35) || (code >= 38 && code <= 49) || (code >= 51 && code <= 61) || code === 94; }
+    // The key as Hyprland takes it in a shortcut: letters by name, and punctuation by name on US keyboards, else by position
+    function hyprKey(code) {
+        const text = root.printed(code).toUpperCase();
+        if (/^[A-Z]$/.test(text)) return text;
+        const names = { "`": "grave", "-": "Minus", "=": "Equal", "[": "BracketLeft", "]": "BracketRight", "\\": "Backslash", ";": "Semicolon", "'": "Apostrophe", ",": "Comma", ".": "Period", "/": "Slash" };
+        if (root.layout === "us" && root.typed(code)) return names[text] ?? (/^\d$/.test(text) ? text : `code:${code}`);
+        return `code:${code}`;
     }
 
     function loadLayouts() {

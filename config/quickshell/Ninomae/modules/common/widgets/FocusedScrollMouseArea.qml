@@ -5,6 +5,7 @@ MouseArea { // Right side | scroll to change volume
     signal scrollDown(delta: int)
     signal movedAway()
     property bool hovered: false
+    property bool scrolls: true
     property real lastScrollX: 0
     property real lastScrollY: 0
     property bool trackingScroll: false
@@ -19,6 +20,10 @@ MouseArea { // Right side | scroll to change volume
         root.trackingScroll = false;
     }
     onWheel: event => {
+        if (!root.scrolls) {
+            event.accepted = false;
+            return;
+        }
         if (event.angleDelta.y < 0)
             root.scrollDown(event.angleDelta.y);
         else if (event.angleDelta.y > 0)

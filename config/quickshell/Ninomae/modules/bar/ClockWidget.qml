@@ -31,10 +31,11 @@ Item {
                 text: DateTime.time
             }
             StyledText {
+                visible: Config.options.bar.showDate
                 Layout.alignment: Qt.AlignVCenter
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 color: Appearance.colors.colSubtextGlass
-                text: Qt.formatDate(DateTime.clock.date, "ddd d MMM") // "Sat 7 Nov", as the sidebar's "Saturday 7 November"
+                text: DateTime.date // "Sat 7 Nov"
             }
         }
     }

@@ -4,7 +4,7 @@ import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Controls
 /**
- * The shell's switch: on, a solid accent track with a soft glow and a light along its top, a dark knob with an
+ * The shell's switch: on, a solid accent track with a soft glow, a dark knob with an
  * accent check; off, a glass track (a faint fill and a fine rim) and a pale knob. `sizeScale` scales it (0.6: 52×30).
  */
 Switch {
@@ -33,11 +33,6 @@ Switch {
             color: root.checked ? root.activeColor : Appearance.ink(root.hovered ? 0.08 : 0.04)
             border { width: root.checked ? 0 : 1; color: Appearance.ink(0.12) }
             Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
-            EdgeLight {
-                visible: root.checked
-                anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 1; leftMargin: parent.radius; rightMargin: parent.radius }
-                strength: 0.6
-            }
         }
     }
     indicator: Rectangle { // The knob

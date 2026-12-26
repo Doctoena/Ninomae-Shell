@@ -9,6 +9,8 @@ grey cursor. Anything not drawn in those two colours (the busy spinner's colours
 
 Nothing is rewritten when the colour hasn't changed. The running session switches to it at once
 (hyprctl setcursor, GNOME's cursor-theme); env.lua and execs.lua pick it at login once it exists.
+
+--size: only puts the size picked in Settings → Input on the running session.
 """
 import colorsys
 import io
@@ -27,8 +29,16 @@ NAME = "Ninomae-Cursor-accent"
 DST = f"{HOME}/.local/share/icons/{NAME}"
 SEARCH = [f"{HOME}/.local/share/icons", f"{HOME}/.icons", "/usr/share/icons"]
 HYPR_SRC, X_SRC = "rose-pine-hyprcursor", "BreezeX-RosePine-Linux"
-SIZE = "24"
+CONFIG = f"{HOME}/.config/ninomae-shell/config.json"
 DARK, LIGHT = (0x19, 0x17, 0x24), (0xe0, 0xde, 0xf4)
+
+
+def pointer_size():
+    try:
+        with open(CONFIG) as f:
+            return str(int(json.load(f)["input"]["pointer"]["size"]))
+    except (OSError, ValueError, KeyError, TypeError):
+        return "24"
 
 
 def find(theme):
@@ -146,17 +156,34 @@ def write_xcursor(src, body, outline):
                 f"Inherits={X_SRC}\n")
 
 
+def quietly(*command):
+    subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def apply_size():
+    """The running session at the size in Settings: Hyprland, GTK, and what's opened from now on"""
+    size = pointer_size()
+    theme = NAME if os.path.exists(f"{DST}/manifest.hl") else HYPR_SRC
+    if shutil.which("hyprctl") and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        quietly("hyprctl", "setcursor", theme, size)
+        quietly("hyprctl", "eval", f'hl.env("XCURSOR_SIZE", "{size}")\nhl.env("HYPRCURSOR_SIZE", "{size}")')
+    if shutil.which("gsettings"):
+        quietly("gsettings", "set", "org.gnome.desktop.interface", "cursor-size", size)
+
+
 def apply():
     """The running session onto it: Hyprland (its own windows, and Wayland apps' cursors) and GTK"""
     if shutil.which("hyprctl") and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        subprocess.run(["hyprctl", "setcursor", NAME, SIZE], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        quietly("hyprctl", "setcursor", NAME, pointer_size())
     if shutil.which("gsettings"):
         for theme in (X_SRC, NAME):  # A switch away and back: running apps reload it
-            subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "cursor-theme", theme],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            quietly("gsettings", "set", "org.gnome.desktop.interface", "cursor-theme", theme)
 
 
 def main():
+    if "--size" in sys.argv[1:]:
+        apply_size()
+        return 0
     hypr_src, x_src = find(HYPR_SRC), find(X_SRC)
     if not hypr_src or not x_src:
         return 0

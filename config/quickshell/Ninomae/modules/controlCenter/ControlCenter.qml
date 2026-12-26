@@ -28,8 +28,6 @@ Scope {
         readonly property bool glass: true
         // Its design (Settings too): each section one glass card with its rows flat on it (ContentSection, SettingsHeader)
         readonly property bool insetLists: true
-        // The section names above their cards as written, and no icon by the page's name (the list lights it)
-        readonly property bool namesAbove: true
         readonly property bool headerIcon: false
         // Each section's rows one stack of pieces 2 px apart, what's in use with its circle lit, choices and links joined
         // (ContentSection, SettingsCard, ConfigSelectionArray, PageMenu)

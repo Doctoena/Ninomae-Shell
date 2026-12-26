@@ -81,7 +81,9 @@ Singleton {
                     }
                 }
                 property JsonObject palette: JsonObject {
-                    property string type: "auto" // Allowed: auto, scheme-content, scheme-expressive, scheme-fidelity, scheme-fruit-salad, scheme-monochrome, scheme-neutral, scheme-rainbow, scheme-tonal-spot
+                    property string type: "auto" // auto (the wallpaper's own colours, as scheme-content) or one of matugen's: scheme-content, scheme-expressive, scheme-fidelity, scheme-fruit-salad, scheme-monochrome, scheme-neutral, scheme-rainbow, scheme-tonal-spot
+                    property string source: "" // The wallpaper's colour the rest are made from, "#rrggbb". Empty: its strongest
+                    property string sourceWallpaper: "" // The wallpaper it was picked for: it doesn't count for another
                 }
             }
             property JsonObject audio: JsonObject {
@@ -96,10 +98,11 @@ Singleton {
             // What the menus' Settings buttons and the session screen's Tasks open (no KDE here)
             property JsonObject apps: JsonObject {
                 property string bluetooth: `~/.config/hypr/hyprland/scripts/launch_first_available.sh "blueman-manager" "kitty -1 bluetoothctl"`
+                property string codeEditor: "" // Empty: the first that's installed (scripts/apps/default_apps.py)
                 property string network: "nm-connection-editor"
                 property string networkEthernet: "nm-connection-editor"
                 property string taskManager: "kitty -1 btop"
-                property string terminal: "kitty -1" // This is only for shell actions
+                property string terminal: "kitty -1" // As it's told to run something: "alacritty -e", "foot"
                 property string volumeMixer: `~/.config/hypr/hyprland/scripts/launch_first_available.sh "pavucontrol-qt" "pavucontrol"`
             }
             property JsonObject background: JsonObject {
@@ -116,7 +119,8 @@ Singleton {
             property JsonObject bar: JsonObject {
                 property bool bottom: false // Instead of top
                 property int cornerStyle: 0 // 0: Hug | 1: Float | 2: Square (a plain strip)
-                property bool showBackground: true
+                property bool showDate: true // After the time
+                property bool scroll: true // Over its left side: brightness, over its right: volume
                 property bool screenShare: true // The red capsule while an app shares the screen
                 // On a screen wider than this shape, the bar and what hangs from its ends keep to its middle
                 // (GlobalStates.barInsetOn): "21:9" | "16:9" | "" (the whole width)
@@ -125,7 +129,7 @@ Singleton {
                     property int memoryWarningThreshold: 95
                     property int cpuWarningThreshold: 90
                 }
-                property list<string> screenList: ["eDP-1", "DP-1"] // List of names, like "eDP-1", find out with 'hyprctl monitors' command. Leave only one monitor name to show bar on one display
+                property list<string> screenList: [] // The screens with the bar, by name ("eDP-1", as hyprctl monitors has them). Empty: all of them
                 property JsonObject tray: JsonObject {
                     property bool monochromeIcons: true
                     property bool showItemId: false
@@ -167,7 +171,9 @@ Singleton {
                 property int weekStart: 1 // 1 Monday, 0 Sunday
                 property int syncMinutes: 15 // While the window's open; opening it syncs too
                 property string view: "month" // "month", "week" or "year": as the window was left
-                property bool barNext: true // The next event in the bar, from half an hour before it starts
+                property bool barNext: true // The next event in the bar, `barNextBefore` minutes before it starts
+                property int barNextBefore: 30
+                property int defaultReminder: -1 // A new event's, in minutes before it starts; -1 none
                 property bool clockEvents: true // Coming up and the countdowns in the clock's drop-down
             }
             property JsonObject conflictKiller: JsonObject {
@@ -231,11 +237,13 @@ Singleton {
                 property string steamApiKey: ""
                 property string steamGridDbApiKey: ""
                 property bool immichEnabled: false // Screenshots panel: upload button to an Immich server
+                property bool immichAuto: false // A game's new captures go up when it's quit
                 property string immichUrl: "" // Older setups only: the server URL is in the keyring with its key, out of the dotfiles
                 // Gameplay clips (services/GameClips.qml): a replay buffer while a game runs, saved with `
                 property bool clipsEnabled: true
                 property bool overlayEnabled: true // The in-game overlay (Super+Shift+G, modules/gameOverlay)
                 property int clipSeconds: 60
+                property string clipQuality: "normal" // small, normal, best (services/FrameRates.qml)
                 property bool clipMic: true // Your mic mixed in with the game audio
                 property string clipsFolder: "~/Videos/Clips"
                 property string clipKey: "grave"   // The save key as Hyprland writes it ("SUPER + F9", "code:49"…)
@@ -248,6 +256,7 @@ Singleton {
                     property int repeatRate: 35 // Repeats per second
                     property int repeatDelay: 250 // ms before a held key repeats
                     property bool numlockByDefault: true
+                    property string capsLock: "caps" // What the key does: "caps", "escape" or "ctrl"
                 }
                 property JsonObject mouse: JsonObject {
                     property real sensitivity: 0 // -1 to 1
@@ -255,6 +264,12 @@ Singleton {
                     property bool naturalScroll: false
                     property real scrollFactor: 1
                     property bool leftHanded: false
+                }
+                property JsonObject pointer: JsonObject {
+                    property int size: 24 // Also read by hypr/hyprland/vars.lua and recolor_cursor.py
+                    property bool focus: true // The window under it gets the keyboard, without a click
+                    property bool hideWhileTyping: false
+                    property bool hideWhenStill: false // After 5 seconds
                 }
                 property JsonObject touchpad: JsonObject {
                     property bool tapToClick: true
@@ -276,6 +291,9 @@ Singleton {
                     property bool enable: false
                 }
             }
+            property JsonObject display: JsonObject {
+                property bool hdrInGames: true // Fullscreen games that ask for HDR get it (screens that have it)
+            }
             property JsonObject light: JsonObject {
                 property JsonObject night: JsonObject {
                     property bool automatic: true
@@ -289,6 +307,7 @@ Singleton {
             }
             property JsonObject lock: JsonObject {
                 property bool launchOnStartup: false
+                property int screenOffAfter: 30 // Seconds idle at the lock screen until the screen turns off, 0: as when unlocked
                 property JsonObject blur: JsonObject {
                     property bool enable: false
                     property real radius: 100
@@ -306,12 +325,20 @@ Singleton {
                 property bool filterDuplicatePlayers: true
                 // The bar's player and its drop-down in the colours of the cover (CoverTint); off: the shell's own
                 property bool coverColours: true
+                property bool showOnBar: true // The player in the bar's middle
+                property bool barSteps: true // The bar's player: the track in steps at its end; off: a ring round the cover
+            }
+            property JsonObject power: JsonObject {
+                property bool performanceInGames: false // The Performance power mode while a game runs
+                property bool awakeForDownloads: true // Sleep waits for Steam's downloads (scripts/idle/after_downloads.sh)
             }
             property JsonObject networking: JsonObject {
                 property string userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36"
             }
             property JsonObject notifications: JsonObject {
                 property int timeout: 7000
+                property bool quietInGames: false // No pop-ups while a game runs
+                property bool urgentAlways: false // Urgent ones pop up in do not disturb and quiet games too
             }
             property JsonObject osd: JsonObject {
                 property int timeout: 1000
@@ -352,12 +379,18 @@ Singleton {
                 property int updateInterval: 3000
             }
             property JsonObject search: JsonObject {
-                property int nonAppResultDelay: 30 // This prevents lagging when typing
                 property string engineBaseUrl: "https://www.google.com/search?q="
-                property list<string> excludedSites: ["quora.com", "facebook.com"]
-                property bool sloppy: false // Uses levenshtein distance based scoring instead of fuzzy sort. Very weird.
+                property list<string> excludedSites: ["quora.com", "facebook.com"] // Left out of web searches
+                property bool mostUsedFirst: true // An empty search's apps, else A–Z
+                property JsonObject clipboard: JsonObject {
+                    property int keep: 300 // Copies the history keeps (config/hypr's cliphist_store.sh reads it)
+                }
+                property JsonObject offer: JsonObject { // Under the apps, without its prefix
+                    property bool web: false
+                    property bool math: false
+                    property bool command: false
+                }
                 property JsonObject prefix: JsonObject {
-                    property bool showDefaultActionsWithoutPrefix: true
                     property string action: "/"
                     property string app: ">"
                     property string clipboard: ";"
@@ -414,6 +447,12 @@ Singleton {
             }
             property JsonObject windows: JsonObject {
                 property string layoutPreset: "auto" // auto | centred | sideBySide | columns | normal (services/WindowLayout.qml)
+                property int mainWindow: 50 // % of the screen: the main window of Centred and Side by side
+                property int columnWidth: 33 // % of the screen: a column of Columns (33: a third)
+                property bool newIsMain: false // Centred and Side by side: a new window takes the main place, not a side
+                property bool attention: true // An app that asks for attention brings you to it
+                property bool animations: true
+                property real dim: 2.5 // %: windows other than the focused one, darker
                 // How windows look (Settings → Windows → Look), in px: services/WindowLayout.qml hands them to Hyprland
                 property int gapsIn: 4 // Between windows
                 property int gapsOut: 5 // At the screen edge
