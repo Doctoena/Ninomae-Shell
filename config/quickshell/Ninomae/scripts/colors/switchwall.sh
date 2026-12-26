@@ -390,7 +390,7 @@ main() {
     prepare_theme_transition
 
     # auto: the wallpaper's own colours
-    [[ $type_flag == auto ]] && type_flag=scheme-content
+    [[ $type_flag == auto ]] && type_flag="scheme-content"
 
     switch "$imgpath" "$mode_flag" "$type_flag" "$color_flag" "$color"
     reveal_theme_transition

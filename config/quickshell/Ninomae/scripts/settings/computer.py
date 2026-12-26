@@ -115,7 +115,9 @@ def computer():
     maker = fact("sys_vendor")
     maker = next((short for long, short in (("Micro-Star", "MSI"), ("ASUSTeK", "ASUS"), ("LENOVO", "Lenovo"), ("Dell", "Dell"),
                  ("Acer", "Acer"), ("Gigabyte", "Gigabyte"), ("Hewlett", "HP")) if maker.lower().startswith(long.lower())), maker)
-    laptop = read("/sys/class/dmi/id/chassis_type") in ("8", "9", "10", "14", "30", "31", "32")
+    # Some laptops call themselves a desktop here (Gigabyte's AORUS): one with a battery of its own is a laptop too
+    laptop = read("/sys/class/dmi/id/chassis_type") in ("8", "9", "10", "14", "30", "31", "32") or any(
+        read(f"{at}/type") == "Battery" and read(f"{at}/scope") != "Device" for at in glob.glob("/sys/class/power_supply/*"))
     product, board = fact("product_name"), re.sub(r"\s*\((MS-\w+)\)$", "", fact("board_name"))
     if maker == "Lenovo": # The name's in the version, the product is a part number
         product = fact("product_version") or product

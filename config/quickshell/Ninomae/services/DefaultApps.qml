@@ -51,7 +51,8 @@ Singleton {
     }
 
     Timer { id: soon; interval: 1500; onTriggered: root.refresh() }
-    Timer { interval: 3000; repeat: true; running: root.installing !== ""; onTriggered: root.refresh() }
+    // An installed app is noticed below. This is for one with no menu entry: seldom, as each look reads every app
+    Timer { interval: 15000; repeat: true; running: root.installing !== ""; onTriggered: root.refresh() }
     Timer { id: gaveUp; interval: 600000; onTriggered: root.installing = "" }
     Connections {
         target: DesktopEntries

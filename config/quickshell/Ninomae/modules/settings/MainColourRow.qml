@@ -34,7 +34,7 @@ SettingRow {
         Repeater {
             model: root.sources
             DiscChoice {
-                id: source
+                id: disc
                 required property int index
                 required property string modelData
                 name: modelData
@@ -46,7 +46,7 @@ SettingRow {
                     // The colour by hand: the config file is saved a moment later
                     Quickshell.execDetached(["bash", Directories.wallpaperSwitchScriptPath, "--source", colour || "strongest", "--noswitch"]);
                 }
-                Rectangle { anchors.fill: parent; radius: width / 2; color: source.modelData }
+                Rectangle { anchors.fill: parent; radius: width / 2; color: disc.modelData }
             }
         }
     }

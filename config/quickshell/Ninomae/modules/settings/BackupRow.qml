@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import qs.services
@@ -15,7 +14,7 @@ SettingRow {
     property bool saved: false // Just now
     readonly property var script: ["python3", "-I", Quickshell.shellPath("scripts/settings/backup.py")]
     text: Translation.tr("Backup")
-    tooltip: Translation.tr("Your settings, shortcuts, window rules and default apps. API keys you've entered are in it, so only you can read the file")
+    tooltip: Translation.tr("Your settings, shortcuts, window rules and default apps. API keys and Immich's address stay in this computer's keyring, so on a new PC you enter those again")
     descriptionColor: problem !== "" ? Appearance.colors.colError : undefined
     description: problem !== "" ? problem
         : chosen !== "" ? Translation.tr("Put back “%1”? What you have now is saved first, then the shell restarts").arg(chosen.split("/").pop())

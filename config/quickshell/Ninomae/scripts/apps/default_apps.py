@@ -234,7 +234,7 @@ def system_default(mime):
 def state():
     apps, conf = desktop_apps(), shell_config()
     with ThreadPoolExecutor() as pool:
-        defaults = dict(zip(MIMES, pool.map(lambda kind: system_default(MIMES[kind][0]), MIMES)))
+        defaults = dict(zip(MIMES, pool.map(lambda kind: system_default(MIMES[kind][0]), MIMES), strict=True))
     dnf = shutil.which("dnf") is not None
     out = {}
     for kind in [*MIMES, *OPTIONS]:

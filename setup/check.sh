@@ -17,6 +17,7 @@ lint() {
     run "ShellCheck" shellcheck -S warning -x "${sh[@]}"
     run "Python (ruff)" ruff check --no-cache --select F,E9,B .
     run "QML names" qml_names
+    run "Scripts can be run" exec_bits
     run "fish" each "fish -n" config/fish/config.fish
 }
 # Names QML takes for something else, without a word. An id called as a property that's read bare ("status ===
@@ -29,6 +30,17 @@ qml_names() {
         name=${name##* on}; prop=${name,}
         grep -qE "property \S+ $prop\b" "$file" && { echo "$file: on$name, next to $prop"; bad=1; }
     done < <(git grep -oE 'property \S+ on[A-Z]\w*' -- '*.qml')
+    return $bad
+}
+# A script committed without its executable bit gets it from the installer (setup/components/configs.sh), and then
+# shows as a change of yours in git
+exec_bits() {
+    local bad=0 mode file first
+    while read -r mode _ _ file; do
+        [[ $mode == 100644 ]] || continue
+        read -r first <"$file"
+        [[ $first == '#!'* ]] && { echo "$file: git update-index --chmod=+x"; bad=1; }
+    done < <(git ls-files -s -- 'config/*.sh' 'config/*.py' 'themes/*.sh' 'themes/*.py' 'setup/*.sh' 'setup/*.py')
     return $bad
 }
 data() {

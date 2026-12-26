@@ -6,7 +6,8 @@
   backup.py restore FILE     puts one back, after saving what's there now, then restarts the shell and Settings
   backup.py restore-files FILE    only puts the files back
 
-It may hold API keys (Steam, SteamGridDB), so only you can read it.
+API keys and Immich's address aren't in it: they're in the system keyring. Only you can read it all the same: an old
+config.json can still have a key, and shortcuts and the weather's city are yours.
 """
 import io
 import json

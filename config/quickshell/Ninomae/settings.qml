@@ -80,6 +80,7 @@ ApplicationWindow {
         interval: 1500
         repeat: true
         onTriggered: {
+            if (root.snapshotPage >= root.pages.length) { stop(); Qt.quit(); return; } // A turn after the last one: it's saved by now
             if (root.snapshotPage >= 0) {
                 const page = pageLoader.item;
                 const target = page?.column ?? page;
@@ -88,8 +89,7 @@ ApplicationWindow {
                 target?.grabToImage(result => result.saveToFile(file));
             }
             root.snapshotPage += 1;
-            if (root.snapshotPage >= root.pages.length) { stop(); Qt.callLater(Qt.quit); return; }
-            root.currentPage = root.snapshotPage;
+            if (root.snapshotPage < root.pages.length) root.currentPage = root.snapshotPage;
         }
     }
     onClosing: Qt.quit()

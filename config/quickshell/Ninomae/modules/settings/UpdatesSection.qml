@@ -8,8 +8,9 @@ import qs.modules.common.widgets
 
 /**
  * Updates, in Settings → About: whether there are any, over what the last ones brought or what's waiting. The
- * installer's parts tick off while it updates, then what's new and Restart. All of the changes are in ChangesSection. setup/background.py runs the update apart from this window and writes how far it is to a file read
- * here, so closing Settings doesn't stop it and opening it again finds it.
+ * installer's parts tick off while it updates, then what's new and Restart. All of the changes are in ChangesSection.
+ * setup/background.py runs the update apart from this window and writes how far it is to a file read here, so closing
+ * Settings doesn't stop it and opening it again finds it.
  */
 ContentSection {
     id: root
