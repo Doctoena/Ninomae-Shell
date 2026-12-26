@@ -493,7 +493,7 @@ Item {
             Layout.fillWidth: true
             visible: root.showVolume
             enabled: root.hasVolume
-            opacity: enabled ? 1 : 0.45
+            opacity: enabled ? 1 : Appearance.fadeOff
             Behavior on opacity { NumberAnimation { duration: 200 } }
             spacing: root.segmentGap
             readonly property real level: root.hasVolume ? root.volume : root.heardVolume
@@ -714,7 +714,7 @@ Item {
             fill: 1
             iconSize: 22
             color: "white"
-            opacity: skip.enabled ? 1 : 0.35
+            opacity: skip.enabled ? 1 : Appearance.fadeOff
             scale: skip.pressed ? 0.88 : 1
             Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
         }
@@ -746,7 +746,7 @@ Item {
             fill: 1
             iconSize: seg.iconSize
             color: seg.iconColor
-            opacity: !seg.enabled ? 0.35 : seg.active || seg.containsMouse || seg.tip !== "" ? 1 : 0.7
+            opacity: !seg.enabled ? Appearance.fadeOff : seg.active || seg.containsMouse || seg.tip !== "" ? 1 : 0.7
             scale: seg.pressed ? 0.88 : 1 // Pressed, it gives a little
             Behavior on opacity { NumberAnimation { duration: 150 } }
             Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }

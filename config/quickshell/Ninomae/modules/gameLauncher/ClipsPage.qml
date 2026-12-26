@@ -789,7 +789,7 @@ Item {
         implicitWidth: cbRow.implicitWidth + 16
         implicitHeight: 28
         buttonRadius: Appearance.rounding.chip
-        opacity: enabled ? 1 : 0.5
+        opacity: enabled ? 1 : Appearance.fadeOff
         colBackground: accent ? Appearance.colors.colPrimary : Appearance.colors.colLayer4 // On the controls (colLayer3)
         colBackgroundHover: accent ? Appearance.colors.colPrimaryHover : Appearance.colors.colLayer4Hover
         colRipple: accent ? Appearance.colors.colPrimaryActive : Appearance.colors.colLayer4Active

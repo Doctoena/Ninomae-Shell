@@ -28,7 +28,7 @@ RippleButton {
     readonly property color inkOnAccent: danger ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
 
     enabled: menuEntry.enabled !== false
-    opacity: enabled ? 1 : 0.45
+    opacity: enabled ? 1 : Appearance.fadeOff
     implicitWidth: Math.max(240, contentItem.implicitWidth + 28)
     implicitHeight: 36
 

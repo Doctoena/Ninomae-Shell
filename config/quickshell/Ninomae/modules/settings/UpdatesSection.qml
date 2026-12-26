@@ -341,7 +341,7 @@ ContentSection {
                     Layout.alignment: Qt.AlignTop
                     Layout.preferredWidth: 110
                     text: part.it.name ?? ""
-                    opacity: part.waits ? 0.45 : 1
+                    opacity: part.waits ? Appearance.fadeOff : 1
                     font.pixelSize: Appearance.font.pixelSize.small
                     font.weight: part.now ? Font.DemiBold : Font.Normal
                     color: Appearance.colors.colOnLayer1

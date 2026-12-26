@@ -17,7 +17,7 @@ Item {
         text: ruleAction.symbol
         iconSize: 18
         color: actionArea.containsMouse ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
-        opacity: ruleAction.lit ? 1 : 0.3
+        opacity: ruleAction.lit ? 1 : 0.5
         Behavior on opacity { NumberAnimation { duration: 120 } }
     }
     MouseArea { id: actionArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ruleAction.clicked() }

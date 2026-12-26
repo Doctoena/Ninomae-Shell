@@ -42,7 +42,7 @@ RowLayout {
     RippleButton {
         visible: root.secret
         enabled: field.text.length > 0
-        opacity: enabled ? 1 : 0.4
+        opacity: enabled ? 1 : Appearance.fadeOff
         implicitWidth: 32
         implicitHeight: 32
         buttonRadius: 16

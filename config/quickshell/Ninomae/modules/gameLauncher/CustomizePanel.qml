@@ -819,7 +819,7 @@ LauncherTopPanel {
                             StyledText {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: `${cell.modelData.width}×${cell.modelData.height}`
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                                 font.family: Appearance.font.family.numbers
                                 font.variableAxes: Appearance.font.variableAxes.numbersRegular
                                 color: Appearance.colors.colTertiary

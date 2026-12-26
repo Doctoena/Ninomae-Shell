@@ -1161,7 +1161,7 @@ Item {
                     y: 44
                     x: -width / 2
                     text: Qt.formatTime(new Date(2000, 0, 1, parent.h % 24), /a/i.test(Config.options.time.format) ? "h ap" : "HH")
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     color: Appearance.colors.colSubtextGlass
                 }
             }

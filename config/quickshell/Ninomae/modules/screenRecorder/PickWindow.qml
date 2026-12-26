@@ -177,7 +177,7 @@ PanelWindow {
                 RippleButton {
                     visible: root.mode === "area"
                     enabled: root.drawn
-                    opacity: enabled ? 1 : 0.5
+                    opacity: enabled ? 1 : Appearance.fadeOff
                     implicitHeight: 42
                     implicitWidth: recordText.implicitWidth + 64
                     buttonRadius: 21

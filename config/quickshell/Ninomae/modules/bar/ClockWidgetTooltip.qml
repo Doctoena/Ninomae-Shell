@@ -399,7 +399,7 @@ BarDrawerPopup {
                             StyledText {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: hourCol.modelData.pop >= 30 ? hourCol.modelData.pop + "%" : " "
-                                font.pixelSize: 9
+                                font.pixelSize: 11
                                 font.weight: Font.Bold
                                 color: Appearance.colors.colTertiary
                             }
@@ -447,7 +447,7 @@ BarDrawerPopup {
                         x: graph.xAt(index) - width / 2
                         y: graph.yAt(t) - height - 2
                         text: t + "°"
-                        font.pixelSize: 10
+                        font.pixelSize: 11
                         font.weight: Font.DemiBold
                         color: Appearance.colors.colOnLayer0
                     }
@@ -495,7 +495,7 @@ BarDrawerPopup {
                             StyledText {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: fact.modelData.name
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                                 color: Appearance.colors.colSubtextGlass
                             }
                         }
@@ -602,7 +602,7 @@ BarDrawerPopup {
                                     id: untilText
                                     anchors.centerIn: parent
                                     text: row.until
-                                    font.pixelSize: 10
+                                    font.pixelSize: 11
                                     font.weight: Font.DemiBold
                                     color: row.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
                                 }
@@ -719,6 +719,8 @@ BarDrawerPopup {
             elide: Text.ElideRight
             text: side.caption
             font.pixelSize: Appearance.font.pixelSize.smallest
+            fontSizeMode: Text.HorizontalFit // A long time left ("sunset in 2 h 40 min") a touch smaller, not cut off
+            minimumPixelSize: 10
             font.weight: Font.DemiBold
             color: side.lit ? root.accent : Appearance.colors.colOnLayer0
         }
@@ -731,13 +733,13 @@ BarDrawerPopup {
             StyledText {
                 anchors { left: parent.left; top: parent.top }
                 text: side.lo
-                font.pixelSize: 10
+                font.pixelSize: 11
                 color: Appearance.colors.colSubtextGlass
             }
             StyledText {
                 anchors { right: parent.right; top: parent.top }
                 text: side.hi
-                font.pixelSize: 10
+                font.pixelSize: 11
                 font.weight: Font.DemiBold
                 color: Appearance.colors.colOnLayer0
             }

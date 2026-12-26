@@ -57,7 +57,7 @@ Item {
         height: parent.height - 6
         width: root.knob + (root.inner - root.knob) * root.fraction
         radius: height / 2
-        opacity: root.dimmed ? 0.45 : 1
+        opacity: root.dimmed ? Appearance.fadeOff : 1
         Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
         gradient: Gradient {
             orientation: Gradient.Horizontal
@@ -132,7 +132,7 @@ Item {
         value: Math.round(root.level * root.factor)
         from: root.from * root.factor
         to: root.to * root.factor
-        opacity: root.dimmed ? 0.6 : 1
+        opacity: root.dimmed ? Appearance.fadePast : 1
         onFill: root.overDark && !Appearance.m3colors.darkmode
         fillInk: "white"
         onAccepted: newValue => root.moved(newValue / root.factor)

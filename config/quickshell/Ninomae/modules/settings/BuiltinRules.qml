@@ -104,7 +104,7 @@ ColumnLayout {
                 height: Math.round(width * 0.5)
                 radius: Appearance.rounding.inWell - 4
                 color: Appearance.colors.colLayer0
-                opacity: tile.on ? 1 : 0.45
+                opacity: tile.on ? 1 : Appearance.fadeOff
                 readonly property var box: tile.modelData.box // The window's part of it. None: all of it
                 StyledImage {
                     anchors.fill: parent

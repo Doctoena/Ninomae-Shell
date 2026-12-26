@@ -488,7 +488,7 @@ LauncherTopPanel {
                                     : row.counted ? Translation.tr("there")
                                     : row.rare ? Translation.tr("Rare")
                                     : row.locked ? Translation.tr("have it") : Translation.tr("of players")
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                                 font.weight: row.rare || share.button ? Font.DemiBold : Font.Normal
                                 color: share.button ? ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.45)
                                     : row.rare ? Appearance.colors.colTertiary : Appearance.colors.colSubtext

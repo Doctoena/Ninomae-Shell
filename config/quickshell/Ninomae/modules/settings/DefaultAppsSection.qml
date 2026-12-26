@@ -63,7 +63,7 @@ ColumnLayout {
                     size: 38
                     symbol: tile.symbol
                     picture: tile.now?.id ? KeybindInfo.appIcon(tile.now.id) : ""
-                    opacity: tile.app !== "" ? 1 : 0.4
+                    opacity: tile.app !== "" ? 1 : Appearance.fadeOff
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -238,7 +238,7 @@ ColumnLayout {
                     }
                     RippleButtonWithIcon {
                         enabled: root.newTarget !== null && root.newTarget.kind !== "none"
-                        opacity: enabled ? 1 : 0.5
+                        opacity: enabled ? 1 : Appearance.fadeOff
                         materialIcon: "check"
                         mainText: enabled ? Translation.tr("Use %1").arg(root.newTarget.name) : Translation.tr("Use it")
                         onClicked: {

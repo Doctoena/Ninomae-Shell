@@ -30,7 +30,7 @@ SettingRow {
 
     Row {
         spacing: 4
-        opacity: root.enabled ? 1 : 0.4
+        opacity: root.enabled ? 1 : Appearance.fadeOff
         Repeater {
             model: root.sources
             DiscChoice {

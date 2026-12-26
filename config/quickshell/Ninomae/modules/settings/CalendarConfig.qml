@@ -180,7 +180,7 @@ ContentPage {
                 }
                 RippleButtonWithIcon {
                     enabled: signIn.filled && !page.trying
-                    opacity: enabled ? 1 : 0.5
+                    opacity: enabled ? 1 : Appearance.fadeOff
                     materialIcon: "login"
                     mainText: page.trying ? Translation.tr("Connecting") : Translation.tr("Connect")
                     onClicked: signIn.connect()
@@ -285,7 +285,7 @@ ContentPage {
                 id: chipRow
                 anchors.centerIn: parent
                 spacing: 7
-                opacity: chip.shown ? 1 : 0.5
+                opacity: chip.shown ? 1 : Appearance.fadeOff
                 Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 9; height: 9; radius: 4.5; color: chip.colour }
                 StyledText {
                     width: Math.min(implicitWidth, 220)

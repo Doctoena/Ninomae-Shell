@@ -506,7 +506,7 @@ PanelWindow {
         implicitHeight: 40
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        opacity: enabled ? 1 : 0.45
+        opacity: enabled ? 1 : Appearance.fadeOff
         Rectangle {
             anchors.fill: parent
             topLeftRadius: piece.topRound && piece.leftEnd ? 20 : 6

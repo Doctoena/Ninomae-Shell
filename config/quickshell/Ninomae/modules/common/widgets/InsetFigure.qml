@@ -29,7 +29,7 @@ Item {
     property real minWidth: 64
     implicitWidth: Math.max(minWidth, Math.ceil(field.implicitWidth + 20)) // A long unit widens it. Whole pixels: a fraction upset a row's layout
     implicitHeight: joined ? 32 : 30
-    opacity: dimmed && !hover.hovered && !typing ? 0.55 : 1
+    opacity: dimmed && !hover.hovered && !typing ? Appearance.fadePast : 1
     Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
     HoverHandler { id: hover; cursorShape: Qt.IBeamCursor }
     TapHandler { onTapped: field.edit() }

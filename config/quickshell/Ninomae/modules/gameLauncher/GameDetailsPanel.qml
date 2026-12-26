@@ -1788,7 +1788,7 @@ Item {
                 colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6)
                 horizontalPadding: 0
                 enabled: root.installState !== "uninstalling"
-                opacity: enabled ? 1 : 0.6
+                opacity: enabled ? 1 : Appearance.fadeOff
                 // Running now (GameClips' watcher): the button says so and goes back to it, instead of starting it again
                 readonly property bool playing: !!game && GameClips.gameId === game.id
                 function activate() {
@@ -1986,7 +1986,7 @@ Item {
                                     anchors.baseline: chipNumber.baseline
                                     text: "%"
                                     color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.45)
-                                    font.pixelSize: 10
+                                    font.pixelSize: 11
                                     font.family: Appearance.font.family.numbers
                                     font.variableAxes: Appearance.font.variableAxes.numbersSemiBold
                                 }
@@ -1996,7 +1996,7 @@ Item {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: progressChip.hasLeft ? Translation.tr("%1 left").arg(playButton.timeLeft.unit)
                                     : root._paused ? Translation.tr("paused") : ""
-                                font.pixelSize: 9
+                                font.pixelSize: 10 // As big as the round holds
                                 color: ColorUtils.mix(Appearance.colors.colPrimary, Appearance.colors.colInk, 0.55)
                             }
                         }

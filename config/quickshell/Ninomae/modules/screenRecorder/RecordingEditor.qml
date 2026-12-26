@@ -615,7 +615,7 @@ Item {
                         padding: 0
                         horizontalPadding: 0
                         enabled: root.length > 0 && root.recorder.saveProgress < 0 && root.keptMs >= 500
-                        opacity: enabled ? 1 : 0.55
+                        opacity: enabled ? 1 : Appearance.fadeOff
                         colBackground: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7)
                         colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6)
                         onClicked: root.save()
@@ -665,7 +665,7 @@ Item {
         buttonRadius: 6
         buttonRadiusLeft: first ? 14 : 6
         buttonRadiusRight: last ? 14 : 6
-        opacity: enabled ? 1 : 0.45
+        opacity: enabled ? 1 : Appearance.fadeOff
         colBackground: lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.72) : Appearance.ink(0.07)
         colBackgroundHover: lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.64) : Appearance.ink(0.12)
         onClicked: picked()

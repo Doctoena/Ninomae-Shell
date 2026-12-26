@@ -317,7 +317,7 @@ Item {
                     // weight and drawn wider at another, and lost its last letters
                     font.variableAxes: Appearance.font.variableAxes.numbersMedium
                     color: Appearance.colors.colOnLayer0
-                    opacity: root.isPlaying ? 1 : 0.6
+                    opacity: root.isPlaying ? 1 : Appearance.fadePast
                     Behavior on opacity { NumberAnimation { duration: 250 } }
                     elide: Text.ElideRight
                     text: root.titleShown
@@ -337,7 +337,7 @@ Item {
                     Layout.preferredWidth: Math.ceil(implicitWidth)
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     color: subtextFade.color
-                    opacity: root.isPlaying ? 1 : 0.6
+                    opacity: root.isPlaying ? 1 : Appearance.fadePast
                     Behavior on opacity { NumberAnimation { duration: 250 } }
                     text: root.artistShown
                 }

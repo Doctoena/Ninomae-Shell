@@ -17,7 +17,7 @@ RippleButtonWithIcon {
     colBackgroundToggled: Appearance.colors.colPrimary
     colBackgroundToggledHover: Appearance.colors.colPrimaryHover
     colRippleToggled: Appearance.colors.colPrimaryActive
-    opacity: ready ? 1 : 0.45
+    opacity: ready ? 1 : Appearance.fadeOff
     contentItem: Row {
         spacing: 6
         MaterialSymbol {

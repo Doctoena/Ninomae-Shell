@@ -40,7 +40,7 @@ Item {
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 font.weight: Font.DemiBold
                 color: root.thisMonth && wd === root.today.getDay() ? Appearance.colors.colPrimary
-                    : wd === 0 || wd === 6 ? Appearance.ink(0.4) : Appearance.colors.colSubtextGlass
+                    : wd === 0 || wd === 6 ? Appearance.colors.colFaded : Appearance.colors.colSubtextGlass
             }
         }
     }
@@ -107,8 +107,8 @@ Item {
                         font.weight: cell.isToday || cell.isPicked ? Font.Bold : Font.Normal
                         color: cell.isToday ? Appearance.colors.colOnPrimary
                             : cell.isPicked ? Appearance.colors.colPrimary
-                            : cell.past ? Appearance.ink(0.35)
-                            : cell.inMonth ? Appearance.colors.colOnLayer0 : Appearance.ink(0.25)
+                            : cell.past ? Appearance.colors.colFaded
+                            : cell.inMonth ? Appearance.colors.colOnLayer0 : Appearance.ink(0.42)
                     }
                 }
                 RippleButton { // Under the pointer: add an event that day
@@ -139,7 +139,7 @@ Item {
                         id: moreText
                         anchors.centerIn: parent
                         text: Translation.tr("+%1 more").arg(cell.more)
-                        font.pixelSize: 10
+                        font.pixelSize: 11
                         font.weight: Font.DemiBold
                         color: Appearance.colors.colOnLayer0
                     }
@@ -231,7 +231,7 @@ Item {
                 y: modelData.row * grid.cellHeight + 38 + modelData.y
                 width: (modelData.b - modelData.a + 1) * grid.cellWidth - (modelData.before ? 0 : 6) - (modelData.after ? 0 : 6)
                 height: modelData.h
-                opacity: outside || past ? 0.45 : 1
+                opacity: outside ? Appearance.fadeOff : past ? Appearance.fadePast : 1
                 clip: modelData.before || modelData.after
                 Rectangle { // Its body: square where it goes on (wider than the bar on that side, cut off by the clip)
                     anchors.fill: parent

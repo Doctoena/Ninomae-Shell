@@ -16,7 +16,7 @@ Item {
     signal clicked()
     implicitWidth: pillRow.implicitWidth + 28
     implicitHeight: 36
-    opacity: enabled ? 1 : 0.5
+    opacity: enabled ? 1 : Appearance.fadeOff
     Rectangle {
         visible: pillButton.solid
         anchors { fill: parent; margins: -3 }

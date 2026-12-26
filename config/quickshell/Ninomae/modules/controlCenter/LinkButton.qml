@@ -29,7 +29,7 @@ RippleButton {
     colBackground: Appearance.ink(0.07)
     colBackgroundHover: Appearance.ink(0.11)
     colRipple: Appearance.ink(0.12)
-    opacity: enabled ? 1 : 0.5
+    opacity: enabled ? 1 : Appearance.fadeOff
     contentItem: Row {
         spacing: 6
         MaterialSymbol {

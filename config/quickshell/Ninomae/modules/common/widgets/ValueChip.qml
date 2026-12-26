@@ -24,7 +24,7 @@ Item {
     signal accepted(real newValue)
     implicitWidth: Math.max(minWidth, field.implicitWidth + 8)
     implicitHeight: 32
-    opacity: dimmed && !active ? 0.6 : 1
+    opacity: dimmed && !active ? Appearance.fadePast : 1
     HoverHandler { id: hover; cursorShape: Qt.IBeamCursor }
     TapHandler { onTapped: field.edit() }
     Rectangle { // The switch's glow, typing

@@ -504,10 +504,12 @@ RippleButton {
                 }
                 StyledText {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, chip.width - 38)
+                    width: Math.min(implicitWidth, chip.width - 30)
                     text: chip.act?.name ?? ""
                     elide: Text.ElideRight
                     font.pixelSize: Appearance.font.pixelSize.smallest
+                    fontSizeMode: Text.HorizontalFit // A long name a touch smaller before it's cut off
+                    minimumPixelSize: 10
                     font.weight: chip.lit ? Font.DemiBold : Font.Normal
                     color: chip.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3
                 }

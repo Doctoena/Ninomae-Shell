@@ -51,7 +51,7 @@ Column {
                 width: root.cell
                 horizontalAlignment: Text.AlignHCenter
                 text: Qt.locale().dayName((root.weekStart + index) % 7, Locale.ShortFormat)
-                font.pixelSize: 10
+                font.pixelSize: 11
                 color: Appearance.colors.colSubtextGlass
             }
         }

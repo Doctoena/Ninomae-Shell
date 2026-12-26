@@ -50,7 +50,7 @@ Item {
                 id: ruleContent
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 16; rightMargin: 12 }
                 spacing: 12
-                opacity: ruleRow.rule.enabled === false ? 0.55 : 1
+                opacity: ruleRow.rule.enabled === false ? Appearance.fadeOff : 1
                 Row { // Its apps' icons, round, overlapping a little, then how many more (else what it matches by)
                     spacing: -8
                     Repeater {

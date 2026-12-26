@@ -1194,7 +1194,7 @@ Item {
         property color barColour: Appearance.colors.colPrimary
         Layout.fillWidth: true
         implicitHeight: 44
-        opacity: dimmed ? 0.55 : 1
+        opacity: dimmed ? Appearance.fadePast : 1
         horizontalPadding: 0
         buttonRadius: 16
         colBackground: Appearance.ink(0.05)

@@ -375,7 +375,7 @@ ContentPage {
                         RowLayout {
                             anchors { fill: parent; leftMargin: 10; rightMargin: 8 }
                             spacing: 12
-                            opacity: bindRow.off ? 0.45 : 1
+                            opacity: bindRow.off ? Appearance.fadeOff : 1
                             KeybindIcon {
                                 symbol: bindRow.modelData.icon
                                 picture: bindRow.modelData.picture ?? ""

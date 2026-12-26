@@ -131,7 +131,7 @@ GlassWell {
                     y: (parent.height - 1) * index / 2 - height / 2
                     text: modelData
                     font.family: Appearance.font.family.numbers
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     color: Appearance.colors.colSubtext
                 }
             }

@@ -31,7 +31,7 @@ Slider {
     rightPadding: 4
     wheelEnabled: true
     stepSize: Math.abs(to - from) / 50
-    opacity: enabled ? 1 : 0.4
+    opacity: enabled ? 1 : Appearance.fadeOff
 
     background: Item {
         x: root.leftPadding

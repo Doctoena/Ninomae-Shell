@@ -65,7 +65,7 @@ ContentSection {
                     fill: 1
                     iconSize: 54
                     color: Appearance.colors.colPrimary
-                    opacity: section.ready ? 1 : 0.4
+                    opacity: section.ready ? 1 : Appearance.fadeOff
                 }
                 ColumnLayout {
                     Layout.fillWidth: true

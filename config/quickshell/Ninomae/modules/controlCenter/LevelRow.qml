@@ -37,7 +37,7 @@ SettingsCard {
     content: RowLayout {
         Layout.fillWidth: true
         spacing: 12
-        opacity: root.enabled ? 1 : 0.4
+        opacity: root.enabled ? 1 : Appearance.fadeOff
         Item { // The circle: Mute with canMute
             implicitWidth: 34
             implicitHeight: 34

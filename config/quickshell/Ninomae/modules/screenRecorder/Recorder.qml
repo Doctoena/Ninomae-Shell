@@ -640,7 +640,7 @@ Scope {
                 padding: 0
                 horizontalPadding: 0
                 enabled: !win.appMissing
-                opacity: enabled ? 1 : 0.55
+                opacity: enabled ? 1 : Appearance.fadeOff
                 colBackground: ColorUtils.transparentize(Appearance.colors.colError, 0.8)
                 colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colError, 0.72)
                 colRipple: ColorUtils.transparentize(Appearance.colors.colError, 0.6)

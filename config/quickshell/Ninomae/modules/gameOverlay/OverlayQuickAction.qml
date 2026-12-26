@@ -21,7 +21,7 @@ Item {
     Layout.fillWidth: true // The capsule's cells share its width
     Layout.preferredWidth: 1
     implicitHeight: 72
-    opacity: available ? 1 : 0.45
+    opacity: available ? 1 : Appearance.fadeOff
 
     Halo {
         visible: root.active

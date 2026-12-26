@@ -55,7 +55,7 @@ ColumnLayout {
         }
         KeybindKeys {
             visible: !root.recording && !root.alone && chips.length > 0
-            opacity: root.part.off ? 0.45 : 1
+            opacity: root.part.off ? Appearance.fadeOff : 1
             parts: [root.part]
         }
         KeybindPreview {

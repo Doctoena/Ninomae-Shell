@@ -12,7 +12,7 @@ Rectangle {
     implicitWidth: main ? 40 : 32
     implicitHeight: implicitWidth
     radius: width / 2
-    opacity: available ? 1 : 0.4
+    opacity: available ? 1 : Appearance.fadeOff
     color: main ? (mouse.containsMouse ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary)
         : mouse.containsMouse ? Appearance.ink(0.1) : "transparent"
     MaterialSymbol {

@@ -31,7 +31,7 @@ SettingsCard {
             spacing: 8
         }
         RowText {
-            opacity: root.enabled ? 1 : 0.4
+            opacity: root.enabled ? 1 : Appearance.fadeOff
             text: root.text
             description: root.description !== "" ? root.description : root.tooltip
             tip: root.description !== "" ? root.tooltip : "" // Both: the tooltip on an (i)

@@ -23,7 +23,7 @@ RippleButton {
     buttonRadius: 5
     buttonRadiusLeft: _shown[0] === pb ? height / 2 : 5
     buttonRadiusRight: _shown[_shown.length - 1] === pb ? height / 2 : 5
-    opacity: enabled ? 1 : 0.5
+    opacity: enabled ? 1 : Appearance.fadeOff
     colBackground: armed ? Appearance.colors.colError : lit ? ColorUtils.mix(Appearance.colors.colPrimary, _dark, 0.3) : _dark
     colBackgroundHover: armed ? Appearance.colors.colError
         : lit ? ColorUtils.mix(Appearance.colors.colPrimary, _dark, 0.4)

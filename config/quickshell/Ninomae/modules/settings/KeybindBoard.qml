@@ -188,7 +188,7 @@ ColumnLayout {
                             font.pixelSize: Math.min(Appearance.font.pixelSize.smaller, deck.unit * 0.27)
                             font.weight: cap.used || cap.lit ? Font.DemiBold : Font.Normal
                             color: cap.lit ? Appearance.colors.colOnPrimary : cap.used ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext
-                            opacity: cap.used || cap.lit ? 1 : 0.55
+                            opacity: cap.used || cap.lit ? 1 : Appearance.fadePast
                         }
                         KeybindIcon {
                             visible: cap.used

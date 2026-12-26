@@ -861,7 +861,7 @@ LauncherTopPanel {
             spacing: 10
             Item {
                 implicitWidth: 28; implicitHeight: 28
-                opacity: tile.usable ? 1 : 0.5
+                opacity: tile.usable ? 1 : Appearance.fadeOff
                 Rectangle { // On: a soft ring of its colour round the solid disc
                     visible: tile.isOn
                     anchors.centerIn: parent

@@ -41,7 +41,7 @@ Button {
     property color colBackgroundToggledHover: Appearance?.colors.colPrimaryHover ?? "#77699C"
     property color colRipple: Appearance?.colors.colLayer1Active ?? "#D6CEE2"
     property color colRippleToggled: Appearance?.colors.colPrimaryActive ?? "#D6CEE2"
-    opacity: root.enabled ? 1 : 0.4
+    opacity: root.enabled ? 1 : Appearance.fadeOff
     readonly property color _restColor: root.toggled ? colBackgroundToggled : colBackground
     readonly property color _hoverColor: root.toggled ? colBackgroundToggledHover : colBackgroundHover
     // A fully transparent resting colour (often "transparent", i.e. black) fades from the hover colour's

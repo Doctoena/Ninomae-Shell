@@ -245,7 +245,7 @@ Item {
                                     width: 7
                                     height: 7
                                     radius: 3.5
-                                    color: root.dayStart < root.todayStart ? Appearance.ink(0.3)
+                                    color: root.dayStart < root.todayStart ? Appearance.colors.colFaded
                                         : root.events.length === 0 || root.freeAfter === Translation.tr("free now") ? Appearance.readable("#7ad59a")
                                         : Appearance.colors.colPrimary
                                 }
@@ -417,7 +417,7 @@ Item {
                                     text: !nextCard.event ? "" : root.nextOn ? Translation.tr("On now") : Translation.tr("Next up") // How long: the pill beside
                                     font.pixelSize: 11
                                     font.weight: Font.DemiBold
-                                    color: Appearance.readable(nextCard.colour)
+                                    color: ColorUtils.mix(Appearance.readable(nextCard.colour), Appearance.colors.colInk, 0.5) // A deep colour is lost on its own tint
                                 }
                                 StyledText {
                                     width: parent.width
@@ -457,9 +457,8 @@ Item {
                                     StyledText {
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         text: root.nextOn ? Translation.tr("until %1").arg(root.time(nextCard.event.end)) : Translation.tr("to go")
-                                        font.pixelSize: 10
+                                        font.pixelSize: 11
                                         color: nextCard.inkOnColour
-                                        opacity: 0.8
                                     }
                                 }
                             }
@@ -550,8 +549,8 @@ Item {
                         StyledText {
                             anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
                             text: section.modelData.span
-                            font.pixelSize: 10
-                            color: Appearance.ink(0.35)
+                            font.pixelSize: 11
+                            color: Appearance.colors.colFaded
                         }
                     }
                     Repeater {
@@ -597,7 +596,7 @@ Item {
                                     StyledText {
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         text: Qt.formatDate(comingDay.modelData.day, "ddd").toUpperCase()
-                                        font.pixelSize: 9
+                                        font.pixelSize: 11
                                         font.weight: Font.Bold
                                         color: dateColumn.containsMouse ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass
                                     }
@@ -901,7 +900,7 @@ Item {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: root.opened = open ? "" : root.keyOf(event)
-        opacity: over && !open ? 0.45 : 1
+        opacity: over && !open ? Appearance.fadePast : 1
 
         Rectangle { // Open: tinted in the accent, its rim in it; under the pointer, washed
             anchors.fill: parent
@@ -950,7 +949,7 @@ Item {
                 anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
                 text: row.when
                 font.pixelSize: Appearance.font.pixelSize.smaller
-                color: row.next ? Appearance.readable(row.event.colour) : Appearance.colors.colSubtextGlass
+                color: row.next ? ColorUtils.mix(Appearance.readable(row.event.colour), Appearance.colors.colInk, 0.5) : Appearance.colors.colSubtextGlass
             }
         }
         Rectangle { // Open: its details set in a well

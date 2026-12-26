@@ -15,7 +15,7 @@ Rectangle {
         id: keyText
         anchors.centerIn: parent
         text: root.key
-        font.pixelSize: 10
+        font.pixelSize: 11
         font.weight: Font.Bold
         color: Appearance.colors.colSubtext
     }

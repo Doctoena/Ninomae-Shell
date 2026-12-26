@@ -34,7 +34,7 @@ RippleButton {
         to: 0
         duration: button.countdownFrom * 1000
     }
-    opacity: dimmed ? 0.45 : 1
+    opacity: dimmed ? Appearance.fadeOff : 1
     Behavior on opacity { NumberAnimation { duration: 180 } }
     readonly property color accent: destructive ? Appearance.colors.colError : Appearance.colors.colPrimary
     readonly property color accentInk: destructive ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
@@ -90,7 +90,6 @@ RippleButton {
             font.pixelSize: Appearance.font.pixelSize.smallest
             font.weight: Font.DemiBold
             color: Appearance.colors.colSubtext
-            opacity: button.active ? 1 : 0.7
         }
         // Tile: a round with the icon (or the countdown), the label underneath
         ColumnLayout {

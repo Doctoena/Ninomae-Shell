@@ -1,3 +1,4 @@
+import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
 import QtQuick.Layouts
@@ -22,7 +23,7 @@ SettingRow {
         Layout.fillWidth: false
         minimumWidth: Math.max(0, ...(root.parent?.children ?? []).filter(c => c.sectionDropDown).map(c => c.naturalWidth))
         lit: true
-        opacity: enabled ? 1 : 0.4
+        opacity: enabled ? 1 : Appearance.fadeOff
         onSelected: newValue => root.selected(newValue)
     }
 }

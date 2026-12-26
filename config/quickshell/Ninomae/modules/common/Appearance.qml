@@ -108,12 +108,14 @@ Singleton {
 
     }
     colors: QtObject {
-        property color colSubtext: m3colors.m3outline
+        // Quiet text. Not the outline shade itself: that's for borders, and small text in it is lost on glass
+        property color colSubtext: ColorUtils.mix(m3colors.m3onSurfaceVariant, m3colors.m3outline, 0.6)
         property color colLayer0: ColorUtils.mix(m3colors.m3background, m3colors.m3primary, Config.options.appearance.extraBackgroundTint ? 0.99 : 1)
         property color colOnLayer0: m3colors.m3onBackground
         // The strongest text, and what faint glass, rims and lighter inks are made of: white on dark, near black on
         // light. Text on a picture is white in both: a picture's shade is dark in both (colArtShade)
         property color colInk: m3colors.darkmode ? "white" : m3colors.m3onBackground
+        property color colFaded: root.ink(m3colors.darkmode ? 0.55 : 0.65) // A day gone by, a weekend, another month's
         property color colArtShade: m3colors.darkmode ? m3colors.m3background : "#14121c"
         property color colOnArt: m3colors.darkmode ? m3colors.m3onBackground : "#f3eefa"
         // Glass on a picture, for controls (the launcher's banners): on a light theme nearly solid, or it goes grey
@@ -126,7 +128,7 @@ Singleton {
         property color colLayer0Border: ColorUtils.mix(root.m3colors.m3outlineVariant, colLayer0, 0.4)
         property color colLayer1: m3colors.m3surfaceContainerLow;
         property color colOnLayer1: m3colors.m3onSurfaceVariant;
-        property color colOnLayer1Inactive: ColorUtils.mix(colOnLayer1, colLayer1, 0.45);
+        property color colOnLayer1Inactive: ColorUtils.mix(colOnLayer1, colLayer1, 0.6);
         property color colLayer2: m3colors.m3surfaceContainer
         property color colOnLayer2: m3colors.m3onSurface;
         property color colLayer1Hover: ColorUtils.mix(colLayer1, colOnLayer1, 0.92)
@@ -259,7 +261,7 @@ Singleton {
                 : weight < Font.DemiBold ? v.numbersMedium : weight < Font.Bold || size < 12 ? v.numbersSemiBold : v.numbersBold;
         }
         property QtObject pixelSize: QtObject {
-            property int smallest: 10
+            property int smallest: 11
             property int smaller: 12
             property int smallie: 13
             property int small: 15
@@ -271,6 +273,10 @@ Singleton {
             property int title: huge
         }
     }
+    // How far things fade: over (a past event), and off (a row or button that can't be used now).
+    // Still readable
+    readonly property real fadePast: 0.7
+    readonly property real fadeOff: 0.55
     animationCurves: QtObject {
         readonly property list<real> expressiveFastSpatial: [0.42, 1.67, 0.21, 0.90, 1, 1] // Default, 350ms
         readonly property list<real> expressiveDefaultSpatial: [0.38, 1.21, 0.22, 1.00, 1, 1] // Default, 500ms

@@ -242,7 +242,7 @@ Item {
                             elide: Text.ElideRight
                             text: root.syncNews ? root.syncLine
                                 : [root.eventCount === 1 ? Translation.tr("1 event") : Translation.tr("%1 events").arg(root.eventCount), root.countdownLine].filter(s => s).join(" · ")
-                            font.pixelSize: 10
+                            font.pixelSize: 11
                             color: root.problem ? Appearance.colors.colError : Appearance.colors.colSubtextGlass
                         }
                     }

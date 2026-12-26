@@ -669,7 +669,7 @@ ContentPage {
             id: rows
             Layout.fillWidth: true
             enabled: partSettings.on
-            opacity: enabled ? 1 : 0.4
+            opacity: enabled ? 1 : Appearance.fadeOff
             Behavior on opacity { NumberAnimation { duration: 120 } }
             spacing: 12
         }

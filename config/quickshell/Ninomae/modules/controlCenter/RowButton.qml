@@ -43,7 +43,7 @@ RippleButton {
                 spacing: 8
             }
             RowText {
-                opacity: root.enabled ? 1 : 0.4
+                opacity: root.enabled ? 1 : Appearance.fadeOff
                 text: root.text
                 description: root.description
                 color: root.current ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1

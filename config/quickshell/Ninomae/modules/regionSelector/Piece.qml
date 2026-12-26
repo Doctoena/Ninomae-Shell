@@ -26,7 +26,7 @@ Rectangle {
     topRightRadius: last ? height / 2 : 6
     bottomRightRadius: last ? height / 2 : 6
     color: chosen ? (hovered ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary) : Appearance.ink(hovered ? 0.11 : 0.07)
-    opacity: enabledLook ? 1 : 0.4
+    opacity: enabledLook ? 1 : Appearance.fadeOff
     Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
     Row {
         id: content

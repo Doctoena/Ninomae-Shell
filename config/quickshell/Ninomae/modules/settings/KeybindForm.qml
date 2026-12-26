@@ -70,7 +70,7 @@ Item {
                 RippleButtonWithIcon {
                     enabled: root.owner.newTarget !== null && root.owner.newKeys !== null && root.owner.capturing === ""
                         && (root.owner.newTaken === null || root.owner.newTakes)
-                    opacity: enabled ? 1 : 0.5
+                    opacity: enabled ? 1 : Appearance.fadeOff
                     materialIcon: "check"
                     mainText: root.fresh ? Translation.tr("Add") : root.off ? Translation.tr("Save and turn on") : Translation.tr("Save")
                     onClicked: root.owner.saveForm()

@@ -819,7 +819,7 @@ MouseArea {
         property int iconSize: 17
         hoverEnabled: true
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-        opacity: enabled ? 1 : 0.4
+        opacity: enabled ? 1 : Appearance.fadeOff
         onReleased: root.forceFieldFocus()
         Seg {
             anchors.fill: parent

@@ -836,7 +836,7 @@ Scope {
                         radius: drawer.innerCorner
                         bottomRightRadius: drawer.outerCorner
                         enabled: !skipProc.running
-                        opacity: enabled ? 1 : 0.5
+                        opacity: enabled ? 1 : Appearance.fadeOff
                         color: skipArea.containsMouse ? Qt.lighter(Appearance.colors.colPrimary, 1.1) : Appearance.colors.colPrimary
                         Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
                         StyledText {

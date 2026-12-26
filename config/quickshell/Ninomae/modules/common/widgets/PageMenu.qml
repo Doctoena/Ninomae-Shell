@@ -140,7 +140,7 @@ Item {
                             Layout.topMargin: entry.index === 0 ? 2 : 10
                             Layout.bottomMargin: 3
                             text: (entry.modelData.group ?? "").toUpperCase()
-                            font.pixelSize: 9
+                            font.pixelSize: 11
                             font.weight: Font.Bold
                             font.letterSpacing: 1.2
                             color: Appearance.colors.colPrimary

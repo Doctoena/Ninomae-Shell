@@ -68,7 +68,7 @@ Item {
                     height: 18
                     radius: 9
                     color: monthBox.thisMonth ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7) : Appearance.ink(0.08)
-                    StyledText { id: countText; anchors.centerIn: parent; text: monthBox.count === 1 ? Translation.tr("1 event") : Translation.tr("%1 events").arg(monthBox.count); font.pixelSize: 10; font.weight: Font.DemiBold; color: monthBox.thisMonth ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass }
+                    StyledText { id: countText; anchors.centerIn: parent; text: monthBox.count === 1 ? Translation.tr("1 event") : Translation.tr("%1 events").arg(monthBox.count); font.pixelSize: 11; font.weight: Font.DemiBold; color: monthBox.thisMonth ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass }
                 }
                 StyledText {
                     id: nameText
@@ -93,7 +93,7 @@ Item {
                             text: Qt.locale().dayName(wd, Locale.ShortFormat).charAt(0) // Narrow names came out as numbers
                             font.pixelSize: Appearance.font.pixelSize.smallest
                             font.weight: Font.DemiBold
-                            color: wd === 0 || wd === 6 ? Appearance.ink(0.35) : Appearance.colors.colSubtextGlass
+                            color: wd === 0 || wd === 6 ? Appearance.colors.colFaded : Appearance.colors.colSubtextGlass
                         }
                     }
                 }
@@ -155,7 +155,7 @@ Item {
                                     height: 2.5
                                     radius: 1.25
                                     color: modelData.colour
-                                    opacity: cell.past ? 0.5 : 1
+                                    opacity: cell.past ? Appearance.fadePast : 1
                                 }
                             }
                         }

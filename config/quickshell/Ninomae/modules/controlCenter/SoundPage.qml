@@ -217,7 +217,7 @@ ColumnLayout {
             tip: Translation.tr("Mutes your mic while you're quieter than the knob")
             control: CapsuleSlider {
                 enabled: EasyEffects.gate
-                opacity: enabled ? 1 : 0.4
+                opacity: enabled ? 1 : Appearance.fadeOff
                 readonly property real span: EasyEffects.gateTo - EasyEffects.gateFrom
                 level: (EasyEffects.gateThreshold - EasyEffects.gateFrom) / span
                 meter: micLevel.active && EasyEffects.gate ? Math.max(0, (micLevel.db - EasyEffects.gateFrom) / span) : -1

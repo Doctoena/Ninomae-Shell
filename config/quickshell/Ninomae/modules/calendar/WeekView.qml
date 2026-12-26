@@ -171,7 +171,7 @@ Item {
                     font.pixelSize: 26
                     font.weight: Font.Bold
                     color: head.isToday ? Appearance.colors.colOnPrimary : head.isPicked ? Appearance.colors.colPrimary
-                        : head.past ? Appearance.ink(0.4) : Appearance.colors.colOnLayer0
+                        : head.past ? Appearance.colors.colFaded : Appearance.colors.colOnLayer0
                 }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
@@ -182,7 +182,7 @@ Item {
                         text: head.isToday ? Translation.tr("Today") : Qt.locale().dayName(head.day.getDay(), root.colW > 150 ? Locale.LongFormat : Locale.ShortFormat)
                         font.pixelSize: Appearance.font.pixelSize.small
                         font.weight: Font.DemiBold
-                        color: head.isToday ? Appearance.colors.colOnPrimary : head.past ? Appearance.ink(0.45) : Appearance.colors.colOnLayer0
+                        color: head.isToday ? Appearance.colors.colOnPrimary : head.past ? Appearance.colors.colFaded : Appearance.colors.colOnLayer0
                     }
                     StyledText {
                         width: parent.width
@@ -227,7 +227,7 @@ Item {
             width: (modelData.b - modelData.a + 1) * root.colW - (modelData.before ? 0 : 3) - (modelData.after ? 0 : 3)
             height: 22
             clip: modelData.before || modelData.after
-            opacity: (event.last < root.today.getTime() ? 0.45 : 1) * (root.opened !== "" && !isOpen ? 0.55 : 1)
+            opacity: (event.last < root.today.getTime() ? Appearance.fadePast : 1) * (root.opened !== "" && !isOpen ? 0.55 : 1)
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: root.open(event)
@@ -388,7 +388,7 @@ Item {
                     readonly property var day: root.days[slots.slotCol]
                     text: root.range(new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, slots.minutes(slots.slotStart)).getTime(),
                         new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, slots.minutes(slots.slotEnd)).getTime())
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     color: Appearance.colors.colSubtextGlass
                 }
             }
@@ -412,7 +412,7 @@ Item {
             y: root.yOf(root.hourOf(event.start)) + 1
             width: inner - modelData.col * setIn
             height: Math.max(20, (root.endHour(event) - root.hourOf(event.start)) * root.hourH - 2)
-            opacity: (event.end <= root.now ? 0.45 : 1) * (root.opened !== "" && !isOpen ? 0.55 : 1)
+            opacity: (event.end <= root.now ? Appearance.fadePast : 1) * (root.opened !== "" && !isOpen ? 0.55 : 1)
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: root.open(event)
@@ -491,7 +491,7 @@ Item {
                 id: nowText
                 anchors.centerIn: parent
                 text: Qt.formatTime(new Date(root.now), root.twelve ? "h:mm" : "HH:mm")
-                font.pixelSize: 10
+                font.pixelSize: 11
                 font.weight: Font.Bold
                 color: Appearance.colors.colOnPrimary
             }
