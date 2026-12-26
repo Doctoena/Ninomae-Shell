@@ -7,14 +7,13 @@ import qs.modules.common
 import qs.modules.common.widgets
 
 /**
- * Updates, in Settings → About: what's waiting, the installer's parts ticking off while it updates, then what's new
- * and Restart. setup/background.py runs the update apart from this window and writes how far it is to a file read
+ * Updates, in Settings → About: whether there are any, over what the last ones brought or what's waiting. The
+ * installer's parts tick off while it updates, then what's new and Restart. All of the changes are in ChangesSection. setup/background.py runs the update apart from this window and writes how far it is to a file read
  * here, so closing Settings doesn't stop it and opening it again finds it.
  */
 ContentSection {
     id: root
     property var version: null // The shell's: { hash, date }, null when it isn't a git checkout
-    visible: version !== null
     title: Translation.tr("Updates")
     icon: "system_update"
 
@@ -125,6 +124,14 @@ ContentSection {
         onExited: progress.ready = true
     }
 
+    // ── The newest ones you have ──
+    property var recent: []
+    Process {
+        running: root.version !== null
+        command: ["git", "-C", Directories.dotfiles, "log", "--no-merges", "--format=%s", "-60"]
+        stdout: StdioCollector { onStreamFinished: root.recent = text.trim().split("\n") }
+    }
+
     // ── What the update brought: the range the installer noted (setup/news.sh) ──
     property var news: []
     Process {
@@ -133,28 +140,35 @@ ContentSection {
         stdout: StdioCollector { onStreamFinished: root.news = text.trim().split("\n") }
     }
 
+    function day(date) {
+        const then = new Date(`${date}T12:00`), days = Math.round((new Date().setHours(12, 0, 0, 0) - then) / 86400000);
+        return days === 0 ? Translation.tr("today") : days === 1 ? Translation.tr("yesterday") : then.toLocaleDateString(Qt.locale(), "d MMMM yyyy");
+    }
+
     // Titles ("Calendar: a week view") by the part before the colon, as `ninomae news` does: [{ name, texts }]
     function byPart(titles) {
         const parts = new Map();
         for (const title of titles) {
             if (!title) continue;
             const m = title.match(/^([^:]{1,24}): (.+)$/);
-            const name = m ? m[1] : Translation.tr("Also"), text = m ? m[2] : title, key = m ? name.toLowerCase() : "~";
-            if (key === "readme") continue;
+            const name = m ? m[1] : Translation.tr("Also"), text = (m ? m[2] : title).split(" - ")[0], key = m ? name.toLowerCase() : "~";
+            if (["readme", "gitignore", "audit"].includes(key)) continue;
             if (!parts.has(key)) parts.set(key, { name, texts: [], last: !m });
             parts.get(key).texts.push(text.charAt(0).toUpperCase() + text.slice(1));
         }
         const all = [...parts.values()]; // Not sort(): it doesn't keep equals in order here
         return [...all.filter(p => !p.last), ...all.filter(p => p.last)];
     }
-    readonly property var changes: byPart(state === "done" ? news : state === "behind" ? waiting : [])
-    readonly property int firstFew: 5
+    readonly property var changes: byPart(state === "done" ? news : state === "behind" ? waiting : recent)
+    readonly property int firstFew: 4 // As many rows as the computer's tiles beside it
+    readonly property bool working: state === "running" || stopped // The installer's parts are shown instead
+    readonly property bool hasMore: !working && (changes.length > firstFew || changes.some(c => c.texts.length > 1))
     property bool showAll: false
     function iconFor(name) {
-        const icons = [[/calendar/, "calendar_month"], [/news/, "newspaper"], [/clock/, "schedule"], [/search/, "manage_search"], [/screenshot|captures|clips/, "screenshot_region"],
+        const icons = [[/media|player|volume/, "music_note"], [/calendar/, "calendar_month"], [/recorder/, "videocam"], [/zen/, "language"], [/news/, "newspaper"], [/clock/, "schedule"], [/search/, "manage_search"], [/screenshot|captures|clips/, "screenshot_region"],
             [/notification/, "notifications"], [/sidebar/, "side_navigation"], [/bar\b/, "toast"], [/drawer/, "toast"], [/control centre/, "tune"],
             [/settings/, "settings"], [/session|power/, "power_settings_new"], [/lock|login/, "lock"], [/launcher|game|steam|achievements/, "sports_esports"],
-            [/downloads|install|update/, "download"], [/welcome/, "waving_hand"], [/customi[sz]e|wallpaper|colour/, "palette"], [/media|player|volume/, "music_note"],
+            [/downloads|install|update/, "download"], [/welcome/, "waving_hand"], [/customi[sz]e|wallpaper|colour/, "palette"],
             [/weather/, "partly_cloudy_day"], [/display/, "monitor"], [/keyb/, "keyboard"], [/crosshair/, "my_location"]];
         return icons.find(i => i[0].test(name.toLowerCase()))?.[1] ?? "auto_awesome";
     }
@@ -184,11 +198,28 @@ ContentSection {
     }
 
     SettingsCard {
-        spacing: 12
-        verticalPadding: 12
+        padding: 10
+        spacing: 10
         RowLayout {
             Layout.fillWidth: true
-            spacing: 14
+            Layout.minimumHeight: 52
+            Layout.leftMargin: 6
+            Layout.rightMargin: 6
+            spacing: 8
+            Rectangle {
+                Layout.rightMargin: 6
+                implicitWidth: 44
+                implicitHeight: 44
+                radius: 22
+                color: Qt.alpha(statusMark.color, 0.16)
+                MaterialSymbol {
+                    id: statusMark
+                    anchors.centerIn: parent
+                    text: ({ running: "download", done: "check", behind: "download", latest: root.partsBehind.length > 0 ? "download" : "check", failed: root.stopped ? "priority_high" : "cloud_off" })[root.state] ?? "refresh"
+                    iconSize: 23
+                    color: root.state === "failed" ? Appearance.colors.colError : Appearance.colors.colPrimary
+                }
+            }
             RowText {
                 text: {
                     switch (root.state) {
@@ -202,19 +233,25 @@ ContentSection {
                     }
                 }
                 description: {
-                    const yours = root.version ? Translation.tr("Yours is from %1 (%2)").arg(new Date(`${root.version.date}T12:00`).toLocaleDateString(Qt.locale(), "d MMMM yyyy")).arg(root.version.hash) : "";
+                    const yours = root.version ? Translation.tr("Yours is from %1, %2").arg(root.day(root.version.date)).arg(root.version.hash) : "";
                     if (root.stopped) return root.run.error;
                     switch (root.state) {
                     case "running": return root.parts.length === 0 ? Translation.tr("Starting")
                         : Translation.tr("Part %1 of %2. You can close Settings, it carries on").arg(Math.min(root.finished + 1, root.parts.length)).arg(root.parts.length);
                     case "done": return Translation.tr("Restart the shell to load it. Settings closes too");
-                    case "failed": return Translation.tr("GitHub couldn't be reached. %1").arg(yours);
-                    case "behind": return Translation.tr("%1. Updating keeps your settings").arg(yours);
+                    case "failed": return Translation.tr("GitHub couldn't be reached");
+                    case "behind": return Translation.tr("Updating keeps your settings");
                     case "latest": return root.partsBehindText || yours;
                     default: return yours;
                     }
                 }
                 descriptionColor: root.state === "failed" ? Appearance.colors.colError : root.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
+            }
+            RippleButtonWithIcon {
+                visible: root.hasMore
+                materialIcon: root.showAll ? "expand_less" : "history"
+                mainText: root.showAll ? Translation.tr("Show less") : Translation.tr("All changes")
+                onClicked: root.showAll = !root.showAll
             }
             RippleButtonWithIcon {
                 visible: (root.stopped || root.failures > 0) && !!root.run?.log && root.state !== "running"
@@ -243,6 +280,8 @@ ContentSection {
         Rectangle { // How far it is
             visible: root.state === "running"
             Layout.fillWidth: true
+            Layout.leftMargin: 6
+            Layout.rightMargin: 6
             implicitHeight: 6
             radius: 3
             color: Appearance.ink(0.09)
@@ -266,6 +305,8 @@ ContentSection {
                 readonly property bool now: it.status === "now" && root.state === "running"
                 readonly property bool bad: it.status === "fail" || it.status === "todo" || (it.status === "now" && root.stopped)
                 Layout.fillWidth: true
+                Layout.leftMargin: 12
+                Layout.rightMargin: 6
                 spacing: 10
                 Item {
                     Layout.alignment: Qt.AlignTop
@@ -320,65 +361,30 @@ ContentSection {
                 id: need
                 required property string modelData
                 Layout.fillWidth: true
+                Layout.leftMargin: 12
+                Layout.rightMargin: 6
                 spacing: 10
                 MaterialSymbol { Layout.alignment: Qt.AlignTop; text: "info"; iconSize: 20; color: Appearance.colors.colPrimary }
                 Line { text: need.modelData }
             }
         }
 
-        // The changes: each part's newest, all of them on Show all
-        Repeater {
-            model: root.showAll ? root.changes.length : Math.min(root.changes.length, root.firstFew)
-            RowLayout {
-                id: change
-                required property int index
-                readonly property var it: root.changes[index] ?? { name: "", texts: [] }
-                Layout.fillWidth: true
-                spacing: 12
-                Rectangle {
-                    Layout.alignment: Qt.AlignTop
-                    implicitWidth: 34
-                    implicitHeight: 34
-                    radius: Appearance.rounding.segment
-                    color: Appearance.ink(0.06)
-                    MaterialSymbol { anchors.centerIn: parent; text: root.iconFor(change.it.name); iconSize: 18; color: Appearance.colors.colPrimary }
-                }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-                    StyledText {
-                        text: change.it.name
-                        font.pixelSize: Appearance.font.pixelSize.small
-                        font.weight: Font.DemiBold
-                        color: Appearance.colors.colOnLayer1
-                    }
-                    Repeater {
-                        model: root.showAll ? change.it.texts : change.it.texts.slice(0, 1)
-                        Line { required property string modelData; text: modelData }
-                    }
-                }
-                Rectangle {
-                    visible: !root.showAll && change.it.texts.length > 1
-                    implicitWidth: more.implicitWidth + 14
-                    implicitHeight: 22
-                    radius: height / 2
-                    color: Appearance.ink(0.06)
-                    StyledText {
-                        id: more
-                        anchors.centerIn: parent
-                        text: `+${change.it.texts.length - 1}`
-                        font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: root.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
-                    }
+        ColumnLayout { // The changes: the newest of each part
+            Layout.fillWidth: true
+            visible: !root.working && root.changes.length > 0
+            spacing: 4
+            Repeater {
+                model: root.working ? 0 : Math.min(root.changes.length, root.firstFew)
+                FactTile {
+                    required property int index
+                    readonly property var it: root.changes[index] ?? { name: "", texts: [] }
+                    symbol: root.iconFor(it.name)
+                    name: it.name
+                    line: it.texts[0] ?? ""
+                    extra: it.texts.length - 1
+                    dot: root.state === "behind"
                 }
             }
-        }
-        RippleButtonWithIcon {
-            visible: root.changes.length > root.firstFew || root.changes.some(c => c.texts.length > 1)
-            materialIcon: root.showAll ? "expand_less" : "expand_more"
-            mainText: root.showAll ? Translation.tr("Show less")
-                : root.changes.length > root.firstFew ? Translation.tr("Show all, %1 more parts").arg(root.changes.length - root.firstFew) : Translation.tr("Show all")
-            onClicked: root.showAll = !root.showAll
         }
     }
 }

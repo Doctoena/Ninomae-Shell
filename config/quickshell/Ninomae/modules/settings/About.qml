@@ -7,79 +7,40 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+// Settings → About: the shell, its updates beside what this computer is, and what it's built on
 ContentPage {
     id: page
+    readonly property alias updates: updates
+    readonly property bool wide: width >= 1100
     // Read once when the page opens: versions, and what this computer is
     property var info: ({})
     Process {
         running: true
-        command: ["bash", "-c", `
-            echo "hyprland=$(hyprctl version -j 2>/dev/null | jq -r .version)"
-            echo "quickshell=$(qs --version 2>/dev/null | grep -o 'Quickshell [0-9.]*' | cut -d' ' -f2)"
-            echo "matugen=$(matugen --version 2>/dev/null | cut -d' ' -f2)"
-            echo "host=$(cat /etc/hostname 2>/dev/null)"
-            echo "model=$(cat /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name 2>/dev/null | paste -sd' ')"
-            echo "cpu=$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | sed 's/(R)//g; s/(TM)//g; s/ CPU//; s/ @.*//; s/^ *//')"
-            echo "gpu=$(lspci 2>/dev/null | grep -Ei 'vga|3d' | sed -E 's/.*\\[(.*)\\].*/\\1/' | paste -sd'|')"
-            echo "memory=$(awk '/MemTotal/ { printf "%.0f GB", $2 / 1024 / 1024 }' /proc/meminfo)"
-            echo "kernel=$(uname -r)"
-            echo "os=$(. /etc/os-release 2>/dev/null; echo "$PRETTY_NAME")"
-            echo "ninomae=$(git -C "$1" log -1 --format='%h|%cs' 2>/dev/null)"
-        `, "about-info", Directories.dotfiles]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const out = {};
-                for (const line of text.split("\n")) {
-                    const i = line.indexOf("=");
-                    if (i > 0) out[line.slice(0, i)] = line.slice(i + 1).trim();
-                }
-                page.info = out;
-            }
-        }
-    }
-
-    // A fact about this computer: icon, what it is, the value
-    component InfoRow: RowLayout {
-        id: infoRow
-        required property string icon
-        required property string label
-        required property string value
-        visible: value !== ""
-        Layout.fillWidth: true
-        spacing: 12
-        Rectangle {
-            implicitWidth: 34
-            implicitHeight: 34
-            radius: Appearance.rounding.segment
-            color: page.glass ? ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.9) : Appearance.m3colors.m3surfaceContainerHigh
-            MaterialSymbol {
-                anchors.centerIn: parent
-                text: infoRow.icon
-                iconSize: 18
-                color: Appearance.colors.colPrimary
-            }
-        }
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 0
-            StyledText {
-                text: infoRow.label
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                color: Appearance.colors.colSubtext
-            }
-            StyledText {
-                Layout.fillWidth: true
-                text: infoRow.value
-                elide: Text.ElideRight
-                font.pixelSize: Appearance.font.pixelSize.small
-                color: Appearance.colors.colOnLayer1
-            }
-        }
+        command: ["python3", "-IS", Quickshell.shellPath("scripts/settings/computer.py"), Directories.dotfiles]
+        stdout: StdioCollector { onStreamFinished: { try { page.info = JSON.parse(text); } catch (e) {} } }
     }
     // The shell's version: the last change in the dotfiles folder ("28ca6d0", its date)
-    readonly property var version: {
-        const [hash, date] = (page.info.ninomae ?? "").split("|");
-        return hash ? { hash, date } : null;
+    readonly property var version: page.info.shell?.hash ? page.info.shell : null
+    readonly property var facts: { // This computer's tiles
+        const i = page.info;
+        if (!i.processor) return [];
+        const list = (what, extra) => [what, ...extra.filter(e => e)].join(", ");
+        const card = i.graphics[0], screen = i.screens[0], cut = i.kernel.indexOf("-");
+        const on = new Date(i.booted * 1000), clock = Qt.locale().toString(on, Config.options.time.format);
+        const sameDay = on.toDateString() === new Date(DateTime.clock.date).toDateString();
+        return [
+            { symbol: "memory", name: i.processor.name, line: list(Translation.tr("Processor"), [i.processor.cores > 0 ? Translation.tr("%1 cores").arg(i.processor.cores) : ""]) },
+            { symbol: "developer_board", name: card?.name ?? "", line: list(Translation.tr("Graphics"), [card?.memory ? `${card.memory} GB` : ""]),
+                more: i.graphics.length > 1 ? i.graphics.map(g => g.name).join("\n") : "" },
+            { symbol: "memory_alt", name: Translation.tr("%1 GB memory").arg(i.memory.size), line: Translation.tr("%1 GB in use").arg(Math.round(i.memory.used)), level: i.memory.part },
+            { symbol: "hard_drive", name: i.storage.size >= 1000 ? Translation.tr("%1 TB storage").arg(+(i.storage.size / 1000).toFixed(1)) : Translation.tr("%1 GB storage").arg(i.storage.size),
+                line: Translation.tr("%1 GB free").arg(i.storage.free), level: i.storage.part },
+            { symbol: "monitor", name: screen ? screen.name || Translation.tr("Built-in screen") : "", line: screen ? list(`${screen.width} × ${screen.height}`, [`${screen.rate} Hz`, i.screens.length > 1 ? Translation.tr("%1 more").arg(i.screens.length - 1) : ""]) : "",
+                more: i.screens.length > 1 ? i.screens.map(s => `${s.name || Translation.tr("Built-in screen")}: ${s.width} × ${s.height}, ${s.rate} Hz`).join("\n") : "" },
+            { symbol: i.computer.laptop ? "laptop_chromebook" : "computer", name: i.computer.name || i.computer.host, line: list(Translation.tr("This computer"), [i.computer.name ? i.computer.host : ""]) },
+            { symbol: "terminal", name: Translation.tr("Kernel %1").arg(cut > 0 ? i.kernel.slice(0, cut) : i.kernel), line: cut > 0 ? i.kernel.slice(cut + 1) : "" },
+            { symbol: "schedule", name: Translation.tr("On for %1").arg(DateTime.uptime), line: Translation.tr("Since %1").arg(sameDay ? clock : `${on.toLocaleDateString(Qt.locale(), "d MMMM")}, ${clock}`) }
+        ].filter(f => f.name !== "");
     }
     // Everything on this page as text, for a bug report or a question
     property bool copied: false
@@ -87,33 +48,32 @@ ContentPage {
         const i = page.info;
         Quickshell.clipboardText = [
             page.version ? `Ninomae ${page.version.hash} (${page.version.date})` : "Ninomae",
-            `OS: ${i.os || SystemInfo.distroName}`,
+            `OS: ${SystemInfo.distroName}`,
             `Kernel: ${i.kernel ?? ""}`,
-            `Device: ${i.model ?? ""}`,
-            `CPU: ${i.cpu ?? ""}`,
-            `GPU: ${(i.gpu ?? "").split("|").filter(x => x).join(" + ")}`,
-            `Memory: ${i.memory ?? ""}`,
-            `Hyprland ${i.hyprland ?? "?"}, Quickshell ${i.quickshell ?? "?"}, matugen ${i.matugen ?? "?"}`
+            `Computer: ${i.computer?.name ?? ""}`,
+            `CPU: ${i.processor?.name ?? ""}`,
+            `GPU: ${(i.graphics ?? []).map(g => g.name).join(" + ")}`,
+            `Memory: ${i.memory?.size ?? "?"} GB`,
+            `Screens: ${(i.screens ?? []).map(s => `${s.width}x${s.height}@${s.rate}`).join(", ")}`,
+            `Hyprland ${i.hyprland || "?"}, Quickshell ${i.quickshell || "?"}, matugen ${i.matugen || "?"}`
         ].join("\n");
         page.copied = true;
         copiedTimer.restart();
     }
     Timer { id: copiedTimer; interval: 1500; onTriggered: page.copied = false }
 
-    // A small glass chip, as the settings' buttons: a version, or a link when it has a url
+    // A small glass chip, as the settings' buttons: a version
     component Chip: Item {
         id: chip
         property string icon
         property string text
-        property var url: null // A link's: hidden while it's empty (a distro without that page)
-        visible: text !== "" && url !== ""
+        visible: text !== ""
         implicitWidth: chipRow.implicitWidth + 22
         implicitHeight: 30
         Rectangle {
             anchors.fill: parent
             radius: height / 2
-            color: Appearance.ink(chipHover.hovered ? 0.11 : 0.07)
-            Behavior on color { ColorAnimation { duration: 120 } }
+            color: Appearance.ink(0.07)
         }
         Row {
             id: chipRow
@@ -128,8 +88,6 @@ ContentPage {
                 color: Appearance.colors.colOnLayer1
             }
         }
-        HoverHandler { id: chipHover; enabled: !!chip.url; cursorShape: Qt.PointingHandCursor }
-        TapHandler { enabled: !!chip.url; onTapped: Qt.openUrlExternally(chip.url) }
     }
 
     // ── Ninomae: the wallpaper as a banner, the name, versions and the shell's buttons ──
@@ -191,16 +149,15 @@ ContentPage {
                     wrapMode: Text.Wrap
                     text: Translation.tr("A Quickshell desktop, coloured by your wallpaper")
                     font.pixelSize: Appearance.font.pixelSize.small
-                    color: Appearance.colors.colSubtext
+                    color: Appearance.colors.colSubtextGlass
                 }
                 Flow { // The versions
                     Layout.fillWidth: true
                     Layout.topMargin: 4
                     spacing: 6
-                    Chip { icon: "commit"; text: page.version ? `Ninomae ${page.version.hash}` : "" }
+                    Chip { icon: "commit"; text: page.version ? new Date(`${page.version.date}T12:00`).toLocaleDateString(Qt.locale(), "d MMMM yyyy") : "" }
                     Chip { icon: "desktop_windows"; text: page.info.hyprland ? `Hyprland ${page.info.hyprland}` : "" }
                     Chip { icon: "deployed_code"; text: page.info.quickshell ? `Quickshell ${page.info.quickshell}` : "" }
-                    Chip { icon: "palette"; text: page.info.matugen ? `matugen ${page.info.matugen}` : "" }
                 }
                 Flow { // The shell's buttons
                     Layout.fillWidth: true
@@ -219,95 +176,102 @@ ContentPage {
                     }
                     RippleButtonWithIcon {
                         materialIcon: "folder_open"
-                        mainText: Translation.tr("Open the dotfiles folder")
+                        mainText: Translation.tr("Open its folder")
                         onClicked: Qt.openUrlExternally(`file://${Directories.dotfiles}`)
                     }
+                    RippleButtonWithIcon {
+                        visible: (page.info.shell?.page ?? "") !== ""
+                        materialIcon: "code"
+                        mainText: page.info.shell?.page.includes("github.com") ? "GitHub" : Translation.tr("Its page")
+                        onClicked: Qt.openUrlExternally(page.info.shell.page)
+                    }
                 }
             }
         }
     }
 
-    UpdatesSection { version: page.version }
+    component Tiles: GridLayout {
+        Layout.fillWidth: true
+        columnSpacing: 4
+        rowSpacing: 4
+        uniformCellWidths: true
+    }
 
-    // ── This computer ──
-    ContentSection {
-        title: Translation.tr("This computer")
-        icon: "computer"
-        spacing: 14
-        SettingsCard {
-            RowLayout { // The distro
-                Layout.fillWidth: true
-                Layout.leftMargin: 4
-                spacing: 16
-                IconImage {
-                    implicitSize: 52
-                    source: SystemInfo.logo ? Quickshell.iconPath(SystemInfo.logo) : "" // Read from os-release a moment after start
-                }
-                ColumnLayout {
+    GridLayout { // Updates and this computer, side by side when there's room
+        Layout.fillWidth: true
+        columns: page.wide && updates.visible ? 2 : 1
+        columnSpacing: 14
+        rowSpacing: 14
+        uniformCellWidths: true
+        UpdatesSection {
+            id: updates
+            visible: page.version !== null
+            version: page.version
+        }
+        ContentSection {
+            title: Translation.tr("This computer")
+            icon: "computer"
+            SettingsCard {
+                padding: 10
+                RowLayout { // The distro
                     Layout.fillWidth: true
-                    spacing: 2
-                    StyledText {
-                        text: SystemInfo.distroName
-                        font.pixelSize: Appearance.font.pixelSize.larger
-                        font.weight: Font.Medium
-                        color: Appearance.colors.colOnLayer1
+                    Layout.minimumHeight: 52
+                    Layout.leftMargin: 6
+                    Layout.rightMargin: 6
+                    spacing: 14
+                    IconImage {
+                        implicitSize: 44
+                        source: SystemInfo.logo ? Quickshell.iconPath(SystemInfo.logo) : "" // Read from os-release a moment after start
                     }
-                    Flow {
-                        Layout.fillWidth: true
-                        Layout.topMargin: 6
-                        spacing: 6
-                        Chip { icon: "language"; text: Translation.tr("Website"); url: SystemInfo.homeUrl.replace(/^\[.*\]\((.*)\)$/, "$1") }
-                        Chip { icon: "menu_book"; text: Translation.tr("Documentation"); url: SystemInfo.documentationUrl }
-                        Chip { icon: "help"; text: Translation.tr("Help"); url: SystemInfo.supportUrl }
-                        Chip { icon: "bug_report"; text: Translation.tr("Report a bug"); url: SystemInfo.bugReportUrl }
-                        Chip { icon: "shield"; text: Translation.tr("Privacy"); url: SystemInfo.privacyPolicyUrl }
+                    RowText { // "Fedora Linux 45 (Forty Five)"
+                        readonly property var parts: SystemInfo.distroName.match(/^(.*?)\s*\((.+)\)$/)
+                        text: parts?.[1] ?? SystemInfo.distroName
+                        description: parts?.[2] ?? ""
+                    }
+                    RippleButtonWithIcon {
+                        materialIcon: page.copied ? "check" : "content_copy"
+                        mainText: page.copied ? Translation.tr("Copied") : Translation.tr("Copy")
+                        onClicked: page.copyInfo()
+                        StyledToolTip { text: Translation.tr("The versions and this computer as text, for a bug report or a question") }
                     }
                 }
-                RippleButtonWithIcon {
-                    Layout.alignment: Qt.AlignTop
-                    materialIcon: page.copied ? "check" : "content_copy"
-                    mainText: page.copied ? Translation.tr("Copied") : Translation.tr("Copy system info")
-                    onClicked: page.copyInfo()
-                    StyledToolTip { text: Translation.tr("The versions and this computer as text, for a bug report or a question") }
+                Tiles {
+                    columns: page.wide && !updates.visible ? 4 : page.width >= 560 ? 2 : 1
+                    Repeater {
+                        model: page.facts.length // By number: the clock's tick mustn't make them again
+                        FactTile {
+                            required property int index
+                            readonly property var it: page.facts[index] ?? {}
+                            symbol: it.symbol ?? ""
+                            name: it.name ?? ""
+                            line: it.line ?? ""
+                            more: it.more ?? ""
+                            level: it.level ?? -1
+                        }
+                    }
                 }
-            }
-            GridLayout { // The hardware, in two columns
-                Layout.fillWidth: true
-                Layout.leftMargin: 4
-                columns: width >= 700 ? 2 : 1
-                columnSpacing: 24
-                rowSpacing: 12
-                uniformCellWidths: true
-                InfoRow { icon: "laptop_chromebook"; label: Translation.tr("Device"); value: [page.info.model, page.info.host ? `(${page.info.host})` : ""].filter(x => x).join(" ") }
-                InfoRow { icon: "memory"; label: Translation.tr("Processor"); value: page.info.cpu ?? "" }
-                InfoRow { icon: "developer_board"; label: Translation.tr("Graphics"); value: (page.info.gpu ?? "").split("|").filter(x => x).join(" + ") }
-                InfoRow { icon: "memory_alt"; label: Translation.tr("Memory"); value: page.info.memory ?? "" }
-                InfoRow { icon: "terminal"; label: Translation.tr("Kernel"); value: page.info.kernel ?? "" }
-                InfoRow { icon: "schedule"; label: Translation.tr("Up for"); value: DateTime.uptime }
             }
         }
     }
+    Loader {
+        Layout.fillWidth: true
+        Layout.topMargin: 14 // As a section's own, which a Loader leaves out
+        active: updates.showAll && updates.hasMore
+        visible: active
+        sourceComponent: ChangesSection { updates: page.updates }
+    }
 
-    // ── Credits ──
     ContentSection {
         title: Translation.tr("Built on")
         icon: "deployed_code"
-        spacing: 6
         SettingsCard {
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.leftMargin: 4
-                spacing: 6
-                StyledText {
-                    Layout.fillWidth: true
-                    text: Translation.tr("illogical-impulse by end-4, the starting point, with ideas from Caelestia")
-                    wrapMode: Text.Wrap
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    color: Appearance.colors.colOnLayer1
-                }
-                Chip { icon: "code"; text: "illogical-impulse"; url: "https://github.com/end-4/dots-hyprland" }
-                Chip { icon: "code"; text: "Caelestia"; url: "https://github.com/caelestia-dots/shell" }
-                Chip { icon: "code"; text: "Quickshell"; url: "https://quickshell.org" }
+            padding: 10
+            Tiles {
+                columns: page.wide ? 4 : page.width >= 560 ? 2 : 1
+                FactTile { symbol: "flag"; name: "illogical-impulse"; line: Translation.tr("By end-4. Where this began"); url: "https://github.com/end-4/dots-hyprland" }
+                FactTile { symbol: "lightbulb"; name: "Caelestia"; line: Translation.tr("Ideas for drawers and motion"); url: "https://github.com/caelestia-dots/shell" }
+                FactTile { symbol: "deployed_code"; name: "Quickshell"; line: Translation.tr("What the shell is written in"); url: "https://quickshell.org" }
+                FactTile { symbol: "desktop_windows"; name: "Hyprland"; line: Translation.tr("Windows, workspaces and animations"); url: "https://hypr.land" }
             }
         }
     }
