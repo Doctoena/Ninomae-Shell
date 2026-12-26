@@ -6,7 +6,7 @@ import QtQuick.Layouts
 /**
  * A control centre row with a level, on one line: its circle (a symbol, or an app's icon), the name over the
  * line about it in a 160 px column, so every row's slider lines up, the slider and its % joined (CapsuleSlider: typed
- * in on a click), then `trailing` (a device menu). With `canMute` the circle is Mute (muteClicked): filled while the sound is
+ * in on a click), then `trailing` (a device button). With `canMute` the circle is Mute (muteClicked): filled while the sound is
  * on; an app's icon fades and gets a badge while muted. Every step (0–1) comes out in moved().
  */
 SettingsCard {

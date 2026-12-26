@@ -20,7 +20,9 @@ ColumnLayout {
     readonly property string subtitle: wired ? [Translation.tr("Wired"), Network.linkSpeedText(cable.linkSpeed),
             Network.wifiEnabled && connected ? Translation.tr("Wi-Fi on %1").arg(connected.ssid) : ""].filter(s => s).join(" · ")
         : !Network.wifiEnabled ? Translation.tr("Wi-Fi is off")
-        : connected ? Translation.tr("Connected to %1").arg(connected.ssid)
+        // Its row names the network: up here, what else is in range
+        : connected ? (others.length === 1 ? Translation.tr("1 other network nearby") : others.length > 1 ? Translation.tr("%1 other networks nearby").arg(others.length)
+            : Network.wifiScanning ? "" : Translation.tr("No other networks nearby")) // Available says it's searching
         : Network.wifiScanning ? Translation.tr("Searching…") : Translation.tr("Not connected")
     readonly property bool hasSwitch: true
     readonly property bool switchChecked: Network.wifiEnabled

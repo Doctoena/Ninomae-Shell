@@ -7,37 +7,17 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
 
-// Display: each screen's brightness, night light (one card: its warmth and timer inside while it's on), anti-flashbang
+// Display: each screen's brightness and refresh rate, night light (its warmth inside while it's on) and its timer, anti-flashbang
 ColumnLayout {
     id: page
     spacing: 14
     readonly property var night: Config.options.light.night
-    // Where it stands: one screen's brightness (or how many screens), and the night light
+    // How many screens, when there's more than one, and the night light. Their brightness is in the rows
     readonly property string subtitle: [
-        Brightness.monitors.length === 1 ? Translation.tr("%1 % bright").arg(Math.round(Brightness.monitors[0].brightness * 100))
-            : Translation.tr("%1 screens").arg(Brightness.monitors.length),
-        Hyprsunset.active ? Translation.tr("night light on") : Translation.tr("night light off")
-    ].join(" · ")
+        Brightness.monitors.length > 1 ? Translation.tr("%1 screens").arg(Brightness.monitors.length) : "",
+        Hyprsunset.active ? Translation.tr("Night light on") : Translation.tr("Night light off")
+    ].filter(s => s).join(" · ")
 
-    ContentSection {
-        title: Translation.tr("Brightness")
-        Repeater {
-            model: Brightness.monitors
-            delegate: LevelRow {
-                id: screenRow
-                required property var modelData
-                // The laptop's own screen by that name (its model is a part number), an external one by its model
-                text: modelData.isDdc ? (modelData.screen?.model || modelData.screen?.name || Translation.tr("Screen"))
-                    : Translation.tr("Built-in screen")
-                description: modelData.isDdc ? Translation.tr("%1 · external screen").arg(modelData.screen?.name ?? "")
-                    : [modelData.screen?.model, modelData.screen?.name].filter(s => s).join(" · ")
-                symbol: modelData.isDdc ? "desktop_windows" : "laptop"
-                enabled: modelData.ready
-                level: modelData.brightness
-                onMoved: value => screenRow.modelData.setBrightness(value)
-            }
-        }
-    }
     // Screens with more than one rate at their size: { monitor, res, rates (fastest first), rate (now) }
     readonly property var rateScreens: Hyprland.monitors.values.map(monitor => {
         const m = monitor.lastIpcObject ?? {};
@@ -49,41 +29,52 @@ ColumnLayout {
     Component.onCompleted: Hyprland.refreshMonitors()
     Timer { id: rateRefresh; interval: 600; onTriggered: Hyprland.refreshMonitors() } // Once the new rate is on
 
-    ContentSection { // Fast and smooth, or easy on the battery
-        visible: page.rateScreens.length > 0
-        title: Translation.tr("Refresh rate")
-        Repeater {
-            model: page.rateScreens
-            delegate: SettingRow {
+    Repeater { // A card for each screen: its brightness, and its refresh rate when there's a choice
+        model: Brightness.monitors
+        delegate: ContentSection {
+            id: screenCard
+            required property var modelData
+            readonly property var rates: page.rateScreens.find(s => s.monitor.name === modelData.screen?.name) ?? null
+            // The laptop's own screen by that name (its model is a part number), an external one by its model
+            title: modelData.isDdc ? (modelData.screen?.model || modelData.screen?.name || Translation.tr("Screen"))
+                : Translation.tr("Built-in screen")
+            LevelRow {
+                text: Translation.tr("Brightness")
+                symbol: screenCard.modelData.isDdc ? "desktop_windows" : "laptop"
+                enabled: screenCard.modelData.ready
+                level: screenCard.modelData.brightness
+                onMoved: value => screenCard.modelData.setBrightness(value)
+            }
+            SettingRow { // Fast and smooth, or easy on the battery
                 id: rateRow
-                required property var modelData
-                readonly property bool builtIn: modelData.monitor.name?.startsWith("eDP") ?? false
-                text: builtIn ? Translation.tr("Built-in screen") : (modelData.monitor.model || modelData.monitor.name)
-                description: rateRow.builtIn && Battery.available
+                visible: screenCard.rates !== null
+                readonly property var modes: screenCard.rates ?? { monitor: {}, res: "", rates: [], rate: "0" }
+                text: Translation.tr("Refresh rate")
+                description: !screenCard.modelData.isDdc && Battery.available
                     ? Translation.tr("Lower lasts longer on battery") : Translation.tr("Higher is smoother")
                 leading: RowSquircle { symbol: "speed" }
                 ConfigSelectionArray {
                     Layout.fillWidth: false
-                    fitWidth: 64 * rateRow.modelData.rates.length + 2 * (rateRow.modelData.rates.length - 1)
+                    fitWidth: 64 * rateRow.modes.rates.length + 2 * (rateRow.modes.rates.length - 1)
                     // Whole numbers (143.99 → 144 Hz), unless two round alike (59.94 and 60)
-                    options: rateRow.modelData.rates.map(r => {
+                    options: rateRow.modes.rates.map(r => {
                         const n = Math.round(parseFloat(r));
-                        const clash = rateRow.modelData.rates.filter(o => Math.round(parseFloat(o)) === n).length > 1;
+                        const clash = rateRow.modes.rates.filter(o => Math.round(parseFloat(o)) === n).length > 1;
                         return { displayName: clash ? `${parseFloat(r).toFixed(2)} Hz` : `${n} Hz`, value: r };
                     })
-                    currentValue: rateRow.modelData.rates.find(r => Math.abs(parseFloat(r) - parseFloat(rateRow.modelData.rate)) < 0.5)
-                        ?? rateRow.modelData.rate
+                    currentValue: rateRow.modes.rates.find(r => Math.abs(parseFloat(r) - parseFloat(rateRow.modes.rate)) < 0.5)
+                        ?? rateRow.modes.rate
                     onSelected: value => {
-                        DeviceSettings.saveMonitor(rateRow.modelData.monitor.description, { mode: `${rateRow.modelData.res}@${value}` });
+                        DeviceSettings.saveMonitor(rateRow.modes.monitor.description, { mode: `${rateRow.modes.res}@${value}` });
                         rateRefresh.restart();
                     }
                 }
             }
         }
     }
-    ContentSection { // Easier on the eyes: Night light, then Anti-flashbang (each row names itself)
+    ContentSection { // Easier on the eyes: Night light and its timer, then Anti-flashbang (each row names itself)
         title: Translation.tr("Comfort")
-        FeatureCard { // One card: the switch, and while it's on, a tint and its warmth and timer
+        FeatureCard { // One card: the switch, and while it's on a tint and its warmth
             id: nightCard
             active: Hyprsunset.active
             switchable: true
@@ -117,28 +108,18 @@ ColumnLayout {
                     onAccepted: figure => Config.options.light.night.colorTemperature = Math.round(figure)
                 }
             }
-            RowLayout { // Automatic: on and off by the clock
-                visible: nightCard.active
-                Layout.fillWidth: true
-                Layout.leftMargin: nightCard.indent
-                spacing: 12
-                StyledText {
-                    Layout.fillWidth: true
-                    text: Translation.tr("Automatic, %1 to %2").arg(page.night.from).arg(page.night.to)
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    color: nightCard.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
-                }
-                StyledSwitch {
-                    sizeScale: 0.6
-                    checked: page.night.automatic
-                    onClicked: Config.set("light.night.automatic", checked)
-                }
-            }
+        }
+        SwitchRow { // By the clock. Also while night light's off, to have it come on tonight
+            text: Translation.tr("Automatic")
+            description: Translation.tr("Night light from %1 to %2").arg(page.night.from).arg(page.night.to)
+            leading: RowSquircle { symbol: "schedule"; accent: page.night.automatic }
+            on: page.night.automatic
+            onSwitched: on => Config.set("light.night.automatic", on)
         }
         SwitchRow {
             text: Translation.tr("Anti-flashbang")
             description: Translation.tr("Turns the screen down when something very bright is up, in dark mode")
-            leading: RowSquircle { symbol: "flare" }
+            leading: RowSquircle { symbol: "flare"; accent: Config.options.light.antiFlashbang.enable }
             on: Config.options.light.antiFlashbang.enable
             onSwitched: on => Config.set("light.antiFlashbang.enable", on)
         }

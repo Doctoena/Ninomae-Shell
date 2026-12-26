@@ -27,8 +27,9 @@ ColumnLayout {
 
     readonly property string subtitle: !adapter ? Translation.tr("No Bluetooth adapter")
         : !on ? Translation.tr("Off")
-        : connectedDevices.length === 1 ? Translation.tr("Connected to %1").arg(StringUtils.quietCaps(connectedDevices[0].name))
-        : connectedDevices.length > 1 ? Translation.tr("%1 devices connected").arg(connectedDevices.length)
+        // The rows name what's connected: up here, what else is in range
+        : connectedDevices.length > 0 ? (nearbyDevices.length === 1 ? Translation.tr("1 other device nearby")
+            : nearbyDevices.length > 1 ? Translation.tr("%1 other devices nearby").arg(nearbyDevices.length) : "")
         // Nearby says when it's searching; up here, what's paired
         : pairedDevices.length === 1 ? Translation.tr("%1 isn't connected").arg(StringUtils.quietCaps(pairedDevices[0].name))
         : pairedDevices.length > 1 ? Translation.tr("%1 paired, none connected").arg(pairedDevices.length)
@@ -84,11 +85,10 @@ ColumnLayout {
                 required property BluetoothDevice modelData
                 readonly property var audio: modelData.connected ? BluetoothAudio.modes[modelData.address] ?? null : null
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: 2
                 BluetoothDeviceItem { device: deviceItem.modelData }
                 SettingRow { // A headset's mode: the best sound, or the mic on (both must be there to choose)
                     visible: deviceItem.audio?.hq != null && deviceItem.audio?.mic != null
-                    Layout.leftMargin: 24
                     text: Translation.tr("Audio")
                     description: deviceItem.audio?.mode === "mic" ? Translation.tr("The mic is on, lower quality for calls")
                         : Translation.tr("Best sound, the mic is off")

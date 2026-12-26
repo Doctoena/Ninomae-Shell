@@ -22,9 +22,9 @@ RippleButton {
     GroupCorners { id: corners; item: root; outer: 12 }
     Layout.fillWidth: true
     leftPadding: leadingRow.visible ? 12 : 16
-    rightPadding: 14
-    topPadding: 12
-    bottomPadding: 12
+    rightPadding: 12
+    topPadding: 9
+    bottomPadding: 9
     implicitHeight: Math.max(52, contentItem.implicitHeight + topPadding + bottomPadding)
     buttonRadius: 12
     buttonRadiusTop: corners.top

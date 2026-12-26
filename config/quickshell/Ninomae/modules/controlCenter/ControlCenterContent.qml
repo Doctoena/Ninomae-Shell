@@ -96,7 +96,17 @@ Item {
             clip: true
             SettingsHeader {
                 id: header
-                anchors { top: parent.top; topMargin: 20 } // Close sits as far from the top edge as from the right
+                z: 1
+                anchors { top: parent.top; topMargin: 20 - 10 * slim } // Close sits as far from the top edge as from the right
+                // Draws in to one line as the page scrolls under it, naming the section you're in, as Settings'. Another page: it glides
+                slim: Math.max(0, Math.min(1, flick.contentY / flick.headerRoom))
+                Behavior on slim { enabled: pageLoader.status !== Loader.Ready; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                section: {
+                    let now = "";
+                    for (const child of root.page?.children ?? [])
+                        if (child instanceof ContentSection && child.visible && pageLoader.y + child.y + 14 < flick.contentY) now = child.title;
+                    return now;
+                }
                 width: Appearance.pageColumnWidth(parent.width - 40)
                 x: (parent.width - width) / 2
                 page: ({ name: root.current.name, icon: root.current.icon,
@@ -111,12 +121,17 @@ Item {
             }
             StyledFlickable {
                 id: flick
-                anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom; topMargin: 18 }
-                contentHeight: pageLoader.height + 24
+                readonly property real headerRoom: 28 // How much lower the header is before the page scrolls
+                anchors { top: parent.top; left: parent.left; right: parent.right; bottom: parent.bottom; topMargin: 10 + header.slimHeight + 10 } // Under it at its slimmest
+                contentHeight: {
+                    const all = headerRoom + pageLoader.height + 24;
+                    return all > height ? Math.max(all, height + headerRoom) : all; // Scrolls at all: far enough for the header to draw in
+                }
                 clip: true
                 Loader {
                     id: pageLoader
                     x: (flick.width - width) / 2
+                    y: flick.headerRoom
                     width: Appearance.pageColumnWidth(flick.width - 40)
                     active: root.shown
                     // Built in the background: the window shows at once and the page fades in as it's ready (Wi-Fi's
@@ -130,6 +145,14 @@ Item {
                     source: root.current.page
                     onSourceChanged: flick.contentY = 0
                 }
+            }
+            Rectangle { // The page has gone under the header: a fine line between them
+                anchors { top: flick.top; horizontalCenter: parent.horizontalCenter }
+                width: header.width
+                height: 1
+                color: Appearance.ink(0.12)
+                opacity: Math.max(0, Math.min(1, (flick.contentY - flick.headerRoom) / 20))
+                visible: opacity > 0
             }
         }
     }

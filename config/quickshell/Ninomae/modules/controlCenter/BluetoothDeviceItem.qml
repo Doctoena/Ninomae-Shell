@@ -35,8 +35,7 @@ SettingRow {
     text: StringUtils.quietCaps(device?.name) || Translation.tr("Unknown device")
     labelColor: device?.connected ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
     description: {
-        if (device?.connected) return device?.batteryAvailable
-            ? Translation.tr("Connected · %1 % battery").arg(Math.round(device.battery * 100)) : Translation.tr("Connected");
+        if (device?.connected) return root.kind[1] || Translation.tr("Connected");
         if (connecting) return Translation.tr("Connecting… Is it on and nearby?");
         if (disconnecting) return Translation.tr("Disconnecting…");
         if (pairing) return Translation.tr("Pairing… Put it in pairing mode");
@@ -44,6 +43,10 @@ SettingRow {
         return root.kind[1];
     }
 
+    ChargePiece { // Its battery, red when it's time to charge it
+        visible: (root.device?.connected && root.device?.batteryAvailable) ?? false
+        percent: Math.round((root.device?.battery ?? 0) * 100)
+    }
     Row { // Joined links, Forget in red
         spacing: 2
         LinkButton {

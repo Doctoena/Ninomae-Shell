@@ -16,8 +16,6 @@ import QtQuick.Layouts
  */
 Item {
     id: header
-    // A window's `headerIcon: false` (the control centre: its list lights the page already): no icon, the name alone
-    readonly property bool showIcon: QsWindow.window?.headerIcon ?? Window.window?.headerIcon ?? true
     required property var page // { name, icon, iconRotation, description }
     property real slim: 0
     property string section: ""
@@ -43,8 +41,7 @@ Item {
 
     Rectangle { // Tinted: the solid one is the open page's in the list beside it. Drawn full size and scaled, so it glides
         id: disc
-        readonly property real shownSize: header.showIcon ? width * scale : 0
-        visible: header.showIcon
+        readonly property real shownSize: width * scale
         anchors.verticalCenter: parent.verticalCenter
         width: 44
         height: 44
@@ -64,7 +61,7 @@ Item {
     }
     Item { // The name and the line about the page, or the section
         id: words
-        anchors { left: parent.left; leftMargin: disc.shownSize + (header.showIcon ? header.between(14, 11) : 0); right: tools.left; rightMargin: 16; top: parent.top; bottom: parent.bottom }
+        anchors { left: parent.left; leftMargin: disc.shownSize + header.between(14, 11); right: tools.left; rightMargin: 16; top: parent.top; bottom: parent.bottom }
         StyledText {
             id: name
             readonly property real fullY: about.text !== "" ? (words.height - height - about.height - 1) / 2 : (words.height - height) / 2

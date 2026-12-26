@@ -15,6 +15,8 @@ RippleButton {
         return false;
     }
     readonly property bool isLink: true
+    property bool joinLeft: linkBeside(-1)
+    property bool joinRight: linkBeside(1)
     property string symbol
     property string label
     property bool danger: false
@@ -22,8 +24,8 @@ RippleButton {
     implicitHeight: 32
     horizontalPadding: 12
     buttonRadius: 16
-    buttonRadiusLeft: linkBeside(-1) ? 4 : 16
-    buttonRadiusRight: linkBeside(1) ? 4 : 16
+    buttonRadiusLeft: joinLeft ? 4 : 16
+    buttonRadiusRight: joinRight ? 4 : 16
     colBackground: Appearance.ink(0.07)
     colBackgroundHover: Appearance.ink(0.11)
     colRipple: Appearance.ink(0.12)

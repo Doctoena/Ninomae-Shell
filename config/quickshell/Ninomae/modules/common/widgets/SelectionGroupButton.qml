@@ -9,7 +9,7 @@ import qs.modules.common.widgets
 GroupButton {
     id: root
     property bool segmented: true
-    // A joined piece (the control centre): round only at the row's ends, the chosen one tinted with accent words
+    // A joined piece (the control centre): round only at the row's ends, the chosen one solid, without the glow
     property bool piece: false
     property bool first: false
     property bool last: false
@@ -34,10 +34,10 @@ GroupButton {
     colBackground: piece ? Appearance.ink(0.07) : segmented ? ColorUtils.transparentize(Appearance.colors.colInk, 1) : Appearance.ink(0.04)
     colBackgroundHover: Appearance.ink(piece ? 0.11 : 0.08)
     colBackgroundActive: Appearance.ink(piece ? 0.14 : 0.12)
-    colBackgroundToggled: piece ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.72) : Appearance.colors.colPrimary
-    colBackgroundToggledHover: piece ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.66) : Appearance.colors.colPrimaryHover
-    colBackgroundToggledActive: piece ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6) : Appearance.colors.colPrimaryActive
-    readonly property color ink: toggled ? (piece ? Appearance.colors.colPrimary : Appearance.colors.colOnPrimary) : Appearance.colors.colOnLayer1
+    colBackgroundToggled: Appearance.colors.colPrimary
+    colBackgroundToggledHover: Appearance.colors.colPrimaryHover
+    colBackgroundToggledActive: Appearance.colors.colPrimaryActive
+    readonly property color ink: toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
     background: Item {
         Rectangle { // The switch's glow, chosen
             anchors { fill: parent; margins: -3 }

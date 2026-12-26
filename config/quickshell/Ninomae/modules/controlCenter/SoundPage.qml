@@ -13,18 +13,16 @@ import Quickshell.Services.Mpris
 import qs.modules.common.functions
 
 // Sound, by where it goes (Sonar's): a card for the output, its sound preset and the apps playing, then one for the
-// mic, its effects and the apps recording. Volumes are rows on one line with a menu of devices when there's more than one: the default
+// mic, its effects and the apps recording. Volumes are rows on one line with a button to pick the device when there's more than one: the default
 // output and mic, or where an app plays. The effects are Easy Effects' (services/EasyEffects.qml)
 ColumnLayout {
     id: page
     spacing: 14
-    // Where it stands: the output and its volume (or Muted), then what's playing
-    readonly property string subtitle: [
-        Audio.sink?.audio?.muted ? Translation.tr("%1, muted").arg(deviceName(Audio.sink))
-            : `${deviceName(Audio.sink)} · ${Math.round((Audio.sink?.audio?.volume ?? 0) * 100)} %`,
-        playing.length === 1 ? Translation.tr("%1 playing").arg(AppSearch.streamAppName(playing[0]))
-            : playing.length > 1 ? Translation.tr("%1 apps playing").arg(playing.length) : ""
-    ].filter(s => s).join(" · ")
+    // What's playing, by app (a browser has a stream for each tab). The rows say the rest: the devices, their volumes
+    readonly property var playingApps: [...new Set(playing.map(node => AppSearch.streamAppName(node)))]
+    readonly property string subtitle: Audio.sink?.audio?.muted ? Translation.tr("Muted")
+        : playingApps.length === 1 ? Translation.tr("%1 playing").arg(playingApps[0])
+        : playingApps.length > 1 ? Translation.tr("%1 apps playing").arg(playingApps.length) : Translation.tr("Nothing playing")
 
     // Easy Effects' own sink and mic are where the effects happen, not devices to pick: apps play into its sink, and
     // it plays into the default output, so an app in it plays there
@@ -39,11 +37,11 @@ ColumnLayout {
     readonly property var playing: audioNodes.filter(node => node.isSink && node.isStream)
     readonly property var recording: audioNodes.filter(node => !node.isSink && node.isStream)
 
-    // Devices to pick from: a menu (Settings' dropdown) at the end of the rows, all one width so a section's sliders line
-    // up. Only where there's a choice: one mic, and the mic's section has its sliders out to the edge
+    // Devices to pick from: a button at the end of the rows, only where there's a choice. The switches of the
+    // mic's effects end theirs, so every row keeps a switch's width there and all the sliders line up
     readonly property bool pickOutput: outputs.length > 1
     readonly property bool pickInput: inputs.length > 1
-    readonly property real menuWidth: 196
+    readonly property real endWidth: 52
     // A short name: "Speakers", "Built-in mic", "HDMI" for the laptop's own ("Built-in Audio Analog Stereo"), else its own
     function deviceName(node) {
         const name = node?.description || node?.nickname || node?.name || "";
@@ -57,12 +55,16 @@ ColumnLayout {
     Instantiator {
         id: outputLinks
         model: page.pickOutput ? page.outputs.concat(page.effectsSink ? [page.effectsSink] : []) : []
+        // The page is made in the background: `count` is there before they are, so what reads them waits for each
+        property int made: 0
+        onObjectAdded: made++
         delegate: PwNodeLinkTracker {
             required property var modelData
             node: modelData
         }
     }
     readonly property var routes: {
+        void outputLinks.made;
         const found = {};
         for (let i = 0; i < outputLinks.count; i++) {
             const tracker = outputLinks.objectAt(i);
@@ -78,7 +80,7 @@ ColumnLayout {
 
     // Three cards, one under the other: where sound goes (the output and the apps playing), how it sounds (the preset,
     // its EQ graph unfolded under it across the card), then the mic. Every row is one line in the same columns (the
-    // circle, the name, the control, the end: a device menu, a switch), so the sliders and steps line up
+    // circle, the name, the control, the end: a device button, a switch), so the sliders and steps line up
     ContentSection { // The output: its volume and device, then the apps
         title: Translation.tr("Output and apps")
         VolumeRow { node: Audio.sink; isOutput: true }
@@ -189,6 +191,7 @@ ColumnLayout {
             id: suppressionRow
             visible: EasyEffects.micReady
             symbol: "noise_aware"
+            endFits: true // Nothing at its end: the choices go out to the edge
             lit: EasyEffects.suppression > 0
             text: Translation.tr("Noise suppression")
             tip: Translation.tr("Takes the noise around you out of your mic")
@@ -310,47 +313,41 @@ ColumnLayout {
         }
     }
 
-    // The end of a row: a device menu, or the room for one, so the rows' controls line up (the output's rows while
-    // there's an output to pick; the mic's a narrower end for the effects' switches while there's one mic). `extra`
-    // goes in it where there's no menu (a switch); with neither, the row's control goes out to the edge
-    readonly property real micEnd: pickInput ? menuWidth : EasyEffects.micReady ? 64 : 0
-    // The apps': their round button, wider when one plays somewhere else (that output's name, the menu)
-    readonly property bool anyRouted: playing.some(node => routes[node.id] && routes[node.id].id !== Pipewire.defaultAudioSink?.id)
-    readonly property real appEnd: anyRouted ? 150 : 36
+    // The end of a row: its device button, `extra` where there's no menu (a switch), or just the room for one, so the
+    // sliders line up. With nothing to pick or switch in its section, the row's control goes out to the edge
     component DeviceMenu: Item {
         id: deviceMenu
         property var devices: []
         property var current: null
         property bool isOutput: true
         property bool shown: true
-        property bool glow: true
-        property bool routed: false // Somewhere other than the default: its name in the accent
-        property bool compact: false // An app's: a round button, or just the name when it's routed; a narrower end
+        property bool routed: false // An app playing somewhere other than the default: its button lit
         property bool fits: false // Only as wide as what's in it (the sound card's button: no other rows to line up with)
         default property alias extra: extraRow.data
-        readonly property bool hasExtra: extraRow.children.length > 0
         signal chosen(var node)
-        // Nothing in it (no menu, nothing at its end): no room either, the row's control out to the edge
         // `fits`: from what's in it, not the row's own width: hidden (its button not there yet), it'd measure nothing
         // and never come back
-        implicitWidth: fits ? Math.max(0, ...extraRow.children.map(child => child.implicitWidth)) : compact && isOutput ? (page.pickOutput ? page.appEnd : 0)
-            : !shown && !hasExtra ? 0 : isOutput ? (page.pickOutput ? page.menuWidth : 0) : page.micEnd
+        implicitWidth: fits ? Math.max(0, ...extraRow.children.map(child => child.implicitWidth))
+            : shown || extraRow.children.length > 0 || (isOutput ? page.pickOutput : page.pickInput || EasyEffects.micReady) ? page.endWidth : 0
         visible: implicitWidth > 0
-        implicitHeight: 36
+        implicitHeight: 34
         StyledComboBox {
+            id: picker
             visible: deviceMenu.shown
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            width: !deviceMenu.compact ? parent.width : deviceMenu.routed ? Math.min(implicitWidth, parent.width) : implicitHeight
-            height: parent.height
-            minimumWidth: deviceMenu.compact ? 0 : page.menuWidth
-            iconOnly: deviceMenu.compact && !deviceMenu.routed
+            width: page.endWidth // As big as the switches under it, so there's no gap beside it
+            height: 30
+            iconOnly: true
             lit: true
-            glow: deviceMenu.glow
             accentText: deviceMenu.routed
             icon: page.deviceSymbol(deviceMenu.current, deviceMenu.isOutput)
             options: deviceMenu.devices.map(n => ({ displayName: page.deviceName(n), value: n.id }))
             value: deviceMenu.current?.id ?? -1
             onSelected: id => deviceMenu.chosen(deviceMenu.devices.find(n => n.id === id))
+            StyledToolTip { // Which device it is
+                text: page.deviceName(deviceMenu.current)
+                extraVisibleCondition: !picker.open
+            }
         }
         RowLayout {
             id: extraRow
@@ -421,7 +418,7 @@ ColumnLayout {
         }
     }
 
-    // The device in use: its squircle is Mute, the menu picks the default device
+    // The device in use: its squircle is Mute, the button at the end picks the default device
     component VolumeRow: LevelRow {
         id: volumeRow
         required property var node
@@ -429,7 +426,7 @@ ColumnLayout {
         readonly property bool picks: isOutput ? page.pickOutput : page.pickInput
         visible: node?.audio !== undefined
         text: isOutput ? Translation.tr("Output") : Translation.tr("Mic")
-        description: picks ? "" : page.deviceName(node) // Else the menu names it
+        description: page.deviceName(node)
         oneLine: true
         level: node?.audio?.volume ?? 0
         muted: node?.audio?.muted ?? false
@@ -453,7 +450,7 @@ ColumnLayout {
 
     // An app: its icon (Mute), name and what it's playing (its media player's track and artist in the accent, when one
     // has the same app name, else the stream's own title unless it's a stock one), its volume, and where it plays (the
-    // menu lights up when that isn't the default output). Its node goes null for a moment as the app stops (the row is
+    // button lights up when that isn't the default output). Its node goes null for a moment as the app stops (the row is
     // on its way out): everything reads it with ?.
     component AppRow: LevelRow {
         id: appRow
@@ -491,9 +488,7 @@ ColumnLayout {
             shown: appRow.isOutput && page.pickOutput && appRow.playsOn !== null
             devices: page.outputs
             current: appRow.playsOn
-            compact: true
             routed: appRow.playsOn !== null && appRow.playsOn.id !== Pipewire.defaultAudioSink?.id
-            glow: routed
             onChosen: node => Audio.sendToOutput(appRow.node, node)
         }
     }

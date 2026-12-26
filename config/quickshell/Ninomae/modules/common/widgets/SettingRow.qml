@@ -19,12 +19,12 @@ SettingsCard {
     default property alias controls: controlRow.data
     property alias leading: leadingRow.data
     leftPadding: leadingRow.visible ? 12 : 16
-    rightPadding: 14
-    verticalPadding: 12
+    rightPadding: pieces ? 12 : 14 // Lined up with the control centre's other rows
+    verticalPadding: pieces ? 9 : 12
     minHeight: 52
     content: RowLayout {
         Layout.fillWidth: true
-        spacing: 14
+        spacing: root.pieces ? 12 : 14
         RowLayout {
             id: leadingRow
             visible: children.length > 0

@@ -23,7 +23,6 @@ ComboBox {
     property string fallbackText: ""
     property bool lit: false
     property string icon: "" // With `lit`
-    property bool glow: true // With `lit`: false is a quiet glass capsule till it's opened (an app on the default output)
     property bool accentText: false // With `lit`: its icon and name in the accent (an app sent to another output)
     property bool iconOnly: false // With `lit` and `icon`: a round button of just its icon, its list as wide as ever
     // A piece (the launcher's lit look): no rim, joined to the pieces beside it (their sides 5 px round, -1 for round)
@@ -104,15 +103,7 @@ ComboBox {
     Item { // `lit`: the chip, as a text box's
         id: litBackground
         visible: root.lit && !root.inset
-        Rectangle { // Quiet (glow: false): glass, a shade lighter when pointed at
-            visible: !root.glow && !root.open
-            anchors.fill: parent
-            radius: height / 2
-            color: Appearance.ink(root.hovered ? 0.08 : 0.04)
-            border { width: 1; color: Appearance.ink(0.1) }
-        }
         LitCapsule {
-            visible: root.glow || root.open
             anchors.fill: parent
             strength: root.open ? 1.3 : root.hovered ? 1.05 : 0.75
             Behavior on strength { NumberAnimation { duration: 120 } }

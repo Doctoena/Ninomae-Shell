@@ -19,8 +19,8 @@ SettingsCard {
     readonly property real indent: 46 // The circle and its gap: what's under the name starts here
     signal switched(bool on)
     leftPadding: 12
-    rightPadding: 14
-    verticalPadding: 12
+    rightPadding: 12
+    verticalPadding: 9
     spacing: 12
     color: pieces ? (active ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : Appearance.ink(0.045))
         : glass ? ColorUtils.transparentize(Appearance.colors.colPrimary, active ? 0.92 : 1) // On the well: tinted while on

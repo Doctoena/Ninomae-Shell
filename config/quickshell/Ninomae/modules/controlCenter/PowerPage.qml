@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.UPower
 
-// Power: the power mode (power-profiles-daemon) as one segmented strip, what it does under it, then the battery,
+// Power: the power mode (power-profiles-daemon) as one segmented strip (the header says what it does) over the battery, then
 // Keep awake and Game mode
 ColumnLayout {
     id: page
@@ -25,16 +25,15 @@ ColumnLayout {
     readonly property string timeLeft: !Battery.available || Battery.isFullyCharged || seconds <= 60 ? ""
         : Battery.isCharging ? Translation.tr("full in about %1").arg(Battery.formatTime(seconds))
         : Translation.tr("about %1 left").arg(Battery.formatTime(seconds))
-    readonly property string subtitle: [currentMode?.name, Battery.available ? `${Battery.percent} %` : "", timeLeft].filter(s => s).join(" · ")
+    readonly property string subtitle: currentMode?.description ?? "" // The battery's row says the rest
 
     ContentSection {
-        title: Translation.tr("Power mode")
-        SettingsCard { // The modes in one strip, what the chosen one does under it
+        title: Battery.available ? Translation.tr("Mode and battery") : Translation.tr("Power mode")
+        SettingsCard { // The modes in one strip
             id: modeCard
             leftPadding: 12
             rightPadding: 12
             verticalPadding: 12
-            spacing: 10
             ConfigSelectionArray {
                 Layout.fillWidth: false
                 fitWidth: Math.max(0, modeCard.width - 24)
@@ -43,54 +42,22 @@ ColumnLayout {
                 currentValue: PowerProfiles.profile
                 onSelected: value => PowerProfiles.profile = value
             }
-            StyledText {
-                Layout.fillWidth: true
-                Layout.leftMargin: 4
-                text: page.currentMode?.description ?? ""
-                elide: Text.ElideRight
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                color: Appearance.colors.colSubtextGlass
-            }
         }
-    }
-    ContentSection {
-        title: Battery.available ? Translation.tr("Battery and staying on") : Translation.tr("Staying on")
         SettingRow { // The charge: its state, the time to go, the percentage on a piece like the links'
             visible: Battery.available
             text: Battery.isFullyCharged ? Translation.tr("Full") : Battery.isCharging ? Translation.tr("Charging")
                 : Battery.isPluggedIn ? Translation.tr("Plugged in") : Translation.tr("On battery")
             description: page.timeLeft.charAt(0).toUpperCase() + page.timeLeft.slice(1)
             leading: RowSquircle { symbol: Battery.icon; accent: Battery.isPluggedIn }
-            Item {
-                implicitWidth: chargeRow.implicitWidth + 24
-                implicitHeight: 32
-                Rectangle {
-                    anchors.fill: parent
-                    radius: height / 2
-                    color: Appearance.ink(0.07)
-                }
-                Row {
-                    id: chargeRow
-                    anchors.centerIn: parent
-                    spacing: 4
-                    MaterialSymbol {
-                        visible: Battery.isCharging
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "bolt"
-                        iconSize: 16
-                        fill: 1
-                        color: Appearance.colors.colPrimary
-                    }
-                    StyledText {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: `${Battery.percent} %`
-                        font.pixelSize: Appearance.font.pixelSize.small
-                        font.weight: Font.DemiBold
-                        color: Appearance.colors.colOnLayer1
-                    }
-                }
+            ChargePiece {
+                percent: Battery.percent
+                charging: Battery.isCharging
+                plugged: Battery.isPluggedIn
             }
         }
+    }
+    ContentSection {
+        title: Translation.tr("Extras")
         SwitchRow {
             text: Translation.tr("Keep awake")
             description: Translation.tr("The screen stays on, no sleep")
