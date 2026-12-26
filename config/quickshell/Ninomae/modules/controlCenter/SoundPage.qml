@@ -27,9 +27,9 @@ ColumnLayout {
     // Easy Effects' own sink and mic are where the effects happen, not devices to pick: apps play into its sink, and
     // it plays into the default output, so an app in it plays there
     // A level meter's stream (the gate's, below, pavucontrol's) isn't an app recording
-    // nor is Listen's loopback (below)
+    // nor are the shell's own: Listen's loopback (below), the visualizer's capture (AudioBars)
     readonly property var audioNodes: Pipewire.nodes.values.filter(node => node.audio && !EasyEffects.isOwnNode(node)
-        && !(node.isStream && (node.name === "quickshell" || node.name.startsWith("ninomae-listen")
+        && !(node.isStream && (node.name === "quickshell" || node.name.startsWith("ninomae-")
             || node.properties["media.category"] === "Monitor")))
     readonly property PwNode effectsSink: Pipewire.nodes.values.find(node => node.name === "easyeffects_sink") ?? null
     readonly property var outputs: audioNodes.filter(node => node.isSink && !node.isStream)

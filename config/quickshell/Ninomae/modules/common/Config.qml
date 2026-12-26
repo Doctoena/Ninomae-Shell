@@ -327,6 +327,8 @@ Singleton {
                 property bool coverColours: true
                 property bool showOnBar: true // The player in the bar's middle
                 property bool barSteps: true // The bar's player: the track in steps at its end; off: a ring round the cover
+                property bool barVisualizer: false // The bar's player: the sound in bars at its end, instead of the steps (the ring has the track)
+                property bool trackMoves: false // The media drawer: the track's steps move with the sound
             }
             property JsonObject power: JsonObject {
                 property bool performanceInGames: false // The Performance power mode while a game runs

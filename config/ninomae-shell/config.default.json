@@ -239,6 +239,8 @@
     "filterDuplicatePlayers": true,
     "coverColours": true,
     "barSteps": true,
+    "barVisualizer": false,
+    "trackMoves": false,
     "showOnBar": true
   },
   "power": {

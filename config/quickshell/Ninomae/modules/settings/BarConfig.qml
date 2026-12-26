@@ -140,11 +140,25 @@ ContentPage {
             description: Translation.tr("Off: the shell's accent")
             option: "media.coverColours"
         }
-        ConfigSwitch {
+        ConfigChoiceRow { // Two options in one: the visualizer, else the steps
             visible: Config.options.media.showOnBar
-            text: Translation.tr("Track in steps")
-            description: Translation.tr("Off: a ring round the cover")
-            option: "media.barSteps"
+            text: Translation.tr("At its end")
+            description: Translation.tr("Without the track there, it's a ring round the cover")
+            currentValue: Config.options.media.barVisualizer ? "visualizer" : Config.options.media.barSteps ? "track" : ""
+            options: [
+                { displayName: Translation.tr("Track"), icon: "linear_scale", value: "track" },
+                { displayName: Translation.tr("Visualizer"), icon: "graphic_eq", value: "visualizer" },
+                { displayName: Translation.tr("Nothing"), value: "" }
+            ]
+            onSelected: choice => {
+                Config.set("media.barVisualizer", choice === "visualizer");
+                if (choice !== "visualizer") Config.set("media.barSteps", choice === "track");
+            }
+        }
+        ConfigSwitch {
+            text: Translation.tr("Moving track")
+            description: Translation.tr("In the media panel, the track moves with the sound")
+            option: "media.trackMoves"
         }
     }
     ContentSection {

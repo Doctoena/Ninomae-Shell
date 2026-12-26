@@ -5,6 +5,7 @@ import qs.services
 import qs
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Quickshell.Widgets
 import Quickshell.Services.Mpris
 
@@ -12,8 +13,9 @@ import Quickshell.Services.Mpris
  * Bar player, in the middle of the bar while something plays, on three joined pieces (BarContent): the cover's and the
  * track's, both lit in the colour of the cover (CoverTint), and the words' between them. The cover, round, is the
  * play/pause button: pointed at or paused, it darkens with play/pause on it. Then one line: the title, a dot, the
- * artist in a soft shade of the cover's colour. Last the track in steps, as in the media drawer, or without them
- * (Settings → Bar, media.barSteps, or a narrow screen) a fine ring round the cover. Neither without a length (a stream).
+ * artist in a soft shade of the cover's colour. Last the track in steps, as in the media drawer, or a visualizer, or
+ * neither (Settings → Bar: media.barVisualizer, media.barSteps; or a narrow screen). Without the steps, the track is a
+ * fine ring round the cover. No steps or ring without a length (a stream).
  * Left click opens the media panel (previous / next are there), middle click plays/pauses, right click (or mouse
  * forward) skips, mouse back goes to the previous track.
  */
@@ -46,7 +48,8 @@ Item {
     property bool roomForSteps: true
     readonly property real liveFraction: timing.length > 0 ? timing.position / timing.length : 0
     property bool hasTrack: false
-    readonly property bool showSteps: hasTrack && roomForSteps && Config.options.media.barSteps
+    readonly property bool showSoundBars: roomForSteps && Config.options.media.barVisualizer && AudioBars.usable
+    readonly property bool showSteps: hasTrack && roomForSteps && Config.options.media.barSteps && !showSoundBars
     readonly property bool showRing: hasTrack && !showSteps
     property real trackFraction: 0
     function noteTrack() {
@@ -57,13 +60,13 @@ Item {
     onLiveFractionChanged: noteTrack()
     readonly property bool hasLength: timing.hasLength
     onHasLengthChanged: noteTrack()
-    // The cover's piece, 3 px, the words', 3 px, the steps' (BarContent draws them)
+    // The cover's piece, 3 px, the words', 3 px, the steps' or the visualizer's (BarContent draws them)
     readonly property int coverSegmentWidth: 30
     readonly property int segmentGap: 3
-    readonly property real stepsWidth: stepsRoom.width // 0 without steps; glides as they come and go
+    readonly property real stepsWidth: stepsRoom.width // 0 without either; glides as they come and go
     Item {
         id: stepsRoom
-        width: root.showSteps ? steps.implicitWidth + 11 + 14 : 0 // A little more by its round end
+        width: root.showSteps || root.showSoundBars ? steps.implicitWidth + 11 + 14 : 0 // A little more by its round end
         Behavior on width { enabled: (root.parent?.opacity ?? 1) === 1; NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
     }
 
@@ -136,14 +139,23 @@ Item {
     implicitWidth: pill.width + (stepsWidth > 0 ? segmentGap + stepsWidth : 0)
     implicitHeight: pill.height
 
-    Item { // The steps, cut to their piece as it opens and closes
+    Item { // The steps or the visualizer (as wide), cut to their piece as it opens and closes
         x: pill.width + root.segmentGap
         width: root.stepsWidth
         height: parent.height
         clip: width < steps.width + 11 + 14
         visible: width > 0
+        SoundBars {
+            x: steps.x
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.showSoundBars
+            active: root.showSoundBars && root.isPlaying && !root.gone && (root.QsWindow.window?.visible ?? false)
+            accent: accentFade.color
+            opacity: steps.opacity
+        }
         TrackSteps {
             id: steps
+            visible: !root.showSoundBars
             x: 11
             anchors.verticalCenter: parent.verticalCenter
             height: 14

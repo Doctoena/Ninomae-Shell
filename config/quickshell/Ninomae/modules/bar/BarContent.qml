@@ -306,7 +306,7 @@ Item { // Bar content region
             opacity: Math.min(1, width / 12) // Its last sliver fades rather than pinching to a dot
             roundEnd: mediaWidget.stepsWidth < 1
         }
-        BarPiece { // The track's steps
+        BarPiece { // The track's steps, or the visualizer
             anchors.verticalCenter: parent.verticalCenter
             x: wordsPiece.x + wordsPiece.width + Math.min(mediaWidget.segmentGap, wordsPiece.width)
             width: Math.max(0, Math.min(mediaWidget.stepsWidth, parent.width - x))

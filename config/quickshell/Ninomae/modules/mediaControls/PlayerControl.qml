@@ -18,9 +18,9 @@ import Quickshell.Widgets
  * the drawer. On it: the cover as a banner (a wide logo, as Stremio gives, shown whole on its colours rather than
  * cropped), its foot melting into its own blurred colours, so lettering in the picture never shows behind the title;
  * the players as glass tabs over its top (the shown one named, the others their covers) and Open at the far end, the
- * title and the artist (in the cover's colour, CoverTint) at its foot; the track in steps lit to where it is, the times
- * joined on (none without a length); the controls as joined pieces with play a round button on the middle one; then the
- * app's own volume (its PipeWire streams, matched by app name).
+ * title and the artist (in the cover's colour, CoverTint) at its foot; the track in steps lit to where it is
+ * (moving with the sound: media.trackMoves), the times joined on (none without a length); the controls as joined pieces
+ * with play a round button on the middle one; then the app's own volume (its PipeWire streams, matched by app name).
  */
 Item {
     id: root
@@ -365,6 +365,8 @@ Item {
                     fraction: seek.fraction
                     accent: root.accent
                     playing: root.isPlaying
+                    // Only the bar's player is listened to: another tab's stays plain
+                    moves: Config.options.media.trackMoves && root.isPlaying && root.appName === AudioBars.playerApp && AudioBars.usable
                 }
                 MouseArea { // Drag or click to seek, anywhere between the steps too; the track jumps there on release (no scroll: a stray one shouldn't jump it)
                     id: seekArea
