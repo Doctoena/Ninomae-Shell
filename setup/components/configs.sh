@@ -32,7 +32,10 @@ comp_configs() {
     run systemctl --user daemon-reload 2>/dev/null # Picks up the linked session target
 
     # Nautilus: folders open in it, and it's the file picker in other apps (config/xdg-desktop-portal)
-    run xdg-mime default org.gnome.Nautilus.desktop inode/directory && ok "Folders open in Nautilus"
+    # Another one chosen in Settings → Advanced stays
+    if ! grep -qs '^inode/directory=.' "${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list"; then
+        run xdg-mime default org.gnome.Nautilus.desktop inode/directory && ok "Folders open in Nautilus"
+    fi
     # Only when there's a new config for it to read: a restart closes an open file picker
     if { (( LINKED )) || config_newer xdg-desktop-portal "$DOTFILES/config/xdg-desktop-portal"; } \
         && systemctl --user -q is-active xdg-desktop-portal 2>/dev/null; then

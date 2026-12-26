@@ -83,7 +83,7 @@ hl.define_submap("global", function()
 
     -- Screenshot of the running game, Steam's too (services/GameClips.qml: the shell's Steam plugin turns Steam's
     -- own F12 off). Passed on to the game too, and works while it holds the keyboard
-    hl.bind("F12", global("gameScreenshot"), { non_consuming = true, dont_inhibit = true,
+    bind("F12", global("gameScreenshot"), { non_consuming = true, dont_inhibit = true,
         description = "Shell: Screenshot (in a game)" })
 
     -- Crosshair overlay (services/Crosshair.qml): dont_inhibit, so it works while a game holds the keyboard
@@ -218,17 +218,19 @@ hl.define_submap("global", function()
 
     -- Application Binds
     local launch = scripts .. "launch_first_available.sh "
-    bind("SUPER + Return", exec(launch .. [["${TERMINAL}" "kitty -1" "foot" "alacritty" "wezterm" "konsole" "kgx" "uxterm" "xterm"]]), { description = "Apps: Terminal" })
-    bind("SUPER + P",      exec(launch .. [["nautilus" "nemo" "thunar" "${TERMINAL}" "kitty -1 fish -c yazi"]]), { description = "Apps: File manager" })
-    bind("SUPER + C",      exec(launch .. [["code" "codium" "cursor" "zed" "zedit" "zeditor" "kate" "gnome-text-editor" "emacs" "command -v nvim && kitty -1 nvim" "command -v micro && kitty -1 micro"]]), { description = "Apps: Code editor" })
-    bind("CTRL + SUPER + SHIFT + ALT + W", exec(launch .. [["wps" "onlyoffice-desktopeditors" "libreoffice"]]), { description = "Apps: Office software" })
-    bind("SUPER + X",      exec(launch .. [["kate" "gnome-text-editor" "emacs"]]), { description = "Apps: Text editor" })
+    -- Your apps, as Settings → Advanced has them (with none chosen, the first that's installed)
+    local function app(kind) return exec("python3 -IS ~/.config/quickshell/" .. qs .. "/scripts/apps/default_apps.py open " .. kind) end
+    bind("SUPER + Return", app("terminal"), { description = "Apps: Terminal" })
+    bind("SUPER + P",      app("files"), { description = "Apps: File manager" })
+    bind("SUPER + C",      app("code"), { description = "Apps: Code editor" })
+    bind("CTRL + SUPER + SHIFT + ALT + W", app("office"), { description = "Apps: Office software" })
+    bind("SUPER + X",      app("text"), { description = "Apps: Text editor" })
     bind("CTRL + SUPER + V", exec("qs -c " .. qs .. " ipc call controlCenter toggleSection sound || " .. launch .. [["pavucontrol-qt" "pavucontrol"]]), { description = "Shell: Volume mixer" })
     -- open-settings.sh brings an already open Settings window forward instead of doing nothing
     local openSettings = "~/.config/quickshell/" .. qs .. "/scripts/open-settings.sh"
     bind("SUPER + Slash",  exec(openSettings .. " keybinds"), { description = "Shell: Keybinds" })
     bind("SUPER + I",      exec("XDG_CURRENT_DESKTOP=gnome " .. launch .. [["]] .. openSettings .. [[" "systemsettings" "gnome-control-center" "better-control"]]), { description = "Apps: Ninomae Settings" })
-    bind("CTRL + SHIFT + Escape", exec(launch .. [["kitty -1 btop"]]), { description = "Apps: Task manager" }) -- Same as the session screen's Tasks
+    bind("CTRL + SHIFT + Escape", app("taskManager"), { description = "Apps: Task manager" }) -- Same as the session screen's Tasks
 
     -- Your own shortcuts (Settings → Keybinds → Add shortcut)
     for _, b in ipairs(user.added or {}) do
