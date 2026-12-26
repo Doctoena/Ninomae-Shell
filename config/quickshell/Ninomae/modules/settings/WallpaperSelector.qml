@@ -69,7 +69,7 @@ ColumnLayout {
         }
     }
     // A new wallpaper (from here, the overview or Browse…): bring it to the middle
-    onCurrentIndexChanged: if (currentIndex >= 0) carousel.stepTo(currentIndex)
+    onCurrentIndexChanged: if (currentIndex >= 0 && carousel.settled) carousel.stepTo(currentIndex)
 
     // ── Carousel ──
     Item {
@@ -101,10 +101,19 @@ ColumnLayout {
                 }
             }
             cacheItemCount: 4 // Tiles that scroll out stay built: no decoding again when they come back
-            // The list arrives after the carousel is built: start on the wallpaper in use, without sliding there
-            onCountChanged: Qt.callLater(() => {
-                if (root.currentIndex >= 0 && count > 0) positionViewAtIndex(root.currentIndex, PathView.Center);
-            })
+            // The list arrives after the carousel is built: start on the wallpaper in use, without sliding there. Put there
+            // till it's found there on the next look: moved while the page was still being made, it could end up on the first
+            property bool settled: false
+            onCountChanged: settled = false
+            Timer {
+                interval: 16
+                repeat: true
+                running: !carousel.settled && carousel.count > 0 && root.currentIndex >= 0
+                onTriggered: {
+                    if (carousel.currentIndex === root.currentIndex && !carousel.moving) carousel.settled = true;
+                    else carousel.positionViewAtIndex(root.currentIndex, PathView.Center);
+                }
+            }
             // Step to `index` the way the arrows do, round the shorter way, so every move slides the same
             function stepTo(index) {
                 if (count === 0 || index < 0) return;
