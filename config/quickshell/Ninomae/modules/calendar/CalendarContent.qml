@@ -80,6 +80,10 @@ Item {
         CalendarService.showDay = null;
         if (yearly) setView("month");
         pick(day);
+        if (CalendarService.adding) {
+            CalendarService.adding = false;
+            newEvent.open(day);
+        }
     }
 
     onShownChanged: if (shown) {

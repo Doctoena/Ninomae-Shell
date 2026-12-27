@@ -3,11 +3,15 @@ import qs.modules.common.widgets
 import qs.services
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 // Bar clock: the time bold in the accent and a muted date, on its piece at the bar's right end (BarContent),
-// the accent line under it while pointed at (which also shows the clock/weather drawer)
+// the accent line under it while pointed at. A click opens the clock/weather drawer, another (or one elsewhere) closes it
 Item {
     id: root
-    readonly property bool open: drawer.wanted // Its drawer: the piece lights (BarContent)
+    property bool open: false // Its drawer: the piece lights (BarContent)
+    // The bar gone (locked, a fullscreen game): the drawer goes with it
+    readonly property bool barShown: root.QsWindow.window?.visible ?? true
+    onBarShownChanged: if (!barShown) open = false
     implicitWidth: pill.width
     implicitHeight: pill.height
 
@@ -17,7 +21,7 @@ Item {
         height: 36 // As every part of the bar
         width: Math.ceil(row.implicitWidth) + 14 * 2 // Whole pixels, so the parts left of it stay sharp
         color: "transparent"
-        HoverLine { shown: mouseArea.containsMouse; capsule: true }
+        HoverLine { shown: mouseArea.containsMouse && !root.open; capsule: true }
 
         RowLayout {
             id: row
@@ -44,10 +48,20 @@ Item {
         id: mouseArea
         anchors.fill: parent
         hoverEnabled: true
-        acceptedButtons: Qt.NoButton
+        cursorShape: Qt.PointingHandCursor
+        // A press here while it's open also counts as one outside the drawer: just closed by that, it stays closed
+        property double dismissedAt: 0
+        onPressed: root.open = !root.open && Date.now() - dismissedAt > 250
         ClockWidgetTooltip {
             id: drawer
             hoverTarget: mouseArea
+            openOnHover: false
+            wanted: root.open
+            dismissable: true
+            onDismissed: {
+                mouseArea.dismissedAt = Date.now();
+                root.open = false;
+            }
         }
     }
 }

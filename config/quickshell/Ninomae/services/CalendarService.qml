@@ -150,6 +150,14 @@ Singleton {
             request([key(new Date(fromDay.getFullYear(), fromDay.getMonth(), fromDay.getDate() - 35)),
                      key(new Date(toDay.getFullYear(), toDay.getMonth(), toDay.getDate() + 42))]);
     }
+    // These days as well as the ones here (the clock's drop-down looks at a month without taking the window's away)
+    function loadAlso(fromDay, toDay) {
+        if (!setUp) return;
+        if (!loadedOnce || from === "") { load(fromDay, toDay); return; }
+        const a = dateOf(from), b = dateOf(to);
+        load(fromDay < a ? fromDay : a, toDay > b ? toDay : b);
+    }
+    function isHere(day) { const k = key(day); return k >= from && k < to; } // Its events are known
     property var pending: null // Asked for while a fetch was on its way: fetched after it
     function sync() {
         if (outbox.length > 0 && !writer.running) { flush(); return; } // Changes first, then a fetch once they're sent
@@ -524,7 +532,30 @@ Singleton {
             remindedFile.setText(JSON.stringify(keep));
         }
     }
-    property var snoozed: [] // { uid, start, at }: reminders snoozed, due again at `at`
+    // { uid, start, at }: reminders snoozed, due again at `at`, and ones asked for in the clock's drop-down (Remind me).
+    // Kept in a file: one asked for days ahead survives a restart
+    property var snoozed: []
+    function setSnoozed(list) {
+        snoozed = list;
+        snoozedFile.setText(JSON.stringify(list));
+    }
+    readonly property int remindBefore: 10 // Minutes before it starts, for Remind me
+    function reminderAsked(e) { return !!e && snoozed.some(z => z.uid === e.uid && z.start === e.start); }
+    function toggleReminder(e) { // A timed event yet to start
+        setSnoozed(reminderAsked(e) ? snoozed.filter(z => z.uid !== e.uid || z.start !== e.start)
+            : snoozed.concat([{ uid: e.uid, start: e.start, at: e.start - remindBefore * 60000 }]));
+    }
+    FileView {
+        id: snoozedFile
+        printErrors: false // None yet: nothing asked for
+        path: `${FileUtils.trimFileProtocol(Directories.state)}/calendar-snoozed.json`
+        onLoaded: {
+            try {
+                const list = JSON.parse(text());
+                if (Array.isArray(list)) root.snoozed = list.filter(z => z.start > Date.now() - 86400000).concat(root.snoozed);
+            } catch (e) {}
+        }
+    }
     function reminderBody(e, start, now) {
         const time = Qt.formatTime(new Date(start), Config.options.time.format);
         const when = e.allDay ? (sameDay(new Date(start), new Date(now)) ? Translation.tr("Today") : Translation.tr("All day, %1").arg(Qt.formatDate(new Date(start), "ddd d MMM")))
@@ -547,7 +578,7 @@ Singleton {
         if (action === "join") Qt.openUrlExternally(info.link);
         else if (action === "open") openOn(new Date(info.start));
         else if (action === "snooze")
-            snoozed = snoozed.concat([{ uid: info.uid, start: info.start, at: Date.now() + info.minutes * 60000 }]);
+            setSnoozed(snoozed.concat([{ uid: info.uid, start: info.start, at: Date.now() + info.minutes * 60000 }]));
     }
     Component {
         id: reminderProcess
@@ -566,9 +597,11 @@ Singleton {
     function snoozesDue(now) { // Snoozed reminders whose time has come: again, the event as it is now
         const due = snoozed.filter(z => z.at <= now);
         if (due.length === 0) return;
-        snoozed = snoozed.filter(z => z.at > now);
+        const here = z => shown.find(x => x.uid === z.uid && (x.allDay ? dateOf(x.start).getTime() : x.start) === z.start);
+        const left = snoozed.filter(z => z.at > now || (!here(z) && z.start > now)); // Its days not fetched yet: once they are
+        if (left.length !== snoozed.length) setSnoozed(left);
         for (const z of due) {
-            const e = shown.find(x => x.uid === z.uid && (x.allDay ? dateOf(x.start).getTime() : x.start) === z.start);
+            const e = here(z);
             if (e && (e.allDay ? z.start + 86400000 : e.end) > now) notify(e, z.start, now);
         }
     }
@@ -688,6 +721,12 @@ Singleton {
         d.setHours(0, 0, 0, 0);
         showDay = d;
         open();
+    }
+
+    property bool adding: false // The day to show gets a new event: its card opens with it
+    function addOn(day) {
+        adding = true;
+        openOn(day);
     }
 
     function soon(ms) { // How long until, in words

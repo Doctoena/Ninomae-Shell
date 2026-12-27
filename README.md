@@ -257,7 +257,7 @@ change any of them there.
 | On the bar | What it opens |
 |---|---|
 | **Player** | Controls, the track and the app's own volume. It can show a visualizer instead of the track (**Settings → Bar**) |
-| **Clock** | The weather and what's coming up. Add your Nextcloud, Radicale or iCloud calendars in **Settings → Calendar & weather** |
+| **Clock** | The day on a dial, the weather hour by hour and what's coming up, with pages for the week and the month. Point at an hour to see what it brings. Add your Nextcloud, Radicale or iCloud calendars in **Settings → Calendar & weather** |
 | **Battery** | Its graph, and the time left |
 | **Red capsule** | An app is sharing your screen. It says which, and stops it |
 

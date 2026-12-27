@@ -3,10 +3,11 @@ import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Wayland
 
 /**
- * Hover popup that slides out of the top bar as a gooey drawer, the same way the
+ * Popup, on hover or a click, that slides out of the top bar as a gooey drawer, the same way the
  * launcher (overview/SearchWidget.qml) does: set hoverTarget and give it the content. With the bar along the bottom
  * it rises out of it instead (GlobalStates.barAtBottom).
  */
@@ -16,6 +17,10 @@ LazyLoader {
     default property Item contentItem
     // false: the caller opens and closes it by binding `wanted` (e.g. the tray overflow, on click)
     property bool openOnHover: true
+    // For one opened by a click: a click anywhere else, or Escape, asks the caller to close it (dismissed)
+    property bool dismissable: false
+    signal dismissed()
+    signal keyPressed(var event) // Any other key, for the content (accept it when it's used)
 
     // Hover with a short grace period: when a popup window maps, Hyprland can briefly take the
     // pointer off the bar (seen on the battery popup); without this the drawer would stutter.
@@ -136,6 +141,11 @@ LazyLoader {
             }
         }
         mask: Region { item: maskArea }
+        HyprlandFocusGrab {
+            windows: [win]
+            active: root.dismissable && root.wanted
+            onCleared: if (root.dismissable && root.wanted) root.dismissed()
+        }
 
         Item {
             id: maskArea
@@ -173,6 +183,9 @@ LazyLoader {
                 width: root.contentItem.implicitWidth
                 height: root.contentItem.implicitHeight
                 opacity: 1 - win.offsetScale
+                focus: root.dismissable
+                Keys.onEscapePressed: root.dismissed()
+                Keys.onPressed: event => root.keyPressed(event)
                 children: [root.contentItem]
                 transform: [
                     BarSideFlip { size: contentHolder.height }, // Upright in a flipped stage
