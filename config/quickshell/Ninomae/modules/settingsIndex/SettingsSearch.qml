@@ -17,6 +17,7 @@ Item {
     id: root
     visible: false
     required property var pages // settings.qml's page list: { name, component }
+    property bool keybinds: true // Those too, by what they do
     property var entries: [] // { page, label, section, words }
 
     Process { // Every file in the pages' folder, each after a \x1e and its name
@@ -126,7 +127,7 @@ Item {
         }
         // Keybinds, by what they do
         const keybindsPage = root.pages.findIndex(p => p.component.endsWith("KeybindsConfig.qml"));
-        for (const column of HyprlandKeybinds.keybinds.children ?? []) {
+        for (const column of root.keybinds ? HyprlandKeybinds.keybinds.children ?? [] : []) {
             for (const section of column.children ?? []) {
                 for (const bind of section.keybinds ?? []) {
                     const name = KeybindInfo.nameOf(bind.description); // As the page names it, found by either

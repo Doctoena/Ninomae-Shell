@@ -3,6 +3,7 @@ import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import qs.modules.settingsIndex
 import Qt.labs.synchronizer
 import QtQuick
 import QtQuick.Shapes
@@ -13,6 +14,9 @@ Item { // Wrapper
     id: root
     property string searchingText: ""
     property string mathResult: ""
+    property string mathFor: "" // The sum it's the answer to: a newer one may still be on its way
+    property bool copyWhenDone: false // Enter came before the answer
+    readonly property string mathQuery: StringUtils.cleanPrefix(searchingText, Config.options.search.prefix.math)
     // The query without its prefix, for highlighting matched letters: worked out once, not in every row
     readonly property string matchQuery: {
         const prefix = Config.options.search.prefix;
@@ -20,16 +24,17 @@ Item { // Wrapper
             prefix.math, prefix.shellCommand, prefix.webSearch, prefix.vault]);
     }
     // The shell's own windows: not installed apps, so they're added here, above the apps ("settings" opens
-    // these Settings rather than GNOME's). Built once, names prepared once and matched every keystroke
+    // these Settings rather than GNOME's), each found by any of its `words`
     function shellEntry(name, comment, symbol, words, execute) {
         return {
             key: "ninomae-" + symbol,
             name: name,
             comment: comment,
+            kind: comment.includes(" · ") ? comment.split(" · ")[0] : Translation.tr("Shell"), // "Control centre"
             clickActionName: Translation.tr("Open"),
             type: Translation.tr("Shell"),
-            shellSymbol: symbol, // ShellAppIcon
-            targets: words.map(w => Fuzzy.prepare(w)),
+            shellSymbol: symbol,
+            words: words,
             execute: execute
         };
     }
@@ -54,7 +59,6 @@ Item { // Wrapper
     // pavucontrol's own entry is called "Volume Control" too: it only shows for its program name, so that name
     // opens the control centre and "pavucontrol" opens pavucontrol
     readonly property string pavucontrolId: "org.pulseaudio.pavucontrol"
-    readonly property var pavucontrolTarget: Fuzzy.prepare("pavucontrol")
     property var searchActions: [
         {
             action: "accentcolor",
@@ -177,6 +181,9 @@ Item { // Wrapper
         searchBar.forceFocus();
     }
     function cancelSearch() { // Opening starts with an empty search on All (it used to keep the last query, selected)
+        root.mathResult = "";
+        root.mathFor = "";
+        root.copyWhenDone = false;
         searchBar.searchInput.text = "";
         root.searchingText = "";
         root.mode = "all";
@@ -196,21 +203,25 @@ Item { // Wrapper
         id: nonAppResultsTimer
         interval: 30 // Not qalc on every key of a quick typist
         onTriggered: {
-            const expr = StringUtils.cleanPrefix(root.searchingText, Config.options.search.prefix.math);
-            mathProcess.calculateExpression(expr);
+            mathProcess.calculateExpression(root.mathQuery);
         }
     }
     Process {
         id: mathProcess
         property list<string> baseCommand: ["qalc", "-t"]
+        property string expression: ""
         function calculateExpression(expression) {
             mathProcess.running = false;
+            mathProcess.expression = expression;
             mathProcess.command = baseCommand.concat(expression);
             mathProcess.running = true;
         }
         stdout: SplitParser {
             onRead: data => {
                 root.mathResult = data;
+                root.mathFor = mathProcess.expression;
+                if (root.copyWhenDone) Quickshell.clipboardText = data;
+                root.copyWhenDone = false;
                 root.focusFirstItem();
             }
         }
@@ -263,18 +274,26 @@ Item { // Wrapper
         }
     }
     // ---- The results, for the segment ----
-    // Apps for the query (or all, most used first, with none), without game shortcuts: Apps and All share them. Nothing
-    // found: the ones a typo away
-    function appEntries(query) {
+    // Apps for the query (or all, most used first, with none), without game shortcuts: Apps and All share them. The ones
+    // whose name has it, then the ones it says what they're for, then names it's the initials or word starts of ("vscode").
+    // Nothing found: the ones a typo away, unless `exact`
+    function appEntries(query, exact = false) {
         const mine = e => !root.isGameShortcut(e) && e.id !== root.pavucontrolId;
-        let found = query.trim() === "" ? [] : AppSearch.fuzzyQuery(query).filter(mine);
-        if (found.length === 0 && query.trim() !== "") found = AppSearch.typoMatches(query).filter(mine);
+        const q = query.trim().toLowerCase();
+        let found = [];
+        if (q !== "") {
+            const named = root.byWordStart(AppSearch.fuzzyQuery(query).filter(e => mine(e) && StringUtils.placesIn(e.name, query)), query);
+            const whole = named.filter(e => e.name.toLowerCase().includes(q));
+            const about = AppSearch.aboutMatches(query).filter(e => mine(e) && !whole.includes(e)).slice(0, 6);
+            found = [...whole, ...about, ...named.filter(e => !whole.includes(e) && !about.includes(e))];
+        }
+        if (found.length === 0 && q !== "" && !exact) found = AppSearch.typoMatches(query, AppSearch.list, e => [e.name]).filter(mine);
         const list = query.trim() === ""
             ? AppSearch.list.filter(e => !root.isGameShortcut(e))
                 .map(entry => ({ entry: entry, score: Config.options.search.mostUsedFirst ? AppSearch.usageScore(entry) : 0 }))
                 .sort((a, b) => b.score - a.score || a.entry.name.localeCompare(b.entry.name))
                 .map(({ entry }) => entry)
-            : root.byWordStart(found, query);
+            : found;
         return list.map(entry => {
             entry.clickActionName = Translation.tr("Launch");
             entry.type = Translation.tr("App");
@@ -325,6 +344,7 @@ Item { // Wrapper
         return root.vaultMatches(query).map(e => ({
             key: "vault-" + e.id,
             name: e.name,
+            kind: e.user,
             comment: [e.user, e.uri.replace(/^https?:\/\//, "").replace(/\/.*$/, ""), e.totp ? "2FA" : ""].filter(x => x).join(" · "),
             materialSymbol: "key",
             clickActionName: Translation.tr("Copy password"),
@@ -340,66 +360,102 @@ Item { // Wrapper
         }));
     }
     function clipboardEntries(query) {
-        return Cliphist.fuzzyQuery(query).map(entry => {
+        return Cliphist.find(query).map(entry => {
             const text = StringUtils.cleanCliphistEntry(entry);
             const image = Cliphist.entryIsImage(entry);
             const size = image ? (entry.match(/(\d+x\d+)/)?.[1] ?? "").replace("x", " × ") : "";
             const link = !image && /^https?:\/\/\S+$/.test(text.trim());
+            const ago = Cliphist.ago(entry);
             const colour = !image && /^(#[0-9a-f]{3}|#[0-9a-f]{6}|#[0-9a-f]{8})$/i.test(text.trim()) ? text.trim() : "";
+            const kind = image ? Translation.tr("Picture") : link ? Translation.tr("Link") : colour ? Translation.tr("Colour") : Translation.tr("Text");
             return {
                 key: entry,
                 cliphistRawString: entry,
                 name: image ? Translation.tr("Picture") : text,
-                comment: image ? Translation.tr("Image") + (size ? ` · ${size}` : "") : link ? Translation.tr("Link") : colour ? Translation.tr("Colour") : Translation.tr("Text"),
+                shownName: link ? text.trim().replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "") : "",
+                kind: [kind, ago].filter(x => x).join(" · "),
+                comment: [image && size ? size : kind, ago].filter(x => x).join(" · "),
                 materialSymbol: image ? "image" : link ? "link" : colour ? "palette" : "notes",
                 swatch: colour,
                 clickActionName: Translation.tr("Copy"),
                 type: Translation.tr("Clipboard"),
                 execute: () => Cliphist.copy(entry),
                 actions: [
-                    { name: Translation.tr("Copy"), materialIcon: "content_copy", execute: () => Cliphist.copy(entry) },
+                    { name: Translation.tr("Copy"), materialIcon: "content_copy", main: true, execute: () => Cliphist.copy(entry) },
                     { name: Translation.tr("Delete"), materialIcon: "delete", execute: () => Cliphist.deleteEntry(entry) },
                 ]
             };
         });
     }
-    // The Shell segment: the shell's own entries, the ones matching what's typed
-    function shellResults(query) {
-        return query.trim() === "" ? root.shellEntries : root.byWordStart(root.shellEntries.filter(e => Fuzzy.go(query, e.targets).length > 0), query);
+    // The Shell segment: the shell's own entries, the ones matching what's typed (none: a typo away, unless `exact`)
+    function shellResults(query, exact = false) {
+        if (query.trim() === "") return root.shellEntries;
+        const found = root.byWordStart(root.shellEntries.filter(e => e.words.some(w => StringUtils.placesIn(w, query))), query);
+        return found.length > 0 || exact ? found : AppSearch.typoMatches(query, root.shellEntries, e => e.words);
     }
-    // Everything, for All (what it always was: the shell's entries, apps, actions, then maths, a command, the web)
+    // Settings' options: they open it there. With nothing else found, ones that only mention it too
+    function settingEntries(query, anywhere) {
+        return SettingsLookup.find(query, anywhere).map(r => {
+            const page = SettingsLookup.pages[r.page];
+            return {
+                key: `setting ${r.where} ${r.label}`,
+                name: r.label,
+                kind: r.where, // The page and its section: two options can have the same name
+                comment: `${Translation.tr("Settings")} › ${r.where}`,
+                materialSymbol: page.icon,
+                symbolRotation: page.iconRotation ?? 0,
+                clickActionName: Translation.tr("Open"),
+                type: Translation.tr("Setting"),
+                execute: () => Quickshell.execDetached([Quickshell.shellPath("scripts/open-settings.sh"), page.name, r.label, r.section])
+            };
+        });
+    }
+    // Everything, for All: the shell's entries, apps, Settings' options, actions, passwords, then maths, a command, the web
     function allEntries() {
         if (!root.typing) return root.appEntries("");
         ////////////////// Init ///////////////////
         // Whether it starts with that prefix (an emptied one: never)
         const startsWith = prefix => prefix !== "" && root.searchingText.startsWith(prefix);
         const offer = Config.options.search.offer;
-        const startsWithNumber = /^\d/.test(root.searchingText);
+        const plainNumber = /^[\d\s.,]+$/.test(root.searchingText); // Nothing to work out
+        const startsWithNumber = /^\d/.test(root.searchingText) && !plainNumber;
         const startsWithMathPrefix = startsWith(Config.options.search.prefix.math);
         const startsWithShellCommandPrefix = startsWith(Config.options.search.prefix.shellCommand);
         const startsWithWebSearchPrefix = startsWith(Config.options.search.prefix.webSearch);
         // Offered: a sum that starts with something else, "sqrt(2)" or "(3 + 4) * 2"
-        const offersMath = offer.math && !startsWithNumber && !startsWithMathPrefix && !startsWithShellCommandPrefix
+        const offersMath = offer.math && !plainNumber && !startsWithNumber && !startsWithMathPrefix && !startsWithShellCommandPrefix
             && !startsWithWebSearchPrefix && /\d/.test(root.searchingText);
         // qalc only when the result is shown, not on every keystroke
-        if (startsWithNumber || startsWithMathPrefix || offersMath)
+        const sum = startsWithNumber || startsWithMathPrefix || offersMath;
+        if (sum && root.mathFor !== root.mathQuery)
             nonAppResultsTimer.restart();
         const mathResultObject = {
-            key: `Math result: ${root.mathResult}`,
+            key: "math",
             name: root.mathResult,
+            comment: root.mathFor,
             clickActionName: Translation.tr("Copy"),
             type: Translation.tr("Math result"),
             fontType: "monospace",
             materialSymbol: 'calculate',
-            execute: () => {
-                Quickshell.clipboardText = root.mathResult;
+            execute: () => { // Never the last sum's answer
+                if (root.mathFor === root.mathQuery) Quickshell.clipboardText = root.mathResult;
+                else root.copyWhenDone = true;
             }
         };
         const appQuery = root.searchingText;
-        const appResultObjects = root.appEntries(appQuery);
-        const shellObjects = root.shellResults(appQuery);
+        let appResultObjects = root.appEntries(appQuery, true);
+        const typed = appQuery.trim().toLowerCase();
+        let shellObjects = root.shellResults(appQuery, true);
+        const settingObjects = root.settingEntries(appQuery, appResultObjects.length + shellObjects.length === 0);
+        if (appResultObjects.length + shellObjects.length + settingObjects.length === 0) { // Typos, with nothing else found
+            appResultObjects = root.appEntries(appQuery);
+            shellObjects = root.shellResults(appQuery);
+        }
+        const vault = Config.options.search.vault;
+        const vaultObjects = root.vaultOn && vault.inAll && !(vault.hideWhileSharing && ScreenShare.active) && Vault.vaultState === "unlocked"
+            && typed.length >= 2 ? root.vaultEntries(appQuery).slice(0, 4) : [];
         const pavucontrol = DesktopEntries.byId(root.pavucontrolId);
-        const pavucontrolObjects = pavucontrol && Fuzzy.go(appQuery, [root.pavucontrolTarget]).length > 0 ? [{
+        const pavucontrolObjects = pavucontrol && appQuery.trim() !== "" && StringUtils.placesIn("pavucontrol", appQuery) ? [{
             key: "pavucontrol",
             name: "pavucontrol",
             comment: pavucontrol.comment,
@@ -464,8 +520,10 @@ Item { // Wrapper
         }).filter(Boolean);
         //////// Prioritized by prefix /////////
         let result = [];
-        if (startsWithNumber || startsWithMathPrefix) {
-            result.push(mathResultObject);
+        // A number is a sum, unless an app's name starts with it ("7-Zip")
+        const mathFirst = startsWithMathPrefix || (startsWithNumber && !(appResultObjects.length > 0 && root.matchRank(appResultObjects[0].name, appQuery) === 0));
+        if (mathFirst) {
+            if (root.mathResult !== "") result.push(mathResultObject);
         } else if (startsWithShellCommandPrefix) {
             result.push(commandResultObject);
         } else if (startsWithWebSearchPrefix) {
@@ -478,16 +536,18 @@ Item { // Wrapper
             || root.matchRank(shellObjects[0].name, appQuery) <= root.matchRank(appResultObjects[0].name, appQuery));
         if (shellFirst || appResultObjects.length === 0) result = result.concat(shellObjects, pavucontrolObjects, appResultObjects);
         else result = result.concat([appResultObjects[0]], shellObjects, pavucontrolObjects, appResultObjects.slice(1));
+        ////// Settings' own options ///////////
+        result = result.concat(settingObjects);
         ////////// Launcher actions ////////////
         result = result.concat(launcherActionObjects);
         /////// Passwords (the best few) ///////
-        const vault = Config.options.search.vault;
-        if (root.vaultOn && vault.inAll && !(vault.hideWhileSharing && ScreenShare.active) && Vault.vaultState === "unlocked" && appQuery.trim().length >= 2)
-            result = result.concat(root.vaultEntries(appQuery).slice(0, 4));
+        result = result.concat(vaultObjects);
         /// Math result, command, web search ///
         if (offer.command && !startsWithShellCommandPrefix) result.push(commandResultObject);
-        if (offersMath && root.mathResult !== "") result.push(mathResultObject);
-        if (offer.web && !startsWithWebSearchPrefix) result.push(webSearchResultObject);
+        if ((offersMath || (startsWithNumber && !mathFirst)) && root.mathResult !== "") result.push(mathResultObject);
+        // The web too when there's nothing else to show
+        if (!startsWithWebSearchPrefix && (offer.web || (result.length === 0 && !sum && !startsWith(Config.options.search.prefix.action))))
+            result.push(webSearchResultObject);
         return result;
     }
     readonly property var results: {
@@ -508,6 +568,7 @@ Item { // Wrapper
         switch (e?.type) {
         case Translation.tr("App"): return Translation.tr("Apps");
         case Translation.tr("Shell"): return Translation.tr("Shell");
+        case Translation.tr("Setting"): return Translation.tr("Settings");
         case Translation.tr("Action"): return Translation.tr("Actions");
         case Translation.tr("Password"): return Translation.tr("Passwords");
         case Translation.tr("Math result"): return Translation.tr("Maths");
@@ -521,15 +582,17 @@ Item { // Wrapper
         if (root.effectiveMode === "apps") return r.map((e, i) => i === 0 ? (root.typing ? "" : Translation.tr("All apps")) : "");
         if (root.effectiveMode !== "all") return r.map(() => "");
         if (!root.typing) return r.map((e, i) => i === 0 ? (Config.options.search.mostUsedFirst && Object.keys(AppSearch.usage).length > 0 ? Translation.tr("Most used") : Translation.tr("All apps")) : "");
-        return r.map((e, i) => i === 0 ? Translation.tr("Best match")
+        return r.map((e, i) => i === 0 ? (r.length === 1 && e.type === Translation.tr("Search the web") && !(Config.options.search.prefix.webSearch && root.searchingText.startsWith(Config.options.search.prefix.webSearch))
+                ? Translation.tr("Nothing found here") : Translation.tr("Best match"))
             : (i === 1 || root.sectionOf(e) !== root.sectionOf(r[i - 1])) ? root.sectionOf(e) : "");
     }
-    // While typing, how many each segment has
+    // While typing, how many each segment has (the web search isn't something found)
     readonly property var counts: root.typing ? {
-        all: root.effectiveMode === "all" ? root.results.length : -1,
+        all: root.effectiveMode === "all" ? root.results.filter(e => e.type !== Translation.tr("Search the web")).length : -1,
         apps: root.effectiveMode === "all" ? root.results.filter(e => e.type === Translation.tr("App")).length
             : root.effectiveMode === "apps" ? root.results.length : root.appEntries(root.modeQuery).length,
-        shell: root.effectiveMode === "shell" ? root.results.length : root.shellResults(root.modeQuery).length,
+        shell: root.effectiveMode === "all" ? root.results.filter(e => e.type === Translation.tr("Shell")).length
+            : root.effectiveMode === "shell" ? root.results.length : root.shellResults(root.modeQuery).length,
         vault: !root.vaultOn || Vault.vaultState !== "unlocked" ? -1 : root.effectiveMode === "vault" ? root.results.length
             : root.vaultMatches(root.modeQuery).length,
     } : ({})
@@ -553,7 +616,7 @@ Item { // Wrapper
     readonly property bool barAttached: GlobalStates.barShownOn(root.QsWindow.window?.screen ?? null)
     readonly property real bottomRadius: 28
     readonly property int maxShown: 7 // Plain rows under the chosen one before the list scrolls
-    readonly property real itemHeight: 52 // A plain row (SearchItem)
+    readonly property real itemHeight: 40 // A plain row (SearchItem)
     readonly property real fullHeight: content.implicitHeight
     // 0 = fully out, 1 = tucked behind the bar. Overview.qml keeps the window
     // mapped while this animates so the drawer can slide back in on close.
@@ -723,7 +786,7 @@ Item { // Wrapper
                     right: parent.right
                     margins: root.panelPadding
                 }
-                spacing: 4
+                spacing: 10
 
                 SearchBar {
                     id: searchBar
@@ -734,16 +797,20 @@ Item { // Wrapper
                     }
                 }
 
-                Item { // The segments: bare, the chosen one solid accent, counts while typing
+                Item { // The segments: one joined strip, the chosen one solid accent, counts while typing
                     Layout.fillWidth: true
-                    Layout.topMargin: 6
-                    Layout.bottomMargin: 6
-                    implicitHeight: 40
+                    implicitHeight: 34
                     Row {
                         id: segmentRow
-                        anchors { fill: parent; margins: 3 }
+                        anchors.fill: parent
+                        spacing: 2
+                        // Each as wide as its icon, name and count need, and an equal share of the rest. The count's place
+                        // is kept while there's none, so typing doesn't move them
+                        property real needed: 0
+                        function measure() { needed = Array.from(children).reduce((all, s) => all + (s.need ?? 0), 0); }
                         Repeater {
                             model: root.modes
+                            onItemRemoved: Qt.callLater(segmentRow.measure)
                             delegate: RippleButton {
                                 id: segment
                                 required property var modelData
@@ -753,18 +820,29 @@ Item { // Wrapper
                                 readonly property real enter: root.entrance(index * 0.6)
                                 opacity: enter
                                 transform: Translate { y: (1 - segment.enter) * 10 }
-                                width: segmentRow.width / root.modes.length
+                                readonly property bool counted: modelData.key !== "clipboard" && modelData.key !== "emoji"
+                                readonly property real need: Math.ceil(nameSize.advanceWidth) + 20 + (counted ? 22 : 0)
+                                onNeedChanged: Qt.callLater(segmentRow.measure)
+                                Component.onCompleted: Qt.callLater(segmentRow.measure)
+                                TextMetrics { // As when it's chosen, its widest
+                                    id: nameSize
+                                    text: segment.modelData.name
+                                    font { family: segmentName.font.family; pixelSize: segmentName.font.pixelSize; weight: Font.DemiBold }
+                                }
+                                width: need + (segmentRow.width - segmentRow.spacing * (root.modes.length - 1) - segmentRow.needed) / root.modes.length
                                 implicitHeight: 34
-                                buttonRadius: height / 2
-                                colBackground: chosen ? Appearance.colors.colPrimary : "transparent"
-                                colBackgroundHover: chosen ? Appearance.colors.colPrimaryHover : Appearance.ink(0.06)
+                                buttonRadius: Appearance.rounding.joined
+                                buttonRadiusLeft: index === 0 ? height / 2 : -1
+                                buttonRadiusRight: index === root.modes.length - 1 ? height / 2 : -1
+                                colBackground: chosen ? Appearance.colors.colPrimary : Appearance.ink(0.07)
+                                colBackgroundHover: chosen ? Appearance.colors.colPrimaryHover : Appearance.ink(0.11)
                                 colRipple: chosen ? Appearance.colors.colPrimaryActive : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
                                 onClicked: root.setMode(modelData.key)
                                 StyledToolTip { text: Translation.tr("Ctrl+Tab: the next one") }
                                 contentItem: Item {
                                     RowLayout {
                                         anchors.centerIn: parent
-                                        spacing: 6
+                                        spacing: segment.count > 0 ? 4 : 6
                                         MaterialSymbol {
                                             text: segment.modelData.symbol
                                             iconSize: 16
@@ -772,16 +850,17 @@ Item { // Wrapper
                                             color: segment.chosen ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3
                                         }
                                         StyledText {
+                                            id: segmentName
                                             text: segment.modelData.name
                                             font.pixelSize: Appearance.font.pixelSize.smallie
                                             font.weight: segment.chosen ? Font.DemiBold : Font.Medium
                                             color: segment.chosen ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3
                                         }
                                         Rectangle { // How many, while typing
-                                            visible: segment.count >= 0
-                                            implicitWidth: Math.max(18, countText.implicitWidth + 10)
-                                            implicitHeight: 18
-                                            radius: 9
+                                            visible: segment.count > 0
+                                            implicitWidth: Math.max(16, countText.implicitWidth + 8)
+                                            implicitHeight: 16
+                                            radius: 8
                                             color: segment.chosen ? ColorUtils.transparentize(Appearance.colors.colOnPrimary, 0.82) : Appearance.ink(0.08)
                                             StyledText {
                                                 id: countText
@@ -810,18 +889,13 @@ Item { // Wrapper
                     onLoaded: emojiGrid.target = item
                 }
 
-                Item { // The results, on a card (as the control centre's)
+                Item { // The results, joined pieces
                     visible: root.listMode && appResults.count > 0
                     Layout.fillWidth: true
-                    implicitHeight: appResults.implicitHeight + 12
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 20
-                        color: Appearance.ink(0.035)
-                    }
+                    implicitHeight: appResults.implicitHeight
                     ListView { // Results (all apps, most used first, when the query is empty)
                         id: appResults
-                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 6 }
+                        anchors { left: parent.left; right: parent.right; top: parent.top }
                         // The chosen result's row and up to maxShown rows under it, ending on a whole row (fitHeight)
                         readonly property real maxHeight: 110 + (root.itemHeight + spacing) * root.maxShown
                         property real fitHeight: maxHeight
@@ -832,8 +906,9 @@ Item { // Wrapper
                             let h = 0;
                             for (let i = 0; i < count; i++) {
                                 const item = itemAtIndex(i);
-                                if (!item || h + item.height > maxHeight) break;
-                                h += item.height;
+                                const more = item ? item.height + (i > 0 ? spacing : 0) : 0;
+                                if (!item || h + more > maxHeight) break;
+                                h += more;
                             }
                             fitHeight = h > 0 ? h : maxHeight;
                             if (!root.typing && root.mode === "all") restFitHeight = fitHeight;
@@ -849,7 +924,7 @@ Item { // Wrapper
                             NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel }
                         }
                         clip: true
-                        spacing: 0
+                        spacing: 3
                         // No add/move transitions: they work out where each row goes when they start, and the chosen card
                         // growing at the same moment left rows stranded on top of each other while typing fast
                         highlightFollowsCurrentItem: false
@@ -914,23 +989,40 @@ Item { // Wrapper
                             entry: modelData
                             grown: ListView.isCurrentItem
                             sectionHead: root.sectionHeads[index] ?? ""
-                            hairline: index > 0 && sectionHead === "" && !grown && appResults.currentIndex !== index - 1
+                            first: index === 0 || sectionHead !== ""
+                            last: index === appResults.count - 1 || (root.sectionHeads[index + 1] ?? "") !== ""
                             enter: root.entrance(index)
                             onBackRequested: root.focusSearchInput()
                             query: root.matchQuery
-                            showKind: root.effectiveMode !== "shell" && root.effectiveMode !== "vault" // Every row the same kind there
                         }
                     }
                 }
 
-                StyledText { // Nothing found
-                    visible: root.listMode ? appResults.count === 0 : (emojiGrid.target?.count ?? 1) === 0
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.topMargin: 14
-                    Layout.bottomMargin: 10
-                    text: Translation.tr("No results")
-                    color: Appearance.colors.colSubtext
-                    font.pixelSize: Appearance.font.pixelSize.small
+                FlatPiece { // Nothing found
+                    // Not while a sum's first answer is on its way
+                    visible: root.listMode ? appResults.count === 0 && !nonAppResultsTimer.running && !mathProcess.running : (emojiGrid.target?.count ?? 1) === 0
+                    Layout.fillWidth: true
+                    implicitHeight: 56
+                    radius: 20
+                    Rectangle {
+                        id: noneDisc
+                        anchors { left: parent.left; leftMargin: 9; verticalCenter: parent.verticalCenter }
+                        width: 38; height: 38; radius: 19
+                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.86)
+                        MaterialSymbol {
+                            anchors.centerIn: parent
+                            text: "search_off"
+                            iconSize: 20
+                            color: Appearance.colors.colPrimary
+                        }
+                    }
+                    StyledText {
+                        anchors { left: noneDisc.right; leftMargin: 11; right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                        text: root.typing ? Translation.tr("Nothing matches \"%1\"").arg(root.modeQuery.trim()) : Translation.tr("Nothing here yet")
+                        color: Appearance.colors.colOnLayer3
+                        font.pixelSize: Appearance.font.pixelSize.small
+                        elide: Text.ElideRight
+                    }
                 }
             }
         }

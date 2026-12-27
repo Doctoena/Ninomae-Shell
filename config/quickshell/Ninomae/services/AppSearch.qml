@@ -83,20 +83,70 @@ Singleton {
             return r.obj.entry
         });
     }
-    // For a search that found no app: the ones with a word that starts as typed but for a typo ("setam": Steam), two
-    // from 8 letters on. Closest first. Under 4 letters nearly everything's a typo away, and sums aren't names
-    function typoMatches(search: string): var {
+    // What an app is, in a word or two: from its categories where they say it plainly, else its own words for it
+    readonly property var kinds: [
+        [["WebBrowser"], Translation.tr("Web browser")], [["InstantMessaging"], Translation.tr("Messaging")], [["Email"], Translation.tr("Email")],
+        [["TerminalEmulator"], Translation.tr("Terminal")], [["FileManager"], Translation.tr("File manager")], [["IDE"], Translation.tr("Code editor")],
+        [["TextEditor"], Translation.tr("Text editor")], [["Game", "PackageManager"], Translation.tr("Game library")],
+        [["Game", "FileTransfer"], Translation.tr("Game library")], [["CardGame"], Translation.tr("Card game")], [["Game"], Translation.tr("Game")],
+        [["Calendar"], Translation.tr("Calendar")], [["AudioVideoEditing"], Translation.tr("Video editor")],
+        [["Video", "Player"], Translation.tr("Video player")], [["Audio", "Player"], Translation.tr("Music player")]
+    ]
+    readonly property var broadKinds: [
+        [["Settings"], Translation.tr("Settings")], [["Graphics"], Translation.tr("Graphics")], [["Development"], Translation.tr("Development")],
+        [["Office"], Translation.tr("Office")], [["Video"], Translation.tr("Video")], [["AudioVideo"], Translation.tr("Media")],
+        [["Network"], Translation.tr("Internet")], [["System"], Translation.tr("System")], [["Utility"], Translation.tr("Utility")]
+    ]
+    function kindIn(list, categories) {
+        return list.find(([all]) => all.every(c => categories.includes(c)))?.[1] ?? "";
+    }
+    function kind(entry): string {
+        const categories = Array.from(entry?.categories ?? []);
+        const plain = root.kindIn(root.kinds, categories);
+        if (plain !== "") return plain;
+        const own = String(entry?.genericName ?? "").trim();
+        if (own !== "" && own.length <= 26 && !/[,\/]/.test(own) && !own.toLowerCase().includes(entry.name.toLowerCase()))
+            return own.split(" ").map((w, i) => i > 0 && /^[A-Z][a-z]+$/.test(w) ? w.toLowerCase() : w).join(" "); // "Password Manager"
+        return root.kindIn(root.broadKinds, categories);
+    }
+    // Apps by what they're for ("discord": Vesktop, "editor": Visual Studio Code): each word typed starts one in what it
+    // is, its keywords or its description. Best first, the ones used more before the others
+    readonly property var preppedAbout: list.map(a => ({
+        entry: a,
+        words: [`${root.kind(a)} ${a.genericName}`, Array.from(a.keywords ?? []).join(" "), a.comment]
+            .map(t => " " + String(t ?? "").toLowerCase().replace(/[\s\-_.,;:\/()]+/g, " "))
+    }))
+    function aboutMatches(search: string): var {
+        const typed = search.trim().toLowerCase().split(/\s+/);
+        if (typed.join("").length < 3) return [];
+        const found = [];
+        for (const a of root.preppedAbout) {
+            let worst = 0;
+            for (const word of typed) {
+                const at = a.words.findIndex(t => t.includes(" " + word));
+                worst = at < 0 ? 9 : Math.max(worst, at);
+            }
+            if (worst < 9) found.push({ entry: a.entry, rank: worst, used: root.usageScore(a.entry) });
+        }
+        return found.sort((a, b) => a.rank - b.rank || b.used - a.used).map(f => f.entry);
+    }
+    // For a search that found nothing: what has a word that starts as typed but for a typo ("setam": Steam), two from 8
+    // letters on, in the names `namesOf` gives for it. Closest first. Under 4 letters nearly everything's a typo away, and
+    // sums aren't names
+    function typoMatches(search: string, list: var, namesOf: var): var {
         const q = search.trim().toLowerCase();
-        if (q.length < 4 || /[^\p{L} ]/u.test(q)) return [];
+        if (q.length < 4 || /[!-@\[-`{-~]/.test(q)) return [];
         const allowed = q.length < 8 ? 1 : 2;
         const found = [];
-        for (const entry of root.list) {
-            const words = entry.name.toLowerCase().split(/[\s\-_.]+/);
+        for (const entry of list) {
             let best = allowed + 1;
-            for (let i = 0; i < words.length; ++i) { // From each word on, so "visaul studio" is one too
-                const from = words.slice(i).join(" ");
-                for (let n = q.length - allowed; n <= q.length + allowed; ++n)
-                    best = Math.min(best, StringUtils.typos(q, from.slice(0, n)));
+            for (const name of namesOf(entry)) {
+                const words = name.toLowerCase().split(/[\s\-_.]+/);
+                for (let i = 0; i < words.length; ++i) { // From each word on, so "visaul studio" is one too
+                    const from = words.slice(i).join(" ");
+                    for (let n = q.length - allowed; n <= q.length + allowed; ++n)
+                        best = Math.min(best, StringUtils.typos(q, from.slice(0, n)));
+                }
             }
             if (best <= allowed) found.push({ entry: entry, typos: best });
         }

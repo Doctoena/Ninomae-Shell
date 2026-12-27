@@ -14,6 +14,7 @@ Rectangle {
     property string imageDecodeFileName: `${entryNumber}-${Math.round(maxHeight)}`
     property string imageDecodeFilePath: `${imageDecodePath}/${imageDecodeFileName}`
     property string source
+    property bool crop: false // Fill a size given to it, instead of keeping the picture's shape
     property int entryNumber: {
         if (!root.entry)
             return 0;
@@ -65,7 +66,7 @@ Rectangle {
         id: image
         anchors.fill: parent
         source: Qt.resolvedUrl(root.source)
-        fillMode: Image.PreserveAspectFit
+        fillMode: root.crop ? Image.PreserveAspectCrop : Image.PreserveAspectFit
         antialiasing: true
         asynchronous: true
         width: root.imageWidth * root.imageScale

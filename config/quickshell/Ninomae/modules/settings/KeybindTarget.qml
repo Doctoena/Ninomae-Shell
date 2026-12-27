@@ -40,7 +40,7 @@ ColumnLayout {
         const starts = e => e.name.toLowerCase().startsWith(q);
         let found = root.apps.filter(e => e.name.toLowerCase().includes(q));
         found = [...found.filter(starts), ...found.filter(e => !starts(e))];
-        if (found.length === 0) found = AppSearch.typoMatches(typed).filter(e => root.apps.includes(e));
+        if (found.length === 0) found = AppSearch.typoMatches(typed, root.apps, e => [e.name]);
         const out = [];
         const link = /^https?:\/\/\S+$/i.test(typed), site = link || /^[\w-]+(\.[\w-]+)*\.[a-z]{2,}(:\d+)?([\/?#]\S*)?$/i.test(typed);
         if (root.sites && site) out.push({ kind: "web", label: Translation.tr("Open website"), name: typed.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, ""), symbol: "language",

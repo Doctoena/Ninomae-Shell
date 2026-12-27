@@ -13,22 +13,8 @@ Singleton {
     property string emojiScriptPath: `${Directories.config}/hypr/hyprland/scripts/fuzzel-emoji.sh`
 	property string lineBeforeData: "### DATA ###"
     property list<var> list
-    readonly property var preparedEntries: list.map(a => ({
-        name: Fuzzy.prepare(`${a}`),
-        entry: a
-    }))
-    function fuzzyQuery(search: string): var {
-        return Fuzzy.go(search, preparedEntries, {
-            all: true,
-            key: "name"
-        }).map(r => {
-            return r.obj.entry
-        });
-    }
-    // Emojis with a word starting with each typed word, those whose name has it first; scattered-letter matches
-    // only when nothing does
-    function search(text: string): var {
-        const typed = text.toLowerCase().split(/\s+/).filter(w => w !== "");
+    // Emojis with a word starting with each typed word, those whose name has it first
+    function matches(typed: var): var {
         const hasAll = words => typed.every(t => words.some(w => w.startsWith(t)));
         const byName = [], byKeyword = [];
         for (const line of root.list) {
@@ -36,8 +22,33 @@ Singleton {
             if (hasAll(name.split(" "))) byName.push(line);
             else if (hasAll(`${name} ${keywords}`.split(" "))) byKeyword.push(line);
         }
-        const found = byName.concat(byKeyword);
-        return found.length > 0 ? found : fuzzyQuery(text);
+        return byName.concat(byKeyword);
+    }
+    // None: each word no name has, as the nearest one a name does have ("hert": heart)
+    function search(text: string): var {
+        const typed = text.toLowerCase().split(/\s+/).filter(w => w !== "");
+        const found = root.matches(typed);
+        if (found.length > 0) return found;
+        const meant = typed.map(root.nearestWord);
+        return meant.some((w, i) => w !== typed[i]) ? root.matches(meant) : [];
+    }
+    readonly property var nameWords: { // How many names have each
+        const counts = {};
+        for (const line of root.list)
+            for (const w of line.replace(/^\S+\s+/, "").toLowerCase().split(" · ")[0].split(/[\s:,()-]+/)) if (w.length > 2) counts[w] = (counts[w] ?? 0) + 1;
+        return counts;
+    }
+    // One typo away, two from 8 letters on, the commonest of the nearest. Under 4 letters nearly everything is
+    function nearestWord(word: string): string {
+        const words = Object.keys(root.nameWords);
+        if (word.length < 4 || words.some(w => w.startsWith(word))) return word;
+        let best = word, least = word.length < 8 ? 1 : 2;
+        for (const w of words) {
+            if (Math.abs(w.length - word.length) > least) continue;
+            const typos = StringUtils.typos(word, w);
+            if (typos < least || (typos === least && (best === word || root.nameWords[w] > root.nameWords[best]))) { best = w; least = typos; }
+        }
+        return best;
     }
     // The ones copied lately, newest first, as their lines
     readonly property int recentKept: 9

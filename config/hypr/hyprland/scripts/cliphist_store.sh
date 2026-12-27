@@ -17,7 +17,17 @@ flock 9
 # How many it keeps: Settings → Search
 keep="$(jq -r '.search.clipboard.keep // 300' "${XDG_CONFIG_HOME:-$HOME/.config}/ninomae-shell/config.json" 2>/dev/null)"
 [[ $keep =~ ^[1-9][0-9]*$ ]] || keep=300
+newest() { cliphist list 2>/dev/null | head -n 1 | cut -f1; }
+before="$(newest)"
 cliphist -max-items "$keep" store || exit
+# When it was copied, for the search: cliphist doesn't keep that. Its number and the time, nothing of what it is
+times="${XDG_CACHE_HOME:-$HOME/.cache}/cliphist/times" id="$(newest)"
+if [[ -n $id && $id != "$before" ]]; then
+    printf '%s\t%s\n' "$id" "$(date +%s)" >>"$times"
+    if (( $(wc -l <"$times") > keep * 2 )); then # Only as many as there are copies
+        tail -n "$keep" "$times" >"$times.new" && mv -f "$times.new" "$times"
+    fi
+fi
 # Images are capped separately: a few 3-4 MB photos had made up 77 MB of a 106 MB history.
 # The newest 40 stay (~17 MB); text entries have the whole limit
 cliphist list | grep -P '^\d+\t\[\[ binary data' | tail -n +41 | cliphist delete

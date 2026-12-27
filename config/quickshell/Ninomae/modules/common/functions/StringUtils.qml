@@ -137,6 +137,40 @@ Singleton {
         return str;
     }
     /**
+     * Where what's typed is in a name, as the places of its letters: each typed word together somewhere, or running on
+     * from the starts of its words ("vscode": Visual Studio Code). Letters only scattered through it don't count: null
+     * @param { string } name
+     * @param { string } typed
+     * @returns { number[] | null }
+     */
+    function placesIn(name, typed) {
+        const text = String(name ?? ""), lower = text.toLowerCase();
+        const words = String(typed ?? "").toLowerCase().split(/\s+/).filter(w => w !== "");
+        // After a space or a sign, or a capital after a small letter ("FileZilla"). Not \p{…}: it never matches in QML
+        const starts = i => i === 0 || /[\s!-\/:-@\[-`{-~]/.test(text[i - 1])
+            || (text[i] !== lower[i] && text[i - 1] !== text[i - 1].toUpperCase());
+        const run = (word, at, from) => { // The rest of the word, from its letter `at`, after the place `from`
+            if (at === word.length) return [];
+            for (let i = from + 1; i < text.length; ++i) {
+                if (lower[i] !== word[at] || !((at > 0 && i === from + 1) || starts(i))) continue;
+                const rest = run(word, at + 1, i);
+                if (rest) return [i, ...rest];
+            }
+            return null;
+        };
+        const places = [];
+        for (const word of words) {
+            let at = lower.indexOf(word);
+            for (let i = at; i >= 0; i = lower.indexOf(word, i + 1)) { // At a word's start, if it is at one
+                if (starts(i)) { at = i; break; }
+            }
+            const found = at >= 0 ? Array.from(word, (_, i) => at + i) : text.length <= 120 ? run(word, 0, -1) : null;
+            if (!found) return null;
+            places.push(...found);
+        }
+        return places;
+    }
+    /**
      * How many typos apart two words are: a letter wrong, missing, extra, or two neighbours swapped each count as one.
      * @param { string } a
      * @param { string } b

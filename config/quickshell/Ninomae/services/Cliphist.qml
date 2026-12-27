@@ -12,20 +12,30 @@ Singleton {
     property real pasteDelay: 0.05
     property string pressPasteCommand: "wtype -M ctrl v -m ctrl" // wtype: no daemon needed (ydotool needed ydotoold, which was never running)
     property list<string> entries: []
-    readonly property var preparedEntries: entries.map(a => ({
-        name: Fuzzy.prepare(`${a.replace(/^\s*\S+\s+/, "")}`),
-        entry: a
-    }))
-    function fuzzyQuery(search: string): var {
-        if (search.trim() === "") {
-            return entries;
+    // When each was copied, by its number (seconds). Noted by cliphist_store.sh, so the ones from before it did have none
+    property var times: ({})
+    readonly property string timesPath: `${Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache"}/cliphist/times`
+    function ago(entry): string {
+        const at = root.times[entry.split("\t")[0]];
+        if (!at) return "";
+        const minutes = Math.max(0, Math.floor((Date.now() / 1000 - at) / 60));
+        if (minutes < 1) return Translation.tr("just now");
+        if (minutes < 60) return Translation.tr("%1 min ago").arg(minutes);
+        if (minutes < 24 * 60) return Translation.tr("%1 h ago").arg(Math.floor(minutes / 60));
+        const days = Math.floor(minutes / (24 * 60));
+        return days === 1 ? Translation.tr("yesterday") : Translation.tr("%1 days ago").arg(days);
+    }
+    // The copies with every word typed, newest first: the ones with them all together before the others
+    function find(search: string): var {
+        const typed = search.trim().toLowerCase();
+        if (typed === "") return entries;
+        const words = typed.split(/\s+/), together = [], apart = [];
+        for (const entry of entries) {
+            const text = entry.slice(entry.indexOf("\t") + 1).toLowerCase();
+            if (text.includes(typed)) together.push(entry);
+            else if (words.every(w => text.includes(w))) apart.push(entry);
         }
-        return Fuzzy.go(search, preparedEntries, {
-            all: true,
-            key: "name"
-        }).map(r => {
-            return r.obj.entry
-        });
+        return together.concat(apart);
     }
     function entryIsImage(entry) {
         return !!(/^\d+\t\[\[.*binary data.*\d+x\d+.*\]\]$/.test(entry))
@@ -33,6 +43,7 @@ Singleton {
     function refresh() {
         readProc.buffer = []
         readProc.running = true
+        timesProc.running = true
     }
     // Entries reach the scripts as arguments ("$1"…), never as script text: printf '%s' keeps a '%' in
     // copied text from being read as a format, and quotes in it can't break out of the command
@@ -74,7 +85,7 @@ Singleton {
     Process {
         id: wipeProc
         // Its lock: not in the middle of a copy being stored. The pictures decoded for the search go too
-        command: ["bash", "-c", `exec 9>"\${XDG_RUNTIME_DIR:-/tmp}/cliphist.lock"; flock 9; "$0" wipe && rm -f "$1"/*`, root.cliphistBinary, Directories.cliphistDecode]
+        command: ["bash", "-c", `exec 9>"\${XDG_RUNTIME_DIR:-/tmp}/cliphist.lock"; flock 9; "$0" wipe && rm -f "$1"/* "$2"`, root.cliphistBinary, Directories.cliphistDecode, root.timesPath]
         onExited: (exitCode, exitStatus) => {
             root.refresh();
         }
@@ -88,6 +99,20 @@ Singleton {
         target: GlobalStates
         function onOverviewOpenChanged() {
             if (GlobalStates.overviewOpen) root.refresh()
+        }
+    }
+    Process {
+        id: timesProc
+        command: ["cat", "--", root.timesPath]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const found = {};
+                for (const line of text.split("\n")) {
+                    const [id, at] = line.split("\t");
+                    if (at) found[id] = Number(at);
+                }
+                root.times = found;
+            }
         }
     }
     Process {
