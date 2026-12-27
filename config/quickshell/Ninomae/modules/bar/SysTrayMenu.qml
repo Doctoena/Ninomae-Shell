@@ -7,6 +7,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Widgets
 
@@ -14,7 +15,7 @@ import Quickshell.Widgets
 // (BarDrawerPopup.qml). Three pieces joined 3 px apart, like a notification's card and actions: the app's line in an
 // accent tint (its icon on a disc in an accent ring, its name, its status in a solid capsule), its entries on a card with the row
 // you're on solid accent, gliding between them (SysTrayMenuEntry; a few choices as one segmented capsule,
-// SysTrayMenuChoices), then Open (solid accent) and the app's Quit (red) at the foot, always in the same place.
+// SysTrayMenuChoices; common words get an icon, Steam's recent games theirs and what's up with them), then Open (solid accent) and the app's Quit (red) at the foot, always in the same place.
 // Submenus open in place, the app's line becoming Back with where you are.
 PanelWindow {
     id: root
@@ -45,6 +46,32 @@ PanelWindow {
     }
     readonly property real panelWidth: contentWidth + padding * 2
     readonly property real fullHeight: contentHeight + padding * 2
+
+    // ── Icons for entries that come without one, by what they say ──
+    readonly property var symbols: [
+        [/^(app )?(settings|preferences|options)\b/, "settings"], [/^store\b/, "storefront"], [/^library\b/, "grid_view"],
+        [/^community\b/, "groups"], [/^friends\b/, "chat"], [/^big picture\b/, "tv"], [/^steamvr\b/, "view_in_ar"],
+        [/^about\b/, "info"], [/^help\b/, "help"], [/^(check for )?updates?\b/, "update"], [/^repair\b/, "build"],
+        [/^reset\b/, "restart_alt"], [/^(restart|relaunch|reload|refresh)\b/, "refresh"], [/^(show|open)\b/, "open_in_new"],
+        [/^(hide|minimi[sz]e)\b/, "visibility_off"], [/^mute\b/, "volume_off"], [/^pause\b/, "pause"],
+        [/^(resume|play)\b/, "play_arrow"], [/^lock\b/, "lock"], [/^(log|sign) ?out\b/, "logout"], [/^(new|add)\b/, "add"]
+    ]
+    function symbolFor(entry) {
+        if (entry.icon.length > 0 || entry.buttonType !== QsMenuButtonType.None) return "";
+        const words = (entry.text ?? "").trim().toLowerCase();
+        return symbols.find(s => s[0].test(words))?.[1] ?? "";
+    }
+    // Steam's recent games, by name: { icon, state } (scripts/game-launcher/steam_tray_games.py), looked up as it opens
+    property var games: ({})
+    Process {
+        running: root.visible && root.trayItem?.id === "steam"
+        command: ["python3", "-I", Quickshell.shellPath("scripts/game-launcher/steam_tray_games.py")]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { root.games = JSON.parse(text); } catch (e) { root.games = {}; }
+            }
+        }
+    }
 
     readonly property real maxRowsHeight: Math.max(200, (screen?.height ?? 1080) - barBottom - 230) // The header and foot, and room under it
 
@@ -259,6 +286,12 @@ PanelWindow {
             }
             return out;
         }
+        // Up to where Steam's recent games go: its first section, when one of the games it has is there
+        readonly property int gamesEnd: {
+            if (submenu.isSubMenu) return 0;
+            const end = submenu.entries.findIndex(e => e.isSeparator);
+            return submenu.entries.slice(0, Math.max(0, end)).some(e => root.games[e.text] !== undefined) ? end : 0;
+        }
         function choicesFrom(i) {
             let end = i + 1;
             while (end < submenu.entries.length && submenu.isRow(submenu.entries[end])
@@ -385,7 +418,7 @@ PanelWindow {
                     }
                     y: last?.y ?? 0
                     width: rows.width
-                    height: last?.height ?? 36
+                    height: last?.height ?? 32
                     radius: 14
                     color: rowColour
                     opacity: row !== null ? 1 : 0
@@ -409,7 +442,7 @@ PanelWindow {
                     spacing: 0
                     Repeater {
                         // An icon column for all when any row has an icon
-                        readonly property bool iconColumnNeeded: submenu.entries.some((e, i) => submenu.parts[i] === "row" && e.icon.length > 0)
+                        readonly property bool iconColumnNeeded: submenu.entries.some((e, i) => submenu.parts[i] === "row" && (e.icon.length > 0 || root.symbolFor(e) !== ""))
                         id: menuEntriesRepeater
                         model: menuOpener.children
                         delegate: Loader {
@@ -426,6 +459,9 @@ PanelWindow {
                                 SysTrayMenuEntry {
                                     forceIconColumn: menuEntriesRepeater.iconColumnNeeded
                                     menuEntry: slot.modelData
+                                    symbol: root.symbolFor(slot.modelData)
+                                    isGame: slot.index < submenu.gamesEnd
+                                    game: root.games[slot.modelData.text] ?? null
                                     onLitChanged: {
                                         if (lit) glide.point(slot, accent);
                                         else if (glide.row === slot) glide.row = null;

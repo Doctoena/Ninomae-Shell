@@ -2,21 +2,34 @@ pragma ComponentBehavior: Bound
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
+import qs.services
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Widgets
 
 /**
- * One row of a tray icon's menu, on the menu's entries card, 36 px. The row you're on is the menu's gliding solid
+ * One row of a tray icon's menu, on the menu's entries card, 32 px. The row you're on is the menu's gliding solid
  * accent row (SysTrayMenu), its name and arrow in the ink for it; a submenu has a ›. On/off entries are switches, the row lit while
  * it's on; choices radio buttons, on the right. "Quit" / "Exit" are red (in a submenu: the top level's is at the
- * menu's foot). Entries the app greys out stay dim.
+ * menu's foot). Entries the app greys out stay dim. One of Steam's games has its icon, or its first letter, and says
+ * when it isn't ready to play. Pointed at, what a click does.
  */
 RippleButton {
     id: root
     required property QsMenuEntry menuEntry
     property bool forceIconColumn: false
+    property string symbol: "" // For an entry that comes without an icon (SysTrayMenu)
+    property bool isGame: false
+    property var game: null // { icon, state }, null when it isn't known
+    readonly property bool missing: game?.state === "missing"
+    readonly property string note: {
+        if (!isGame) return "";
+        const state = game?.state ?? "";
+        if (lit && ["", "waiting", "missing"].includes(state)) return missing ? Translation.tr("Install") : Translation.tr("Play");
+        return ({ missing: Translation.tr("Not installed"), installing: Translation.tr("Installing"),
+            updating: Translation.tr("Updating"), waiting: Translation.tr("Update waiting") })[state] ?? "";
+    }
     readonly property bool hasIcon: menuEntry.icon.length > 0
     readonly property bool isCheck: menuEntry.buttonType === QsMenuButtonType.CheckBox
     readonly property bool isRadio: menuEntry.buttonType === QsMenuButtonType.RadioButton
@@ -29,8 +42,10 @@ RippleButton {
 
     enabled: menuEntry.enabled !== false
     opacity: enabled ? 1 : Appearance.fadeOff
-    implicitWidth: Math.max(240, contentItem.implicitWidth + 28)
-    implicitHeight: 36
+    // Without what only shows on the row you're on, nor the note: the menu would change its width as you go. The name gives way
+    implicitWidth: Math.max(240, contentItem.implicitWidth + 28 - (noteText.visible ? noteText.implicitWidth + 10 : 0)
+        - (arrow.visible && !menuEntry.hasChildren ? arrow.implicitWidth + 10 : 0))
+    implicitHeight: 32
 
     buttonRadius: height / 2
     colBackground: "transparent"
@@ -66,9 +81,9 @@ RippleButton {
         }
         spacing: 10
         Item { // The entry's own icon, when the app sends one (a column for all when any has one)
-            visible: root.hasIcon || root.forceIconColumn
-            implicitWidth: 18
-            implicitHeight: 18
+            visible: root.hasIcon || root.isGame || root.forceIconColumn
+            implicitWidth: 20
+            implicitHeight: 20
             Loader {
                 anchors.centerIn: parent
                 active: root.hasIcon
@@ -77,6 +92,37 @@ RippleButton {
                     source: root.menuEntry.icon
                     implicitSize: 18
                     mipmap: true
+                }
+            }
+            MaterialSymbol {
+                visible: root.symbol !== "" && !root.isGame
+                anchors.centerIn: parent
+                text: root.symbol
+                iconSize: 18
+                fill: 1
+                color: root.lit ? root.inkOnAccent : Appearance.colors.colSubtextGlass
+            }
+            Loader {
+                anchors.fill: parent
+                active: root.isGame
+                sourceComponent: ClippingRectangle {
+                    radius: 6
+                    color: root.lit ? ColorUtils.transparentize(root.inkOnAccent, 0.85) : Appearance.ink(0.12)
+                    StyledText {
+                        visible: picture.status !== Image.Ready
+                        anchors.centerIn: parent
+                        text: (root.menuEntry.text ?? "").charAt(0).toUpperCase()
+                        font.pixelSize: Appearance.font.pixelSize.smallest
+                        font.weight: Font.DemiBold
+                        color: root.lit ? root.inkOnAccent : Appearance.colors.colOnLayer0
+                    }
+                    Image {
+                        id: picture
+                        anchors.fill: parent
+                        asynchronous: true
+                        mipmap: true
+                        source: root.game?.icon ? "file://" + root.game.icon : ""
+                    }
                 }
             }
         }
@@ -88,14 +134,22 @@ RippleButton {
             color: root.lit ? root.inkOnAccent : root.danger ? ColorUtils.mix(root.accent, Appearance.colors.colInk, 0.75) : Appearance.colors.colOnLayer3
             Behavior on color { ColorAnimation { duration: 120 } }
         }
+        StyledText { // A game that isn't ready, or what a click on it does
+            id: noteText
+            visible: root.note !== ""
+            text: root.note
+            font.pixelSize: Appearance.font.pixelSize.smallest
+            color: root.lit ? root.inkOnAccent : Appearance.colors.colSubtextGlass
+        }
         Loader { // On / off: a switch; one of a few choices: a radio button (made only for those rows)
             active: root.isCheck || root.isRadio
             visible: active
             sourceComponent: root.isCheck ? switchComponent : radioComponent
         }
         MaterialSymbol { // A submenu, or (on the row you're on) where a click goes
+            id: arrow
             visible: root.menuEntry.hasChildren || (root.lit && !root.isCheck && !root.isRadio)
-            text: root.menuEntry.hasChildren ? "chevron_right" : "arrow_forward"
+            text: root.menuEntry.hasChildren ? "chevron_right" : !root.isGame ? "arrow_forward" : root.missing ? "download" : "play_arrow"
             iconSize: 17
             color: root.lit ? root.inkOnAccent : Appearance.colors.colSubtext
         }
