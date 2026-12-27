@@ -102,12 +102,14 @@ Singleton {
         function toggleDnd(): void { root.silent = !root.silent; }
         function isDnd(): bool { return root.silent; }
     }
-    property int unread: 0
-    // The apps with a notification since you last looked (the tray's step out for it): at the sidebar, which is all of
-    // them, or at the app itself (markSeen). Not a friend's "is playing", nor the history from before the shell started
+    // Unread: come since you last looked, at the sidebar, which is all of them (markAllRead), or at the app itself
+    // (markSeen). Not a friend's "is playing", nor the history from before the shell started. The bell counts them, and
+    // the tray's apps step out for theirs
     property double allSeenAt: Date.now()
     property var seenAt: ({}) // By app name
-    readonly property var unreadApps: [...new Set(list.filter(n => n.time > Math.max(allSeenAt, seenAt[n.appName] ?? 0) && !isEphemeral(n)).map(n => n.appName))]
+    readonly property var unreadList: list.filter(n => n.time > Math.max(allSeenAt, seenAt[n.appName] ?? 0) && !isEphemeral(n))
+    readonly property int unread: unreadList.length
+    readonly property var unreadApps: [...new Set(unreadList.map(n => n.appName))]
     function markSeen(appName) {
         root.seenAt = Object.assign({}, root.seenAt, { [appName]: Date.now() });
     }
@@ -195,6 +197,7 @@ Singleton {
                 "time": Date.now(),
             });
 			root.list = root.trimmed([...root.list, newNotifObject]);
+            if (GlobalStates?.sidebarRightOpen ?? false) root.markAllRead(); // It came in front of you
             // Popup
             if (!root.popupInhibited(notification)) {
                 newNotifObject.popup = true;
@@ -204,7 +207,6 @@ Singleton {
                         "interval": notification.expireTimeout < 0 ? (Config?.options.notifications.timeout ?? 7000) : notification.expireTimeout,
                     });
                 }
-                root.unread++;
             }
             saveDebounceTimer.restart();
         }
@@ -263,7 +265,6 @@ Singleton {
         return list.filter(n => !dropped.has(n));
     }
     function markAllRead() {
-        root.unread = 0;
         root.allSeenAt = Date.now();
     }
     function discardNotification(id) {
