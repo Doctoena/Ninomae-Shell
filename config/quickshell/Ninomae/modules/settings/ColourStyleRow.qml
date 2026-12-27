@@ -31,15 +31,21 @@ SettingRow {
     property var colours: ({}) // By type: [accent, its deep shade, third]
 
     readonly property bool dark: Appearance.m3colors.darkmode
-    onDarkChanged: palettes.running = true
-    Component.onCompleted: palettes.running = true
-    onCurrentChanged: palettes.running = true
+    onDarkChanged: Qt.callLater(palettes.read) // Later: its command still has the old one in it here
+    Component.onCompleted: palettes.read()
+    onCurrentChanged: Qt.callLater(palettes.read)
     Connections { // New colours are in: so is the new wallpaper's main colour
         target: Appearance.m3colors
-        function onM3primaryChanged() { palettes.running = true; }
+        function onM3primaryChanged() { Qt.callLater(palettes.read); }
     }
     Process {
         id: palettes
+        property bool again: false // Changed while it's working them out: once more after
+        function read() {
+            again = running;
+            if (!running) running = true;
+        }
+        onRunningChanged: if (!running && again) Qt.callLater(read)
         command: ["bash", "-c", `
             source=$(jq -r '.colors.source_color.default.color' "$1") || exit
             for type in "\${@:3}"; do
@@ -49,6 +55,7 @@ SettingRow {
             ...root.styles.map(s => root.scheme(s.type))]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (palettes.again) return;
                 const found = {};
                 for (const line of text.trim().split("\n")) {
                     const [type, ...three] = line.split(" ");

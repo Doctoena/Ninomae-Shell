@@ -19,13 +19,21 @@ SettingRow {
     readonly property var palette: Config.options.appearance.palette
     readonly property string picked: palette.sourceWallpaper === Config.options.background.wallpaperPath ? palette.source : ""
     readonly property int chosen: Math.max(0, sources.indexOf(picked)) // None picked, or no longer in the list: the strongest
-    readonly property string picture: Config.thumbnailPath || Config.wallpaperPath // A video's saved frame
-    onPictureChanged: finder.running = true
-    Component.onCompleted: finder.running = true
+    // A video's saved frame (its path stays in the settings after going back to a picture)
+    readonly property string picture: /\.(mp4|webm|mkv|avi|mov)$/i.test(Config.wallpaperPath) ? Config.thumbnailPath : Config.wallpaperPath
+    // Later: the command below still has the old picture in it here. Changed again while it's being read: once more after
+    onPictureChanged: Qt.callLater(finder.read)
+    Component.onCompleted: finder.read()
     Process {
         id: finder
+        property bool again: false
+        function read() {
+            again = running;
+            if (!running) running = true;
+        }
+        onRunningChanged: if (!running && again) Qt.callLater(read)
         command: ["matugen", "image", root.picture, "--show-source-colors", "--dry-run"]
-        stdout: StdioCollector { onStreamFinished: root.sources = [...new Set(text.toLowerCase().match(/#[0-9a-f]{6}\b/g) ?? [])] }
+        stdout: StdioCollector { onStreamFinished: if (!finder.again) root.sources = [...new Set(text.toLowerCase().match(/#[0-9a-f]{6}\b/g) ?? [])] }
     }
 
     Row {
