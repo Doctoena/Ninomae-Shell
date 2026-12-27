@@ -563,6 +563,7 @@ Item { // Wrapper
         default: return [];
         }
     }
+    onResultsChanged: model.take()
     // The sections: All's most used, or its best match and then each kind as it starts
     function sectionOf(e) {
         switch (e?.type) {
@@ -577,14 +578,24 @@ Item { // Wrapper
         default: return "";
         }
     }
-    readonly property var sectionHeads: {
-        const r = root.results;
+    function headsFor(r) {
         if (root.effectiveMode === "apps") return r.map((e, i) => i === 0 ? (root.typing ? "" : Translation.tr("All apps")) : "");
         if (root.effectiveMode !== "all") return r.map(() => "");
         if (!root.typing) return r.map((e, i) => i === 0 ? (Config.options.search.mostUsedFirst && Object.keys(AppSearch.usage).length > 0 ? Translation.tr("Most used") : Translation.tr("All apps")) : "");
-        return r.map((e, i) => i === 0 ? (r.length === 1 && e.type === Translation.tr("Search the web") && !(Config.options.search.prefix.webSearch && root.searchingText.startsWith(Config.options.search.prefix.webSearch))
-                ? Translation.tr("Nothing found here") : Translation.tr("Best match"))
-            : (i === 1 || root.sectionOf(e) !== root.sectionOf(r[i - 1])) ? root.sectionOf(e) : "");
+        const sections = r.map(root.sectionOf);
+        const nothing = r.length === 1 && r[0].type === Translation.tr("Search the web")
+            && !(Config.options.search.prefix.webSearch && root.searchingText.startsWith(Config.options.search.prefix.webSearch));
+        return sections.map((section, i) => i === 0 ? (nothing ? Translation.tr("Nothing found here") : Translation.tr("Best match"))
+            : i === 1 || section !== sections[i - 1] ? section : "");
+    }
+    // Each result's place in its section, by its key: a row that only moves up or down needn't look again. Worked out
+    // before the list takes the results, so its new rows are right the first time
+    property var places: new Map()
+    function findPlaces() {
+        const heads = root.headsFor(root.results), map = new Map();
+        root.results.forEach((e, i) => map.set(e.key, { head: heads[i], first: i === 0 || heads[i] !== "",
+            last: i === heads.length - 1 || heads[i + 1] !== "" }));
+        root.places = map;
     }
     // While typing, how many each segment has (the web search isn't something found)
     readonly property var counts: root.typing ? {
@@ -617,6 +628,7 @@ Item { // Wrapper
     readonly property real bottomRadius: 28
     readonly property int maxShown: 7 // Plain rows under the chosen one before the list scrolls
     readonly property real itemHeight: 40 // A plain row (SearchItem)
+    readonly property real headHeight: 26 // A section's name over one
     readonly property real fullHeight: content.implicitHeight
     // 0 = fully out, 1 = tucked behind the bar. Overview.qml keeps the window
     // mapped while this animates so the drawer can slide back in on close.
@@ -642,7 +654,7 @@ Item { // Wrapper
         property: "openReveal"
         from: 0
         to: 1
-        duration: 560
+        duration: Appearance.animationCurves.drawerOpenDuration // Lands with the drawer
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Appearance.animationCurves.emphasizedDecel
     }
@@ -895,6 +907,8 @@ Item { // Wrapper
                     implicitHeight: appResults.implicitHeight
                     ListView { // Results (all apps, most used first, when the query is empty)
                         id: appResults
+                        property bool changing: false
+                        cacheBuffer: 0 // Only the rows in view: typing swaps them all, and one more is quick to make
                         anchors { left: parent.left; right: parent.right; top: parent.top }
                         // The chosen result's row and up to maxShown rows under it, ending on a whole row (fitHeight)
                         readonly property real maxHeight: 110 + (root.itemHeight + spacing) * root.maxShown
@@ -905,9 +919,11 @@ Item { // Wrapper
                         function fit() { // The rows from the top that fit whole (the chosen one grown)
                             let h = 0;
                             for (let i = 0; i < count; i++) {
-                                const item = itemAtIndex(i);
-                                const more = item ? item.height + (i > 0 ? spacing : 0) : 0;
-                                if (!item || h + more > maxHeight) break;
+                                // One that isn't made yet is a plain row
+                                const row = itemAtIndex(i)?.settledHeight
+                                    ?? root.itemHeight + (root.places.get(root.results[i]?.key)?.head ? root.headHeight : 0);
+                                const more = row + (i > 0 ? spacing : 0);
+                                if (h + more > maxHeight) break;
                                 h += more;
                             }
                             fitHeight = h > 0 ? h : maxHeight;
@@ -916,12 +932,12 @@ Item { // Wrapper
                         }
                         Timer { // Once the chosen row has grown
                             id: fitTimer
-                            interval: 360
+                            interval: Appearance.durations.normal + 20
                             onTriggered: appResults.fit()
                         }
                         Behavior on implicitHeight { // The drawer resizes smoothly as results come and go
                             enabled: GlobalStates.overviewOpen && root.windowReady && !appResults.snapHeight
-                            NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel }
+                            NumberAnimation { duration: Appearance.durations.normal; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel }
                         }
                         clip: true
                         spacing: 3
@@ -947,24 +963,33 @@ Item { // Wrapper
                                 if (i >= 0) appResults.currentIndex = i;
                             }
                         }
-                        Timer { // Once the chosen card has grown, so it fits whole
+                        function showChosen() { // Glides to it rather than jumping
+                            const from = contentY;
+                            positionViewAtIndex(currentIndex, ListView.Contain);
+                            const to = contentY;
+                            if (from === to) return;
+                            contentY = from;
+                            scrollAnim.to = to;
+                            scrollAnim.restart();
+                        }
+                        Timer { // The chosen card's nearly its full height by now
                             id: positionTimer
-                            interval: 230
-                            onTriggered: { // Glides there rather than jumping
-                                const from = appResults.contentY;
-                                appResults.positionViewAtIndex(appResults.currentIndex, ListView.Contain);
-                                const to = appResults.contentY;
-                                if (from === to) return;
-                                appResults.contentY = from;
-                                scrollAnim.to = to;
-                                scrollAnim.restart();
+                            interval: 90
+                            onTriggered: {
+                                appResults.showChosen();
+                                positionEndTimer.restart();
                             }
+                        }
+                        Timer { // And the last few pixels once it has grown, so it fits whole
+                            id: positionEndTimer
+                            interval: Appearance.durations.normal - 90 + 20
+                            onTriggered: appResults.showChosen()
                         }
                         NumberAnimation {
                             id: scrollAnim
                             target: appResults
                             property: "contentY"
-                            duration: 260
+                            duration: Appearance.durations.normal
                             easing.type: Easing.BezierSpline
                             easing.bezierCurve: Appearance.animationCurves.emphasizedDecel
                         }
@@ -973,13 +998,18 @@ Item { // Wrapper
                             objectProp: "key"
                             // New results: the top one is chosen. The list would otherwise follow the chosen row as rows are
                             // inserted above it, leaving the card on an old result halfway down
-                            onValuesChanged: {
+                            function take() {
+                                root.findPlaces();
+                                appResults.changing = true; // Rows chosen in passing don't build their card
+                                values = root.results;
                                 appResults.currentIndex = 0;
+                                appResults.changing = false;
                                 scrollAnim.stop();
                                 appResults.positionViewAtBeginning();
-                                fitTimer.restart();
+                                appResults.fit(); // To its new height at once
+                                fitTimer.restart(); // And should the chosen row have changed since
                             }
-                            values: root.results
+                            Component.onCompleted: take()
                         }
                         delegate: SearchItem {
                             required property var modelData
@@ -988,9 +1018,11 @@ Item { // Wrapper
                             anchors.right: parent?.right
                             entry: modelData
                             grown: ListView.isCurrentItem
-                            sectionHead: root.sectionHeads[index] ?? ""
-                            first: index === 0 || sectionHead !== ""
-                            last: index === appResults.count - 1 || (root.sectionHeads[index + 1] ?? "") !== ""
+                            listChanging: appResults.changing
+                            readonly property var place: root.places.get(modelData?.key)
+                            sectionHead: place?.head ?? ""
+                            first: place?.first ?? false
+                            last: place?.last ?? false
                             enter: root.entrance(index)
                             onBackRequested: root.focusSearchInput()
                             query: root.matchQuery

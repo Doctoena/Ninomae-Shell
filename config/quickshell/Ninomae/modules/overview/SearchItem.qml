@@ -13,13 +13,15 @@ import Quickshell.Widgets
  * it is on the right. The chosen one is tinted and taller: its description under the name, the main button solid on its
  * right, and its actions on a darker foot, starting under the name (Alt+1–9 runs them, Tab goes into them). A lone
  * action is a round button beside the main one instead. Clipboard rows show what they hold: a picture, a colour.
- * The chosen row's parts are only built while it's shown. A section's name goes over the row that starts it.
+ * The chosen row's parts are only built while it's shown, and a row builds only the icon, marks and section name it has:
+ * typing swaps a dozen rows at once. A section's name goes over the row that starts it.
  */
 RippleButton {
     id: root
     property var entry
     property string query
     property bool grown: false // The chosen result
+    property bool listChanging: false // Its list is taking new results: being chosen may only be for a moment
     property string sectionHead: "" // A section starts here: its name over the row
     property bool first: false // At an end of its section: round corners there
     property bool last: false
@@ -57,10 +59,11 @@ RippleButton {
     readonly property real rowHeight: 40
     readonly property real topRadius: first ? 20 : Appearance.rounding.joined
     readonly property real bottomRadius: last ? 20 : Appearance.rounding.joined
-    implicitHeight: headHeight + (grown ? (card.item?.fullHeight ?? rowHeight) : rowHeight)
-    Behavior on implicitHeight { // A soft spring as it grows
+    readonly property real settledHeight: headHeight + (grown ? (card.item?.fullHeight ?? rowHeight) : rowHeight) // Once it has grown
+    implicitHeight: settledHeight
+    Behavior on implicitHeight { // The list's height goes at the same speed
         enabled: GlobalStates.overviewOpen
-        NumberAnimation { duration: 340; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.expressiveDefaultSpatial }
+        animation: Appearance.animation.elementSettle.numberAnimation.createObject(this)
     }
     clip: true // Its grown contents stay inside while it grows and shrinks
     // Arriving: the drawer's opening cascade
@@ -71,12 +74,13 @@ RippleButton {
     property real reveal: grown ? 1 : 0
     Behavior on reveal {
         NumberAnimation {
-            duration: root.grown ? 300 : 90
+            duration: root.grown ? Appearance.durations.normal : 90
             easing.type: Easing.BezierSpline
             easing.bezierCurve: root.grown ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.emphasizedAccel
         }
     }
     padding: 0
+    contentItem: Item {} // Its parts are laid out below
     topInset: headHeight // The ripple stays off the section's name
     buttonRadiusTop: topRadius
     buttonRadiusBottom: bottomRadius
@@ -157,46 +161,59 @@ RippleButton {
             color: root.swatch !== "" ? root.swatch : root.symbol !== "" ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.86) : Appearance.ink(0.1)
             border { width: root.swatch !== "" ? 1 : 0; color: Appearance.ink(0.2) }
         }
-        MaterialSymbol {
-            visible: root.symbol !== "" && root.swatch === "" && !root.isClipboardImage
+        Loader { // Only the kind it has
             anchors.centerIn: parent
-            text: root.symbol
-            rotation: root.entry?.symbolRotation ?? 0
-            iconSize: Math.round(resultIcon.size * 0.54)
-            fill: 1
-            color: Appearance.colors.colPrimary
+            sourceComponent: root.isClipboardImage ? pictureIcon : root.swatch !== "" ? null
+                : root.symbol !== "" ? symbolIcon : root.itemIcon !== "" ? appIcon : null
         }
-        IconImage {
-            visible: root.symbol === "" && root.itemIcon !== ""
-            anchors.centerIn: parent
-            implicitSize: Math.round(resultIcon.size * 0.68)
-            source: visible ? Quickshell.iconPath(root.itemIcon, "image-missing") : ""
+        Component {
+            id: symbolIcon
+            MaterialSymbol {
+                text: root.symbol
+                rotation: root.entry?.symbolRotation ?? 0
+                iconSize: Math.round(resultIcon.size * 0.54)
+                fill: 1
+                color: Appearance.colors.colPrimary
+            }
         }
-        Loader {
-            active: root.isClipboardImage
-            anchors.fill: parent
-            sourceComponent: CliphistImage {
-                entry: root.cliphistRawString
-                maxWidth: 512
-                maxHeight: resultIcon.size
-                crop: true
-                radius: Appearance.rounding.chip
+        Component {
+            id: appIcon
+            IconImage {
+                implicitSize: Math.round(resultIcon.size * 0.68)
+                source: Quickshell.iconPath(root.itemIcon, "image-missing")
+            }
+        }
+        Component {
+            id: pictureIcon
+            Item {
+                implicitWidth: resultIcon.size
+                implicitHeight: resultIcon.size
+                CliphistImage {
+                    anchors.fill: parent
+                    entry: root.cliphistRawString
+                    maxWidth: 512
+                    maxHeight: resultIcon.size
+                    crop: true
+                    radius: Appearance.rounding.chip
+                }
             }
         }
     }
 
     // ── A section's name, small accent capitals ──
-    StyledText {
-        visible: root.sectionHead !== ""
+    Loader {
+        active: root.sectionHead !== ""
         x: 12
         height: root.headHeight
-        verticalAlignment: Text.AlignVCenter
-        text: root.sectionHead.toUpperCase()
-        font.pixelSize: Appearance.font.pixelSize.smallest
-        font.weight: Font.DemiBold
-        font.letterSpacing: 1.1
-        color: Appearance.colors.colPrimary
-        MouseArea { anchors.fill: parent } // Not part of the row's button
+        sourceComponent: StyledText {
+            verticalAlignment: Text.AlignVCenter
+            text: root.sectionHead.toUpperCase()
+            font.pixelSize: Appearance.font.pixelSize.smallest
+            font.weight: Font.DemiBold
+            font.letterSpacing: 1.1
+            color: Appearance.colors.colPrimary
+            MouseArea { anchors.fill: parent } // Not part of the row's button
+        }
     }
     FlatPiece {
         anchors { fill: parent; topMargin: root.headHeight }
@@ -217,28 +234,31 @@ RippleButton {
             id: plainIcon
             anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
         }
-        Row { // Before the name: a check for what's on the clipboard now, a link's favicon
+        Loader { // Before the name: a check for what's on the clipboard now, a link's favicon
             id: marks
+            active: root.isClipboard
             anchors { left: plainIcon.right; leftMargin: 11; verticalCenter: parent.verticalCenter }
-            spacing: 6
-            Rectangle {
-                visible: root.isCopied
-                width: 18; height: 18; radius: 9
-                color: Appearance.colors.colPrimary
-                MaterialSymbol {
-                    anchors.centerIn: parent
-                    text: "check"
-                    iconSize: 14
-                    color: Appearance.colors.colOnPrimary
+            sourceComponent: Row {
+                spacing: 6
+                Rectangle {
+                    visible: root.isCopied
+                    width: 18; height: 18; radius: 9
+                    color: Appearance.colors.colPrimary
+                    MaterialSymbol {
+                        anchors.centerIn: parent
+                        text: "check"
+                        iconSize: 14
+                        color: Appearance.colors.colOnPrimary
+                    }
                 }
-            }
-            Repeater {
-                model: root.isClipboard && !root.isClipboardImage ? root.urls.slice(0, 1) : []
-                Favicon {
-                    required property var modelData
-                    visible: status === Image.Ready // No gap while it's fetched, or when there's none
-                    size: 18
-                    url: modelData
+                Repeater {
+                    model: root.isClipboard && !root.isClipboardImage ? root.urls.slice(0, 1) : []
+                    Favicon {
+                        required property var modelData
+                        visible: status === Image.Ready // No gap while it's fetched, or when there's none
+                        size: 18
+                        url: modelData
+                    }
                 }
             }
         }
@@ -267,7 +287,7 @@ RippleButton {
     Loader {
         id: card
         anchors { fill: parent; topMargin: root.headHeight }
-        active: root.grown || root.reveal > 0
+        active: (root.grown && !root.listChanging) || root.reveal > 0
         sourceComponent: Item {
             id: cardItem
             readonly property real nameX: 58 // Where the name starts, and the actions' symbols under it

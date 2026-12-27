@@ -49,7 +49,9 @@ Button {
     property color buttonColor: ColorUtils.transparentize(root.hovered ? _hoverColor
         : (Qt.color(_restColor).a === 0 ? ColorUtils.transparentize(_hoverColor, 1) : _restColor), root.enabled ? 0 : 1)
     property color rippleColor: root.toggled ? colRippleToggled : colRipple
+    property Item ripple: null // Made on the first press: most buttons are never pressed, and a list makes dozens of them
     function startRipple(x, y) {
+        if (!root.ripple) root.ripple = rippleComponent.createObject(buttonBackground);
         const stateY = buttonBackground.y;
         rippleAnim.x = x;
         rippleAnim.y = y - stateY;
@@ -100,7 +102,7 @@ Button {
     RippleAnim {
         id: rippleFadeAnim
         duration: rippleDuration * 2
-        target: ripple
+        target: root.ripple
         property: "opacity"
         to: 0
     }
@@ -110,23 +112,23 @@ Button {
         property real y
         property real radius
         PropertyAction {
-            target: ripple
+            target: root.ripple
             property: "x"
             value: rippleAnim.x
         }
         PropertyAction {
-            target: ripple
+            target: root.ripple
             property: "y"
             value: rippleAnim.y
         }
         PropertyAction {
-            target: ripple
+            target: root.ripple
             property: "opacity"
             value: 1
         }
         ParallelAnimation {
             RippleAnim {
-                target: ripple
+                target: root.ripple
                 properties: "implicitWidth,implicitHeight"
                 from: 0
                 to: rippleAnim.radius * 2
@@ -148,27 +150,27 @@ Button {
             animation: Appearance?.animation.elementMoveFast.colorAnimation.createObject(this)
         }
         // Clip only while a ripple shows: a permanent layer cost an offscreen texture per button
-        layer.enabled: ripple.visible && ripple.opacity > 0
+        layer.enabled: root.ripple !== null && root.ripple.visible && root.ripple.opacity > 0
         // The ripple clipped to the background's own corners, each of them (a joined group's piece has its own)
         layer.effect: RoundedMask { maskWidth: buttonBackground.width; maskHeight: buttonBackground.height
             topLeftRadius: buttonBackground.topLeftRadius; topRightRadius: buttonBackground.topRightRadius
             bottomLeftRadius: buttonBackground.bottomLeftRadius; bottomRightRadius: buttonBackground.bottomRightRadius }
+    }
+    Component {
+        id: rippleComponent
         Item {
-            id: ripple
-            width: ripple.implicitWidth
-            height: ripple.implicitHeight
+            id: rippleItem
+            width: implicitWidth
+            height: implicitHeight
             opacity: 0
             visible: width > 0 && height > 0
-            Behavior on opacity {
-                animation: Appearance?.animation.elementMoveFast.colorAnimation.createObject(this)
-            }
             RippleGlow {
                 anchors.fill: parent
                 color: root.rippleColor
             }
             transform: Translate {
-                x: -ripple.width / 2
-                y: -ripple.height / 2
+                x: -rippleItem.width / 2
+                y: -rippleItem.height / 2
             }
         }
     }
