@@ -31,13 +31,28 @@ Item {
                     const cut = chunk.indexOf("\n");
                     files[chunk.slice(0, cut)] = chunk.slice(cut + 1);
                 }
-                let all = [];
-                root.pages.forEach((p, i) => {
-                    const name = p.component.split("/").pop();
-                    all = all.concat(root.parsePage(i, root.withParts(files[name] ?? "", files, [name])));
-                });
-                root.entries = all;
+                reader.files = files;
+                reader.start();
             }
+        }
+    }
+    Timer { // A page at a time: all at once holds everything up for a moment, on the first letter typed in app search
+        id: reader
+        property var files: ({})
+        property var found: []
+        property int page: 0
+        interval: 1
+        repeat: true
+        onTriggered: {
+            if (page < root.pages.length) {
+                const name = root.pages[page].component.split("/").pop();
+                found = found.concat(root.parsePage(page, root.withParts(files[name] ?? "", files, [name])));
+                page++;
+                return;
+            }
+            stop();
+            root.entries = found;
+            files = {};
         }
     }
     // A page's text with each part it places from a file of its own (`WeatherSection {}`) put in there, so its settings
@@ -62,6 +77,7 @@ Item {
         const settingTypes = /^(ConfigSwitch|ConfigSpinBox|ConfigComboBox|ConfigChoiceRow|SettingRow|RowText|ContentSection|ContentSubsection|StyledTextField|PartSettings|Num|PartSwitch|AppTile)$/
         const tr = /(\w+)\s*:\s*Translation\.tr\(\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')\s*\)/g;
         for (const line of source.split("\n")) {
+            if (!line.includes("{") && !line.includes("}") && !line.includes("Translation.tr(")) continue; // Nothing to read
             if (/\b(ContentSection|PartSettings)\s*\{/.test(line)) { sectionNext = true; sectionDepth = depth; } // PartSettings: the crosshair's parts
             if (/\bStyledToolTip\s*\{/.test(line)) tooltipNext = true;
             const opened = line.match(/\b([A-Z]\w*)\s*\{/);
