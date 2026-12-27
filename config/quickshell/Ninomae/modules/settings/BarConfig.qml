@@ -176,11 +176,6 @@ ContentPage {
         title: Translation.tr("System tray")
         icon: "more_horiz"
         ConfigSwitch {
-            text: Translation.tr("Show new icons on the bar")
-            description: Translation.tr("Off: they start behind the arrow")
-            option: "bar.tray.invertPinnedItems"
-        }
-        ConfigSwitch {
             text: Translation.tr("Hide idle icons")
             description: Translation.tr("Ones with nothing to show right now")
             option: "bar.tray.filterPassive"

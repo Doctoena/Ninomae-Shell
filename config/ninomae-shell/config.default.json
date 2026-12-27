@@ -65,9 +65,7 @@
       "hiddenItems": [
         "easyeffects"
       ],
-      "invertPinnedItems": true,
       "monochromeIcons": true,
-      "pinnedItems": [],
       "showItemId": false
     },
     "weather": {
