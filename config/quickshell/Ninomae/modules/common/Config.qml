@@ -120,6 +120,7 @@ Singleton {
                 property bool bottom: false // Instead of top
                 property int cornerStyle: 0 // 0: Hug | 1: Float | 2: Square (a plain strip)
                 property bool showDate: true // After the time
+                property string clockPage: "today" // Its drawer opens on: "today", "week", "month" or "last" (as it was left)
                 property bool scroll: true // Over its left side: brightness, over its right: volume
                 property bool screenShare: true // The red capsule while an app shares the screen
                 // On a screen wider than this shape, the bar and what hangs from its ends keep to its middle

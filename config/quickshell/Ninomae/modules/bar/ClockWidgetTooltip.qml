@@ -12,7 +12,7 @@ import QtQuick.Layouts
 //   about then
 // - Week (ClockWeekPage) and Month (ClockMonthPage): the dial shrinks into a small ring (ClockRing) beside the time, or
 //   beside the day chosen there. With the weather and the events both off there's no Week
-// It opens on Today, on now.
+// It opens on Today, or the page picked in Settings → Bar (Clock opens on), and on now.
 BarDrawerPopup {
     id: root
     // Whole minutes: with second precision (lock screen, or the seconds option) nothing below re-runs each second. Closed,
@@ -102,13 +102,17 @@ BarDrawerPopup {
     readonly property var forecast: weatherOn ? Weather.forecastOn(CalendarService.key(chosen)) : null
     readonly property var pages: [["today", "schedule", Translation.tr("Today")], ["week", "view_week", Translation.tr("Week")],
         ["month", "calendar_month", Translation.tr("Month")]].filter(p => p[0] !== "week" || weatherOn || hasEvents)
+    readonly property string opensOn: Config.options.bar.clockPage === "last" ? Persistent.states.clock.page : Config.options.bar.clockPage
+    function goHome() { page = pages.some(p => p[0] === opensOn) ? opensOn : "today"; }
+    onOpensOnChanged: if (!active) goHome()
+    onPagesChanged: if (!active || !pages.some(p => p[0] === page)) goHome() // The calendars or the weather came, or went
     onDayStartMsChanged: chosenMs = dayStartMs // Midnight went by
     function choose(ms) { chosenMs = ms; }
     function show(name) {
         // The week holds the next seven days: one chosen in the month beyond them isn't in it
         if (name === "week" && (daysOff < 0 || daysOff > 6)) chosenMs = dayStartMs;
         unpoint();
-        page = name;
+        page = Persistent.states.clock.page = name;
     }
     property string pickedKey // The event told about in Week, under its day's hours (eventKey)
     function openEvent(e) { // In Week, or in Month when it's past it
@@ -149,7 +153,7 @@ BarDrawerPopup {
         if (Math.abs(monthsOff + n) <= 12) choose(monthsOff + n === 0 ? dayStartMs : new Date(chosen.getFullYear(), chosen.getMonth() + n, 1).getTime());
     }
     onActiveChanged: if (!active) { // Slid away: the next opening starts on now
-        page = "today";
+        goHome();
         unpoint();
         chosenMs = dayStartMs;
     }

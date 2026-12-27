@@ -54,6 +54,9 @@ Singleton {
             property JsonObject notifications: JsonObject {
                 property bool silent: false // Do not disturb: kept over a shell restart, not a reboot
             }
+            property JsonObject clock: JsonObject {
+                property string page: "today" // Its drawer's, as it was left: for Settings → Bar → Clock opens on, Last used
+            }
             property JsonObject emoji: JsonObject {
                 property list<string> recent: [] // The last copied first
             }

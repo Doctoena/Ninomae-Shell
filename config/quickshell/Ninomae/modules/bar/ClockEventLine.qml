@@ -17,7 +17,7 @@ Rectangle {
     readonly property string directions: link === "" ? CalendarService.directionsUrl(event.place) : ""
     readonly property bool goes: link !== "" || directions !== ""
     // Without a reminder of its own, and still far enough off for one
-    readonly property bool remindable: !event.allDay && (event.alarm ?? -1) < 0 && event.start - clock.nowMs > CalendarService.remindBefore * 60000
+    readonly property bool remindable: !event.allDay && (event.alarm ?? -1) < 0 && event.start - clock.nowMs > CalendarService.remindLeast * 60000
     height: 30
     radius: 5
     color: Qt.alpha(event.colour, (Appearance.m3colors.darkmode ? 0.24 : 0.18) * (away === "" ? 1 : area.containsMouse ? 0.9 : 0.5))
@@ -73,11 +73,12 @@ Rectangle {
         anchors { right: parent.right; rightMargin: 3; verticalCenter: parent.verticalCenter }
         spacing: 4
         ClockChip {
+            readonly property real before: CalendarService.askedBefore(root.event)
             visible: root.remindable
             lit: CalendarService.reminderAsked(root.event)
             tone: root.event.colour
             symbol: lit ? "notifications_active" : "notifications"
-            label: root.goes ? "" : lit ? Translation.tr("%1 min before").arg(CalendarService.remindBefore) : Translation.tr("Remind me")
+            label: root.goes ? "" : before > 0 ? Translation.tr("%1 before").arg(CalendarService.soon(before)) : Translation.tr("Remind me")
             onClicked: CalendarService.toggleReminder(root.event)
         }
         ClockChip {

@@ -121,6 +121,17 @@ ContentPage {
                 if (format !== "") Config.set("time.dateFormat", format); // Off keeps the order: the lock screen has it too
             }
         }
+        ConfigChoiceRow {
+            text: Translation.tr("Clock opens on")
+            description: Translation.tr("The page its drawer starts with")
+            option: "bar.clockPage"
+            options: [
+                { displayName: Translation.tr("Today"), value: "today" },
+                { displayName: Translation.tr("Week"), value: "week" },
+                { displayName: Translation.tr("Month"), value: "month" },
+                { displayName: Translation.tr("Last used"), value: "last" }
+            ]
+        }
         ConfigSwitch {
             text: Translation.tr("Scroll to adjust")
             description: Translation.tr("Brightness on the left side, volume on the right")

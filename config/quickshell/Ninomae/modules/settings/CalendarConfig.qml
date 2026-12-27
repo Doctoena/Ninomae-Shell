@@ -213,7 +213,7 @@ ContentPage {
         ConfigChoiceRow {
             visible: page.connected
             text: Translation.tr("Remind me")
-            description: Translation.tr("How long before a new event, change it on any of them")
+            description: Translation.tr("How long before a new event, and for Remind me under the clock")
             option: "calendar.defaultReminder"
             options: [
                 { displayName: Translation.tr("Never"), value: -1 },
@@ -241,7 +241,7 @@ ContentPage {
         ConfigSwitch {
             visible: page.connected
             text: Translation.tr("Events under the clock")
-            description: Translation.tr("In its drawer, with your countdowns")
+            description: Translation.tr("On its dial, in its week and month, with your countdowns")
             option: "calendar.clockEvents"
         }
         ConfigChoiceRow {

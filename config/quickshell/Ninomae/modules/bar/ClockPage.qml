@@ -9,13 +9,14 @@ Loader {
     required property var clock
     required property string name
     readonly property bool on: clock.page === name
+    readonly property bool seen: on && (clock.wanted || clock.active) // The drawer can be left on it, closed
     property bool wasOn: false
-    onOnChanged: if (on) wasOn = true
+    onSeenChanged: if (seen) wasOn = true
     Connections {
         target: page.clock
         function onActiveChanged() { if (!page.clock.active) page.wasOn = false; }
     }
-    active: on || wasOn
+    active: seen || wasOn
     y: 78
     width: parent.width
     // In from the side its name is on

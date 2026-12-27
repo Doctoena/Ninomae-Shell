@@ -539,11 +539,19 @@ Singleton {
         snoozed = list;
         snoozedFile.setText(JSON.stringify(list));
     }
-    readonly property int remindBefore: 10 // Minutes before it starts, for Remind me
-    function reminderAsked(e) { return !!e && snoozed.some(z => z.uid === e.uid && z.start === e.start); }
+    // Remind me, in minutes before it starts: as new events have it, or 10 (without one, or when it's sooner than that)
+    readonly property int remindBefore: Config.options.calendar.defaultReminder > 0 ? Config.options.calendar.defaultReminder : 10
+    readonly property int remindLeast: Math.min(10, remindBefore) // Any closer, there's nothing to remind of
+    function askedFor(e) { return e ? snoozed.find(z => z.uid === e.uid && z.start === e.start) ?? null : null; }
+    function askedBefore(e) { // How long before it the one asked for comes, in ms, 0 for none (or one snoozed past its start)
+        const asked = askedFor(e);
+        return asked ? Math.max(0, e.start - asked.at) : 0;
+    }
+    function reminderAsked(e) { return askedFor(e) !== null; }
     function toggleReminder(e) { // A timed event yet to start
-        setSnoozed(reminderAsked(e) ? snoozed.filter(z => z.uid !== e.uid || z.start !== e.start)
-            : snoozed.concat([{ uid: e.uid, start: e.start, at: e.start - remindBefore * 60000 }]));
+        const asked = askedFor(e), before = e.start - Date.now() > remindBefore * 60000 ? remindBefore : remindLeast;
+        setSnoozed(asked ? snoozed.filter(z => z !== asked)
+            : snoozed.concat([{ uid: e.uid, start: e.start, at: e.start - before * 60000 }]));
     }
     FileView {
         id: snoozedFile
