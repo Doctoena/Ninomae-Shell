@@ -103,6 +103,14 @@ Singleton {
         function isDnd(): bool { return root.silent; }
     }
     property int unread: 0
+    // The apps with a notification since you last looked (the tray's step out for it): at the sidebar, which is all of
+    // them, or at the app itself (markSeen). Not a friend's "is playing", nor the history from before the shell started
+    property double allSeenAt: Date.now()
+    property var seenAt: ({}) // By app name
+    readonly property var unreadApps: [...new Set(list.filter(n => n.time > Math.max(allSeenAt, seenAt[n.appName] ?? 0) && !isEphemeral(n)).map(n => n.appName))]
+    function markSeen(appName) {
+        root.seenAt = Object.assign({}, root.seenAt, { [appName]: Date.now() });
+    }
     property int replyTo: -1 // A pop-up's Reply: the sidebar card with this id takes the typing (NotificationGroup)
     property var filePath: Directories.notificationsPath
     property list<Notif> list: []
@@ -256,6 +264,7 @@ Singleton {
     }
     function markAllRead() {
         root.unread = 0;
+        root.allSeenAt = Date.now();
     }
     function discardNotification(id) {
         const index = root.list.findIndex((notif) => notif.notificationId === id);

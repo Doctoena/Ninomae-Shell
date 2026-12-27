@@ -195,7 +195,7 @@ Item { // Bar content region
         roundEnd: true
         lit: nextEventPart.close
     }
-    // The tray's apps that show (as SysTray picks them), counted on its folded segment
+    // The tray's apps that show (as SysTray picks them): none, no tray
     readonly property int trayCount: SystemTray.items.values.filter(i => !Config.options.bar.tray.hiddenItems.includes(i.id)
         && (!Config.options.bar.tray.filterPassive || i.status !== Status.Passive)).length
     FocusedScrollMouseArea { // Left side | scroll to change brightness
@@ -445,8 +445,8 @@ Item { // Bar content region
                 visible: Battery.available && Config.options.bar.indicators.battery.show
                 Layout.alignment: Qt.AlignVCenter
             }
-            // === Systray: folded, an apps disc and how many; open, the icons slide out of it to the left and the
-            // disc turns solid with a › to fold them ===
+            // === Systray: folded, an apps disc, and beside it any app with something unread; open, the icons slide out
+            // of it to the left and the disc turns solid with a › to fold them ===
             Item {
                 id: trayPart
                 visible: root.useShortenedForm === 0 && root.trayCount > 0
@@ -457,56 +457,27 @@ Item { // Bar content region
                 Row {
                     id: trayRow
                     anchors { left: parent.left; leftMargin: 4; verticalCenter: parent.verticalCenter }
-                    spacing: 0
-                    Revealer {
-                        reveal: GlobalStates.sysTrayOpen
+                    SysTray {
                         anchors.verticalCenter: parent.verticalCenter
-                        Row {
-                            Item { width: 6; height: 1 }
-                            SysTray { anchors.verticalCenter: parent.verticalCenter }
-                            Item { width: 10; height: 1 }
-                        }
+                        open: GlobalStates.sysTrayOpen
                     }
-                    Item { // The disc and the count: the button
-                        width: trayToggle.width
-                        height: 30
+                    Rectangle { // The button
                         anchors.verticalCenter: parent.verticalCenter
-                        HoverLine { shown: trayToggleMa.containsMouse && !GlobalStates.sysTrayOpen; capsule: true }
-                        Row {
-                            id: trayToggle
-                            anchors.verticalCenter: parent.verticalCenter
-                            Rectangle {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 22
-                                height: 22
-                                radius: 11
-                                color: GlobalStates.sysTrayOpen ? Appearance.colors.colPrimary
-                                    : Appearance.ink(trayToggleMa.containsMouse ? 0.13 : 0.07)
-                                Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
-                                MaterialSymbol {
-                                    anchors.centerIn: parent
-                                    text: GlobalStates.sysTrayOpen ? "chevron_right" : "apps"
-                                    iconSize: 16 // Even, as the disc is: at 15 both glyphs sat half a pixel up and left
-                                    color: GlobalStates.sysTrayOpen ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary
-                                }
-                            }
-                            Revealer {
-                                reveal: !GlobalStates.sysTrayOpen
-                                anchors.verticalCenter: parent.verticalCenter
-                                StyledText {
-                                    leftPadding: 5
-                                    rightPadding: 6
-                                    text: root.trayCount
-                                    color: Appearance.colors.colOnLayer0
-                                    font.pixelSize: Appearance.font.pixelSize.smallie
-                                    font.family: Appearance.font.family.numbers
-                                    font.variableAxes: ({ "wght": 500 }) // Medium, as the battery's percentage
-                                }
-                            }
+                        width: 22
+                        height: 22
+                        radius: 11
+                        color: GlobalStates.sysTrayOpen ? Appearance.colors.colPrimary
+                            : Appearance.ink(trayToggleMa.containsMouse ? 0.16 : 0.07)
+                        Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
+                        MaterialSymbol {
+                            anchors.centerIn: parent
+                            text: GlobalStates.sysTrayOpen ? "chevron_right" : "apps"
+                            iconSize: 16 // Even, as the disc is: at 15 both glyphs sat half a pixel up and left
+                            color: GlobalStates.sysTrayOpen ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary
                         }
                         MouseArea {
                             id: trayToggleMa
-                            anchors.fill: parent
+                            anchors { fill: parent; margins: -4 } // To the segment's edges
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: GlobalStates.sysTrayOpen = !GlobalStates.sysTrayOpen

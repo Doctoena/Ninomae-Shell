@@ -5,20 +5,25 @@ import Quickshell
 import Quickshell.Services.SystemTray
 import Quickshell.Widgets
 import QtQuick.Effects
+// A tray app: its icon on a small disc, so that different ones look like a set. A click opens the app, a right click
+// its menu. `calling`: it has something unread, and gets a dot
 MouseArea {
     id: root
     required property SystemTrayItem item
+    property bool calling: false
+    signal activated()
     signal menuOpened(qsWindow: var)
     signal menuClosed()
     hoverEnabled: true
     acceptedButtons: Qt.LeftButton | Qt.RightButton
-    implicitWidth: 28
-    implicitHeight: 28
+    implicitWidth: 22
+    implicitHeight: 22
     cursorShape: Qt.PointingHandCursor
     onPressed: (event) => {
         switch (event.button) {
         case Qt.LeftButton:
             item.activate();
+            root.activated();
             break;
         case Qt.RightButton:
             if (item.hasMenu) menu.open();
@@ -34,10 +39,8 @@ MouseArea {
     }
     Rectangle {
         anchors.fill: parent
-        radius: Appearance.rounding.small
-        color: root.containsPress ? Appearance.colors.colLayer1Active
-             : root.containsMouse ? Appearance.colors.colLayer1
-             : "transparent"
+        radius: height / 2
+        color: Appearance.ink(root.containsPress ? 0.2 : root.containsMouse ? 0.16 : 0.09)
         Behavior on color {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
         }
@@ -74,8 +77,8 @@ MouseArea {
         visible: !Config.options.bar.tray.monochromeIcons
         source: root.item.icon
         anchors.centerIn: parent
-        width: 16
-        height: 16
+        width: 14
+        height: 14
     }
     Loader {
         active: Config.options.bar.tray.monochromeIcons
@@ -86,6 +89,15 @@ MouseArea {
             colorization: 0.1
             colorizationColor: Appearance.colors.colOnLayer0
         }
+    }
+    Rectangle { // Something unread
+        visible: root.calling
+        anchors { right: parent.right; top: parent.top; topMargin: -1 }
+        width: 8
+        height: 8
+        radius: 4
+        color: Appearance.colors.colError
+        border { width: 1.5; color: Appearance.colors.colLayer0 }
     }
     StyledToolTip {
         id: tooltip
