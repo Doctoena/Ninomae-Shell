@@ -145,7 +145,8 @@ Singleton {
      */
     function placesIn(name, typed) {
         const text = String(name ?? ""), lower = text.toLowerCase();
-        const words = String(typed ?? "").toLowerCase().split(/\s+/).filter(w => w !== "");
+        const phrase = String(typed ?? "").trim().toLowerCase();
+        const words = lower.includes(phrase) ? [phrase] : phrase.split(/\s+/);
         // After a space or a sign, or a capital after a small letter ("FileZilla"). Not \p{…}: it never matches in QML
         const starts = i => i === 0 || /[\s!-\/:-@\[-`{-~]/.test(text[i - 1])
             || (text[i] !== lower[i] && text[i - 1] !== text[i - 1].toUpperCase());
@@ -172,11 +173,13 @@ Singleton {
     }
     /**
      * How many typos apart two words are: a letter wrong, missing, extra, or two neighbours swapped each count as one.
+     * With `startOnly`, how far `a` is from the start of `b` it's nearest to ("setam" from "steam deck")
      * @param { string } a
      * @param { string } b
+     * @param { boolean } startOnly
      * @returns { number }
      */
-    function typos(a, b) {
+    function typos(a, b, startOnly = false) {
         let before = [], last = Array.from({ length: b.length + 1 }, (_, j) => j);
         for (let i = 1; i <= a.length; ++i) {
             const row = [i];
@@ -187,6 +190,6 @@ Singleton {
             before = last;
             last = row;
         }
-        return last[b.length];
+        return startOnly ? Math.min(...last) : last[b.length];
     }
 }

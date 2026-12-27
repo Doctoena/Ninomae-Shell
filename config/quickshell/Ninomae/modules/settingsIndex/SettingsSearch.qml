@@ -96,9 +96,18 @@ Item {
         return found;
     }
 
-    // Lower is better; -1 doesn't match
-    function score(haystack, q) {
-        const text = haystack.toLowerCase();
+    // Each option as the search reads it, worked out once: its names as shown, then in small letters its name, the text
+    // round it, and everything about it
+    readonly property var prepared: entries.map(e => {
+        const label = Translation.tr(e.label), section = e.section ? Translation.tr(e.section) : "", page = root.pages[e.page];
+        return { page: e.page, label, section, where: section ? `${page.name} › ${section}` : page.name,
+            name: label.toLowerCase(),
+            around: [e.words ? Translation.tr(e.words) : "", section, page.name].join(" ").toLowerCase(),
+            all: [label, e.words, section, page.name, page.description ?? ""].join(" ").toLowerCase() };
+    })
+
+    // Lower is better; -1 doesn't match. Both in small letters
+    function score(text, q) {
         if (text.startsWith(q)) return 0;
         if (text.includes(" " + q) || text.includes("(" + q)) return 1;
         if (text.includes(q)) return 2;
@@ -109,21 +118,16 @@ Item {
         const q = query.trim().toLowerCase();
         if (q.length === 0) return [];
         const scored = [];
-        for (const e of root.entries) {
-            const label = Translation.tr(e.label);
-            const section = e.section ? Translation.tr(e.section) : "";
-            const pageName = root.pages[e.page].name;
-            let s = root.score(label, q);
+        const words = q.split(/\s+/);
+        for (const e of root.prepared) {
+            let s = root.score(e.name, q);
             if (s < 0) {
-                const other = root.score([e.words ? Translation.tr(e.words) : "", section, pageName].join(" "), q);
-                if (other >= 0) s = 3 + other;
-                else { // "start steam": its words, wherever each is (the page's description too), first where the name has one
-                    const words = q.split(/\s+/);
-                    const all = [label, e.words, section, pageName, root.pages[e.page].description ?? ""].join(" ").toLowerCase();
-                    if (words.every(word => all.includes(word))) s = words.some(word => label.toLowerCase().includes(word)) ? 6 : 7;
-                }
+                const around = root.score(e.around, q);
+                if (around >= 0) s = 3 + around;
+                // "start steam": its words, wherever each is (the page's description too), first where the name has one
+                else if (words.every(word => e.all.includes(word))) s = words.some(word => e.name.includes(word)) ? 6 : 7;
             }
-            if (s >= 0) scored.push({ s, page: e.page, label, section, where: section ? `${pageName} › ${section}` : pageName, keybind: false });
+            if (s >= 0) scored.push({ s, page: e.page, label: e.label, section: e.section, where: e.where, keybind: false });
         }
         // Keybinds, by what they do
         const keybindsPage = root.pages.findIndex(p => p.component.endsWith("KeybindsConfig.qml"));
@@ -132,8 +136,8 @@ Item {
                 for (const bind of section.keybinds ?? []) {
                     const name = KeybindInfo.nameOf(bind.description); // As the page names it, found by either
                     const group = KeybindInfo.groupOf(bind.description) || section.name;
-                    const named = root.score(name, q);
-                    const s = named >= 0 ? named : root.score(bind.comment, q);
+                    const named = root.score(name.toLowerCase(), q);
+                    const s = named >= 0 ? named : root.score(bind.comment.toLowerCase(), q);
                     if (s >= 0) scored.push({ s: s + 0.5, page: keybindsPage, label: name,
                         section: group, where: `${root.pages[keybindsPage].name} › ${group}`, keybind: true,
                         keys: [...bind.mods, bind.key].filter(k => k !== "Super_L" && k !== "Super_R") });

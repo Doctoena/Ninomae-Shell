@@ -143,9 +143,8 @@ Singleton {
             for (const name of namesOf(entry)) {
                 const words = name.toLowerCase().split(/[\s\-_.]+/);
                 for (let i = 0; i < words.length; ++i) { // From each word on, so "visaul studio" is one too
-                    const from = words.slice(i).join(" ");
-                    for (let n = q.length - allowed; n <= q.length + allowed; ++n)
-                        best = Math.min(best, StringUtils.typos(q, from.slice(0, n)));
+                    const from = words.slice(i).join(" ").slice(0, q.length + allowed);
+                    if (from.length >= q.length - allowed) best = Math.min(best, StringUtils.typos(q, from, true));
                 }
             }
             if (best <= allowed) found.push({ entry: entry, typos: best });

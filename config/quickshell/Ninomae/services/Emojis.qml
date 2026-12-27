@@ -13,14 +13,17 @@ Singleton {
     property string emojiScriptPath: `${Directories.config}/hypr/hyprland/scripts/fuzzel-emoji.sh`
 	property string lineBeforeData: "### DATA ###"
     property list<var> list
+    // Each one's words, a space before every one, so " fa" finds one starting with "fa": its name's, and its keywords' too
+    readonly property var index: list.map(line => {
+        const [name, keywords = ""] = line.slice(line.indexOf(" ") + 1).toLowerCase().split(" · ");
+        return { line: line, name: ` ${name}`, words: ` ${name} ${keywords}` };
+    })
     // Emojis with a word starting with each typed word, those whose name has it first
     function matches(typed: var): var {
-        const hasAll = words => typed.every(t => words.some(w => w.startsWith(t)));
-        const byName = [], byKeyword = [];
-        for (const line of root.list) {
-            const [name, keywords = ""] = line.replace(/^\S+\s+/, "").toLowerCase().split(" · ");
-            if (hasAll(name.split(" "))) byName.push(line);
-            else if (hasAll(`${name} ${keywords}`.split(" "))) byKeyword.push(line);
+        const starts = typed.map(t => " " + t), byName = [], byKeyword = [];
+        for (const e of root.index) {
+            if (starts.every(t => e.name.includes(t))) byName.push(e.line);
+            else if (starts.every(t => e.words.includes(t))) byKeyword.push(e.line);
         }
         return byName.concat(byKeyword);
     }
@@ -34,8 +37,8 @@ Singleton {
     }
     readonly property var nameWords: { // How many names have each
         const counts = {};
-        for (const line of root.list)
-            for (const w of line.replace(/^\S+\s+/, "").toLowerCase().split(" · ")[0].split(/[\s:,()-]+/)) if (w.length > 2) counts[w] = (counts[w] ?? 0) + 1;
+        for (const e of root.index)
+            for (const w of e.name.split(/[\s:,()-]+/)) if (w.length > 2) counts[w] = (counts[w] ?? 0) + 1;
         return counts;
     }
     // One typo away, two from 8 letters on, the commonest of the nearest. Under 4 letters nearly everything is

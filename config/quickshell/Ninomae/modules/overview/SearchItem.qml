@@ -88,16 +88,8 @@ RippleButton {
 
     // The name with the matched letters in the accent
     function highlightContent(content, query) {
-        if (!query || query.length === 0 || content == query || fontType === "monospace")
+        if (query.trim() === "" || content === query || fontType === "monospace")
             return StringUtils.escapeHtml(content);
-        const contentLower = content.toLowerCase();
-        const queryLower = query.toLowerCase();
-        const whole = contentLower.indexOf(queryLower.trim()); // In one place, rather than its letters wherever they come
-        if (whole >= 0) {
-            const end = whole + queryLower.trim().length;
-            return StringUtils.escapeHtml(content.slice(0, whole)) + `<font color="${Appearance.colors.colPrimary}"><b>${StringUtils.escapeHtml(content.slice(whole, end))}</b></font>`
-                + StringUtils.escapeHtml(content.slice(end));
-        }
         // Found for something else (what it's for, a typo): nothing in it to mark
         const places = new Set(StringUtils.placesIn(content, query) ?? []);
         let result = "";
