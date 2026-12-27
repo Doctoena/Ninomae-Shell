@@ -12,7 +12,7 @@ Singleton {
     id: root
     property string emojiScriptPath: `${Directories.config}/hypr/hyprland/scripts/fuzzel-emoji.sh`
 	property string lineBeforeData: "### DATA ###"
-    property list<var> list
+    property var list: [] // Not list<var>: QML copies all of one again for each emoji read from it
     // Each one's words, a space before every one, so " fa" finds one starting with "fa": its name's, and its keywords' too
     readonly property var index: list.map(line => {
         const [name, keywords = ""] = line.slice(line.indexOf(" ") + 1).toLowerCase().split(" · ");
