@@ -13,10 +13,10 @@ Item {
     visible: reveal || (width > 0 && height > 0)
     Behavior on implicitWidth {
         enabled: !vertical
-        animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
+        animation: Appearance.animation.elementSettle.numberAnimation.createObject(this)
     }
     Behavior on implicitHeight {
         enabled: vertical
-        animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
+        animation: Appearance.animation.elementSettle.numberAnimation.createObject(this)
     }
 }

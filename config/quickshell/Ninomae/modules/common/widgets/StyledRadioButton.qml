@@ -48,10 +48,10 @@ RadioButton {
                     animation: Appearance?.animation.elementMoveFast.numberAnimation.createObject(this)
                 }
                 Behavior on width {
-                    animation: Appearance?.animation.elementMove.numberAnimation.createObject(this)
+                    animation: Appearance?.animation.elementSettle.numberAnimation.createObject(this)
                 }
                 Behavior on height {
-                    animation: Appearance?.animation.elementMove.numberAnimation.createObject(this)
+                    animation: Appearance?.animation.elementSettle.numberAnimation.createObject(this)
                 }
             }
         }

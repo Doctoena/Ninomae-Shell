@@ -62,9 +62,9 @@ Item {
                 bottomRightRadius: radiusNext
                 color: ColorUtils.transparentize(Appearance.colors.colPrimary, root.dark ? 0.86 : 0.88)
                 opacity: root.occupied(workspaceId) ? 1 : 0
-                Behavior on opacity { animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
-                Behavior on radiusPrev { animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
-                Behavior on radiusNext { animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
+                Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
+                Behavior on radiusPrev { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
+                Behavior on radiusNext { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
             }
         }
     }

@@ -19,7 +19,7 @@ AbstractQuickPanel {
     Layout.fillWidth: true
     implicitHeight: (editMode ? contentItem.implicitHeight : usedRows.implicitHeight)
     Behavior on implicitHeight {
-        animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
+        animation: Appearance.animation.elementSettle.numberAnimation.createObject(this)
     }
     readonly property real spacing: 10
     readonly property real wideHeight: 48

@@ -22,7 +22,7 @@ Item {
     implicitHeight: tileRow.implicitHeight + (open ? detail.implicitHeight : 0)
     clip: true
     Behavior on implicitHeight {
-        animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
+        animation: Appearance.animation.elementSettle.numberAnimation.createObject(this)
     }
 
     // Keep ResourceUsage polling only while the sidebar is open

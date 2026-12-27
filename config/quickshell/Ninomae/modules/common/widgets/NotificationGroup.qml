@@ -169,11 +169,11 @@ MouseArea { // Notification group area
             target: background.anchors
             property: "leftMargin"
             to: (root.width + root.dismissOvershoot) * (destroyAnimation.left ? -1 : 1)
-            duration: Appearance.animation.elementMove.duration
-            easing.type: Appearance.animation.elementMove.type
-            easing.bezierCurve: Appearance.animation.elementMove.bezierCurve
+            duration: Appearance.durations.quick // The others wait for it
+            easing.type: Easing.OutCubic
         }
         onFinished: () => {
+            if (root.qmlParent?.closeGapNow) root.qmlParent.closeGapNow();
             root.notifications.forEach((notif) => {
                 Qt.callLater(() => {
                     Notifications.discardNotification(notif.notificationId);
@@ -229,8 +229,8 @@ MouseArea { // Notification group area
         Behavior on anchors.leftMargin {
             enabled: !dragManager.dragging
             NumberAnimation {
-                duration: Appearance.animation.elementMove.duration
-                easing.type: Appearance.animation.elementMove.type
+                duration: Appearance.animationCurves.expressiveFastSpatialDuration
+                easing.type: Easing.BezierSpline
                 easing.bezierCurve: Appearance.animationCurves.expressiveFastSpatial
             }
         }

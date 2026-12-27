@@ -137,7 +137,7 @@ ColumnLayout {
             clip: true
             Behavior on implicitHeight {
                 NumberAnimation {
-                    duration: eqFold.open ? 380 : 260
+                    duration: eqFold.open ? Appearance.durations.normal : Appearance.durations.quick
                     easing.type: Easing.BezierSpline
                     easing.bezierCurve: eqFold.open ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.emphasizedAccel
                 }
@@ -149,9 +149,9 @@ ColumnLayout {
                 opacity: eqFold.open ? 1 : 0
                 scale: eqFold.open ? 1 : 0.985
                 transformOrigin: Item.Top
-                Behavior on y { NumberAnimation { duration: eqFold.open ? 380 : 220; easing.type: Easing.OutCubic } }
-                Behavior on opacity { NumberAnimation { duration: eqFold.open ? 300 : 160; easing.type: Easing.OutQuad } }
-                Behavior on scale { NumberAnimation { duration: 380; easing.type: Easing.OutCubic } }
+                Behavior on y { NumberAnimation { duration: eqFold.open ? Appearance.durations.normal : Appearance.durations.quick; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: eqFold.open ? Appearance.durations.normal : 120; easing.type: Easing.OutQuad } }
+                Behavior on scale { NumberAnimation { duration: Appearance.durations.normal; easing.type: Easing.OutCubic } }
                 verticalPadding: 10
                 leftPadding: 12
                 rightPadding: 12

@@ -804,13 +804,13 @@ Scope {
                                             return byId;
                                         }
                                         // Row width follows the matches; eased so the row re-centres with the tiles
-                                        Behavior on width { animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this) }
+                                        Behavior on width { animation: Appearance.animation.elementSettle.numberAnimation.createObject(this) }
 
                                         // Tiles stagger in, left to right, as the drawer rises. After that, filtering
                                         // only moves, adds and removes tiles (the transitions below)
                                         property bool tilesIn: false
                                         property bool staggering: false
-                                        Timer { id: staggerEnd; interval: 700; onTriggered: gamesListView.staggering = false }
+                                        Timer { id: staggerEnd; interval: 450; onTriggered: gamesListView.staggering = false }
                                         Connections {
                                             target: root
                                             function onDrawerWantedChanged() {
@@ -853,9 +853,9 @@ Scope {
                                             enabled: !root._returningFromDetails
                                             NumberAnimation {
                                                 property: "_appear"; from: 0; to: 1
-                                                duration: Appearance.animation.elementMoveEnter.duration
-                                                easing.type: Appearance.animation.elementMoveEnter.type
-                                                easing.bezierCurve: Appearance.animation.elementMoveEnter.bezierCurve
+                                                duration: Appearance.animation.elementSettle.duration
+                                                easing.type: Appearance.animation.elementSettle.type
+                                                easing.bezierCurve: Appearance.animation.elementSettle.bezierCurve
                                             }
                                         }
                                         remove: Transition {
@@ -868,9 +868,9 @@ Scope {
                                         }
                                         displaced: Transition {
                                             animations: [
-                                                Appearance.animation.elementMoveEnter.numberAnimation.createObject(this, { property: "x" }),
+                                                Appearance.animation.elementSettle.numberAnimation.createObject(this, { property: "x" }),
                                                 // Finishes a tile's grow-in if more typing moved it mid-way
-                                                Appearance.animation.elementMoveEnter.numberAnimation.createObject(this, { property: "_appear", to: 1 })
+                                                Appearance.animation.elementSettle.numberAnimation.createObject(this, { property: "_appear", to: 1 })
                                             ]
                                         }
                                         // A tile the ranking moved (re-sorting, or "fallout 3" pulling Fallout 3 forward)
@@ -889,9 +889,9 @@ Scope {
                                                 PropertyAction { property: "x" } // Jump to the new slot while hidden
                                                 NumberAnimation {
                                                     property: "_appear"; to: 1
-                                                    duration: Appearance.animation.elementMoveEnter.duration
-                                                    easing.type: Appearance.animation.elementMoveEnter.type
-                                                    easing.bezierCurve: Appearance.animation.elementMoveEnter.bezierCurve
+                                                    duration: Appearance.animation.elementSettle.duration
+                                                    easing.type: Appearance.animation.elementSettle.type
+                                                    easing.bezierCurve: Appearance.animation.elementSettle.bezierCurve
                                                 }
                                             }
                                         }
@@ -920,9 +920,9 @@ Scope {
                                             property real _shown: gamesListView.tilesIn && _inView ? 1 : 0
                                             Behavior on _shown {
                                                 SequentialAnimation {
-                                                    PauseAnimation { duration: gamesListView.staggering ? Math.min(tile._slot, 8) * 35 : 0 }
+                                                    PauseAnimation { duration: gamesListView.staggering ? Math.min(tile._slot, 8) * 20 : 0 }
                                                     NumberAnimation {
-                                                        duration: Appearance.animation.elementMoveEnter.duration
+                                                        duration: Appearance.durations.normal
                                                         easing.type: Appearance.animation.elementMoveEnter.type
                                                         easing.bezierCurve: Appearance.animation.elementMoveEnter.bezierCurve
                                                     }
@@ -1173,8 +1173,8 @@ Scope {
                             hoverEnabled: true
                             acceptedButtons: Qt.AllButtons
                         }
-                        Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
-                        Behavior on scale { NumberAnimation { duration: 380; easing.type: Easing.OutQuint } }
+                        Behavior on opacity { NumberAnimation { duration: Appearance.durations.normal; easing.type: Easing.OutCubic } }
+                        Behavior on scale { NumberAnimation { duration: Appearance.durations.large; easing.type: Easing.OutQuint } }
                         Loader {
                             id: detailsLoader
                             anchors.fill: parent
@@ -1230,10 +1230,10 @@ Scope {
                         }
                         transform: Translate {
                             y: statsView.shown ? 0 : 12
-                            Behavior on y { NumberAnimation { duration: 400; easing.type: Easing.OutQuint } }
+                            Behavior on y { NumberAnimation { duration: Appearance.durations.large; easing.type: Easing.OutQuint } }
                         }
-                        Behavior on opacity { NumberAnimation { duration: 350; easing.type: Easing.OutQuint } }
-                        Behavior on scale { NumberAnimation { duration: 400; easing.type: Easing.OutQuint } }
+                        Behavior on opacity { NumberAnimation { duration: Appearance.durations.normal; easing.type: Easing.OutQuint } }
+                        Behavior on scale { NumberAnimation { duration: Appearance.durations.large; easing.type: Easing.OutQuint } }
                         Timer { // Built a moment after the launcher opens, not during the drawer's rise
                             id: statsPrebuild
                             property bool ready: false

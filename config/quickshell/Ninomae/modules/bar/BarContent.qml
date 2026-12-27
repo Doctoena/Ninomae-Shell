@@ -270,23 +270,19 @@ Item { // Bar content region
                 }
             }
         }
-        SequentialAnimation {
+        ParallelAnimation { // Each step starts before the last has ended: 400 ms in all
             id: showAnim
-            ParallelAnimation {
-                NumberAnimation { target: middleSection; property: "opacity"; to: 1; duration: 240; easing.type: Easing.InOutQuad }
-                NumberAnimation { target: middleSection; property: "scale"; to: 1; duration: 240; easing.type: Easing.InOutQuad }
-            }
-            NumberAnimation { target: middleSection; property: "collapse"; to: 0; duration: 300; easing.type: Easing.InOutCubic }
-            NumberAnimation { target: mediaWidget; property: "wordsOpacity"; to: 1; duration: 160; easing.type: Easing.OutCubic }
+            NumberAnimation { target: middleSection; property: "opacity"; to: 1; duration: 160; easing.type: Easing.OutCubic }
+            NumberAnimation { target: middleSection; property: "scale"; to: 1; duration: 160; easing.type: Easing.OutCubic }
+            SequentialAnimation { PauseAnimation { duration: 80 } NumberAnimation { target: middleSection; property: "collapse"; to: 0; duration: 220; easing.type: Easing.InOutCubic } }
+            SequentialAnimation { PauseAnimation { duration: 240 } NumberAnimation { target: mediaWidget; property: "wordsOpacity"; to: 1; duration: 160; easing.type: Easing.OutCubic } }
         }
-        SequentialAnimation {
+        ParallelAnimation {
             id: hideAnim
-            NumberAnimation { target: mediaWidget; property: "wordsOpacity"; to: 0; duration: 140; easing.type: Easing.InCubic }
-            NumberAnimation { target: middleSection; property: "collapse"; to: 1; duration: 300; easing.type: Easing.InOutCubic }
-            ParallelAnimation {
-                NumberAnimation { target: middleSection; property: "opacity"; to: 0; duration: 240; easing.type: Easing.InOutQuad }
-                NumberAnimation { target: middleSection; property: "scale"; to: 0.5; duration: 240; easing.type: Easing.InOutQuad }
-            }
+            NumberAnimation { target: mediaWidget; property: "wordsOpacity"; to: 0; duration: 120; easing.type: Easing.OutCubic }
+            SequentialAnimation { PauseAnimation { duration: 60 } NumberAnimation { target: middleSection; property: "collapse"; to: 1; duration: 220; easing.type: Easing.InOutCubic } }
+            SequentialAnimation { PauseAnimation { duration: 240 } NumberAnimation { target: middleSection; property: "opacity"; to: 0; duration: 160; easing.type: Easing.InOutQuad } }
+            SequentialAnimation { PauseAnimation { duration: 240 } NumberAnimation { target: middleSection; property: "scale"; to: 0.5; duration: 160; easing.type: Easing.InOutQuad } }
         }
         // Its pieces: the cover's and the track's lit in its colour, the words' plain between them
         BarPiece {

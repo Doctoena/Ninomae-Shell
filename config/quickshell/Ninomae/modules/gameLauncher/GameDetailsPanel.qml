@@ -235,7 +235,7 @@ Item {
         anchors { fill: parent; margins: 16 }
         z: 0
         opacity: (bannerImage.status === Image.Ready && root.animationReady) ? 1.0 : 0.0
-        Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: Appearance.durations.normal; easing.type: Easing.OutCubic } }
         layer.enabled: true
         layer.effect: RoundedMask { maskWidth: bannerFrame.width; maskHeight: bannerFrame.height; radius: Appearance.rounding.normal }
         Image {
@@ -252,7 +252,7 @@ Item {
             asynchronous: true
             // Slow settle from a slight zoom, no overshoot
             scale: (status === Image.Ready && root.animationReady) ? 1.0 : 1.04
-            Behavior on scale { NumberAnimation { duration: 900; easing.type: Easing.OutCubic } }
+            Behavior on scale { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
         }
         // Trying a background in Customize: its thumbnail at once (the last one kept while the next loads, so going
         // from one to the next doesn't flick back to the page's own), its full size over that once it has come
@@ -352,10 +352,10 @@ Item {
         z: 2
         transform: Translate {
             y: logoImage.shown ? 0 : 6
-            Behavior on y { NumberAnimation { duration: 500; easing.type: Easing.OutQuint } }
+            Behavior on y { NumberAnimation { duration: Appearance.durations.large; easing.type: Easing.OutQuint } }
         }
-        Behavior on opacity { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 500; easing.type: Easing.OutQuint } }
+        Behavior on opacity { NumberAnimation { duration: Appearance.durations.large; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: Appearance.durations.large; easing.type: Easing.OutQuint } }
     }
     Image { // Trying a logo in Customize: in the logo's place, the last one kept while the next loads
         id: tryLogo
@@ -767,7 +767,7 @@ Item {
             }
         }
         opacity: root.animationReady ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 400; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: Appearance.durations.normal; easing.type: Easing.OutCubic } }
         Row {
             id: factsRow
             z: 1 // Over the columns, which slide out from under it

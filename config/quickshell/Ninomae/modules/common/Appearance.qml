@@ -13,6 +13,7 @@ Singleton {
     property QtObject m3colors
     property QtObject animation
     property QtObject animationCurves
+    property QtObject durations
     property QtObject colors
     property QtObject rounding
     property QtObject font
@@ -277,9 +278,16 @@ Singleton {
     // Still readable
     readonly property real fadePast: 0.7
     readonly property real fadeOff: 0.55
+    // The shell's speeds, for anything without a curve of its own below: pick one of these, not a new number
+    durations: QtObject {
+        readonly property int quick: 160 // Leaving, fading
+        readonly property int normal: 220 // Growing, folding, closing a gap
+        readonly property int large: 320 // Crossing a good part of the screen, or a whole page arriving
+    }
     animationCurves: QtObject {
         readonly property list<real> expressiveFastSpatial: [0.42, 1.67, 0.21, 0.90, 1, 1] // Default, 350ms
         readonly property list<real> expressiveDefaultSpatial: [0.38, 1.21, 0.22, 1.00, 1, 1] // Default, 500ms
+        readonly property list<real> softBounce: [0.34, 1.12, 0.3, 1, 1, 1] // Barely past the end and back
         readonly property list<real> expressiveEffects: [0.34, 0.80, 0.34, 1.00, 1, 1] // Default, 200ms
         readonly property list<real> emphasized: [0.05, 0, 2 / 15, 0.06, 1 / 6, 0.4, 5 / 24, 0.82, 0.25, 1, 1, 1]
         readonly property list<real> emphasizedFirstHalf: [0.05, 0, 2 / 15, 0.06, 1 / 6, 0.4, 5 / 24, 0.82]
@@ -356,6 +364,19 @@ Singleton {
                     easing.bezierCurve: root.animation.elementMoveFast.bezierCurve
             }}
         }
+        // Something growing or folding in a layout: quick and without a bounce, as everything under it moves too
+        property QtObject elementSettle: QtObject {
+            property int duration: root.durations.normal
+            property int type: Easing.BezierSpline
+            property list<real> bezierCurve: animationCurves.emphasizedDecel
+            property Component numberAnimation: Component {
+                NumberAnimation {
+                    duration: root.animation.elementSettle.duration
+                    easing.type: root.animation.elementSettle.type
+                    easing.bezierCurve: root.animation.elementSettle.bezierCurve
+                }
+            }
+        }
         property QtObject elementResize: QtObject {
             property int duration: 300
             property int type: Easing.BezierSpline
@@ -370,9 +391,9 @@ Singleton {
             }
         }
         property QtObject clickBounce: QtObject {
-            property int duration: 400
+            property int duration: root.durations.normal
             property int type: Easing.BezierSpline
-            property list<real> bezierCurve: animationCurves.expressiveDefaultSpatial
+            property list<real> bezierCurve: animationCurves.softBounce
             property int velocity: 850
             property Component numberAnimation: Component { NumberAnimation {
                     duration: root.animation.clickBounce.duration

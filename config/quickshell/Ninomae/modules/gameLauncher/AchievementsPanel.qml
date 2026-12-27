@@ -113,7 +113,7 @@ LauncherTopPanel {
                 anchors.verticalCenter: parent.verticalCenter
                 width: size; height: size
                 property real shownFraction: root.fraction
-                Behavior on shownFraction { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
+                Behavior on shownFraction { NumberAnimation { duration: Appearance.durations.large; easing.type: Easing.OutCubic } }
                 Shape {
                     anchors.fill: parent
                     preferredRendererType: Shape.CurveRenderer

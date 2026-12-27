@@ -111,7 +111,7 @@ RippleButton {
                     Behavior on opacity { NumberAnimation { duration: 150 } }
                 }
                 Behavior on scale {
-                    animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
+                    animation: Appearance.animation.elementSettle.numberAnimation.createObject(this)
                 }
                 // At rest grey (a soft red for the ones that end the session), solid while active
                 color: button.active ? button.accent : button.destructive ? ColorUtils.transparentize(button.accent, 0.72) : Appearance.ink(0.1)

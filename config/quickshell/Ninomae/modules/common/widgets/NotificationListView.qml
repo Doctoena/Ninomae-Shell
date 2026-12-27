@@ -41,9 +41,23 @@ StyledListView { // Scrollable window
     // Pop-ups: the newest slides out from under the bar onto the top with a little bounce, pushing the others
     // down on the same curve. One that times out fades where it is, and the ones below close the gap a beat later.
     // The last one stays as it is: the drawer closing over it slides it back up under the bar (NotificationPopup).
-    // The sidebar keeps StyledListView's transitions
+    // The sidebar keeps StyledListView's transitions, but for one going: it's out of sight by then
+    property bool gapNow: false // One was swiped or closed, so the gap needn't wait for a fade
+    function closeGapNow() {
+        gapNow = true;
+        gapNowEnd.restart();
+    }
+    Timer {
+        id: gapNowEnd
+        interval: 100
+        onTriggered: root.gapNow = false
+    }
     Component.onCompleted: {
-        if (!root.popup) return;
+        if (!root.popup) {
+            root.remove = sidebarRemove;
+            root.removeDisplaced = sidebarClose;
+            return;
+        }
         root.add = popupAdd;
         root.addDisplaced = popupShift;
         root.displaced = popupShift;
@@ -51,6 +65,20 @@ StyledListView { // Scrollable window
         root.moveDisplaced = popupShift;
         root.remove = popupRemove;
         root.removeDisplaced = popupClose;
+    }
+    Transition {
+        id: sidebarRemove
+        NumberAnimation { property: "opacity"; to: 0; duration: Appearance.durations.quick; easing.type: Easing.OutCubic }
+    }
+    Transition {
+        id: sidebarClose
+        NumberAnimation {
+            property: "y"
+            duration: Appearance.durations.normal
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Appearance.animationCurves.emphasizedDecel
+        }
+        NumberAnimation { properties: "opacity,scale"; to: 1; duration: Appearance.durations.quick } // In case it was still coming in
     }
     Transition {
         id: popupAdd
@@ -93,10 +121,10 @@ StyledListView { // Scrollable window
     Transition {
         id: popupClose
         SequentialAnimation {
-            PauseAnimation { duration: 100 }
+            PauseAnimation { duration: root.gapNow ? 0 : 100 }
             NumberAnimation {
                 property: "y"
-                duration: 400
+                duration: Appearance.durations.normal
                 easing.type: Easing.BezierSpline
                 easing.bezierCurve: Appearance.animationCurves.emphasizedDecel
             }

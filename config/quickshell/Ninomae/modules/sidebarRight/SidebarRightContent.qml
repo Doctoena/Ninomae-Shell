@@ -168,8 +168,8 @@ Item {
         visible: implicitHeight > 0
         clip: true
         opacity: open ? 1 : 0
-        Behavior on implicitHeight { animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
-        Behavior on Layout.topMargin { animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
+        Behavior on implicitHeight { animation: Appearance.animation.elementSettle.numberAnimation.createObject(this) }
+        Behavior on Layout.topMargin { animation: Appearance.animation.elementSettle.numberAnimation.createObject(this) }
         Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
         Rectangle {
             width: parent.width

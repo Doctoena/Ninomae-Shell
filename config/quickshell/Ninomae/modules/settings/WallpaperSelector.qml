@@ -91,7 +91,7 @@ ColumnLayout {
             preferredHighlightEnd: 0.5
             highlightRangeMode: PathView.StrictlyEnforceRange
             snapMode: PathView.SnapOneItem
-            highlightMoveDuration: Appearance.animation.elementMove.duration
+            highlightMoveDuration: Appearance.durations.large
             path: Path { // A straight line through the middle, shownCount steps long: one tile per step
                 startX: carousel.width / 2 - carousel.step * carousel.shownCount / 2
                 startY: carousel.height / 2

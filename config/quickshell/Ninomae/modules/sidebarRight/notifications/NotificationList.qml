@@ -20,10 +20,10 @@ ColumnLayout {
         clip: true
         opacity: root.empty ? 0 : 1
         Behavior on implicitHeight {
-            animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
+            animation: Appearance.animation.elementSettle.numberAnimation.createObject(this)
         }
         Behavior on opacity {
-            animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
+            animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
         }
         RowLayout {
             anchors.fill: parent
@@ -103,7 +103,7 @@ ColumnLayout {
             visible: opacity > 0
             opacity: root.empty ? 1 : 0
             Behavior on opacity {
-                animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
+                animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
             }
             RowLayout {
                 anchors { fill: parent; leftMargin: 2; rightMargin: 2 }

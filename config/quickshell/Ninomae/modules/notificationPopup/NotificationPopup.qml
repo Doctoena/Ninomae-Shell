@@ -39,7 +39,7 @@ Scope {
                 return;
             }
             // The last one gone: the drawer closes (sliding the card up under the bar); else it eases to the new height
-            shrink.duration = hasPopups ? 400 : Appearance.animationCurves.drawerCloseDuration + 40;
+            shrink.duration = hasPopups ? Appearance.durations.normal : Appearance.animationCurves.drawerCloseDuration + 40;
             shrink.easing.bezierCurve = hasPopups ? Appearance.animationCurves.emphasizedDecel : Appearance.animationCurves.drawerClose;
             shrink.from = drawerHeight;
             shrink.to = wantedHeight;

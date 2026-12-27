@@ -602,7 +602,7 @@ Item {
                                         topLeftRadius: slice.first ? 5 : 2; bottomLeftRadius: topLeftRadius
                                         topRightRadius: slice.last ? 5 : 2; bottomRightRadius: topRightRadius
                                         color: root._sliceColor(slice.modelData.slice)
-                                        Behavior on width { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
+                                        Behavior on width { NumberAnimation { duration: Appearance.durations.large; easing.type: Easing.OutCubic } }
                                     }
                                     SlicePiece { // Its cover in a round, its name over its size
                                         first: slice.first; last: slice.last
@@ -668,7 +668,7 @@ Item {
                                             topLeftRadius: parent.topLeftRadius; bottomLeftRadius: parent.bottomLeftRadius
                                             topRightRadius: 2; bottomRightRadius: 2
                                             color: Appearance.colors.colPrimary
-                                            Behavior on width { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
+                                            Behavior on width { NumberAnimation { duration: Appearance.durations.large; easing.type: Easing.OutCubic } }
                                         }
                                     }
                                     SlicePiece {
@@ -1077,7 +1077,7 @@ Item {
                     width: parent.width * Math.max(0.04, Math.min(1, rr.fraction)) * (root.animationReady ? 1 : 0)
                     height: parent.height; radius: 2
                     color: Appearance.colors.colPrimary
-                    Behavior on width { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
+                    Behavior on width { NumberAnimation { duration: Appearance.durations.large; easing.type: Easing.OutCubic } }
                 }
             }
             StyledText {
@@ -1283,7 +1283,7 @@ Item {
                             GradientStop { position: 0; color: ColorUtils.transparentize(row.barColour, 0.5) }
                             GradientStop { position: 1; color: row.barColour }
                         }
-                        Behavior on width { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
+                        Behavior on width { NumberAnimation { duration: Appearance.durations.large; easing.type: Easing.OutCubic } }
                     }
                 }
             }

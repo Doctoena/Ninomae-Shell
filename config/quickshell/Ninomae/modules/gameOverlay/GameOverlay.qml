@@ -301,7 +301,7 @@ Scope {
                     anchors { left: parent.left; top: parent.top }
                     height: Math.min(layout.height, sections.implicitHeight + foot.implicitHeight + 46) // As tall as it needs
                     anchors.leftMargin: window.shown ? 0 : -48
-                    Behavior on anchors.leftMargin { animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
+                    Behavior on anchors.leftMargin { NumberAnimation { duration: Appearance.durations.large; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel } }
                     width: Math.round(Math.max(380, Math.min(520, layout.width * 0.28)))
                     opacity: layout.panelOpacity
                     Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
@@ -450,7 +450,7 @@ Scope {
                     id: rightColumn
                     anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
                     anchors.rightMargin: window.shown ? 0 : -48
-                    Behavior on anchors.rightMargin { animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
+                    Behavior on anchors.rightMargin { NumberAnimation { duration: Appearance.durations.large; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel } }
                     width: Math.round(Math.max(320, Math.min(420, layout.width * 0.22)))
                     opacity: layout.panelOpacity
                     Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
