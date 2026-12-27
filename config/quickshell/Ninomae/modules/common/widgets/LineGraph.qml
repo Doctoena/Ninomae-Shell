@@ -4,7 +4,7 @@ import qs.modules.common
 import qs.modules.common.functions
 
 /**
- * Small filled line graph over quiet guides at 50 % and the baseline (battery popup, resource monitor).
+ * Small filled line graph over quiet guides at 50 % and the baseline (resource monitor).
  * points: Qt.point(x, value), both 0–1 (x from the left edge, value from the bottom).
  * Until there are two points, or while hideLine is set, it shows emptyText instead. guides: false drops the guides.
  * Extra children (a current-value label) go on top.

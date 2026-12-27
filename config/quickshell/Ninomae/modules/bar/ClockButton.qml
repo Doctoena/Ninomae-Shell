@@ -2,8 +2,8 @@ import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
 
-// A button of the clock's drawer: one of the bar's flat pieces, joined to those beside it, with an icon and a name (or
-// the icon alone). `main` solid in the accent (the open page)
+// A button of the clock's and the battery's drawers: one of the bar's flat pieces, joined to those beside it, with an icon and a name (or
+// the icon alone). `main` solid in the accent (the open page, the power mode that's on)
 BarSegment {
     id: root
     property string symbol

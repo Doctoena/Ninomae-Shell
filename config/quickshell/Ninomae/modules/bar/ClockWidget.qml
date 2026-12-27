@@ -54,8 +54,7 @@ Item {
         onPressed: root.open = !root.open && Date.now() - dismissedAt > 250
         ClockWidgetTooltip {
             id: drawer
-            hoverTarget: mouseArea
-            openOnHover: false
+            hangsFrom: mouseArea
             wanted: root.open
             dismissable: true
             onDismissed: {

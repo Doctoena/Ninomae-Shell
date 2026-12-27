@@ -55,8 +55,7 @@ MouseArea {
     }
 
     BarDrawerPopup {
-        hoverTarget: root
-        openOnHover: false
+        hangsFrom: root
         wanted: root.open && ScreenShare.active
         Item { // Fixed-width wrapper: the drawer sizes itself from this (a layout ignores a set implicitWidth)
             implicitWidth: 340

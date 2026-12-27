@@ -2,7 +2,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
 
-// A small round button on one of the clock drawer's pieces: an icon, with a name when there's room. `main` solid in the
+// A small round button on one of the clock's and the battery's drawers' pieces: an icon, with a name when there's room. `main` solid in the
 // accent (Join, Directions), `lit` in a colour of its own (a reminder set)
 Rectangle {
     id: root

@@ -3,12 +3,16 @@ import qs.modules.common.widgets
 import qs.modules.common.functions
 import qs.services
 import QtQuick
+import Quickshell
 // Bar battery: a tiny upright battery, a fine rim and its cap, filled inside to the level, and the percentage, the
-// accent line under them while pointed at (which also shows the battery drawer). The accent while charging, red when low,
+// accent line under them while pointed at. A click opens the battery drawer, another (or one elsewhere) closes it. The accent while charging, red when low,
 // as its segment (BarContent) lights then.
 MouseArea {
     id: root
-    readonly property bool open: drawer.wanted // Its drawer: the piece lights (BarContent)
+    property bool open: false // Its drawer: the piece lights (BarContent)
+    // The bar gone (locked, a fullscreen game), or the battery taken off it: the drawer goes with it
+    readonly property bool barShown: visible && (root.QsWindow.window?.visible ?? true)
+    onBarShownChanged: if (!barShown) open = false
     property color statusColor: Battery.isLowAndUnplugged ? Appearance.colors.colError
         : Battery.isCharging ? Appearance.colors.colPrimary
         : Appearance.colors.colOnLayer0
@@ -16,8 +20,12 @@ MouseArea {
     implicitWidth: Math.ceil(row.implicitWidth) + 11 * 2 // Whole pixels: text widths are fractional, and the parts left of it would blur
     implicitHeight: 36 // As every part of the bar
     hoverEnabled: true
+    cursorShape: Qt.PointingHandCursor
+    // A press here while it's open also counts as one outside the drawer: just closed by that, it stays closed
+    property double dismissedAt: 0
+    onPressed: open = !open && Date.now() - dismissedAt > 250
 
-    HoverLine { shown: root.containsMouse; capsule: true }
+    HoverLine { shown: root.containsMouse && !root.open; capsule: true }
 
     Row {
         id: row
@@ -66,6 +74,12 @@ MouseArea {
 
     BatteryPopup {
         id: drawer
-        hoverTarget: root
+        hangsFrom: root
+        wanted: root.open
+        dismissable: true
+        onDismissed: {
+            root.dismissedAt = Date.now();
+            root.open = false;
+        }
     }
 }

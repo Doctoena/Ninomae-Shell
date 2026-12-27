@@ -258,7 +258,7 @@ change any of them there.
 |---|---|
 | **Player** | Controls, the track and the app's own volume. It can show a visualizer instead of the track (**Settings → Bar**) |
 | **Clock** | The day on a dial, the weather hour by hour and what's coming up, with pages for the week and the month. Point at an hour to see what it brings. Add your Nextcloud, Radicale or iCloud calendars in **Settings → Calendar & weather** |
-| **Battery** | Its graph, and the time left |
+| **Battery** | The time left, the last 12 hours and where the charge is heading, what's using power, and the power modes. On a fast laptop screen it can switch to 60 Hz and back |
 | **Red capsule** | An app is sharing your screen. It says which, and stops it |
 
 **Bitwarden** logins, from bitwarden.com or your own Vaultwarden, show in app search once you log in from

@@ -43,33 +43,8 @@ Singleton {
         return `battery_charging_${steps.find((s, i) => i === steps.length - 1 || percent < (s + steps[i + 1]) / 2)}`;
     }
 
-    // Health from UPower's battery device (the display device is an aggregate without it); technology and
-    // voltage, which UPower doesn't expose, from sysfs. No processes
+    // The battery itself (the display device is an aggregate of them all)
     readonly property UPowerDevice batteryDevice: UPower.devices.values.find(d => d.isLaptopBattery) ?? null
-    readonly property bool healthKnown: batteryDevice?.healthSupported ?? false
-    readonly property real healthPercent: healthKnown ? batteryDevice.healthPercentage : 100
-    readonly property string sysfsPath: batteryDevice?.nativePath ? `/sys/class/power_supply/${batteryDevice.nativePath}` : ""
-    property string technology: ""
-    property real voltage: 0
-    FileView {
-        path: root.sysfsPath ? `${root.sysfsPath}/technology` : ""
-        onLoaded: root.technology = text().trim()
-        onLoadFailed: () => {}
-    }
-    FileView { id: voltageFile; path: root.sysfsPath ? `${root.sysfsPath}/voltage_now` : ""; blockAllReads: true; onLoadFailed: () => {} }
-    function readVoltage() {
-        if (!root.sysfsPath) return;
-        voltageFile.reload();
-        const microvolts = parseInt(voltageFile.text());
-        root.voltage = isNaN(microvolts) ? 0 : microvolts / 1e6;
-    }
-    Timer {
-        interval: 300000 // Voltage drifts slowly; the popup only shows one decimal
-        running: root.available
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: root.readVoltage()
-    }
 
     // Charge history from UPower's own log, /var/lib/upower/history-charge-<model>-<design Wh>.dat: one
     // "unix time<TAB>percent<TAB>state" line per change, written out every few minutes. No processes
@@ -79,6 +54,10 @@ Singleton {
     // [{ t: unix seconds, plugged }], oldest first. The first entry is the log's start when the state is null
     property var historyStartPlugged: null
     property var historyChanges: []
+    // When the laptop was off or asleep, [{ a, b: unix seconds, off }]: the log is silent then. It has an "unknown" line
+    // from each start, so a gap with one was off. One without was sleep, unless the charge was only holding still (full)
+    property var historyGaps: []
+    readonly property int shortestGap: 1200
     property real _historySince: 0 // Last plug/unplug in the log, and whether the log ends plugged in
     property bool _historyPlugged: false
     property real _liveSince: 0 // Last plug/unplug seen while running (the log can lag by minutes)
@@ -91,8 +70,9 @@ Singleton {
         nameFilters: [`history-charge-${(root.batteryDevice?.model ?? "").replace(/ /g, "_")}-*.dat`]
         showDirs: false
     }
+    readonly property string historyPath: root.available && historyFolder.count > 0 ? historyFolder.get(0, "filePath") : ""
     FileView {
-        path: root.available && historyFolder.count > 0 ? historyFolder.get(0, "filePath") : ""
+        path: root.historyPath
         watchChanges: true
         onFileChanged: reload()
         onLoaded: root.parseHistory(text())
@@ -100,12 +80,19 @@ Singleton {
     }
     function parseHistory(text) {
         const from = Date.now() / 1000 - root.historySpan;
-        const points = [], changes = [];
+        const points = [], changes = [], gaps = [];
+        let lastTime = 0, lastState = "", started = false;
         let since = 0, plugged = null, startPlugged = null;
         for (const line of text.split("\n")) {
             const [t, v, state] = line.split("\t");
             const time = Number(t);
+            if (state === "unknown") started = true;
             if (!time || !state || state === "unknown") continue;
+            if (lastTime > 0 && time > from && time - lastTime > root.shortestGap && (started || ["charging", "discharging"].includes(lastState)))
+                gaps.push({ a: lastTime, b: time, off: started });
+            lastTime = time;
+            lastState = state;
+            started = false;
             const nowPlugged = state !== "discharging";
             if (plugged !== null && nowPlugged !== plugged) since = time;
             if (time < from) startPlugged = nowPlugged;
@@ -116,10 +103,38 @@ Singleton {
             else points.push(point);
         }
         root.history = points;
+        root.historyGaps = gaps;
         root.historyStartPlugged = startPlugged;
         root.historyChanges = changes;
         root._historySince = since;
         root._historyPlugged = plugged ?? false;
+    }
+
+    // The power it drew on battery over the same span, from UPower's log of that beside the other: the average of each
+    // quarter of an hour with a reading, [{ t: its start in unix seconds, w: watts }]. Read while a graph shows it (drawWatchers)
+    readonly property int drawStep: 900
+    property int drawWatchers: 0
+    property var draw: []
+    FileView {
+        path: root.drawWatchers > 0 ? root.historyPath.replace("history-charge-", "history-rate-") : ""
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: root.parseDraw(text())
+        onLoadFailed: () => {}
+    }
+    function parseDraw(text) {
+        const from = Date.now() / 1000 - root.historySpan;
+        const steps = new Map();
+        for (const line of text.split("\n")) {
+            const [t, w, state] = line.split("\t");
+            if (!(Number(t) >= from) || state !== "discharging" || !(Number(w) > 0)) continue;
+            const start = Math.floor(Number(t) / root.drawStep) * root.drawStep;
+            const step = steps.get(start) ?? { sum: 0, count: 0 };
+            step.sum += Number(w);
+            step.count++;
+            steps.set(start, step);
+        }
+        root.draw = [...steps].map(([t, s]) => ({ t: t, w: s.sum / s.count }));
     }
 
     // ── Warnings ──
@@ -193,7 +208,6 @@ Singleton {
     onIsPluggedInChanged: {
         if (!root.available) return;
         root._liveSince = Date.now() / 1000;
-        root.readVoltage(); // Jumps on plug/unplug
         if (root.inSettingsApp) return;
         root.clearStaleWarnings();
         if (root.soundEnabled) Audio.playSystemSound(isPluggedIn ? "power-plug" : "power-unplug");

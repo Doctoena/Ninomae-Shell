@@ -86,7 +86,7 @@ ContentPage {
         }
         ConfigSwitch {
             text: Translation.tr("Battery")
-            description: Translation.tr("Point at it for the time left")
+            description: Translation.tr("Click it for the time left and what's using power")
             visible: Battery.available
             option: "bar.indicators.battery.show"
         }
