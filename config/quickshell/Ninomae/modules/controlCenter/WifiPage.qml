@@ -24,6 +24,14 @@ ColumnLayout {
         : connected ? (others.length === 1 ? Translation.tr("1 other network nearby") : others.length > 1 ? Translation.tr("%1 other networks nearby").arg(others.length)
             : Network.wifiScanning ? "" : Translation.tr("No other networks nearby")) // Available says it's searching
         : Network.wifiScanning ? Translation.tr("Searching…") : Translation.tr("Not connected")
+    // The card over the page: the network's QR code, or joining a hidden one
+    property Component card: null
+    Component { id: shareCard; WifiShareCard { wifiNetwork: page.connected } }
+    Component { id: hiddenCard; WifiHiddenCard {} }
+    onConnectedChanged: if (card === shareCard) card = null // It was the last network's
+    // Everyone has a login of their own (a school's, a company's): no one password to share
+    readonly property bool shareable: ![Networking.WifiSecurityType.Wpa3SuiteB192, Networking.WifiSecurityType.Wpa2Eap, Networking.WifiSecurityType.WpaEap,
+        Networking.WifiSecurityType.DynamicWep, Networking.WifiSecurityType.Leap].includes(connected?.network?.security)
     readonly property bool hasSwitch: true
     readonly property bool switchChecked: Network.wifiEnabled
     function setSwitch(on) {
@@ -85,6 +93,12 @@ ColumnLayout {
                     }
                 }
                 LinkButton {
+                    visible: page.shareable
+                    symbol: "qr_code_2"
+                    label: Translation.tr("Share")
+                    onClicked: page.card = shareCard
+                }
+                LinkButton {
                     symbol: "link_off"
                     label: Translation.tr("Disconnect")
                     onClicked: page.connected?.network?.disconnect()
@@ -119,6 +133,8 @@ ColumnLayout {
     }
     PageLinks {
         links: [{ symbol: "settings_ethernet", label: Translation.tr("Network settings"),
-            run: () => Quickshell.execDetached(["bash", "-c", `${Network.ethernet ? Config.options.apps.networkEthernet : Config.options.apps.network}`]) }]
+            run: () => Quickshell.execDetached(["bash", "-c", `${Network.ethernet ? Config.options.apps.networkEthernet : Config.options.apps.network}`]) },
+            { symbol: "wifi_find", label: Translation.tr("Join a hidden network"), stay: true, run: () => page.card = hiddenCard }]
+            .filter(link => !link.stay || Network.wifiEnabled)
     }
 }

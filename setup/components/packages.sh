@@ -28,7 +28,8 @@ PACKAGES=(
     # services/EasyEffects.qml, its gate, leveller and EQ from lsp-plugins-lv2)
     wireplumber pipewire-utils pavucontrol playerctl cava mpvpaper ffmpeg-free brightnessctl
     easyeffects lsp-plugins-lv2
-    NetworkManager nm-connection-editor bluez blueman upower power-profiles-daemon
+    # (qrencode-libs: the QR code that shares your Wi-Fi, scripts/network/wifi.py)
+    NetworkManager nm-connection-editor qrencode-libs bluez blueman upower power-profiles-daemon
     # Compressed swap in RAM, Fedora's default (removing the KDE group took it out once)
     zram-generator-defaults
     # Desktop services and helpers used by the shell (gnome-keyring-pam: login unlocks the keyring)

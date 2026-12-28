@@ -40,6 +40,7 @@ RippleButton {
         }
         StyledText {
             anchors.verticalCenter: parent.verticalCenter
+            visible: text !== "" // An icon by itself
             text: root.label
             font.pixelSize: Appearance.font.pixelSize.small
             font.weight: Font.DemiBold

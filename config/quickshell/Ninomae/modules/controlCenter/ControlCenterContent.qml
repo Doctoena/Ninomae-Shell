@@ -14,7 +14,8 @@ import Quickshell.Services.UPower
  * The control centre window's content: its page list on the left (PageMenu: its name at the top, a page each with
  * where it stands, Settings and Collapse at the foot), the open page on the right under Settings' header, with the
  * on/off switch beside Close for Wi-Fi and Bluetooth.
- * A page is a ColumnLayout that can set `subtitle`, and `hasSwitch` / `switchChecked` / setSwitch(on)
+ * A page is a ColumnLayout that can set `subtitle`, and `hasSwitch` / `switchChecked` / setSwitch(on), and `card`, a
+ * PageCard to show over it all
  */
 Item {
     id: root
@@ -154,6 +155,18 @@ Item {
                 opacity: Math.max(0, Math.min(1, (flick.contentY - flick.headerRoom) / 20))
                 visible: opacity > 0
             }
+        }
+    }
+    Loader { // The page's card, over it all
+        id: cardLoader
+        anchors.fill: parent
+        focus: true
+        sourceComponent: root.page?.card ?? null
+        onLoaded: item.forceActiveFocus()
+        onItemChanged: if (!item && root.shown) root.forceActiveFocus()
+        Connections {
+            target: cardLoader.item
+            function onClosed() { if (root.page) root.page.card = null; }
         }
     }
 }
