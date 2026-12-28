@@ -53,7 +53,6 @@ Item {
         property double dismissedAt: 0
         onPressed: root.open = !root.open && Date.now() - dismissedAt > 250
         ClockWidgetTooltip {
-            id: drawer
             hangsFrom: mouseArea
             wanted: root.open
             dismissable: true

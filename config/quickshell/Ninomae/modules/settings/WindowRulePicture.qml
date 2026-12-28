@@ -43,7 +43,6 @@ ColumnLayout {
             sourceSize.width: 900 // Fixed: never bound to a size that changes
         }
         Rectangle {
-            id: bar
             x: 6
             y: 6
             width: parent.width - 12

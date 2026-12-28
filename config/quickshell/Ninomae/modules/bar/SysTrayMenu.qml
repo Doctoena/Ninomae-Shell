@@ -13,10 +13,11 @@ import Quickshell.Widgets
 
 // Right-click menu of a tray icon. Drops out of the bar under the icon as a gooey drawer, like the other bar drawers
 // (BarDrawerPopup.qml). Three pieces joined 3 px apart, like a notification's card and actions: the app's line in an
-// accent tint (its icon on a disc in an accent ring, its name, its status in a solid capsule), its entries on a card with the row
-// you're on solid accent, gliding between them (SysTrayMenuEntry; a few choices as one segmented capsule,
-// SysTrayMenuChoices; common words get an icon, Steam's recent games theirs and what's up with them), then Open (solid accent) and the app's Quit (red) at the foot, always in the same place.
-// Submenus open in place, the app's line becoming Back with where you are.
+// accent tint (its icon on a disc in an accent ring, its name, its status in a solid capsule), its entries on a card
+// with the row you're on solid accent, gliding between them (SysTrayMenuEntry; a few choices as one segmented capsule,
+// SysTrayMenuChoices; common words get an icon, Steam's recent games theirs and what's up with them), then Open (solid
+// accent) and the app's Quit (red) at the foot, always in the same place. Submenus open in place, the app's line
+// becoming Back with where you are.
 PanelWindow {
     id: root
     required property QsMenuHandle trayItemMenuHandle
@@ -171,9 +172,9 @@ PanelWindow {
             active: root.visible
         }
         DrawerBackground { // Shared with the other drawers. Made with the window (it's created per right-click),
-            followBar: true // A card while there's no bar (a fullscreen game)
             // so the blob is there for the first frame instead of the unjoined fallback
             id: background
+            followBar: true // A card while there's no bar (a fullscreen game)
             anchors.fill: parent
             screenWidth: root.screen?.width ?? 0
             windowScreenX: root.margins.left

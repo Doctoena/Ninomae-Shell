@@ -42,10 +42,11 @@ Singleton {
         id: cava
         command: [`${Directories.scriptPath}/media/visualizer.sh`]
         property string lastFrame: ""
-        property bool worked: false // It gave a frame
+        property bool worked: false // It has given a frame since the shell started: it's installed
         stdout: SplitParser {
             onRead: frame => {
                 cava.worked = true;
+                restart.interval = 3000;
                 if (frame === cava.lastFrame) return; // Silence: the same zeros over and over
                 cava.lastFrame = frame;
                 root.levels = balance.even(frame.split(";", root.count).map(n => Number(n) / 1000));
@@ -55,12 +56,19 @@ Singleton {
             root.levels = [];
             lastFrame = "";
             if (root.watchers === 0) return;
-            // Ended on its own (the sound server restarting), or never got going
+            // Ended on its own (the sound server restarting): again until it's back. Or it never got going
             if (worked) restart.restart();
             else root.available = false;
         }
     }
-    Timer { id: restart; interval: 3000; onTriggered: { cava.worked = false; cava.running = root.watchers > 0; } }
+    Timer { // Less and less often while it doesn't last
+        id: restart
+        interval: 3000
+        onTriggered: {
+            interval = Math.min(60000, interval * 2);
+            cava.running = root.watchers > 0;
+        }
+    }
 
     // Each band between its own usual lows and highs of the last few seconds (part way: a loud band still stands out),
     // or the bass did all the moving and the treble hummed along at one height

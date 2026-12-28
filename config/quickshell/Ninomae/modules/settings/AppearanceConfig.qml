@@ -86,8 +86,8 @@ ContentPage {
             option: "appearance.wallpaperTheming.enableQtApps"
         }
         ConfigSwitch {
-            text: Translation.tr("Terminal")
-            description: Translation.tr("kitty's colours")
+            text: Translation.tr("Terminal colours")
+            description: Translation.tr("kitty's")
             option: "appearance.wallpaperTheming.enableTerminal"
         }
         ConfigSwitch {

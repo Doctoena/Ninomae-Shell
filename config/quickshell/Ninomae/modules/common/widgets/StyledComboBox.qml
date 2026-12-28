@@ -254,7 +254,6 @@ ComboBox {
                         width: ListView.view.width
                         height: menu.rowStep - menu.gap
                         FlatPiece {
-                            id: body
                             width: parent.width - (option.current ? menu.endWidth + menu.gap : 0)
                             height: parent.height
                             lit: option.current

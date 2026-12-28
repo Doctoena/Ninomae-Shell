@@ -160,7 +160,6 @@ Item {
                                         iconRotation: result.page.iconRotation || 0
                                     }
                                     Item {
-                                        id: words
                                         anchors { left: disc.right; leftMargin: button.between(10, 11); right: tail.left; rightMargin: 10; top: parent.top; bottom: parent.bottom }
                                         StyledText { // What you typed in the accent
                                             id: label

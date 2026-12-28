@@ -220,7 +220,6 @@ BarDrawerPopup {
             height: wrap.pageHeight + 28
         }
         Item {
-            id: pageArea
             x: 12
             y: 14
             width: wrap.inner
@@ -295,7 +294,6 @@ BarDrawerPopup {
 
             // ═══════ The small header: the ring, the time or the chosen day, and its weather ═══════
             Item {
-                id: header
                 width: parent.width
                 height: 66
                 opacity: Math.max(0, wrap.shrink * 5 - 4) // Once the ring is out of its way

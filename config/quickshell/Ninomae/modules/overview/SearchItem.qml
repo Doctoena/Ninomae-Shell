@@ -304,7 +304,6 @@ RippleButton {
             opacity: root.reveal
             transform: Translate { y: (1 - root.reveal) * 6 }
             ResultIcon {
-                id: bigIcon
                 x: 9
                 y: 9
                 size: 38

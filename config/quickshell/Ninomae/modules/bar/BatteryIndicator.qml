@@ -73,7 +73,6 @@ MouseArea {
     }
 
     BatteryPopup {
-        id: drawer
         hangsFrom: root
         wanted: root.open
         dismissable: true
