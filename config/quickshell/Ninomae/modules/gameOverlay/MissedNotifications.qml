@@ -9,19 +9,35 @@ import Quickshell.Services.Notifications
 
 // The in-game overlay's "While you played": notifications since the game started (since, ms), newest first. The newest
 // has its text in full and, joined under it, a field to answer in when its app takes one (a Discord message), or its
-// buttons named. The older ones are a line each. A click on one with something to open (its app's default action, or the
-// click command it brought) opens it and the overlay closes (activated). × or Clear dismisses them (from the sidebar
-// too). Hidden when there are none
+// buttons named. If it goes while you're answering, what you wrote stays with it, to copy. The older ones are a line
+// each. A click on one with something to open (its app's default action, or the click command it brought) opens it and
+// the overlay closes (activated). × or Clear dismisses them (from the sidebar too). Hidden when there are none
 EdgePanel {
     id: root
     property real since: 0
+    property real now: Date.now()
     signal putAway()
     signal activated()
     signal leftField() // Done typing: the keys are the overlay's again
     readonly property var items: since > 0 ? Notifications.list.filter(n => n.time >= since && !isSteamTip(n)).reverse() : []
     // The one on top: the newest, but not swapped under you while you're answering one
     property int heldId: -1
-    readonly property var latest: items.find(n => n.notificationId === heldId) ?? items[0] ?? null
+    property var held: null // What it said, for when it goes
+    function answerable(n) { return n?.notification?.hasInlineReply ?? false; }
+    // That one, or once it can't be answered any more the newest of the same conversation that can
+    readonly property var heldItem: {
+        if (heldId === -1) return null;
+        const same = items.find(n => n.notificationId === heldId) ?? null;
+        return answerable(same) ? same : items.find(n => answerable(n) && n.appName === held?.appName && n.summary === held?.summary) ?? same;
+    }
+    // None can, with an answer half written: that stays where it is, to copy. It never moves to someone else's message
+    readonly property bool gone: heldId !== -1 && replyInput.text !== "" && !answerable(heldItem)
+    readonly property var latest: heldItem ?? (gone ? held : items[0]) ?? null
+    function letGo() {
+        replyInput.text = "";
+        root.leftField();
+        heldId = -1;
+    }
     readonly property var older: items.filter(n => n !== latest)
     property bool showAll: false
     readonly property int olderShown: 4
@@ -39,10 +55,10 @@ EdgePanel {
     }
     function plain(text) { return (text ?? "").replace(/<[^>]*>/g, ""); }
     function ago(n) {
-        const minutes = Math.floor((Date.now() - n.time) / 60000);
+        const minutes = Math.floor((now - n.time) / 60000);
         return minutes < 1 ? Translation.tr("now") : minutes < 60 ? Translation.tr("%1 min").arg(minutes) : Translation.tr("%1 h").arg(Math.floor(minutes / 60));
     }
-    wanted: items.length > 0
+    wanted: items.length > 0 || gone
 
     PanelHead {
         Layout.fillWidth: true
@@ -65,10 +81,10 @@ EdgePanel {
             id: featured
             readonly property var n: root.latest
             readonly property bool urgent: n?.urgency === NotificationUrgency.Critical.toString()
-            readonly property bool openable: n !== null && root.openable(n)
-            readonly property bool canReply: n?.notification?.hasInlineReply ?? false
-            readonly property var namedActions: canReply ? [] : (n?.actions ?? []).filter(a => a.identifier !== "default" && a.text).slice(0, 2)
-            readonly property bool hasFoot: canReply || openable || namedActions.length > 0
+            readonly property bool openable: n !== null && !root.gone && root.openable(n)
+            readonly property bool canReply: !root.gone && root.answerable(n)
+            readonly property var namedActions: canReply || root.gone ? [] : (n?.actions ?? []).filter(a => a.identifier !== "default" && a.text).slice(0, 2)
+            readonly property bool hasFoot: canReply || root.gone || openable || namedActions.length > 0
             Layout.fillWidth: true
             implicitHeight: Math.max(words.implicitHeight, 42) + 20
             firstRow: true
@@ -126,15 +142,38 @@ EdgePanel {
             }
             DismissButton {
                 anchors { right: parent.right; top: parent.top; margins: 7 }
-                onClicked: Notifications.discardNotification(featured.n.notificationId)
+                onClicked: {
+                    const wasGone = root.gone;
+                    Notifications.discardNotification(featured.n.notificationId);
+                    if (wasGone) root.letGo();
+                }
             }
         }
-        RowLayout { // Answer it
+        OverlayPiece {
+            Layout.fillWidth: true
+            visible: root.gone
+            implicitHeight: 34
+            firstCol: true
+            lastCol: true
+            lit: true
+            StyledText {
+                anchors { left: parent.left; leftMargin: 14; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                elide: Text.ElideRight
+                text: Translation.tr("This message is gone, so it can't be answered")
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                color: Appearance.colors.colInk
+            }
+        }
+        RowLayout { // Answer it, or keep what you wrote when it's gone
             id: replyRow
             readonly property bool ready: replyInput.text.trim() !== ""
             Layout.fillWidth: true
-            visible: featured.canReply
+            visible: featured.canReply || root.gone
             spacing: 3
+            function copy() {
+                Quickshell.clipboardText = replyInput.text;
+                root.letGo();
+            }
             function send() {
                 if (!ready || !featured.canReply) return;
                 const n = featured.n;
@@ -158,7 +197,13 @@ EdgePanel {
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     onActiveFocusChanged: hold()
                     onTextChanged: hold()
-                    function hold() { root.heldId = activeFocus || text !== "" ? featured.n?.notificationId ?? -1 : -1; }
+                    function hold() {
+                        const n = activeFocus || text !== "" ? featured.n : null;
+                        if ((n?.notificationId ?? -1) === root.heldId) return;
+                        root.held = n === null ? null : { notificationId: n.notificationId, time: n.time, appName: n.appName, appIcon: n.appIcon,
+                            summary: n.summary, body: n.body, image: n.image, urgency: n.urgency, actions: [] };
+                        root.heldId = n?.notificationId ?? -1;
+                    }
                     onAccepted: replyRow.send()
                     Keys.onEscapePressed: { text = ""; root.leftField(); }
                 }
@@ -177,15 +222,15 @@ EdgePanel {
                 lastCol: true
                 lastRow: root.older.length === 0
                 solid: replyRow.ready
-                symbol: "send"
-                label: Translation.tr("Send")
+                symbol: root.gone ? "content_copy" : "send"
+                label: root.gone ? Translation.tr("Copy") : Translation.tr("Send")
                 available: replyRow.ready
-                onClicked: replyRow.send()
+                onClicked: root.gone ? replyRow.copy() : replyRow.send()
             }
         }
         RowLayout { // Its buttons, named
             Layout.fillWidth: true
-            visible: !featured.canReply && featured.hasFoot
+            visible: !featured.canReply && !root.gone && featured.hasFoot
             spacing: 3
             OverlayButton {
                 Layout.fillWidth: true

@@ -7,7 +7,7 @@ import QtQuick.Layouts
 
 // Setting up what stays on the game (Pin), over it with the overlay's panels out of the way: the pin itself where it'll
 // be, to drag, outlines of the places it can go to, to click, and in the middle its look, what's on it, how big and how
-// see-through it is. Kept for that game (overlay.setPin), and the next game's starts the same
+// see-through it is. Kept for that game (overlay.setPin), and the next game's starts the same. Cancel puts back what was there
 Item {
     id: root
     required property var overlay // GameOverlay
@@ -15,7 +15,9 @@ Item {
     readonly property string look: options.look ?? "line"
     readonly property var places: overlay.placesFor(look)
     readonly property string place: overlay.placeFor(options)
+    property bool pinnedBefore: false // Else there's nothing to unpin: that's Cancel
     signal done()
+    signal cancelled()
     function toggle(item) {
         const items = options.items ?? [];
         overlay.setPin({ items: items.includes(item) ? items.filter(k => k !== item) : [...items, item] });
@@ -180,6 +182,7 @@ Item {
                     firstRow: true
                     lastRow: true
                     firstCol: true
+                    visible: root.pinnedBefore
                     tone: Appearance.colors.colError
                     symbol: "keep_off"
                     label: Translation.tr("Unpin")
@@ -187,6 +190,17 @@ Item {
                         root.done();
                         root.overlay.unpin();
                     }
+                }
+                OverlayButton {
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    firstRow: true
+                    lastRow: true
+                    firstCol: !root.pinnedBefore
+                    symbol: "undo"
+                    label: Translation.tr("Cancel")
+                    tip: root.pinnedBefore ? Translation.tr("Puts it back as it was (Esc)") : Translation.tr("Pins nothing (Esc)")
+                    onClicked: root.cancelled()
                 }
                 OverlayButton {
                     Layout.fillWidth: true

@@ -19,12 +19,17 @@ Item {
     id: root
     required property var overlay // GameOverlay: the game, its session so far and what the buttons do
     property bool shown: false
-    property real refreshRate: 60
     readonly property bool panelsOut: shown && !viewing && !pinning
     property bool pinning: false // Setting up what stays on the game, with the panels out of the way
+    property var pinWas: null // As it was before
     function startPin() {
+        pinWas = overlay.pinState();
         if (!overlay.pin) overlay.setPin({});
         pinning = true;
+    }
+    function cancelPin() {
+        pinning = false;
+        overlay.putPinBack(pinWas);
     }
     readonly property var hidden: Persistent.states.gameOverlay.hidden
     function togglePanel(key) {
@@ -80,6 +85,8 @@ Item {
     readonly property var captures: sessionClips.concat(sessionShots).sort((a, b) => b.time - a.time)
     property int viewerIndex: -1
     readonly property bool viewing: viewerIndex >= 0 && viewerIndex < captures.length
+    property bool viewerUsed: false // Not made before: it reads a picture of every capture
+    onViewingChanged: if (viewing) viewerUsed = true
     function forget(path) { // Trashed in the viewer: gone from here, the viewer on the next one
         sessionClips = sessionClips.filter(c => c.path !== path);
         sessionShots = sessionShots.filter(c => c.path !== path);
@@ -109,13 +116,13 @@ Item {
         focus: true
         Keys.onPressed: event => {
             if (root.viewing) {
-                if (viewer.handleKey(event)) event.accepted = true;
+                if (viewer.item?.handleKey(event)) event.accepted = true;
                 return;
             }
             if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) return;
             if (root.pinning) {
                 if (event.key !== Qt.Key_Escape && event.key !== Qt.Key_N) return;
-                root.pinning = false;
+                if (event.key === Qt.Key_Escape) root.cancelPin(); else root.pinning = false;
                 event.accepted = true;
             } else if (event.key === Qt.Key_Escape) { // What's unfolded first
                 if (sound.outputMenuOpen) sound.outputMenuOpen = false;
@@ -159,7 +166,6 @@ Item {
             cpuHistory: root.overlay.cpuHistory
             gpuHistory: root.overlay.gpuHistory
             fpsHistory: root.overlay.fpsHistory
-            refreshRate: root.refreshRate
             sampleInterval: Config.options?.resources?.updateInterval ?? 3000
             cpuStats: root.overlay.cpuStats
             gpuStats: root.overlay.gpuStats
@@ -185,6 +191,7 @@ Item {
             width: root.sideWidth
             out: root.panelsOut && !root.hidden.includes("captures")
             captures: root.captures
+            now: root.now
             clipsFolder: GameClips.folderFor(GameClips.game)
             shotsFolder: root.shotsFolder
             onOpenCapture: index => root.viewerIndex = index
@@ -198,6 +205,7 @@ Item {
             width: root.sideWidth
             out: root.panelsOut && !root.hidden.includes("messages")
             since: GameClips.gameStarted
+            now: root.now
             onActivated: root.overlay.close()
             onLeftField: keys.forceActiveFocus()
             onPutAway: root.togglePanel("messages")
@@ -250,19 +258,24 @@ Item {
         active: root.pinning && root.shown
         sourceComponent: PinSetup {
             overlay: root.overlay
+            pinnedBefore: !!root.pinWas?.pin
             onDone: root.pinning = false
+            onCancelled: root.cancelPin()
         }
     }
 
-    CaptureViewer {
+    Loader {
         id: viewer
         anchors { fill: parent; margins: 16; bottomMargin: 44 }
+        active: root.viewerUsed
         visible: root.viewing
-        captures: root.captures
-        index: root.viewerIndex
-        onGoTo: i => root.viewerIndex = i
-        onBackRequested: root.viewerIndex = -1
-        onTrashed: path => root.forget(path)
+        sourceComponent: CaptureViewer {
+            captures: root.captures
+            index: root.viewerIndex
+            onGoTo: i => root.viewerIndex = i
+            onBackRequested: root.viewerIndex = -1
+            onTrashed: path => root.forget(path)
+        }
     }
     StyledText { // How to use the viewer
         anchors { bottom: parent.bottom; bottomMargin: 16; horizontalCenter: parent.horizontalCenter }

@@ -132,6 +132,11 @@ Scope {
         delete pins[pinKey];
         Persistent.states.gameOverlay.pins = pins;
     }
+    function pinState() { return { pin: root.pin, last: Persistent.states.gameOverlay.lastPin }; } // For Cancel, while setting it up
+    function putPinBack(was) {
+        if (was.pin) setPin(was.pin); else unpin();
+        Persistent.states.gameOverlay.lastPin = was.last;
+    }
     // The places a look can go to, and the one it's at: the nearest it can, when another look was put there
     function placesFor(look) {
         return look === "line" ? ["tl", "t", "tr", "bl", "b", "br"] : look === "side" ? ["tl", "l", "bl", "tr", "r", "br"]
@@ -293,7 +298,6 @@ Scope {
                 anchors.fill: parent
                 overlay: root
                 shown: window.shown
-                refreshRate: Hyprland.monitorFor(window.screen)?.lastIpcObject?.refreshRate || 60
             }
         }
     }

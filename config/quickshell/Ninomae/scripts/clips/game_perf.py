@@ -3,7 +3,7 @@
 
 Every 2 s prints a JSON line:
   {"pids": [the game's processes], "icon": its square icon or "", "gpu": "intel" | "amd" | "nvidia" | "",
-   "integrated": bool, "busy": 0–1 or -1, "fps": number or -1, "fpsAvg": …, "fpsLow": …}
+   "integrated": bool, "busy": 0–1 or -1, "fps": number or -1, "fpsAvg": …, "fpsLow": …, "fpsDown": bool}
 
 The icon: a Steam game's small square one from Steam's library cache (a jpg named by its hash, as
 on_save.sh's), for the in-game overlay's Sound.
@@ -14,9 +14,10 @@ NVIDIA's driver doesn't say, and every Vulkan program opens /dev/nvidia* just to
 it and busy on no other GPU is on the NVIDIA one (busy -1, the overlay has nvidia-smi's).
 
 The frame rate: MangoHud, when the game runs with it, writes a log as it goes (MangoHud.conf: output_folder,
-autostart_log, log_interval). The newest one written since the session started is the game's: the latest
-fps, the session's average, and its 1% low (the lowest 1 % of the samples), past its first 2 s. -1 without one. Logs older than
-two days are deleted.
+autostart_log, log_interval). The newest one written since the session started is the game's: the fps
+(the average since the last line here: one sample jumps about), the session's average, and its 1% low (the lowest
+1 % of the samples), past its first 2 s. fpsDown: far under the average for 5 s, so not for one stutter. -1 without a
+log, and the fps once it has been silent for a while. Logs older than two days are deleted.
 
 Usage: game_perf.py <MangoHud log folder> <session start, s since the epoch> <matcher> […]
 (the matchers as game_pids.py's)
@@ -33,6 +34,8 @@ from game_pids import game_pids  # noqa: E402
 
 INTERVAL = 2.0
 SKIP = 8  # A log's first samples (2 s at MangoHud.conf's log_interval=250): the game's first, near-0 frames
+SILENT = 6.0  # Seconds without a new sample until the frame rate isn't known any more
+DOWN, DOWN_FOR = 0.6, 5.0  # Under this much of the average, for this many seconds: fpsDown
 PIDS_EVERY = 5  # Ticks between looking for the game's processes, and their GPU handles, again
 VENDORS = {"i915": "intel", "xe": "intel", "amdgpu": "amd"}
 
@@ -93,7 +96,8 @@ class FpsLog:
     def __init__(self, folder, since):
         self.folder, self.since = folder, since
         self.path, self.offset, self.column, self.partial, self.skipped = None, 0, -1, "", 0
-        self.samples, self.ordered, self.total = [], [], 0.0  # As they came, and kept sorted for the 1% low
+        self.ordered, self.total = [], 0.0  # Every sample, kept sorted for the 1% low
+        self.now, self.heard, self.down_since = -1, 0.0, None  # The latest average, when, and since when it's low
 
     def find(self):
         try:
@@ -114,7 +118,8 @@ class FpsLog:
             # The same program's next log carries on: MangoHud starts one each time its config changes (its counter
             # hidden or shown, a new wallpaper's colours). Another's, the game's own after its launcher's, starts over
             if not self.path or self.program(newest) != self.program(self.path):
-                self.samples, self.ordered, self.total = [], [], 0.0
+                self.ordered, self.total = [], 0.0
+                self.now, self.down_since = -1, None
             self.path, self.offset, self.column, self.partial, self.skipped = newest, 0, -1, "", 0
         if not self.path:
             return
@@ -127,6 +132,7 @@ class FpsLog:
             return
         lines = (self.partial + text).split("\n")
         self.partial = lines.pop()  # Not finished yet
+        new = []
         for line in lines:
             cells = line.split(",")
             if self.column < 0:
@@ -140,15 +146,27 @@ class FpsLog:
             if self.skipped < SKIP:
                 self.skipped += 1
             elif fps > 0:
-                self.samples.append(fps)
+                new.append(fps)
                 bisect.insort(self.ordered, fps)
                 self.total += fps
+        clock = time.monotonic()
+        if new:
+            self.now, self.heard = sum(new) / len(new), clock
+            if self.now >= self.total / len(self.ordered) * DOWN:
+                self.down_since = None
+            elif self.down_since is None:
+                self.down_since = clock
+        elif clock - self.heard > SILENT:
+            self.now, self.down_since = -1, None
+
+    def down(self):
+        return self.down_since is not None and time.monotonic() - self.down_since >= DOWN_FOR
 
     def stats(self):
-        if not self.samples:
+        if not self.ordered:
             return -1, -1, -1
         low = self.ordered[: max(1, len(self.ordered) // 100)]
-        return self.samples[-1], self.total / len(self.samples), sum(low) / len(low)
+        return self.now, self.total / len(self.ordered), sum(low) / len(low)
 
 
 def square_icon(matchers):
@@ -205,7 +223,7 @@ def main():
         log.read()
         fps, avg, low = log.stats()
         print(json.dumps({"pids": pids, "icon": icon, "gpu": gpu, "integrated": igpu, "busy": round(min(1.0, busiest), 3) if busiest >= 0 else -1,
-                          "fps": round(fps, 1), "fpsAvg": round(avg, 1), "fpsLow": round(low, 1)}), flush=True)
+                          "fps": round(fps, 1), "fpsAvg": round(avg, 1), "fpsLow": round(low, 1), "fpsDown": log.down()}), flush=True)
         time.sleep(INTERVAL)
 
 

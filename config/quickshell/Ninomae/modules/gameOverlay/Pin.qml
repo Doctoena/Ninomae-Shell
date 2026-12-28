@@ -69,8 +69,12 @@ Item {
         }
         return "";
     }
-    function wrong(key) { // Far under this session's frame rate, too hot, nearly full or nearly empty
-        return key === "fps" ? (perf.fpsAvg ?? 0) > 0 && perf.fps < perf.fpsAvg * 0.6
+    function room(key) { // The widest its figure usually gets: it keeps that much room, so the pin holds still as they change
+        return key === "fps" ? "000" : key === "memory" ? Translation.tr("%1 GB").arg("00.0")
+            : key === "cpu" ? (ResourceUsage.cpuTemp > 0 ? "00°" : "100%") : key === "gpu" ? (gpuReads && ResourceUsage.gpuTemp > 0 ? "00°" : "100%") : "";
+    }
+    function wrong(key) { // Far under this session's frame rate for a while, too hot, nearly full or nearly empty
+        return key === "fps" ? perf.fpsDown ?? false
             : key === "cpu" ? ResourceUsage.cpuTemp >= 90
             : key === "gpu" ? gpuReads && ResourceUsage.gpuTemp >= 90
             : key === "memory" ? ResourceUsage.memoryUsed > ResourceUsage.memoryTotal * 0.95
@@ -122,13 +126,21 @@ Item {
             }
             StyledText {
                 renderType: root.textRender
-                width: Math.min(implicitWidth, figure.stacked ? 60 : 170) // A song's name
+                width: Math.min(Math.max(implicitWidth, keeps.implicitWidth), figure.stacked ? 60 : 170) // A song's name
+                horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
+                font.features: { "tnum": 1 }
                 text: root.value(figure.key)
                 textFormat: Text.PlainText
                 font.pixelSize: Appearance.font.pixelSize.small
                 font.weight: Font.DemiBold
                 color: figure.solid ? figure.ink : Appearance.colors.colInk
+                StyledText { // Its room, measured
+                    id: keeps
+                    visible: false
+                    text: root.room(figure.key)
+                    font: parent.font
+                }
             }
         }
     }
