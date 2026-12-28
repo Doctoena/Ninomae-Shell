@@ -187,6 +187,7 @@ Item { // Wrapper
         searchBar.searchInput.text = "";
         root.searchingText = "";
         root.mode = "all";
+        root.pinsOpen = false;
         // And on the first result: the text may have been empty already, so nothing else resets it
         appResults.currentIndex = 0;
         appResults.positionViewAtBeginning();
@@ -359,33 +360,63 @@ Item { // Wrapper
             ]
         }));
     }
+    // The clipboard: the pins, then the history. A long list of pins folds to its first ones, a row under them opening
+    // it, but not while searching. A pin copied again isn't in the history too
+    readonly property int pinsShown: 3
+    property bool pinsOpen: false
+    property string chooseNext: "" // The key of the row to choose in the next results, in place of the top one
     function clipboardEntries(query) {
-        return Cliphist.find(query).map(entry => {
-            const text = StringUtils.cleanCliphistEntry(entry);
-            const image = Cliphist.entryIsImage(entry);
-            const size = image ? (entry.match(/(\d+x\d+)/)?.[1] ?? "").replace("x", " × ") : "";
-            const link = !image && /^https?:\/\/\S+$/.test(text.trim());
-            const ago = Cliphist.ago(entry);
-            const colour = !image && /^(#[0-9a-f]{3}|#[0-9a-f]{6}|#[0-9a-f]{8})$/i.test(text.trim()) ? text.trim() : "";
-            const kind = image ? Translation.tr("Picture") : link ? Translation.tr("Link") : colour ? Translation.tr("Colour") : Translation.tr("Text");
-            return {
-                key: entry,
-                cliphistRawString: entry,
-                name: image ? Translation.tr("Picture") : text,
-                shownName: link ? text.trim().replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "") : "",
-                kind: [kind, ago].filter(x => x).join(" · "),
-                comment: [image && size ? size : kind, ago].filter(x => x).join(" · "),
-                materialSymbol: image ? "image" : link ? "link" : colour ? "palette" : "notes",
-                swatch: colour,
-                clickActionName: Translation.tr("Copy"),
-                type: Translation.tr("Clipboard"),
-                execute: () => Cliphist.copy(entry),
-                actions: [
-                    { name: Translation.tr("Copy"), materialIcon: "content_copy", main: true, execute: () => Cliphist.copy(entry) },
-                    { name: Translation.tr("Delete"), materialIcon: "delete", execute: () => Cliphist.deleteEntry(entry) },
-                ]
-            };
+        const pins = Cliphist.find(query, Cliphist.pins).map(e => root.clipboardEntry(e, true));
+        const folds = query.trim() === "" && pins.length > root.pinsShown + 1; // One more row is no longer than the fold
+        const hidden = folds && !root.pinsOpen ? pins.splice(root.pinsShown) : [];
+        if (folds) pins.push({
+            key: "pins-fold",
+            pinned: true,
+            stay: true,
+            name: root.pinsOpen ? Translation.tr("Show fewer") : Translation.tr("%1 more pinned").arg(hidden.length),
+            kind: "",
+            comment: root.pinsOpen ? Translation.tr("Only the newest pins") : hidden.map(e => e.shownName || e.name).join(", ").replace(/\s+/g, " "),
+            materialSymbol: root.pinsOpen ? "expand_less" : "expand_more",
+            clickActionName: root.pinsOpen ? Translation.tr("Fold") : Translation.tr("Show"),
+            type: Translation.tr("Clipboard"),
+            execute: () => {
+                root.chooseNext = root.pinsOpen ? "pins-fold" : hidden[0].key;
+                root.pinsOpen = !root.pinsOpen;
+            }
         });
+        // cliphist cuts its lines at 100 letters: a longer one may only start the same
+        const kept = new Set(Cliphist.pins.map(StringUtils.cleanCliphistEntry).filter(text => text.length < 100 && !text.startsWith("[[ binary data")));
+        return pins.concat(Cliphist.find(query).filter(e => !kept.has(StringUtils.cleanCliphistEntry(e))).map(e => root.clipboardEntry(e, false)));
+    }
+    function clipboardEntry(entry, pinned) {
+        const text = StringUtils.cleanCliphistEntry(entry);
+        const image = Cliphist.entryIsImage(entry);
+        const size = image ? (entry.match(/(\d+x\d+)/)?.[1] ?? "").replace("x", " × ") : "";
+        const link = !image && /^https?:\/\/\S+$/.test(text.trim());
+        const when = pinned ? Translation.tr("pinned %1").arg(Qt.formatDate(new Date(Number(Cliphist.pinId(entry))), "MMM d")) : Cliphist.ago(entry);
+        const colour = !image && /^(#[0-9a-f]{3}|#[0-9a-f]{6}|#[0-9a-f]{8})$/i.test(text.trim()) ? text.trim() : "";
+        const kind = image ? Translation.tr("Picture") : link ? Translation.tr("Link") : colour ? Translation.tr("Colour") : Translation.tr("Text");
+        const copy = () => pinned ? Cliphist.copyPin(entry) : Cliphist.copy(entry);
+        return {
+            key: pinned ? `pin ${entry}` : entry,
+            pinned: pinned,
+            cliphistRawString: entry,
+            file: pinned && image ? Cliphist.pinFile(entry) : "",
+            name: image ? Translation.tr("Picture") : text,
+            shownName: link ? text.trim().replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "") : "",
+            kind: [kind, pinned ? "" : when].filter(x => x).join(" · "),
+            comment: [image && size ? size : kind, when].filter(x => x).join(" · "),
+            materialSymbol: image ? "image" : link ? "link" : colour ? "palette" : "notes",
+            swatch: colour,
+            clickActionName: Translation.tr("Copy"),
+            type: Translation.tr("Clipboard"),
+            execute: copy,
+            roundActions: true,
+            actions: [{ name: Translation.tr("Copy"), materialIcon: "content_copy", main: true, execute: copy }].concat(pinned
+                ? [{ name: Translation.tr("Unpin"), materialIcon: "keep_off", stay: true, execute: () => Cliphist.unpin(entry) }]
+                : [{ name: Translation.tr("Pin"), materialIcon: "keep", stay: true, execute: () => Cliphist.pin(entry) },
+                    { name: Translation.tr("Delete"), materialIcon: "delete", execute: () => Cliphist.deleteEntry(entry) }])
+        };
     }
     // The Shell segment: the shell's own entries, the ones matching what's typed (none: a typo away, unless `exact`)
     function shellResults(query, exact = false) {
@@ -580,6 +611,8 @@ Item { // Wrapper
     }
     function headsFor(r) {
         if (root.effectiveMode === "apps") return r.map((e, i) => i === 0 ? (root.typing ? "" : Translation.tr("All apps")) : "");
+        if (root.effectiveMode === "clipboard" && r[0]?.pinned) // Nothing pinned: no names, just the history
+            return r.map((e, i) => i === 0 ? Translation.tr("Pinned") : !e.pinned && r[i - 1].pinned ? Translation.tr("Recent") : "");
         if (root.effectiveMode !== "all") return r.map(() => "");
         if (!root.typing) return r.map((e, i) => i === 0 ? (Config.options.search.mostUsedFirst && Object.keys(AppSearch.usage).length > 0 ? Translation.tr("Most used") : Translation.tr("All apps")) : "");
         const sections = r.map(root.sectionOf);
@@ -1002,7 +1035,9 @@ Item { // Wrapper
                                 root.findPlaces();
                                 appResults.changing = true; // Rows chosen in passing don't build their card
                                 values = root.results;
-                                appResults.currentIndex = 0;
+                                const next = root.chooseNext === "" ? -1 : root.results.findIndex(e => e.key === root.chooseNext);
+                                root.chooseNext = "";
+                                appResults.currentIndex = Math.max(0, next);
                                 appResults.changing = false;
                                 scrollAnim.stop();
                                 appResults.positionViewAtBeginning();

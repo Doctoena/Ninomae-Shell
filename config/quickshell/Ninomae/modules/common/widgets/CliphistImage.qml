@@ -13,7 +13,8 @@ Rectangle {
     // One file per size: a row's thumbnail and its opened picture both exist for a moment, and each deletes its own
     property string imageDecodeFileName: `${entryNumber}-${Math.round(maxHeight)}`
     property string imageDecodeFilePath: `${imageDecodePath}/${imageDecodeFileName}`
-    property string source
+    property string file // A pinned picture's own file: shown as it is, not decoded, and never deleted here
+    property string source: file
     property bool crop: false // Fill a size given to it, instead of keeping the picture's shape
     property int entryNumber: {
         if (!root.entry)
@@ -41,7 +42,7 @@ Rectangle {
     implicitHeight: imageHeight * imageScale
     implicitWidth: imageWidth * imageScale
     Component.onCompleted: {
-        decodeImageProcess.running = true;
+        if (root.file === "") decodeImageProcess.running = true;
     }
     Process {
         id: decodeImageProcess
@@ -58,7 +59,7 @@ Rectangle {
         }
     }
     Component.onDestruction: {
-        Quickshell.execDetached(["rm", "-f", "--", imageDecodeFilePath]);
+        if (root.file === "") Quickshell.execDetached(["rm", "-f", "--", imageDecodeFilePath]);
     }
     layer.enabled: true
     layer.effect: RoundedMask { maskWidth: image.width; maskHeight: image.height; radius: root.radius }

@@ -25,12 +25,12 @@ Singleton {
         const days = Math.floor(minutes / (24 * 60));
         return days === 1 ? Translation.tr("yesterday") : Translation.tr("%1 days ago").arg(days);
     }
-    // The copies with every word typed, newest first: the ones with them all together before the others
-    function find(search: string): var {
+    // The copies (or `from`, pins) with every word typed, newest first: the ones with them all together before the others
+    function find(search: string, from = entries): var {
         const typed = search.trim().toLowerCase();
-        if (typed === "") return entries;
+        if (typed === "") return from;
         const words = typed.split(/\s+/), together = [], apart = [];
-        for (const entry of entries) {
+        for (const entry of from) {
             const text = entry.slice(entry.indexOf("\t") + 1).toLowerCase();
             if (text.includes(typed)) together.push(entry);
             else if (words.every(w => text.includes(w))) apart.push(entry);
@@ -39,6 +39,54 @@ Singleton {
     }
     function entryIsImage(entry) {
         return !!(/^\d+\t\[\[.*binary data.*\d+x\d+.*\]\]$/.test(entry))
+    }
+    // ---- Pins: copies kept apart from the history, which clearing it or its limit doesn't touch ----
+    // Each is a file of what was copied, named by when it was pinned, and a line in pins.json. As an entry it's
+    // cliphist's own line with that in place of its number, so the search shows it the same way. Newest first
+    readonly property string pinsPath: `${FileUtils.trimFileProtocol(Directories.state)}/user/clipboard_pins`
+    readonly property list<string> pins: (Array.isArray(pinStore.value) ? pinStore.value : []).map(p => `${p.id}\t${p.preview}`)
+    function pinId(entry): string { return entry.split("\t")[0]; }
+    function pinFile(entry): string { return `${root.pinsPath}/${root.pinId(entry)}`; }
+    JsonStore {
+        id: pinStore
+        filePath: `${root.pinsPath}/pins.json`
+        defaultValue: []
+    }
+    function pin(entry) {
+        if (pinProc.running) return;
+        pinProc.pinned = { id: String(Date.now()), preview: entry.slice(entry.indexOf("\t") + 1) };
+        // Only leaves the history once it's safely in its file
+        pinProc.command = ["bash", "-c", `umask 077; bin="$0" e="$1" f="$2"; mkdir -p "\${f%/*}"; chmod 700 "\${f%/*}"
+            ${root.decodeCommand()} >"$f" && [ -s "$f" ] || { rm -f "$f"; exit 1; }
+            printf '%s\\n' "$e" | "$bin" delete; exit 0`, root.cliphistBinary, entry, `${root.pinsPath}/${pinProc.pinned.id}`];
+        pinProc.running = true;
+    }
+    function unpin(entry) { // Back to the history, as its newest
+        if (pinProc.running) return;
+        pinProc.pinned = null;
+        pinProc.unpinned = root.pinId(entry);
+        // Its lock, and the time noted, as cliphist_store.sh does. The file only goes once it's back
+        pinProc.command = ["bash", "-c", `exec 9>"\${XDG_RUNTIME_DIR:-/tmp}/cliphist.lock"; flock 9
+            "$0" -max-items "$2" store <"$1" || exit 1
+            id="$("$0" list | head -n 1 | cut -f1)"; [ -n "$id" ] && printf '%s\\t%s\\n' "$id" "$(date +%s)" >>"$3"
+            rm -f -- "$1"`, root.cliphistBinary, root.pinFile(entry), String(Config.options.search.clipboard.keep), root.timesPath];
+        pinProc.running = true;
+    }
+    function copyPin(entry) {
+        Quickshell.execDetached(["bash", "-c", `wl-copy <"$0"`, root.pinFile(entry)]);
+    }
+    Process {
+        id: pinProc
+        property var pinned: null // Being pinned, else `unpinned` is going back
+        property string unpinned: ""
+        onExited: exitCode => {
+            if (exitCode !== 0) {
+                console.warn("[Cliphist] Couldn't", pinned ? "pin it" : "unpin it");
+                return;
+            }
+            pinStore.commit(pinned ? [pinned].concat(pinStore.value) : pinStore.value.filter(p => p.id !== unpinned));
+            root.refresh();
+        }
     }
     function refresh() {
         readProc.buffer = []

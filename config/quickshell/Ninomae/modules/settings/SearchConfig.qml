@@ -286,7 +286,7 @@ ContentPage {
             property bool asking: false
             text: asking ? Translation.tr("Clear everything you've copied?")
                 : saved === 0 ? Translation.tr("Nothing saved") : saved === 1 ? Translation.tr("1 copy saved") : Translation.tr("%1 copies saved").arg(saved)
-            description: asking ? Translation.tr("It can't be brought back")
+            description: asking ? Cliphist.pins.length > 0 ? Translation.tr("It can't be brought back. What you've pinned stays") : Translation.tr("It can't be brought back")
                 : pictures === 0 ? "" : pictures === 1 ? Translation.tr("1 of them a picture") : Translation.tr("%1 of them pictures").arg(pictures)
             RippleButtonWithIcon {
                 visible: savedRow.asking

@@ -12,7 +12,8 @@ import Quickshell.Widgets
  * One search result, a joined piece like Settings' search results. A plain one is a line: its icon, its name, and what
  * it is on the right. The chosen one is tinted and taller: its description under the name, the main button solid on its
  * right, and its actions on a darker foot, starting under the name (Alt+1–9 runs them, Tab goes into them). A lone
- * action is a round button beside the main one instead. Clipboard rows show what they hold: a picture, a colour.
+ * action, or a clipboard row's, is a round button beside the main one instead. Clipboard rows show what they hold: a
+ * picture, a colour.
  * The chosen row's parts are only built while it's shown, and a row builds only the icon, marks and section name it has:
  * typing swaps a dozen rows at once. A section's name goes over the row that starts it.
  */
@@ -50,7 +51,8 @@ RippleButton {
         for (let i = 0; i < itemActions.length; i++) if (!itemActions[i].main) list.push(i);
         return list;
     }
-    readonly property bool lone: chips.length === 1 && !mainInLine // Beside the main button, no foot
+    // Round buttons beside the main one, no foot: a lone action, or an entry that asks for it (the clipboard's)
+    readonly property bool lone: chips.length > 0 && (chips.length === 1 || (entry?.roundActions ?? false)) && !mainInLine
     property bool showAllActions: false
     onGrownChanged: if (!grown) showAllActions = false
     signal backRequested() // Leaving the actions: focus goes back to the search field
@@ -115,14 +117,15 @@ RippleButton {
     }
 
     onClicked: {
-        GlobalStates.overviewOpen = false;
+        if (!root.entry?.stay) GlobalStates.overviewOpen = false; // `stay`: it changes the list
         if (root.entry?.type === Translation.tr("App")) AppSearch.recordLaunch(root.entry); // Most used come first
         root.entry?.execute?.(); // Called on entry so C++ methods (DesktopEntry.execute) keep their `this`
     }
     function runAction(i) {
         const action = root.itemActions[i];
         if (!action) return false;
-        GlobalStates.overviewOpen = false;
+        if (!action.stay) GlobalStates.overviewOpen = false;
+        else root.backRequested();
         action.execute(); // On the action, for the same reason
         return true;
     }
@@ -191,6 +194,7 @@ RippleButton {
                 CliphistImage {
                     anchors.fill: parent
                     entry: root.cliphistRawString
+                    file: root.entry?.file ?? ""
                     maxWidth: 512
                     maxHeight: resultIcon.size
                     crop: true
@@ -296,8 +300,11 @@ RippleButton {
             readonly property real footHeight: hasFoot ? actionFlow.implicitHeight + 8 : 0
             readonly property real fullHeight: topHeight + footHeight
             function actionButtons() {
-                if (root.lone) return [loneButton];
                 const list = [];
+                if (root.lone) {
+                    for (let i = 0; i < roundRepeater.count; i++) list.push(roundRepeater.itemAt(i));
+                    return list;
+                }
                 for (let i = 0; i < chipRepeater.count; i++) list.push(chipRepeater.itemAt(i));
                 return list.concat(moreButton);
             }
@@ -334,31 +341,35 @@ RippleButton {
                     color: Appearance.colors.colSubtextGlass
                 }
             }
-            Row { // The main action, solid, and a lone other one before it
+            Row { // The main action, solid, and any round ones before it
                 id: mainButtons
                 visible: !root.mainInLine
                 anchors { right: parent.right; rightMargin: 12 }
                 y: (cardItem.topHeight - height) / 2
                 spacing: 6
-                RippleButton {
-                    id: loneButton
-                    readonly property var act: root.lone ? root.itemActions[root.chips[0]] : null
-                    visible: act !== null
-                    implicitWidth: 30
-                    implicitHeight: 30
-                    buttonRadius: 15
-                    colBackground: activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7) : Appearance.ink(0.08)
-                    colBackgroundHover: activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.65) : Appearance.ink(0.14)
-                    colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
-                    onClicked: root.runAction(root.chips[0])
-                    Keys.onPressed: event => root.actionKey(loneButton, event)
-                    StyledToolTip { text: loneButton.act?.name ?? "" }
-                    contentItem: Item {
-                        MaterialSymbol {
-                            anchors.centerIn: parent
-                            text: loneButton.act ? loneButton.act.materialIcon || root.actionSymbol(loneButton.act.name) : ""
-                            iconSize: 17
-                            color: Appearance.colors.colPrimary
+                Repeater {
+                    id: roundRepeater
+                    model: root.lone ? root.chips : []
+                    delegate: RippleButton {
+                        id: roundButton
+                        required property int modelData
+                        readonly property var act: root.itemActions[modelData]
+                        implicitWidth: 30
+                        implicitHeight: 30
+                        buttonRadius: 15
+                        colBackground: activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7) : Appearance.ink(0.08)
+                        colBackgroundHover: activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.65) : Appearance.ink(0.14)
+                        colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+                        onClicked: root.runAction(modelData)
+                        Keys.onPressed: event => root.actionKey(roundButton, event)
+                        StyledToolTip { text: roundButton.act?.name ?? "" }
+                        contentItem: Item {
+                            MaterialSymbol {
+                                anchors.centerIn: parent
+                                text: roundButton.act ? roundButton.act.materialIcon || root.actionSymbol(roundButton.act.name) : ""
+                                iconSize: 17
+                                color: Appearance.colors.colPrimary
+                            }
                         }
                     }
                 }
