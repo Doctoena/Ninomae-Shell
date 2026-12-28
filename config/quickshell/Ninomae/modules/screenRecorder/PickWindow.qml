@@ -42,7 +42,7 @@ PanelWindow {
     }
 
     // ── An area ──
-    property rect box: ScreenRecorder.lastAreas[root.screen?.name] ?? Qt.rect(0, 0, 0, 0)
+    property rect box: ScreenRecorder.lastArea(root.screen?.name) ?? Qt.rect(0, 0, 0, 0)
     property bool drawing: false
     property real fromX
     property real fromY

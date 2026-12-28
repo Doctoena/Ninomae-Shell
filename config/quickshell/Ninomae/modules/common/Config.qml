@@ -367,10 +367,11 @@ Singleton {
             }
             property JsonObject recorder: JsonObject { // The screen recorder (services/ScreenRecorder.qml)
                 property string folder: "~/Videos/Recordings"
-                // The window's choices, kept for next time: what (screen, window, area) and the sound (none, output, both, app)
+                // The window's choices, kept for next time: what (screen, window, area) and the sound (none, output, app, allbut)
                 property string kind: "screen"
                 property string sound: "output"
-                property string app: "" // "One app": its name as gpu-screen-recorder lists it
+                property string app: "" // The one app recorded, or left out: its name as gpu-screen-recorder lists it
+                property bool mic: false // Your mic too, with whatever sound
                 property int countdown: 3 // Seconds before it starts (0: at once)
                 property int fps: 60
                 property bool cursor: true

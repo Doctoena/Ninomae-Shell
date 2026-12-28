@@ -169,7 +169,7 @@ MouseArea {
             color: root.recorder.paused ? Appearance.colors.colSubtextGlass : Appearance.colors.colOnLayer0
         }
         Row { // The sound's level line: the last moments, older ones fainter, the newest on the right
-            visible: root.phase === "recording" && !root.recorder.paused && Config.options.recorder.sound !== "none"
+            visible: root.phase === "recording" && !root.recorder.paused && root.recorder.hasSound
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
             Repeater {

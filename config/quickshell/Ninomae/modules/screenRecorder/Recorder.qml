@@ -7,15 +7,14 @@ import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Widgets
 import Quickshell.Hyprland
 
 /**
- * The screen recorder's window (RecorderService records), opened by Super+Shift+R or app search. On the left,
- * what to record as three lit round cards, the sound as rows in a well (each with its device and live level), the options
- * as a section, and Start in the game page's Play style saying what it'll do. On the right, your recordings: the newest
- * big with its buttons over it, the rest as rows with Play, Edit, Copy, Show and Trash, how many and their space at the foot.
- * Editing one fills the window with the editor (RecordingEditor). A window or an area is then picked on the live screen (PickWindow).
+ * The screen recorder's window (RecorderService records), opened by Super+Shift+R or app search, in flat joined pieces:
+ * the one picked is solid, what's on is tinted with a tick. On the left, what to record, the sound (with a row under it:
+ * the device and its live level, or the apps playing, to pick one) and your mic, the options, and Start. On the right,
+ * your recordings (RecordingsList). Editing one fills the window with the editor (RecordingEditor). A window or a new area
+ * is then picked on the live screen (PickWindow); an area recorded before starts again from here.
  * It floats (a built-in window rule matches its title), dragged by any empty part or with Super. Esc, the ✕ or closing
  * the window shuts it; Super+Shift+R again stops a recording. The bar's capsule (modules/bar/RecordingIndicator) shows the rest.
  */
@@ -34,13 +33,6 @@ Scope {
             return /hdmi|displayport/i.test(name) ? "HDMI" : node?.isSink ? Translation.tr("Speakers") : Translation.tr("Built-in mic");
         return StringUtils.quietCaps(name.replace(/\s+((Analog|Digital)\s+)?(Stereo|Mono)\b.*$/i, "")
             .replace(/(\s+(Wireless|Gaming|USB|Receiver|Dongle|Adapter|Audio))+\s*$/i, ""));
-    }
-    // "Today 21:09", "Yesterday", "Dec 13"
-    function when(ms) {
-        const d = new Date(ms), now = new Date();
-        const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
-        return days === 0 ? Translation.tr("Today %1").arg(Qt.formatTime(d, "HH:mm")) : days === 1 ? Translation.tr("Yesterday")
-            : Qt.formatDate(d, days < 300 ? "MMM d" : "MMM d yyyy");
     }
 
     Loader {
@@ -61,40 +53,28 @@ Scope {
             color: Appearance.colors.colWindowGlass
             onClosed: rec.cardOpen = false // Closed by Hyprland (Super+Q…)
 
-            readonly property var monitor: Hyprland.focusedMonitor
             readonly property var kinds: [
-                { id: "area", icon: "crop_free", name: Translation.tr("Area"), line: Translation.tr("Draw a box") },
-                { id: "window", icon: "select_window", name: Translation.tr("Window"), line: Translation.tr("Click one") },
-                { id: "screen", icon: "desktop_windows", name: Translation.tr("Screen"),
-                  line: Quickshell.screens.length > 1 ? Translation.tr("All of %1").arg(monitor?.name ?? "") : Translation.tr("All of it") }
+                { id: "area", icon: "crop_free", name: Translation.tr("Area") },
+                { id: "window", icon: "select_window", name: Translation.tr("Window") },
+                { id: "screen", icon: "desktop_windows", name: Translation.tr("Screen") }
             ]
-            // Fixed: a row's device line and live level are read by the row, so the 10 Hz level doesn't rebuild the rows
-            // (which dropped hover and clicks)
             readonly property var sounds: [
                 { id: "none", icon: "volume_off", name: Translation.tr("None") },
-                { id: "output", icon: "volume_up", name: Translation.tr("This computer") },
-                { id: "both", icon: "mic", name: Translation.tr("Computer and mic") },
-                { id: "app", icon: "graphic_eq", name: Translation.tr("One app") }
+                { id: "output", icon: "volume_up", name: Translation.tr("All of it") },
+                { id: "app", icon: "graphic_eq", name: Translation.tr("One app") },
+                { id: "allbut", icon: "voice_over_off", name: Translation.tr("All but one") }
             ]
             function step(list, current, by) {
                 const i = list.findIndex(k => k.id === current);
                 return list[Math.max(0, Math.min(list.length - 1, i + by))].id;
             }
-            readonly property bool appMissing: root.options.sound === "app" && root.options.app === ""
-            // What Start will do, on its line
-            readonly property string plan: {
-                const sound = { none: Translation.tr("no sound"), output: Translation.tr("this computer's sound"), both: Translation.tr("your sound and mic"),
-                    app: Translation.tr("%1's sound").arg(root.options.app) }[root.options.sound] ?? "";
-                const count = root.options.countdown > 0 ? Translation.tr("in %1 s").arg(root.options.countdown) : Translation.tr("at once");
-                return root.options.kind === "screen" ? [Translation.tr("Screen"), sound, count].join(" · ")
-                    : [root.options.countdown > 0 ? Translation.tr("Then %1 s").arg(root.options.countdown) : Translation.tr("Then at once"), sound].join(" · ");
-            }
+            readonly property bool picksApp: root.options.sound === "app" || root.options.sound === "allbut"
+            readonly property bool appMissing: picksApp && root.options.app === ""
+            readonly property bool again: root.options.kind === "area" && !!rec.lastArea // Start records the last area
+            // When it starts, on Start's line
+            readonly property string starts: root.options.countdown > 0 ? Translation.tr("in %1 s").arg(root.options.countdown) : Translation.tr("at once")
             // The recording being edited, the editor filling the window (rec.editFile: the notification's Edit opens it too)
             readonly property var edited: rec.recordings.find(r => r.file === rec.editFile) ?? null
-            function trash(file) { // To the Trash (gio trash: it can be put back from there)
-                if (rec.editFile === file) rec.editFile = "";
-                rec.trash(file);
-            }
 
             Item {
                 id: card
@@ -102,7 +82,7 @@ Scope {
                 focus: true
                 MouseArea { // Its empty parts move the window
                     anchors.fill: parent
-                    onPressed: card.Window.window?.startSystemMove()
+                    onPressed: { card.forceActiveFocus(); card.Window.window?.startSystemMove(); } // A name being typed is kept
                 }
                 EdgeLight { anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 120; rightMargin: 120 } strength: 0.4 }
                 Keys.onPressed: event => {
@@ -127,7 +107,7 @@ Scope {
                         StyledText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
-                            text: win.edited ? Translation.tr("Edit · %1").arg(win.edited.name.replace(/^Recording \d{4}-\d\d-\d\d \d\d-\d\d-\d\d/, root.when(win.edited.modified)))
+                            text: win.edited ? Translation.tr("Edit · %1").arg(rec.shownName(win.edited.name, rec.when(win.edited.modified)))
                                 : Translation.tr("Record")
                             font.pixelSize: Appearance.font.pixelSize.larger
                             font.weight: Font.DemiBold
@@ -188,225 +168,141 @@ Scope {
                             Layout.fillHeight: true
                             spacing: 8
 
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 8
-                                Repeater {
-                                    model: win.kinds
-                                    KindCard {}
-                                }
+                            Strip {
+                                options: win.kinds
+                                current: root.options.kind
+                                pieceHeight: 64
+                                onPicked: id => root.options.kind = id
                             }
 
                             Heading { text: Translation.tr("Sound") }
-                            Item {
-                                Layout.fillWidth: true
-                                implicitHeight: soundCol.implicitHeight + 8
-                                GlassWell { anchors.fill: parent; radius: 22 }
-                                ColumnLayout {
-                                    id: soundCol
-                                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 4 }
-                                    spacing: 0
-                                    Repeater {
-                                        model: win.sounds
-                                        SoundRow {}
-                                    }
-                                    Flow { // One app: the apps playing now, as chips
-                                        visible: root.options.sound === "app" && rec.apps.length > 0
-                                        Layout.fillWidth: true
-                                        Layout.margins: 8
-                                        Layout.topMargin: 2
-                                        spacing: 6
-                                        Repeater {
-                                            model: rec.apps
-                                            RippleButton {
-                                                id: appChip
-                                                required property string modelData
-                                                readonly property bool chosen: root.options.app === modelData
-                                                implicitHeight: 32
-                                                implicitWidth: appName.implicitWidth + 28
-                                                buttonRadius: 16
-                                                padding: 0
-                                                horizontalPadding: 0
-                                                colBackground: chosen ? Appearance.colors.colPrimary : Appearance.ink(0.07)
-                                                colBackgroundHover: chosen ? Appearance.colors.colPrimaryHover : Appearance.ink(0.12)
-                                                onClicked: root.options.app = modelData
-                                                contentItem: StyledText {
-                                                    id: appName
-                                                    horizontalAlignment: Text.AlignHCenter
-                                                    verticalAlignment: Text.AlignVCenter
-                                                    text: appChip.modelData
-                                                    font.pixelSize: Appearance.font.pixelSize.smaller
-                                                    font.weight: appChip.chosen ? Font.DemiBold : Font.Normal
-                                                    color: appChip.chosen ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
-                                                }
-                                            }
+                            ColumnLayout {
+                                spacing: 2
+                                Strip {
+                                    options: win.sounds
+                                    current: root.options.sound
+                                    joinedBelow: true
+                                    onPicked: id => { root.options.sound = id; rec.listApps(); }
+                                }
+                                SoundDetails {}
+                                Piece { // Your mic, with whatever sound
+                                    Layout.fillWidth: true
+                                    implicitHeight: 44
+                                    ends: "bl br"
+                                    lit: root.options.mic
+                                    onClicked: root.options.mic = !root.options.mic
+                                    contentItem: RowWords {
+                                        symbol: "mic"
+                                        name: Translation.tr("Your mic too")
+                                        line: !Audio.source ? Translation.tr("No mic found") : root.deviceName(Audio.source)
+                                            + (Audio.source.audio?.muted ? " · " + Translation.tr("muted") : "")
+                                        lit: root.options.mic
+                                        Levels { values: rec.micLevels; tint: root.options.mic ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass }
+                                        StyledSwitch {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            enabled: false // The whole row is the button
+                                            sizeScale: 0.52
+                                            checked: root.options.mic
                                         }
                                     }
                                 }
                             }
 
                             Heading { text: Translation.tr("Options") }
-                            Item {
-                                Layout.fillWidth: true
-                                implicitHeight: optionCol.implicitHeight + 8
-                                GlassWell { anchors.fill: parent; radius: 22 }
-                                ColumnLayout {
-                                    id: optionCol
-                                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 4 }
-                                    spacing: 0
-                                    OptionRow {
+                            ColumnLayout {
+                                spacing: 2
+                                FlatPiece {
+                                    Layout.fillWidth: true
+                                    implicitHeight: 44
+                                    topLeftRadius: 18
+                                    topRightRadius: 18
+                                    RowWords {
+                                        anchors.fill: parent
                                         symbol: "timer"
                                         name: Translation.tr("Count first")
-                                        first: true
-                                        line: root.options.countdown > 0 ? Translation.tr("Seconds before it starts") : Translation.tr("Starts at once")
-                                        Row { // The seconds, typed, or a step down or up
-                                            spacing: 4
-                                            RecDisc {
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                symbol: "remove"
-                                                tip: Translation.tr("A second less")
-                                                enabled: root.options.countdown > 0
-                                                onClicked: root.options.countdown = Math.max(0, root.options.countdown - 1)
-                                            }
-                                            NumberField {
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                implicitWidth: 52
-                                                value: root.options.countdown
-                                                from: 0
-                                                to: 60
-                                                onAccepted: newValue => { root.options.countdown = newValue; card.forceActiveFocus(); }
-                                            }
-                                            StyledText {
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                text: Translation.tr("s")
-                                                font.pixelSize: Appearance.font.pixelSize.small
-                                                color: Appearance.colors.colSubtextGlass
-                                            }
-                                            RecDisc {
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                symbol: "add"
-                                                tip: Translation.tr("A second more")
-                                                enabled: root.options.countdown < 60
-                                                onClicked: root.options.countdown = Math.min(60, root.options.countdown + 1)
-                                            }
+                                        Numbers {
+                                            values: [0, 3, 5, 10]
+                                            current: root.options.countdown
+                                            tip: n => n === 0 ? Translation.tr("Starts at once") : Translation.tr("%1 seconds before it starts").arg(n)
+                                            onPicked: n => root.options.countdown = n
                                         }
                                     }
-                                    OptionRow {
-                                        symbol: "arrow_selector_tool"
-                                        name: Translation.tr("Show the pointer")
-                                        StyledSwitch { checked: root.options.cursor; onToggled: root.options.cursor = checked }
-                                    }
-                                    OptionRow {
+                                }
+                                FlatPiece {
+                                    Layout.fillWidth: true
+                                    implicitHeight: 44
+                                    RowWords {
+                                        anchors.fill: parent
                                         symbol: "speed"
                                         name: Translation.tr("Frame rate")
-                                        line: FrameRates.fpsLine(root.options.fps)
-                                        StyledComboBox {
-                                            implicitHeight: 30 // As the switches beside it
-                                            options: FrameRates.frameRates
-                                            value: root.options.fps
-                                            fallbackText: Translation.tr("%1 fps").arg(root.options.fps)
-                                            onSelected: v => root.options.fps = v
+                                        Numbers { // The usual ones, up to the screen's own. Settings has them all
+                                            values: [30, 60, 120, FrameRates.screenRate].filter((n, i, all) => n <= FrameRates.screenRate && all.indexOf(n) === i)
+                                            current: root.options.fps
+                                            tip: n => FrameRates.fpsLine(n)
+                                            onPicked: n => root.options.fps = n
                                         }
                                     }
-                                    OptionRow {
-                                        symbol: "do_not_disturb_on"
-                                        name: Translation.tr("Hold notifications")
-                                        line: Translation.tr("So they're not in the video")
-                                        StyledSwitch { checked: root.options.holdNotifications; onToggled: root.options.holdNotifications = checked }
+                                }
+                                RowLayout {
+                                    spacing: 2
+                                    Toggle {
+                                        ends: "bl"
+                                        symbol: "arrow_selector_tool"
+                                        name: Translation.tr("Pointer")
+                                        tip: Translation.tr("Shows your pointer in the video")
+                                        lit: root.options.cursor
+                                        onClicked: root.options.cursor = !root.options.cursor
+                                    }
+                                    Toggle {
+                                        ends: "br"
+                                        symbol: "notifications_off"
+                                        name: Translation.tr("No pop-ups")
+                                        tip: Translation.tr("Holds notifications back while it records")
+                                        lit: root.options.holdNotifications
+                                        onClicked: root.options.holdNotifications = !root.options.holdNotifications
                                     }
                                 }
                             }
 
-                            Item { Layout.fillHeight: true } // Start stays at the foot, level with the well's, as the window grows
-                            StartButton {
-                                Layout.fillWidth: true
-                                Layout.topMargin: 6
+                            Item { Layout.fillHeight: true } // Start stays at the foot as the window grows
+                            RowLayout {
+                                Layout.topMargin: 2
+                                spacing: 2
+                                StartButton { Layout.fillWidth: true }
+                                Piece { // Another area than the last
+                                    visible: win.again
+                                    enabled: !win.appMissing
+                                    implicitWidth: drawRow.implicitWidth + 36
+                                    implicitHeight: 52
+                                    ends: "tr br"
+                                    lit: true
+                                    tone: Appearance.colors.colError
+                                    onClicked: rec.choose(true)
+                                    contentItem: Item {
+                                        Row {
+                                            id: drawRow
+                                            anchors.centerIn: parent
+                                            spacing: 8
+                                            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "crop_free"; iconSize: 19; color: Appearance.colors.colOnLayer0 }
+                                            StyledText {
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: Translation.tr("Draw new")
+                                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                                font.weight: Font.DemiBold
+                                                color: Appearance.colors.colOnLayer0
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
 
                         // ── Right: the recordings ──
-                        ColumnLayout {
+                        RecordingsList {
+                            recorder: rec
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            spacing: 8
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Heading { text: Translation.tr("Recordings"); Layout.fillWidth: true; Layout.topMargin: 0 }
-                                StyledText {
-                                    text: Translation.tr("Open folder")
-                                    font.pixelSize: Appearance.font.pixelSize.smaller
-                                    color: folderLink.containsMouse ? Appearance.colors.colOnLayer0 : Appearance.colors.colPrimary
-                                    MouseArea {
-                                        id: folderLink
-                                        anchors { fill: parent; margins: -4 }
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: rec.openFolder()
-                                    }
-                                }
-                            }
-                            Item {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                GlassWell { anchors.fill: parent; radius: 22 }
-
-                                // None yet
-                                ColumnLayout {
-                                    visible: rec.recordings.length === 0
-                                    anchors.centerIn: parent
-                                    width: parent.width - 60
-                                    spacing: 6
-                                    MaterialSymbol {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        text: "videocam"
-                                        iconSize: 36
-                                        color: Appearance.colors.colSubtextGlass
-                                    }
-                                    StyledText {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        text: Translation.tr("No recordings yet")
-                                        font.pixelSize: Appearance.font.pixelSize.normal
-                                        font.weight: Font.DemiBold
-                                        color: Appearance.colors.colOnLayer0
-                                    }
-                                    StyledText {
-                                        Layout.fillWidth: true
-                                        horizontalAlignment: Text.AlignHCenter
-                                        wrapMode: Text.Wrap
-                                        text: Translation.tr("They show here once you've made one, and in %1").arg(root.options.folder.replace(/\//g, "/\u2060"))
-                                        font.pixelSize: Appearance.font.pixelSize.smaller
-                                        color: Appearance.colors.colSubtextGlass
-                                    }
-                                }
-
-                                ColumnLayout {
-                                    visible: rec.recordings.length > 0
-                                    anchors { fill: parent; margins: 6 }
-                                    spacing: 0
-                                    Newest {
-                                        recording: rec.recordings[0] ?? null
-                                    }
-                                    ListView { // The rest
-                                        Layout.fillWidth: true
-                                        Layout.fillHeight: true
-                                        Layout.topMargin: 4
-                                        clip: true
-                                        boundsBehavior: Flickable.StopAtBounds
-                                        model: rec.recordings.slice(1)
-                                        delegate: RecordingRow {}
-                                    }
-                                    StyledText {
-                                        Layout.leftMargin: 8
-                                        Layout.topMargin: 4
-                                        Layout.bottomMargin: 6
-                                        text: (rec.recordings.length === 1 ? Translation.tr("1 recording") : Translation.tr("%1 recordings").arg(rec.recordings.length))
-                                            + " · " + rec.size(rec.recordingsBytes)
-                                            + (rec.saveProgress >= 0 ? " · " + Translation.tr("Saving %1 %").arg(Math.round(rec.saveProgress * 100)) : "")
-                                        font.pixelSize: Appearance.font.pixelSize.smaller
-                                        color: Appearance.colors.colSubtextGlass
-                                    }
-                                }
-                            }
+                            onRenamingChanged: if (renaming === "") card.forceActiveFocus()
                         }
                     }
                 }
@@ -433,15 +329,11 @@ Scope {
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 color: Appearance.colors.colSubtextGlass
             }
-            component Hairline: Rectangle {
-                anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 44; rightMargin: 14 }
-                height: 1
-                color: Appearance.ink(0.07)
-            }
             component Levels: Row { // The last few moments' level, the newest on the right
                 id: levels
                 property var values: []
                 property color tint
+                anchors.verticalCenter: parent?.verticalCenter
                 spacing: 2
                 height: 16
                 Repeater {
@@ -456,384 +348,278 @@ Scope {
                     }
                 }
             }
-            // What: a lit round card, its icon on a disc, a line under its name
-            component KindCard: RippleButton {
-                id: kindCard
-                required property var modelData
-                readonly property bool chosen: root.options.kind === modelData.id
+            component Strip: RowLayout { // Choices side by side, icon over name, the picked one solid
+                id: strip
+                property var options
+                property string current
+                property real pieceHeight: 58
+                property bool joinedBelow: false // A row under it: its foot isn't round
+                signal picked(string id)
                 Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                implicitHeight: 92
-                buttonRadius: 26
-                padding: 0
-                horizontalPadding: 0
-                colBackground: chosen ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82) : Appearance.ink(0.05)
-                colBackgroundHover: chosen ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.75) : Appearance.ink(0.1)
-                onClicked: root.options.kind = modelData.id
-                Rectangle {
-                    anchors.fill: parent
-                    radius: 26
-                    color: "transparent"
-                    border { width: 1; color: kindCard.chosen ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.4) : Appearance.colors.colGlassFieldRim }
-                }
-                contentItem: Item {
-                    Column {
-                        anchors.centerIn: parent
-                        spacing: 3
-                        Rectangle {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: 36
-                            height: 36
-                            radius: 18
-                            color: kindCard.chosen ? Appearance.colors.colPrimary : Appearance.ink(0.08)
-                            MaterialSymbol {
+                spacing: 2
+                Repeater {
+                    model: strip.options
+                    Piece {
+                        id: choice
+                        required property var modelData
+                        required property int index
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        implicitHeight: strip.pieceHeight
+                        solid: strip.current === modelData.id
+                        ends: (index === 0 ? strip.joinedBelow ? "tl " : "tl bl " : "") + (index === strip.options.length - 1 ? strip.joinedBelow ? "tr" : "tr br" : "")
+                        onClicked: strip.picked(modelData.id)
+                        contentItem: Item {
+                            Column {
                                 anchors.centerIn: parent
-                                text: kindCard.modelData.icon
-                                iconSize: 19
-                                fill: 1
-                                color: kindCard.chosen ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer0
+                                spacing: 2
+                                MaterialSymbol {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: choice.modelData.icon
+                                    iconSize: 21
+                                    fill: 1
+                                    color: choice.ink
+                                }
+                                StyledText {
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    text: choice.modelData.name
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.weight: Font.DemiBold
+                                    color: choice.ink
+                                }
                             }
                         }
-                        StyledText {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: kindCard.modelData.name
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            font.weight: Font.DemiBold
-                            color: Appearance.colors.colOnLayer0
-                        }
-                        StyledText {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: kindCard.modelData.line
-                            font.pixelSize: Appearance.font.pixelSize.smallest
-                            color: Appearance.colors.colSubtextGlass
-                        }
                     }
                 }
             }
-            // The sound: its icon, name over its device, the live level, a dot choice
-            component SoundRow: RippleButton {
-                id: soundRow
-                required property var modelData
-                required property int index
-                readonly property bool chosen: root.options.sound === modelData.id
-                readonly property bool afterChosen: index > 0 && win.sounds[index - 1].id === root.options.sound
-                readonly property string line: modelData.id === "output" ? root.deviceName(Audio.sink)
-                    : modelData.id === "both" ? `${root.deviceName(Audio.sink)} + ${root.deviceName(Audio.source)}`
-                    : modelData.id === "app" ? (rec.apps.length > 0 ? Translation.tr("%1 playing").arg(rec.apps.join(", ")) : Translation.tr("Nothing playing right now"))
-                    : ""
-                readonly property var levels: modelData.id === "output" ? rec.outLevels : modelData.id === "both" ? rec.micLevels : null
-                Layout.fillWidth: true
-                implicitHeight: 48
-                buttonRadius: 22
-                padding: 0
-                horizontalPadding: 0
-                colBackground: chosen ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.85) : "transparent"
-                colBackgroundHover: chosen ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : Appearance.ink(0.06)
-                onClicked: {
-                    root.options.sound = modelData.id;
-                    if (modelData.id === "app") rec.listApps();
-                }
-                Hairline { visible: soundRow.index > 0 && !soundRow.chosen && !soundRow.afterChosen }
-                contentItem: RowLayout {
-                    anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
-                    spacing: 12
-                    MaterialSymbol {
-                        text: soundRow.modelData.icon
-                        iconSize: 19
-                        fill: 1
-                        color: soundRow.chosen ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 0
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: soundRow.modelData.id === "app" && root.options.app !== "" && soundRow.chosen
-                                ? Translation.tr("One app: %1").arg(root.options.app) : soundRow.modelData.name
-                            font.pixelSize: Appearance.font.pixelSize.small
-                            font.weight: soundRow.chosen ? Font.DemiBold : Font.Normal
-                            color: Appearance.colors.colOnLayer0
-                        }
-                        StyledText {
-                            visible: text !== ""
-                            Layout.fillWidth: true
-                            elide: Text.ElideRight
-                            text: soundRow.line
-                            font.pixelSize: Appearance.font.pixelSize.smallest
-                            color: Appearance.colors.colSubtextGlass
-                        }
-                    }
-                    Levels {
-                        visible: !!soundRow.levels
-                        values: soundRow.levels ?? []
-                        tint: soundRow.chosen ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass
-                    }
-                    Rectangle { // The dot choice
-                        implicitWidth: 18
-                        implicitHeight: 18
-                        radius: 9
-                        color: "transparent"
-                        border { width: 2; color: soundRow.chosen ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass }
-                        Rectangle {
-                            visible: soundRow.chosen
-                            anchors.centerIn: parent
-                            width: 8
-                            height: 8
-                            radius: 4
-                            color: Appearance.colors.colPrimary
-                        }
-                    }
-                }
-            }
-            // An option: its icon, name (a line under it if it has one), its control at the end
-            component OptionRow: Item {
-                id: optionRow
+            component RowWords: Item { // A row's icon, name (a line under it if it has one), what's at its end
+                id: rowWords
                 property string symbol
                 property string name
                 property string line: ""
-                property bool first: false
-                default property alias control: end.data
-                Layout.fillWidth: true
-                implicitHeight: Math.max(46, words.implicitHeight + 14)
-                Hairline { visible: !optionRow.first }
+                property bool lit: false
+                default property alias end: endRow.data
                 MaterialSymbol {
-                    x: 12
+                    x: 14
                     anchors.verticalCenter: parent.verticalCenter
-                    text: optionRow.symbol
+                    text: rowWords.symbol
                     iconSize: 19
                     fill: 1
-                    color: Appearance.colors.colSubtextGlass
+                    color: rowWords.lit ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass
                 }
                 Column {
-                    id: words
-                    anchors { left: parent.left; leftMargin: 44; right: end.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                    anchors { left: parent.left; leftMargin: 46; right: endRow.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
                     StyledText {
                         width: parent.width
                         elide: Text.ElideRight
-                        text: optionRow.name
+                        text: rowWords.name
                         font.pixelSize: Appearance.font.pixelSize.small
+                        font.weight: rowWords.lit ? Font.DemiBold : Font.Normal
                         color: Appearance.colors.colOnLayer0
                     }
                     StyledText {
                         visible: text !== ""
                         width: parent.width
-                        wrapMode: Text.Wrap
-                        maximumLineCount: 2
                         elide: Text.ElideRight
-                        text: optionRow.line
+                        text: rowWords.line
                         font.pixelSize: Appearance.font.pixelSize.smallest
                         color: Appearance.colors.colSubtextGlass
                     }
                 }
-                Item {
-                    id: end
-                    anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                    width: childrenRect.width
-                    height: childrenRect.height
+                Row {
+                    id: endRow
+                    anchors { right: parent.right; rightMargin: 12; top: parent.top; bottom: parent.bottom }
+                    spacing: 12
                 }
             }
-            // Start, as the game page's Play in red: a tinted pill, a solid disc with a glow ring, its name over what it'll do
+            // Under the sound: what's heard and its level, or the apps playing, to pick the one. The same height for all
+            component SoundDetails: FlatPiece {
+                Layout.fillWidth: true
+                implicitHeight: 44
+                RowWords {
+                    id: details
+                    anchors.fill: parent
+                    readonly property string sound: root.options.sound
+                    // The picked one stays, playing now or not
+                    readonly property var apps: !win.picksApp ? [] : root.options.app === "" || rec.apps.includes(root.options.app) ? rec.apps : [root.options.app, ...rec.apps]
+                    symbol: sound === "none" ? "volume_off" : win.picksApp ? win.sounds.find(s => s.id === sound)?.icon ?? "" : "headphones"
+                    name: sound === "none" ? Translation.tr("No sound from this computer") : sound === "app" ? Translation.tr("Record")
+                        : sound === "allbut" ? Translation.tr("Leave out") : root.deviceName(Audio.sink)
+                    line: sound === "output" ? Translation.tr("Everything this computer plays")
+                        : win.picksApp && apps.length === 0 ? Translation.tr("No app is playing right now") : ""
+                    Levels { visible: details.sound === "output"; values: rec.outLevels; tint: Appearance.colors.colPrimary }
+                    Flickable { // More apps than fit: dragged or scrolled along
+                        id: appFlick
+                        visible: details.apps.length > 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(contentWidth, 270)
+                        height: 28
+                        contentWidth: appRow.implicitWidth
+                        clip: contentWidth > width
+                        boundsBehavior: Flickable.StopAtBounds
+                        WheelHandler {
+                            onWheel: event => appFlick.contentX = Math.max(0, Math.min(appFlick.contentWidth - appFlick.width, appFlick.contentX - event.angleDelta.y / 2))
+                        }
+                        Row {
+                            id: appRow
+                            spacing: 2
+                            Repeater {
+                                model: details.apps
+                                Piece {
+                                    id: appPiece
+                                    required property string modelData
+                                    required property int index
+                                    readonly property var entry: AppSearch.appEntry([modelData])
+                                    implicitWidth: appName.x + appName.width + 12
+                                    implicitHeight: 28
+                                    endRadius: 10
+                                    ends: (index === 0 ? "tl bl " : "") + (index === details.apps.length - 1 ? "tr br" : "")
+                                    solid: root.options.app === modelData
+                                    onClicked: root.options.app = modelData
+                                    contentItem: Item {
+                                        Image {
+                                            id: appIcon
+                                            x: 8
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: 18
+                                            height: 18
+                                            sourceSize: Qt.size(36, 36)
+                                            source: Quickshell.iconPath(appPiece.entry?.icon || AppSearch.guessIcon(appPiece.modelData), "application-x-executable")
+                                        }
+                                        StyledText {
+                                            id: appName
+                                            x: 32
+                                            width: Math.min(implicitWidth, 120)
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            elide: Text.ElideRight
+                                            text: AppSearch.appName([appPiece.modelData])
+                                            font.pixelSize: Appearance.font.pixelSize.smaller
+                                            font.weight: appPiece.solid ? Font.DemiBold : Font.Normal
+                                            color: appPiece.ink
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            component Numbers: Row { // A number picked from a few. One set in Settings that isn't among them joins them
+                id: numbers
+                property var values
+                property int current
+                property var tip
+                signal picked(int n)
+                readonly property var shown: values.includes(current) ? values : [...values, current].sort((a, b) => a - b)
+                anchors.verticalCenter: parent?.verticalCenter
+                spacing: 2
+                Repeater {
+                    model: numbers.shown
+                    Piece {
+                        id: number
+                        required property int modelData
+                        required property int index
+                        implicitWidth: 38
+                        implicitHeight: 28
+                        endRadius: 10
+                        ends: (index === 0 ? "tl bl " : "") + (index === numbers.shown.length - 1 ? "tr br" : "")
+                        solid: numbers.current === modelData
+                        onClicked: numbers.picked(modelData)
+                        contentItem: StyledText {
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            text: number.modelData
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            font.weight: number.solid ? Font.DemiBold : Font.Normal
+                            color: number.ink
+                        }
+                        StyledToolTip { text: numbers.tip(number.modelData) }
+                    }
+                }
+            }
+            component Toggle: Piece { // On or off: tinted with a tick when on
+                id: toggle
+                property string symbol
+                property string name
+                property string tip
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                implicitHeight: 44
+                contentItem: RowWords {
+                    symbol: toggle.symbol
+                    name: toggle.name
+                    lit: toggle.lit
+                    MaterialSymbol {
+                        visible: toggle.lit
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "check"
+                        iconSize: 19
+                        color: Appearance.colors.colPrimary
+                    }
+                }
+                StyledToolTip { text: toggle.tip }
+            }
+            // Start: a solid red piece with the record dot, joined to its name over when it starts. One button
             component StartButton: RippleButton {
                 id: start
-                implicitHeight: 56
-                buttonRadius: height / 2
+                implicitHeight: 52
                 padding: 0
                 horizontalPadding: 0
+                rippleEnabled: false // It'd run over the gap between the two
+                colBackground: "transparent"
+                colBackgroundHover: "transparent"
                 enabled: !win.appMissing
-                opacity: enabled ? 1 : Appearance.fadeOff
-                colBackground: ColorUtils.transparentize(Appearance.colors.colError, 0.8)
-                colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colError, 0.72)
-                colRipple: ColorUtils.transparentize(Appearance.colors.colError, 0.6)
-                onClicked: rec.choose()
+                onClicked: rec.choose(false)
                 contentItem: Item {
                     Rectangle {
-                        id: disc
-                        anchors { left: parent.left; leftMargin: 7; verticalCenter: parent.verticalCenter }
-                        width: 42
-                        height: 42
-                        radius: 21
+                        id: lead
+                        width: 58
+                        height: parent.height
+                        radius: 5
+                        topLeftRadius: 18
+                        bottomLeftRadius: 18
                         color: Appearance.colors.colError
-                        scale: start.pressed ? 0.92 : start.hovered ? 1.06 : 1
-                        Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                        Rectangle { // The glow ring, brighter pointed at
-                            anchors { fill: parent; margins: -4 }
-                            radius: width / 2
-                            z: -1
-                            color: ColorUtils.transparentize(Appearance.colors.colError, start.hovered ? 0.62 : 0.8)
-                            Behavior on color { ColorAnimation { duration: 150 } }
-                        }
-                        Rectangle { anchors.centerIn: parent; width: 14; height: 14; radius: 7; color: Appearance.colors.colOnError }
-                    }
-                    Column {
-                        anchors { left: disc.right; leftMargin: 14; right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
-                        StyledText {
-                            text: root.options.kind === "screen" ? Translation.tr("Start recording")
-                                : root.options.kind === "window" ? Translation.tr("Pick a window") : Translation.tr("Pick an area")
-                            font.pixelSize: Appearance.font.pixelSize.large
-                            font.weight: Font.Bold
-                            color: Appearance.colors.colOnLayer0
-                        }
-                        StyledText {
-                            width: parent.width
-                            elide: Text.ElideRight
-                            text: win.appMissing ? Translation.tr("Pick the app to record first") : win.plan
-                            font.pixelSize: Appearance.font.pixelSize.smaller
-                            color: Appearance.colors.colSubtextGlass
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 16
+                            height: 16
+                            radius: 8
+                            color: Appearance.colors.colOnError
+                            scale: start.down ? 0.85 : start.hovered ? 1.15 : 1
+                            Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                         }
                     }
-                }
-            }
-            // A round button on a recording (Play tinted in the accent, white on dark over a picture)
-            component RecDisc: RippleButton {
-                id: recDisc
-                property string symbol
-                property string tip
-                property bool lead: false
-                property bool overArt: false
-                implicitWidth: 30
-                implicitHeight: 30
-                buttonRadius: 15
-                padding: 0
-                horizontalPadding: 0
-                colBackground: overArt ? Qt.rgba(0, 0, 0, 0.5) : lead ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : "transparent"
-                colBackgroundHover: overArt ? Qt.rgba(0, 0, 0, 0.65) : lead ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7) : Appearance.ink(0.1)
-                contentItem: MaterialSymbol {
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    text: recDisc.symbol
-                    iconSize: 17
-                    fill: 1
-                    color: recDisc.overArt ? "white" : recDisc.lead ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass
-                }
-                StyledToolTip { text: recDisc.tip }
-            }
-            // The newest: big, Play on it, when and how long on a chip, Edit and Show in its corner
-            component Newest: ClippingRectangle {
-                id: newest
-                property var recording
-                property bool copied: false
-                Timer { id: newestCopied; interval: 1500; onTriggered: newest.copied = false }
-                Layout.fillWidth: true
-                implicitHeight: width * 9 / 16
-                Layout.maximumHeight: Math.max(120, (parent?.height ?? 0) - 110) // In a wide, short window the rows keep some room
-                radius: 16
-                color: Appearance.recess(0.3)
-                Image {
-                    anchors.fill: parent
-                    source: newest.recording?.thumb ? `file://${newest.recording.thumb}` : ""
-                    fillMode: Image.PreserveAspectCrop
-                    sourceSize.width: 512
-                    asynchronous: true
-                }
-                RippleButton {
-                    anchors.centerIn: parent
-                    implicitWidth: 48
-                    implicitHeight: 48
-                    buttonRadius: 24
-                    padding: 0
-                    horizontalPadding: 0
-                    colBackground: Qt.rgba(0, 0, 0, 0.5)
-                    colBackgroundHover: Qt.rgba(0, 0, 0, 0.65)
-                    onClicked: rec.play(newest.recording.file)
-                    contentItem: MaterialSymbol { horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; text: "play_arrow"; iconSize: 28; fill: 1; color: "white" }
-                }
-                Rectangle {
-                    anchors { left: parent.left; bottom: parent.bottom; margins: 8 }
-                    width: newestWhen.implicitWidth + 16
-                    height: 24
-                    radius: 12
-                    color: Qt.rgba(0, 0, 0, 0.55)
-                    StyledText {
-                        id: newestWhen
-                        anchors.centerIn: parent
-                        text: newest.recording ? `${root.when(newest.recording.modified)} · ${rec.clock(newest.recording.seconds)}` : ""
-                        font.pixelSize: Appearance.font.pixelSize.smallest
-                        color: "white"
+                    Rectangle {
+                        anchors { left: lead.right; leftMargin: 2; right: parent.right; top: parent.top; bottom: parent.bottom }
+                        radius: 5
+                        topRightRadius: win.again ? 5 : 18
+                        bottomRightRadius: topRightRadius
+                        color: ColorUtils.transparentize(Appearance.colors.colError, start.hovered ? 0.72 : 0.8)
+                        border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colError, 0.68) }
+                        Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
+                        Column {
+                            anchors { left: parent.left; leftMargin: 16; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                            StyledText {
+                                width: parent.width
+                                elide: Text.ElideRight
+                                text: win.again ? Translation.tr("Same area again") : root.options.kind === "screen" ? Translation.tr("Start recording")
+                                    : root.options.kind === "window" ? Translation.tr("Pick a window") : Translation.tr("Draw an area")
+                                font.pixelSize: Appearance.font.pixelSize.normal
+                                font.weight: Font.Bold
+                                color: Appearance.colors.colOnLayer0
+                            }
+                            StyledText {
+                                width: parent.width
+                                elide: Text.ElideRight
+                                text: win.appMissing ? Translation.tr("Pick the app first")
+                                    : win.again ? `${rec.lastAreaSize} · ${win.starts}`
+                                    : root.options.kind === "screen" ? `${Quickshell.screens.length > 1 ? Hyprland.focusedMonitor?.name ?? "" : Translation.tr("Screen")} · ${win.starts}`
+                                    : Translation.tr("Then it starts %1").arg(win.starts)
+                                font.pixelSize: Appearance.font.pixelSize.smallest
+                                color: Appearance.colors.colSubtextGlass
+                            }
+                        }
                     }
-                }
-                Row {
-                    anchors { right: parent.right; bottom: parent.bottom; margins: 8 }
-                    spacing: 4
-                    RecDisc {
-                        overArt: true
-                        symbol: "movie_edit"
-                        tip: Translation.tr("Edit")
-                        enabled: rec.saveProgress < 0 && (newest.recording?.seconds ?? 0) >= 2
-                        onClicked: rec.editFile = newest.recording.file
-                    }
-                    RecDisc {
-                        overArt: true
-                        symbol: newest.copied ? "check" : "content_copy"
-                        tip: Translation.tr("Copy, to paste in a chat")
-                        onClicked: { rec.copy(newest.recording.file); newest.copied = true; newestCopied.restart(); }
-                    }
-                    RecDisc { overArt: true; symbol: "folder_open"; tip: Translation.tr("Show in folder"); onClicked: rec.show(newest.recording.file) }
-                    RecDisc { overArt: true; symbol: "delete"; tip: Translation.tr("Move to the Trash"); onClicked: win.trash(newest.recording.file) }
-                }
-            }
-            // One of the rest: its frame, name over when · length · size, Play, Edit, Show
-            component RecordingRow: Item {
-                id: recRow
-                required property var modelData
-                required property int index
-                property bool copied: false
-                Timer { id: rowCopied; interval: 1500; onTriggered: recRow.copied = false }
-                width: ListView.view.width
-                implicitHeight: 56
-                Hairline { visible: recRow.index > 0; anchors.leftMargin: 8; anchors.rightMargin: 8 }
-                ClippingRectangle {
-                    id: frame
-                    x: 8
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 70
-                    height: 40
-                    radius: 8
-                    color: Appearance.recess(0.3)
-                    Image {
-                        anchors.fill: parent
-                        source: recRow.modelData.thumb ? `file://${recRow.modelData.thumb}` : ""
-                        fillMode: Image.PreserveAspectCrop
-                        sourceSize.width: 140
-                        asynchronous: true
-                    }
-                }
-                Column {
-                    anchors { left: frame.right; leftMargin: 10; right: actions.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
-                    spacing: 1
-                    StyledText {
-                        width: parent.width
-                        elide: Text.ElideRight
-                        // Named by the recorder ("Recording 2026-12-21 21-38-20"): just "Recording", its time is on the line below
-                        text: recRow.modelData.name.replace(/^Recording \d{4}-\d\d-\d\d \d\d-\d\d-\d\d/, Translation.tr("Recording"))
-                        font.pixelSize: Appearance.font.pixelSize.small
-                        color: Appearance.colors.colOnLayer0
-                    }
-                    StyledText {
-                        width: parent.width
-                        elide: Text.ElideRight
-                        text: [root.when(recRow.modelData.modified), rec.clock(recRow.modelData.seconds), rec.size(recRow.modelData.bytes)].join(" · ")
-                        font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: Appearance.colors.colSubtextGlass
-                    }
-                }
-                Row {
-                    id: actions
-                    anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
-                    spacing: 0
-                    RecDisc { lead: true; symbol: "play_arrow"; tip: Translation.tr("Play"); onClicked: rec.play(recRow.modelData.file) }
-                    RecDisc {
-                        symbol: "movie_edit"
-                        tip: Translation.tr("Edit")
-                        enabled: rec.saveProgress < 0 && recRow.modelData.seconds >= 2
-                        onClicked: rec.editFile = recRow.modelData.file
-                    }
-                    RecDisc {
-                        symbol: recRow.copied ? "check" : "content_copy"
-                        tip: Translation.tr("Copy, to paste in a chat")
-                        onClicked: { rec.copy(recRow.modelData.file); recRow.copied = true; rowCopied.restart(); }
-                    }
-                    RecDisc { symbol: "folder_open"; tip: Translation.tr("Show in folder"); onClicked: rec.show(recRow.modelData.file) }
-                    RecDisc { symbol: "delete"; tip: Translation.tr("Move to the Trash"); onClicked: win.trash(recRow.modelData.file) }
                 }
             }
         }

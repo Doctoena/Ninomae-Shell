@@ -60,6 +60,9 @@ Singleton {
             property JsonObject emoji: JsonObject {
                 property list<string> recent: [] // The last copied first
             }
+            property JsonObject recorder: JsonObject {
+                property var areas: ({}) // Monitor name → [x, y, width, height], the area recorded last there
+            }
             property JsonObject sound: JsonObject {
                 property bool equalizerOpen: false // The control centre's EQ graph, unfolded
                 // Easy Effects' settings, put back when it starts afresh (it doesn't keep them over a reboot)

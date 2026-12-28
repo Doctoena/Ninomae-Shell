@@ -18,7 +18,14 @@ Singleton {
     id: root
     readonly property var service: loader.item?.service ?? null // null while it isn't loaded
     readonly property string state: service?.state ?? "idle" // As its own: idle, counting, recording, saved
-    property var lastAreas: ({}) // Monitor name → the box last used there (kept here until the shell restarts)
+    // The box last used on a monitor, by its name (kept over a restart), or null
+    function lastArea(name) {
+        const b = Persistent.states.recorder.areas[name];
+        return b ? Qt.rect(b[0], b[1], b[2], b[3]) : null;
+    }
+    function keepArea(name, box) {
+        Persistent.states.recorder.areas = Object.assign({}, Persistent.states.recorder.areas, { [name]: [box.x, box.y, box.width, box.height] });
+    }
 
     function load() {} // Called from shell.qml: the shortcut works without a bar too
     function wanted() { // The recorder, loaded if it isn't

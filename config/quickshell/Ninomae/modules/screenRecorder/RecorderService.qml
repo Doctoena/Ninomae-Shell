@@ -29,7 +29,7 @@ Scope {
     property bool cardOpen: false // The window (what and sound, the recordings)
     property string picking: "" // "area" or "window" while you pick on the screen, else ""
 
-    // What's recorded: "screen", "window" or "area", where, and the sound: "none", "output", "both" (and the mic), "app"
+    // What's recorded: "screen", "window" or "area", where, and the sound (options.sound: "none", "output", "app", "allbut" that app; options.mic: your mic too)
     property string kind: "screen"
     property string monitor: ""
     property string window: "" // Its address
@@ -50,6 +50,16 @@ Scope {
     function uri(path) { return "file://" + path.split("/").map(p => encodeURIComponent(p).replace(/'/g, "%27")).join("/"); }
     function size(bytes) { return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`; }
 
+    // "Today 21:09", "Yesterday", "Dec 13", as the clock writes them
+    function when(ms) {
+        const d = new Date(ms), now = new Date();
+        const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
+        return days === 0 ? Translation.tr("Today %1").arg(Qt.locale().toString(d, DateTime.timeFormat)) : days === 1 ? Translation.tr("Yesterday")
+            : Qt.formatDate(d, (DateTime.monthFirst ? "MMM d" : "d MMM") + (days < 300 ? "" : " yyyy"));
+    }
+    // One named by the recorder ("Recording 2026-12-21 21-38-20"): just "Recording" (its time is on the line below), or `auto`
+    function shownName(name, auto) { return name.replace(/^Recording \d{4}-\d\d-\d\d \d\d-\d\d-\d\d/, auto ?? Translation.tr("Recording")); }
+
     // ── Opening and picking ──
     readonly property string windowTitle: "Screen recorder" // The window rule in window-rules.default.json matches this
     function open() { // Already open: brought forward
@@ -62,17 +72,29 @@ Scope {
         else if (cardOpen || picking !== "") { cardOpen = false; picking = ""; }
         else open();
     }
-    // From the window: the screen starts at once, the others are picked on the screen first
-    function choose() {
+    // The area recorded last on the screen in focus (null: none, or the screen's another size now), and its size in pixels
+    readonly property var lastArea: {
+        const name = Hyprland.focusedMonitor?.name ?? "", box = ScreenRecorder.lastArea(name);
+        const s = Quickshell.screens.find(s => s.name === name);
+        return box && s && box.x + box.width <= s.width && box.y + box.height <= s.height ? box : null;
+    }
+    readonly property string lastAreaSize: {
+        const scale = Hyprland.focusedMonitor?.scale ?? 1;
+        return lastArea ? `${Math.round(lastArea.width * scale)} × ${Math.round(lastArea.height * scale)}` : "";
+    }
+    // From the window: the screen or the last area starts at once, a window or a new area (`draw`) is picked on the screen first
+    function choose(draw) {
+        const again = options.kind === "area" && !draw ? root.lastArea : null;
         root.cardOpen = false;
         root.monitor = Hyprland.focusedMonitor?.name ?? "";
         if (options.kind === "screen") begin("screen");
+        else if (again) pickedArea(root.monitor, again);
         else root.picking = options.kind;
     }
     function pickedArea(monitorName, box) {
         const m = Hyprland.monitors.values.find(mon => mon.name === monitorName);
         const w = Math.max(2, Math.floor(box.width / 2) * 2), h = Math.max(2, Math.floor(box.height / 2) * 2); // Even sizes
-        ScreenRecorder.lastAreas = Object.assign({}, ScreenRecorder.lastAreas, { [monitorName]: Qt.rect(box.x, box.y, box.width, box.height) });
+        ScreenRecorder.keepArea(monitorName, box);
         root.monitor = monitorName;
         root.area = Qt.rect(Math.round((m?.x ?? 0) + box.x), Math.round((m?.y ?? 0) + box.y), w, h);
         root.picking = "";
@@ -172,9 +194,10 @@ Scope {
         const m = Hyprland.monitors.values.find(mon => mon.name === root.monitor) ?? Hyprland.focusedMonitor;
         // H.264 plays everywhere (Discord's player too), but stops at 4096 px wide: wider screens (an ultrawide) in HEVC
         const wide = Math.max(m?.width ?? 0, root.kind === "area" ? root.area.width * (m?.scale ?? 1) : 0) > 4096;
-        const sound = options.sound;
-        const audio = sound === "none" ? [] : sound === "both" ? ["-a", "default_output|default_input"]
-            : sound === "app" && options.app !== "" ? ["-a", `app:${options.app}`] : ["-a", "default_output"];
+        // The sounds as one track: players only play a video's first
+        const app = options.app, sounds = [options.sound === "none" ? "" : app === "" || options.sound === "output" ? "default_output"
+            : options.sound === "allbut" ? `app-inverse:${app}` : `app:${app}`, options.mic ? "default_input" : ""].filter(s => s !== "");
+        const audio = sounds.length > 0 ? ["-a", sounds.join("|")] : [];
         root.file = `${root.folder}/Recording ${Qt.formatDateTime(new Date(), "yyyy-MM-dd HH-mm-ss")}.mp4`;
         launcher.command = [
             // The folder first. A window: the note for the portal's picker, which answers with it (no dialog). Then the
@@ -344,7 +367,25 @@ Scope {
         if (!f) return;
         Quickshell.execDetached(["gio", "trash", "--", f]);
         if (f === saved?.file) dismiss();
+        if (f === editFile) editFile = "";
         refreshSoon.restart();
+    }
+    function rename(path, name) { // In its folder, its ending kept, never over another
+        const clean = name.replace(/[\/\s\0]+/g, " ").trim().replace(/^\.+/, "");
+        const cut = path.lastIndexOf("/") + 1, to = path.slice(0, cut) + clean + path.slice(path.lastIndexOf("."));
+        if (clean === "" || to === path || renamer.running) return;
+        renamer.name = clean;
+        renamer.command = ["sh", "-c", '[ ! -e "$2" ] && mv -n -- "$1" "$2"', "rename", path, to];
+        renamer.running = true;
+    }
+    Process {
+        id: renamer
+        property string name
+        onExited: exitCode => {
+            if (exitCode !== 0) Quickshell.execDetached(["notify-send", "-a", "Screen recorder", "-i", "dialog-error",
+                Translation.tr("Couldn't rename it"), Translation.tr("There may already be one called %1").arg(name)]);
+            root.refresh();
+        }
     }
     // An edited copy beside it ("… (edit).mp4", scripts/clips/export_clip.py): the parts kept, crop, speed and sound
     // (modules/screenRecorder/RecordingEditor)
@@ -408,8 +449,8 @@ Scope {
     onStateChanged: if (state === "saved") { refresh(); notifySaved(); }
 
     // Saved: a notification with its first frame, Play, Copy (as a file, to paste in a chat), Edit (the window, editing
-    // it) and Show in folder. It waits for
-    // a click, so it goes off on its own. Sent once notifications are back on (held while recording)
+    // it) and Show in folder. It waits for a click, so it goes off on its own. Sent once notifications are back on (held
+    // while recording)
     function notifySaved() {
         const what = { window: Translation.tr("Window"), area: Translation.tr("Area") }[saved?.kind] ?? Translation.tr("Screen");
         Quickshell.execDetached(["setsid", "-f", "bash", "-c", `
@@ -433,69 +474,64 @@ Scope {
         if (cardOpen) refresh(); else open();
     }
 
-    // ── The window's live levels: what plays, and your mic, on their sound rows (the last few moments each) ──
+    // ── The sound's levels: the loudest since the last look, ten times a second (not at the peaks' own rate: each change
+    // redraws). On the window's sound rows, and while recording as one line on the bar's capsule ──
     property list<real> outLevels: [0, 0, 0, 0, 0]
     property list<real> micLevels: [0, 0, 0, 0, 0]
+    property list<real> levels: [0, 0, 0, 0, 0, 0, 0, 0]
     property real outPeak: 0
     property real micPeak: 0
+    // The sound recorded: what plays (one app's is part of it), and your mic if it's on, so you see it hears you
+    readonly property bool hasSound: options.sound !== "none" || options.mic
+    readonly property bool levelShown: state === "recording" && !paused && hasSound
+    readonly property bool rowsShown: cardOpen && editFile === "" // Not behind the editor
     function db(peak) { return peak > 0 ? Math.max(0, Math.min(1, (20 * Math.log10(peak) + 50) / 50)) : 0; } // -50 dB … 0
     PwNodePeakMonitor {
-        enabled: root.cardOpen
+        enabled: (root.rowsShown && root.options.sound === "output") || (root.levelShown && root.options.sound !== "none")
         node: Audio.sink
         onPeakChanged: root.outPeak = Math.max(root.outPeak, peak)
     }
     PwNodePeakMonitor {
-        enabled: root.cardOpen && !(Audio.source?.audio?.muted ?? true)
+        enabled: (root.rowsShown || (root.levelShown && root.options.mic)) && !(Audio.source?.audio?.muted ?? true)
         node: Audio.source
         onPeakChanged: root.micPeak = Math.max(root.micPeak, peak)
     }
     Timer {
         interval: 100
         repeat: true
-        running: root.cardOpen
+        running: root.rowsShown || root.levelShown
         onTriggered: {
-            root.outLevels = [...root.outLevels.slice(1), root.db(root.outPeak)];
-            root.micLevels = [...root.micLevels.slice(1), root.db(root.micPeak)];
+            if (root.rowsShown) {
+                root.outLevels = [...root.outLevels.slice(1), root.db(root.outPeak)];
+                root.micLevels = [...root.micLevels.slice(1), root.db(root.micPeak)];
+            } else root.levels = [...root.levels.slice(1), root.db(Math.max(root.outPeak, root.micPeak))];
             root.outPeak = 0;
             root.micPeak = 0;
         }
     }
+    onLevelShownChanged: if (!levelShown) levels = [0, 0, 0, 0, 0, 0, 0, 0]
 
-    // ── The sound level line: the loudest of the last moments, ten times a second (not at the peaks' own rate: each
-    // change redraws the bar) ──
-    property list<real> levels: [0, 0, 0, 0, 0, 0, 0, 0]
-    // The sound recorded: what plays (one app's is part of it), and with "both" your mic too, so you see it hears you
-    readonly property bool levelShown: state === "recording" && !paused && options.sound !== "none"
-    property real loudest: 0
-    PwNodePeakMonitor {
-        enabled: root.levelShown
-        node: Audio.sink
-        onPeakChanged: root.loudest = Math.max(root.loudest, peak)
-    }
-    PwNodePeakMonitor {
-        enabled: root.levelShown && root.options.sound === "both"
-        node: Audio.source
-        onPeakChanged: root.loudest = Math.max(root.loudest, peak)
-    }
-    Timer {
-        interval: 100
-        repeat: true
-        running: root.levelShown
-        onTriggered: {
-            root.levels = [...root.levels.slice(1), root.db(root.loudest)];
-            root.loudest = 0;
-        }
-        onRunningChanged: if (!running) root.levels = [0, 0, 0, 0, 0, 0, 0, 0]
-    }
-
-    // The apps playing sound now, for "One app": the names gpu-screen-recorder knows them by
+    // The apps playing sound now, for "One app" and "All but one": the names gpu-screen-recorder knows them by
     property list<string> apps: []
     function listApps() { if (!appLister.running) appLister.running = true; }
     Process {
         id: appLister
         command: ["gpu-screen-recorder", "--list-application-audio"]
         stdout: StdioCollector {
-            onStreamFinished: root.apps = text.trim().split("\n").filter((a, i, all) => a !== "" && all.indexOf(a) === i)
+            onStreamFinished: { // Only when they changed: the row's pieces are made anew with it
+                const now = text.trim().split("\n").filter((a, i, all) => a !== "" && all.indexOf(a) === i);
+                if (now.join("\n") !== root.apps.join("\n")) root.apps = now;
+            }
         }
+    }
+    Timer { // While you pick one: an app that starts playing turns up
+        interval: 3000
+        repeat: true
+        running: root.rowsShown && (root.options.sound === "app" || root.options.sound === "allbut")
+        onTriggered: root.listApps()
+    }
+    Component.onCompleted: if (options.sound === "both") { // How "computer and mic" was kept before the mic had its own switch
+        options.sound = "output";
+        options.mic = true;
     }
 }
