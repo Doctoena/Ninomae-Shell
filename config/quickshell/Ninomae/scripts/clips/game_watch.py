@@ -19,6 +19,7 @@ launcher, Steam or Lutris. Focus follows Hyprland's events at once.
 A game only counts once one of its windows has opened: Steam also runs a game's install scripts and shader
 processing under its launch wrapper while it updates, and those have none. Without Hyprland it can't tell,
 so a game counts from its first process.
+It ends with the shell that started it, crashed or killed too.
 """
 import json
 import os
@@ -265,7 +266,8 @@ def main():
     confirmed = None  # The game seen with a window: it counts until its processes end, windows or not
     waiting = None    # One seen without a window yet: looked at again when a window opens
     next_scan = 0.0
-    while True:
+    parent = os.getppid()
+    while os.getppid() == parent:  # Looked at every few seconds at most (IDLE_INTERVAL)
         now = time.monotonic()
         changed = False
         if now >= next_scan or hypr.look:
