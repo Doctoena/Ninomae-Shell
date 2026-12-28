@@ -73,13 +73,13 @@ Steam, Lutris and anything you add. News, achievements, launch options and Steam
 
 <br clear="both">
 
-<img align="right" width="54%" src="assets/readme/overlay.webp" alt="The in-game overlay: quick actions, CPU and GPU dials, volumes">
+<img align="right" width="54%" src="assets/readme/overlay.webp" alt="The in-game overlay: performance and sound on the left, captures, messages and achievements on the right, everything you press along the bottom">
 
 <br>
 
 ### Never leave the game
 
-See how your PC is doing, turn one app down and read what you missed. Save the last minute as a clip, or put up your own crosshair.
+See how your PC is doing, turn one app down and answer the message you missed. Save the last minute as a clip, or pin the frame rate so it stays there while you play.
 
 <sub><kbd>Super+Shift+U</kbd> opens the overlay</sub>
 
@@ -244,7 +244,7 @@ change any of them there.
 | **App search** | <kbd>Super+D</kbd> | <kbd>Super+E</kbd> | Apps, settings, clipboard, emoji, logins, maths, the web |
 | **Sidebar** | <kbd>Super+S</kbd> | <kbd>Super+O</kbd> | Toggles, sound, notifications and stats. Click CPU or RAM to end the busiest apps |
 | **Game launcher** | <kbd>Super+Shift+S</kbd> | <kbd>Super+Shift+O</kbd> | Steam, Lutris and added games |
-| **In-game overlay** | <kbd>Super+Shift+U</kbd> | <kbd>Super+Shift+G</kbd> | Clips, screenshots, crosshair, performance and sound |
+| **In-game overlay** | <kbd>Super+Shift+U</kbd> | <kbd>Super+Shift+G</kbd> | Clips, recording, screenshots, crosshair, performance, sound, messages and achievements |
 | **Control centre** | <kbd>Ctrl+Super+.</kbd> | <kbd>Ctrl+Super+V</kbd> | Sound, network, Bluetooth, display and power |
 | **Screenshot** | <kbd>Super+Shift+A</kbd> | <kbd>Super+Shift+A</kbd> | Area, window or screen. Copy, save, mark it up, search it, copy its text |
 | **Record the screen** | <kbd>Super+Shift+O</kbd> | <kbd>Super+Shift+R</kbd> | Area, window or screen. Press it again to stop, then edit it from the notification |
@@ -337,7 +337,9 @@ Start a search with one of these to look in just one place:
 
 </td><td>
 
-- **Overlay** · <kbd>Super+Shift+U</kbd>. Works over any game.
+- **Overlay** · <kbd>Super+Shift+U</kbd>. Works over any game. Put away the panels you don't need.
+- **Pins** · in the overlay. Frame rate, temperatures, controller battery, clock or music, kept on the game while
+  you play. Four looks, any edge or corner, remembered per game. The frame rate needs MangoHud.
 - **Clip** · <kbd>`</kbd>. The last minute with sound, and your mic if you turn it on. Only records in games.
 - **Screenshot** · <kbd>F12</kbd>. From Steam or not.
 - **Crosshair** · <kbd>Super+U</kbd>. Design it in Settings, turn it on per game.

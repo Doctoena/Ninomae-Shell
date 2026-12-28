@@ -6,7 +6,7 @@ import Quickshell
 import Quickshell.Widgets
 
 // An app's volume in the in-game overlay's sound card (OverlayVolume), for all its streams (a browser often has
-// several): its icon in a ring, its name and what it is (subtitle: the game, voice chat). The game's own sound shows as
+// several): its icon on a round, its name and what it is (subtitle: the game, voice chat). The game's own sound shows as
 // the game, with its art (gameName, gameArt)
 OverlayVolume {
     id: root
@@ -32,9 +32,8 @@ OverlayVolume {
         anchors.fill: parent
         radius: width / 2
         color: Appearance.m3colors.m3background
-        border { width: 2; color: root.colour }
         ClippingRectangle {
-            anchors { fill: parent; margins: 3 }
+            anchors.fill: parent
             radius: width / 2
             color: "transparent"
             Image { // The game's art
@@ -49,7 +48,7 @@ OverlayVolume {
         }
         IconImage { // An app's icon, from the icon theme (as the dock's)
             anchors.centerIn: parent
-            implicitSize: 20
+            implicitSize: 18
             visible: !root.game && root.iconName !== ""
             source: visible ? Quickshell.iconPath(root.iconName, "application-x-executable") : ""
         }
@@ -57,7 +56,7 @@ OverlayVolume {
             anchors.centerIn: parent
             visible: root.game ? gameArtImage.status !== Image.Ready : root.iconName === ""
             text: root.game ? "sports_esports" : "graphic_eq"
-            iconSize: 18
+            iconSize: 16
             color: Appearance.colors.colSubtext
         }
     }

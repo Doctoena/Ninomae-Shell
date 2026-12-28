@@ -104,11 +104,18 @@ class FpsLog:
         paths = [p for p in paths if os.path.getmtime(p) >= self.since]
         return max(paths, key=os.path.getmtime) if paths else None
 
+    @staticmethod
+    def program(path):  # <program>_<date>_<time>.csv
+        return os.path.basename(path).rsplit("_", 2)[0]
+
     def read(self):
         newest = self.find()
-        if newest and newest != self.path:  # A new log: the game restarted, or this is the first
+        if newest and newest != self.path:
+            # The same program's next log carries on: MangoHud starts one each time its config changes (its counter
+            # hidden or shown, a new wallpaper's colours). Another's, the game's own after its launcher's, starts over
+            if not self.path or self.program(newest) != self.program(self.path):
+                self.samples, self.ordered, self.total = [], [], 0.0
             self.path, self.offset, self.column, self.partial, self.skipped = newest, 0, -1, "", 0
-            self.samples, self.ordered, self.total = [], [], 0.0
         if not self.path:
             return
         try:

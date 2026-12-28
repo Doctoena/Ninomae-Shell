@@ -32,10 +32,8 @@ Item {
         id: actions
         onTrashed: path => root.trashed(path)
     }
-    readonly property string copiedPath: actions.copiedPath
     function copyCurrent() { actions.copy(current); }
     function openCurrent() { actions.open(current); }
-    // To the Trash
     // Trash asks twice, as the launcher's Captures: the first click (or Delete) arms it, red, a second one within
     // 4 s trashes. Another capture, or waiting, puts it back
     property bool trashArmed: false
@@ -82,10 +80,7 @@ Item {
         }
         return false;
     }
-    function timeLabel(ms) {
-        const d = new Date(ms);
-        return d.toLocaleTimeString(Qt.locale(), Locale.ShortFormat);
-    }
+    function timeLabel(ms) { return Qt.formatTime(new Date(ms), Config.options?.time?.format ?? "h:mm ap"); } // As the clock's
     function lengthLabel(s) {
         const t = Math.floor(s); // 59.6 s is 0:59, not 0:60
         return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
@@ -93,7 +88,7 @@ Item {
 
     Rectangle { // Darker than the overlay's own backdrop; a click here goes back to the overlay
         anchors.fill: parent
-        anchors.margins: -32 // Past the overlay's margins, to the screen's edges
+        anchors.margins: -44 // Past the overlay's margins, to the screen's edges
         color: Qt.rgba(0, 0, 0, 0.6)
         MouseArea {
             anchors.fill: parent
@@ -250,28 +245,30 @@ Item {
                 font.pixelSize: Appearance.font.pixelSize.smallie
                 color: Appearance.colors.colOnLayer0
             }
-            GlassStrip {
+            Row {
                 anchors.verticalCenter: parent.verticalCenter
-                StripAction {
-                    readonly property bool copied: root.copiedPath !== "" && root.copiedPath === root.current?.path
-                    implicitHeight: 36
-                    first: true
+                spacing: 3
+                OverlayButton {
+                    readonly property bool copied: actions.copiedPath !== "" && actions.copiedPath === root.current?.path
+                    firstRow: true; lastRow: true; firstCol: true
                     symbol: copied ? "check" : "content_copy"
                     label: copied ? Translation.tr("Copied") : Translation.tr("Copy")
                     tip: root.isClip ? Translation.tr("Copy the clip (Ctrl+C)") : Translation.tr("Copy the screenshot (Ctrl+C)")
                     onClicked: root.copyCurrent()
                 }
-                StripAction {
-                    implicitHeight: 36
+                OverlayButton {
                     symbol: "open_in_new"
                     label: Translation.tr("Open")
                     tip: root.isClip ? Translation.tr("Open in the video player") : Translation.tr("Open in the image viewer")
                     onClicked: root.openCurrent()
                 }
-                TrashAction {
-                    implicitHeight: 36
-                    armed: root.trashArmed
-                    hint: Translation.tr("Move to the Trash (Delete)")
+                OverlayButton {
+                    firstRow: true; lastRow: true; lastCol: true
+                    solid: root.trashArmed
+                    tone: Appearance.colors.colError
+                    symbol: root.trashArmed ? "delete_forever" : "delete"
+                    label: root.trashArmed ? Translation.tr("Sure?") : Translation.tr("Trash")
+                    tip: root.trashArmed ? Translation.tr("Click again to move to the Trash") : Translation.tr("Move to the Trash (Delete)")
                     onClicked: root.requestTrash()
                 }
             }

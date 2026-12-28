@@ -2,36 +2,18 @@ pragma ComponentBehavior: Bound
 import qs
 import qs.services
 import qs.modules.common
-import qs.modules.common.widgets
 import qs.modules.common.functions
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 
 /**
- * The in-game overlay (Super+Shift+G): one panel down the left, as tall as it needs, the game still in view
- * beside it. In the panel, each part a glass piece of its own:
- *  - the game (GameBanner: its art, and the clock and battery in its corner when the game is fullscreen: the bar is
- *    hidden then, in a window it stays above the overlay)
- *  - the quick actions in a capsule: save a clip, screenshot, crosshair, do not disturb, game mode (a key each)
- *  - the frame rate, CPU and GPU as dials over one graph (PerformancePanel), and the sound (SoundPanel): the game's
- *    own first, matched by process (game_perf.py, with game_pids.py: Steam, Lutris, Flatpak or its program) or, for a
- *    Flatpak, its app id, then voice chat, then the mic
- *  - at its foot, what's playing (NowPlaying) and how to leave
- * The cards scroll when the screen is short. What happened this session is apart, in a column down the right,
- * as it can add up fast: the clips and screenshots (CapturesPanel: one opens in CaptureViewer, over everything),
- * and under them what came in while playing (MissedNotifications), only when something did.
- * On the overlay layer of the game's screen, with the keyboard: Esc or the key again closes it, as does a
- * click on the backdrop or opening a notification. It fades out with the keyboard and clicks already back with
- * the game. Clip and screenshot close it at once, then capture, so they show the game.
- * Only exists while open. The CPU and GPU are sampled the whole time a game runs, so the graphs and their
- * average and peak cover the session (ResourceUsage reads files, or an nvidia-smi that's already running, and
- * leaves a sleeping NVIDIA GPU asleep). So is scripts/clips/game_perf.py, for the GPU the game draws on (on a
- * laptop's integrated one, that one's graph, and a warning when there's a faster one) and its frame rate, from
- * MangoHud's log when it runs with MangoHud.
+ * The in-game overlay (Super+Shift+G). It knows the running game and watches it the whole session (its frame rate, the
+ * CPU and GPU, its processes: game_perf.py), and opens the window over it; what's in the window is OverlayScreen. On the
+ * overlay layer of the game's screen, with the keyboard: Esc or the key again closes it, as does a click on the game.
+ * It also keeps what's pinned on that game over it once the overlay's closed (Pin).
  * It only opens while a game runs (GameClips' watcher), and closes if the game does. Settings → Games turns it
  * off (gameLauncher.overlayEnabled): the key then does nothing.
  */
@@ -78,7 +60,11 @@ Scope {
     // ── Capture: the overlay goes at once (no fade), then a frame later the capture, so it shows the game ──
     property string _pendingCapture: ""
     property var _captureGame: null // The game as it was on the click: it may have quit by the time the capture's taken
-    function capture(kind) {
+    function capture(kind) { // "clip", "screenshot" or "record", which ends the recording if there's one
+        if (kind === "record" && ["counting", "recording"].includes(ScreenRecorder.state)) {
+            ScreenRecorder.service?.stop();
+            return;
+        }
         root._pendingCapture = kind;
         root._captureGame = { name: GameClips.game, appid: GameClips.gameAppId, dir: root.game?.gameDir ?? "", flatpak: root.game?.flatpakId ?? "" };
         root.close();
@@ -91,16 +77,122 @@ Scope {
         interval: 150
         onTriggered: {
             if (root._pendingCapture === "clip") GameClips.save();
+            else if (root._pendingCapture === "record") ScreenRecorder.wanted()?.recordScreen();
             else if (root._pendingCapture === "screenshot") Quickshell.execDetached([
                 Quickshell.shellPath("scripts/game-launcher/game_screenshot.sh"),
                 root.screenName || (Hyprland.focusedMonitor?.name ?? ""), root._captureGame.name || "Game",
                 root._captureGame.appid, root._captureGame.dir, root._captureGame.flatpak]);
             root._pendingCapture = "";
+            captureDone.restart();
         }
     }
+    Timer { id: captureDone; interval: 800 } // The picture is taken by then: what's pinned can come back
     function openFolder(folder) {
         Quickshell.execDetached(["sh", "-c", 'mkdir -p -- "$1" && xdg-open "$1"', "open-folder", folder]);
         root.close();
+    }
+
+    function trim(path) { // In the recorder's editor
+        root.close();
+        ScreenRecorder.wanted()?.openEdit(path);
+    }
+
+    // ── Quit: the game's window is asked to close, as its × would, and the overlay goes, so what the game asks about it
+    // is in view. Still running when the overlay's opened again soon after: quit can then end its processes ──
+    property bool quitAsked: false
+    Timer { id: quitForget; interval: 180000; onTriggered: root.quitAsked = false }
+    function quit(force) {
+        const address = GameClips.gameWindow.replace(/^0x/, "");
+        if (force) {
+            const pids = root.gamePids.length > 0 ? root.gamePids
+                : [Hyprland.toplevels.values.find(t => t.address === address)?.lastIpcObject?.pid ?? 0];
+            const own = pids.filter(p => p > 1);
+            if (own.length > 0) Quickshell.execDetached(["kill", "-KILL", ...own.map(String)]);
+        } else {
+            if (address !== "") Hyprland.dispatch(`hl.dsp.window.close({ window = "address:0x${address}" })`);
+            else if (root.gamePids.length > 0) Quickshell.execDetached(["kill", "-TERM", ...root.gamePids.map(String)]); // Its window isn't known
+            root.quitAsked = true;
+            quitForget.restart();
+        }
+        root.close();
+    }
+
+    // ── What stays on the game when the overlay closes (Pin), kept for each game. A new one starts as the last was ──
+    readonly property string pinKey: GameClips.gameId || GameClips.game
+    readonly property var pin: Persistent.states.gameOverlay.pins[pinKey] ?? null
+    readonly property var newPin: Persistent.states.gameOverlay.lastPin?.look ? Persistent.states.gameOverlay.lastPin
+        : { look: "line", place: "t", seeThrough: 0.3, items: ["fps", "cpu", "gpu", "controller", "clock"] }
+    function setPin(changes) {
+        const next = Object.assign({}, pin ?? newPin, changes);
+        Persistent.states.gameOverlay.lastPin = next;
+        Persistent.states.gameOverlay.pins = Object.assign({}, Persistent.states.gameOverlay.pins, { [pinKey]: next });
+    }
+    function unpin() {
+        const pins = Object.assign({}, Persistent.states.gameOverlay.pins);
+        delete pins[pinKey];
+        Persistent.states.gameOverlay.pins = pins;
+    }
+    // The places a look can go to, and the one it's at: the nearest it can, when another look was put there
+    function placesFor(look) {
+        return look === "line" ? ["tl", "t", "tr", "bl", "b", "br"] : look === "side" ? ["tl", "l", "bl", "tr", "r", "br"]
+            : ["tl", "t", "tr", "l", "r", "bl", "b", "br"];
+    }
+    function placeFor(options) {
+        const place = options?.place ?? "t";
+        return placesFor(options?.look ?? "line").includes(place) ? place
+            : options.look === "side" ? ({ t: "tr", b: "br" })[place] : ({ l: "tl", r: "tr" })[place];
+    }
+    function pinMargins(look) { // Off the edges: the line and the side one grow out of theirs
+        return look === "line" ? { x: 8, y: 0 } : look === "side" ? { x: 0, y: 8 } : { x: 16, y: 16 };
+    }
+    // With the frame rate pinned, MangoHud's own counter goes, and comes back when it isn't (mangohud_counter.py). Again
+    // when MangoHud.conf is written anew, for a new wallpaper's colours. The shell starting mid-game: only once the
+    // game's been found, so the counter doesn't flash up
+    readonly property bool standsIn: available && (pin?.items ?? []).includes("fps")
+    onStandsInChanged: counter.soon()
+    Timer {
+        id: counter
+        running: true
+        interval: 5000
+        onTriggered: counterProc.exec(["python3", "-I", Quickshell.shellPath("scripts/clips/mangohud_counter.py"), root.standsIn ? "hide" : "show"])
+        function soon() { interval = 300; restart(); }
+    }
+    Process { id: counterProc }
+    FileView {
+        path: `${Quickshell.env("HOME")}/.config/MangoHud/MangoHud.conf`
+        printErrors: false
+        watchChanges: true
+        onFileChanged: counter.soon()
+    }
+    LazyLoader { // As the crosshair: over the game's own window while that has the focus, clicks going through it
+        active: root.available && root.pin !== null && !root.loaded && !captureTimer.running && !captureDone.running
+            && Crosshair.gameFocused && !Crosshair.blocked && Crosshair.screen !== null
+        component: PanelWindow {
+            readonly property string place: root.placeFor(root.pin)
+            readonly property var off: root.pinMargins(root.pin?.look)
+            screen: Crosshair.screen
+            exclusionMode: Crosshair.focused?.fullscreen ?? true ? ExclusionMode.Ignore : ExclusionMode.Normal // In a window: under the bar
+            anchors {
+                top: place.startsWith("t")
+                bottom: place.startsWith("b")
+                left: place.endsWith("l")
+                right: place.endsWith("r")
+            }
+            margins { top: off.y; bottom: off.y; left: off.x; right: off.x }
+            WlrLayershell.namespace: "quickshell:gamePin"
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            color: "transparent"
+            mask: Region {}
+            implicitWidth: Math.max(1, stays.implicitWidth)
+            implicitHeight: Math.max(1, stays.implicitHeight)
+            Pin {
+                id: stays
+                overlay: root
+                options: root.pin ?? ({})
+                place: root.placeFor(root.pin)
+            }
+        }
     }
 
     // ── Watched the whole session: the CPU, GPU and frame rate, the last 5 minutes for the graphs, average and
@@ -145,6 +237,7 @@ Scope {
     Connections {
         target: GameClips
         function onGameChanged() {
+            root.quitAsked = false;
             root.cpuHistory = []; root.gpuHistory = []; root.fpsHistory = [];
             root.cpuStats = { sum: 0, count: 0, peak: 0 }; root.gpuStats = { sum: 0, count: 0, peak: 0 };
         }
@@ -176,11 +269,6 @@ Scope {
     function addStat(stats, value) {
         return { sum: stats.sum + value, count: stats.count + 1, peak: Math.max(stats.peak, value) };
     }
-    function duration(minutes) {
-        return minutes < 1 ? Translation.tr("just started")
-            : minutes < 60 ? Translation.tr("%1 min").arg(minutes)
-            : Translation.tr("%1 h %2 min").arg(Math.floor(minutes / 60)).arg(minutes % 60);
-    }
 
     LazyLoader {
         active: root.loaded
@@ -201,313 +289,11 @@ Scope {
             Component.onCompleted: ready = true // Then animates in
             property bool ready: false
             readonly property bool shown: ready && root.open
-            property real now: Date.now()
-            Timer { running: true; repeat: true; interval: 15000; onTriggered: window.now = Date.now() }
-            readonly property int sessionMinutes: GameClips.gameStarted > 0 ? Math.max(0, Math.floor((now - GameClips.gameStarted) / 60000)) : -1
-
-            // ── Loaded on opening ──
-            // Clips saved since the game started, with thumbnails (made and cached by list_clips.py)
-            property var sessionClips: []
-            Process {
-                running: GameClips.gameStarted > 0
-                command: ["python3", "-I", Quickshell.shellPath("scripts/clips/list_clips.py"), GameClips.folderFor(GameClips.game),
-                          `${GameLauncherService.cacheDir}/clip-thumbs`]
-                stdout: StdioCollector {
-                    onStreamFinished: {
-                        window.sessionClips = text.split("\n").filter(l => l).map(l => {
-                            const f = l.split("\t");
-                            return { kind: "clip", time: parseFloat(f[0]) * 1000, duration: parseFloat(f[1]), width: parseInt(f[2]),
-                                     height: parseInt(f[3]), thumb: f[5], path: f.slice(6).join("\t") };
-                        }).filter(c => c.time >= GameClips.gameStarted);
-                    }
-                }
-            }
-            // Screenshots taken since then: the shell's (F12, the overlay's) and the game's own (find_screenshots.py,
-            // as the launcher's gallery). Its first line says where they go
-            property var sessionShots: []
-            property string shotsFolder: ""
-            Process {
-                running: GameClips.gameStarted > 0
-                command: ["python3", "-I", Quickshell.shellPath("scripts/game-launcher/find_screenshots.py"),
-                          GameClips.gameAppId, root.game?.gameDir ?? "", root.game?.flatpakId ?? "", GameClips.game]
-                stdout: StdioCollector {
-                    onStreamFinished: {
-                        const lines = text.split("\n").filter(l => l);
-                        window.shotsFolder = lines[0]?.startsWith("folder\t") ? lines.shift().slice(7) : "";
-                        window.sessionShots = lines.map(l => {
-                            const f = l.split("\t");
-                            return { kind: "shot", time: parseFloat(f[0]) * 1000, width: parseInt(f[1]), height: parseInt(f[2]),
-                                     path: f.slice(3).join("\t") };
-                        }).filter(c => c.time >= GameClips.gameStarted);
-                    }
-                }
-            }
-            // Both, newest first; the one open in the viewer (-1 for none)
-            readonly property var captures: sessionClips.concat(sessionShots).sort((a, b) => b.time - a.time)
-            property int viewerIndex: -1
-            readonly property bool viewing: viewerIndex >= 0 && viewerIndex < captures.length
-            function forget(path) { // Trashed in the viewer: gone from here, the viewer on the next one
-                sessionClips = sessionClips.filter(c => c.path !== path);
-                sessionShots = sessionShots.filter(c => c.path !== path);
-                viewerIndex = captures.length === 0 ? -1 : Math.min(viewerIndex, captures.length - 1);
-            }
-
-            Rectangle { // Dims the game, more behind the panels at its sides than in the middle; a click here closes
+            OverlayScreen {
                 anchors.fill: parent
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.7) }
-                    GradientStop { position: 0.4; color: Qt.rgba(0, 0, 0, 0.35) }
-                    GradientStop { position: 0.75; color: Qt.rgba(0, 0, 0, 0.35) }
-                    GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.6) }
-                }
-                opacity: window.shown ? 1 : 0
-                Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: root.close()
-                }
-            }
-
-            Item {
-                id: layout
-                anchors.fill: parent
-                anchors.margins: 16
-                focus: true
-                readonly property real panelOpacity: window.shown && !window.viewing ? 1 : 0
-                Keys.onPressed: event => {
-                    if (window.viewing) {
-                        if (viewer.handleKey(event)) event.accepted = true;
-                        return;
-                    }
-                    if (event.key === Qt.Key_Escape && soundPanel.outputMenuOpen) { // The menu first
-                        soundPanel.outputMenuOpen = false;
-                        event.accepted = true;
-                        return;
-                    }
-                    const actions = { [Qt.Key_Escape]: () => root.close(), [Qt.Key_C]: () => clipAction.trigger(),
-                        [Qt.Key_S]: () => shotAction.trigger(), [Qt.Key_X]: () => crosshairAction.trigger(),
-                        [Qt.Key_D]: () => dndAction.trigger(), [Qt.Key_G]: () => gameModeAction.trigger() };
-                    if (actions[event.key] && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
-                        actions[event.key]();
-                        event.accepted = true;
-                    }
-                }
-
-                // ── The panel, down the left: the game, the quick actions, then Performance and Sound
-                // (scrolling when the screen is short), what's playing and how to leave at its foot ──
-                OverlayPanel {
-                    id: panel
-                    anchors { left: parent.left; top: parent.top }
-                    height: Math.min(layout.height, sections.implicitHeight + foot.implicitHeight + 46) // As tall as it needs
-                    anchors.leftMargin: window.shown ? 0 : -48
-                    Behavior on anchors.leftMargin { NumberAnimation { duration: Appearance.durations.large; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel } }
-                    width: Math.round(Math.max(380, Math.min(520, layout.width * 0.28)))
-                    opacity: layout.panelOpacity
-                    Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
-
-                    StyledFlickable {
-                        id: body
-                        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: foot.top; margins: 16; bottomMargin: 14 }
-                        clip: true
-                        contentHeight: sections.implicitHeight
-                        ColumnLayout {
-                            id: sections
-                            width: body.width
-                            spacing: 8
-                            GameBanner {
-                                Layout.fillWidth: true
-                                art: root.bannerArt
-                                gameName: GameClips.game
-                                showStatus: root.gameFullscreen
-                                sessionText: window.sessionMinutes < 0 ? "" : root.duration(window.sessionMinutes)
-                                // Steam adds this session to its hours when it ends
-                                totalText: root.game?.playtime ? Translation.tr("%1 h in all").arg(Math.floor((root.game.playtime + Math.max(0, window.sessionMinutes)) / 60)) : ""
-                            }
-                            Rectangle { // The quick actions, one capsule
-                                Layout.fillWidth: true
-                                implicitHeight: actionRow.implicitHeight + 20
-                                radius: 30
-                                color: Appearance.ink(0.04)
-                                border { width: 1; color: Appearance.ink(0.09) }
-                                RowLayout {
-                                    id: actionRow
-                                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8; topMargin: 10 }
-                                    spacing: 0
-                                    OverlayQuickAction {
-                                        id: clipAction
-                                        icon: "movie"; key: "C"
-                                        text: Translation.tr("Save clip")
-                                        tip: GameClips.recording ? Translation.tr("The last %1 s").arg(GameClips.seconds)
-                                            : GameClips.enabled ? Translation.tr("Records once a game is running") : Translation.tr("Clips are off in Settings → Captures")
-                                        available: GameClips.recording
-                                        onTriggered: root.capture("clip")
-                                    }
-                                    OverlayQuickAction {
-                                        id: shotAction
-                                        icon: "screenshot_monitor"; key: "S"
-                                        text: Translation.tr("Screenshot")
-                                        tip: Translation.tr("Saved with the game's screenshots")
-                                        onTriggered: root.capture("screenshot")
-                                    }
-                                    OverlayQuickAction {
-                                        id: crosshairAction
-                                        icon: "my_location"; key: "X"
-                                        text: Translation.tr("Crosshair")
-                                        tip: Translation.tr("Its look is in Settings → Crosshair")
-                                        active: Crosshair.manual ?? Crosshair.automatic // What it does once the overlay closes
-                                        onTriggered: Crosshair.toggleOutsideOverlay()
-                                    }
-                                    OverlayQuickAction {
-                                        id: dndAction
-                                        icon: "notifications_paused"; key: "D"
-                                        text: Translation.tr("Silence")
-                                        tip: Translation.tr("Do not disturb: no pop-ups. They still wait in the sidebar")
-                                        active: Notifications.silent
-                                        onTriggered: Notifications.silent = !Notifications.silent
-                                    }
-                                    OverlayQuickAction {
-                                        id: gameModeAction
-                                        icon: "speed"; key: "G"
-                                        text: Translation.tr("Game mode")
-                                        tip: Translation.tr("No animations, blur or gaps")
-                                        active: GameModeService.active
-                                        onTriggered: GameModeService.toggle()
-                                    }
-                                }
-                            }
-                            PerformancePanel {
-                                Layout.fillWidth: true
-                                cpuHistory: root.cpuHistory
-                                gpuHistory: root.gpuHistory
-                                fpsHistory: root.fpsHistory
-                                refreshRate: Hyprland.monitorFor(window.screen)?.lastIpcObject?.refreshRate || 60
-                                sampleInterval: Config.options?.resources?.updateInterval ?? 3000
-                                cpuStats: root.cpuStats
-                                gpuStats: root.gpuStats
-                                perf: root.perf
-                                onIntegrated: root.onIntegrated
-                            }
-                            SoundPanel {
-                                id: soundPanel
-                                Layout.fillWidth: true
-                                gamePids: root.gamePids
-                                gameFlatpak: root.game?.flatpakId ?? ""
-                                gameName: GameClips.game
-                                gameArt: root.perf.icon || GameClips.gameArt // Its square icon, else its cover (a Steam game's icon is its wide logo)
-                            }
-                        }
-                    }
-
-                    ColumnLayout { // What's playing, and how to leave
-                        id: foot
-                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 16 }
-                        spacing: 12
-                        NowPlaying { Layout.fillWidth: true }
-                        RowLayout {
-                            Layout.alignment: Qt.AlignHCenter
-                            spacing: 6
-                            RoundKey { key: "Esc" }
-                            StyledText {
-                                text: Translation.tr("or")
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                color: Appearance.colors.colSubtext
-                            }
-                            RoundKey { key: "Super+Shift+G" }
-                            StyledText {
-                                text: Translation.tr("back to the game")
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                color: Appearance.colors.colSubtext
-                            }
-                        }
-                    }
-                }
-
-                // ── The outputs, out of the panel's right edge beside their button; a click anywhere else closes them ──
-                MouseArea {
-                    anchors.fill: parent
-                    visible: soundPanel.outputMenuOpen
-                    onClicked: soundPanel.outputMenuOpen = false
-                }
-                PanelSideDrawer {
-                    anchors { left: panel.right; top: panel.top; bottom: panel.bottom; leftMargin: -1 } // Over its border
-                    open: soundPanel.outputMenuOpen && layout.panelOpacity > 0
-                    onOpenChanged: if (open) anchorY = soundPanel.outputButton.mapToItem(panel, 0, soundPanel.outputButton.height / 2).y
-                    paneH: outputList.implicitHeight + 16
-                    OutputList {
-                        id: outputList
-                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
-                        outputs: soundPanel.outputs
-                        iconFor: soundPanel.outputIcon
-                        onPicked: soundPanel.outputMenuOpen = false
-                    }
-                }
-
-                // ── Down the right, what happened this session, as it adds up: the captures, and under them what
-                // came in (only when something did). Each card is as tall as it needs; together they fit the screen,
-                // the captures keeping at least half of it, and scroll inside ──
-                Item {
-                    id: rightColumn
-                    anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
-                    anchors.rightMargin: window.shown ? 0 : -48
-                    Behavior on anchors.rightMargin { NumberAnimation { duration: Appearance.durations.large; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel } }
-                    width: Math.round(Math.max(320, Math.min(420, layout.width * 0.22)))
-                    opacity: layout.panelOpacity
-                    Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
-                    readonly property int gap: 16
-                    CapturesPanel {
-                        id: capturesPanel
-                        anchors { left: parent.left; right: parent.right; top: parent.top }
-                        maxHeight: missedCard.visible
-                            ? Math.max(rightColumn.height / 2, rightColumn.height - missedCard.implicitHeight - rightColumn.gap)
-                            : rightColumn.height
-                        captures: window.captures
-                        clipsFolder: GameClips.folderFor(GameClips.game)
-                        shotsFolder: window.shotsFolder
-                        onOpenCapture: index => window.viewerIndex = index
-                        onOpenFolder: folder => root.openFolder(folder)
-                        onTrashed: path => window.forget(path)
-                    }
-                    OverlayPanel {
-                        id: missedCard
-                        anchors { left: parent.left; right: parent.right; top: capturesPanel.bottom; topMargin: rightColumn.gap }
-                        visible: missed.visible
-                        implicitHeight: missed.implicitHeight + 28
-                        height: Math.min(implicitHeight, rightColumn.height - capturesPanel.height - rightColumn.gap)
-                        StyledFlickable {
-                            anchors { fill: parent; margins: 14 }
-                            clip: true
-                            contentHeight: missed.implicitHeight
-                            MissedNotifications {
-                                id: missed
-                                width: parent.width
-                                since: GameClips.gameStarted
-                                onActivated: root.close()
-                            }
-                        }
-                    }
-                }
-
-                CaptureViewer {
-                    id: viewer
-                    anchors { fill: parent; bottomMargin: 28 }
-                    visible: window.viewing
-                    captures: window.captures
-                    index: window.viewerIndex
-                    onGoTo: i => window.viewerIndex = i
-                    onBackRequested: window.viewerIndex = -1
-                    onTrashed: path => window.forget(path)
-                }
-
-                StyledText { // How to use the viewer
-                    anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
-                    visible: window.viewing
-                    text: Translation.tr("←/→ to step through · Delete to trash · Esc to go back")
-                    font.pixelSize: Appearance.font.pixelSize.small
-                    color: Appearance.colors.colOnLayer0
-                    style: Text.Outline
-                    styleColor: Qt.rgba(0, 0, 0, 0.5)
-                }
+                overlay: root
+                shown: window.shown
+                refreshRate: Hyprland.monitorFor(window.screen)?.lastIpcObject?.refreshRate || 60
             }
         }
     }

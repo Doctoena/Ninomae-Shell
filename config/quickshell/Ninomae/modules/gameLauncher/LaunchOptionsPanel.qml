@@ -16,7 +16,7 @@ import Quickshell.Io
  * switches (Wayland, HDR, NTSYNC, a variable each, in the theme's second colour); and Steam's: the Proton version and
  * Updates (once it's installed: the mode lives in the game's appmanifest). Under them, "Starts as": the whole line as
  * Steam will run it, the switches' words as lit chips, typed into once clicked, with Undo and Save. Then
- * a well with the settings of the tools that are on (MangoHud's layout, as MANGOHUD_CONFIG=preset=N;
+ * a well with the settings of the tools that are on (MangoHud's layout, as MANGOHUD_CONFIGFILE=…;
  * gamescope's screen, refresh rate and mode; the picture (the whole screen, or 21:9 or 16:9 in the middle of an ultrawide)
  * and whether the mouse is locked to the game; FSR upscaling; any other flags).
  * With the shell's Millennium plugin in Steam (themes/steam/ninomae-plugin) every change goes straight to
@@ -91,7 +91,7 @@ LauncherTopPanel {
         const symbols = { gamemoderun: "speed", mangohud: "monitoring" };
         const out = [];
         for (const t of parsed.pre) {
-            const mango = t.startsWith("MANGOHUD_CONFIG=");
+            const mango = root.mangohudLayout(t);
             const env = t.includes("=") && !mango;
             const proton = env && t.startsWith("PROTON_");
             out.push({
@@ -134,23 +134,26 @@ LauncherTopPanel {
         options = build(p);
     }
     // MangoHud's layout: one of its presets (README: preset=), "" for its own config, "custom" for other settings.
-    // A preset leaves MangoHud.conf unread, so it carries the frame-rate log the in-game overlay's FPS reads
-    // (as MangoHud.conf's, into the folder GameOverlay reads); one written before that, without it, still counts
-    // as the preset
+    // Each has a config file (mangohud_counter.py makes them, with the frame-rate log the in-game overlay reads): MangoHud
+    // follows a file while the game runs, so its counter can go while the overlay's pin shows the frame rate. In the
+    // variable (MANGOHUD_CONFIG, as these were written before) it can't, but it still counts as the preset
+    function mangohudLayout(token) { return token.startsWith("MANGOHUD_CONFIG=") || token.startsWith("MANGOHUD_CONFIGFILE="); }
     readonly property string mangohudLog: "output_folder=~/.cache/quickshell/mangohud,autostart_log=1,log_interval=250"
     function presetOf(token) {
+        const file = /^MANGOHUD_CONFIGFILE=~\/\.config\/MangoHud\/ninomae-layout-(\d)\.conf$/.exec(token);
+        if (file) return file[1];
         const m = /^MANGOHUD_CONFIG=preset=(\d)(,.*)?$/.exec(token);
         return m && (!m[2] || m[2] === "," + mangohudLog) ? m[1] : "";
     }
     readonly property string mangohudPreset: {
-        const v = parsed.pre.find(t => t.startsWith("MANGOHUD_CONFIG="));
+        const v = parsed.pre.find(t => mangohudLayout(t));
         if (!v) return "";
         return presetOf(v) || "custom";
     }
     function setMangohudPreset(preset) {
         const p = parse(options);
-        p.pre = p.pre.filter(t => !t.startsWith("MANGOHUD_CONFIG="));
-        if (preset !== "") p.pre.unshift(`MANGOHUD_CONFIG=preset=${preset},${mangohudLog}`); // Env vars first
+        p.pre = p.pre.filter(t => !mangohudLayout(t));
+        if (preset !== "") p.pre.unshift(`MANGOHUD_CONFIGFILE=~/.config/MangoHud/ninomae-layout-${preset}.conf`); // Env vars first
         options = build(p);
     }
 

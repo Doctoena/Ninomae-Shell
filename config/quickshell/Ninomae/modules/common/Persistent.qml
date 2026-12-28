@@ -63,6 +63,11 @@ Singleton {
             property JsonObject recorder: JsonObject {
                 property var areas: ({}) // Monitor name → [x, y, width, height], the area recorded last there
             }
+            property JsonObject gameOverlay: JsonObject {
+                property list<string> hidden: [] // Its panels that are put away: performance, sound, captures, messages, achievements
+                property var pins: ({}) // Game → what stays on it while you play: { look, place, items, seeThrough, size }
+                property var lastPin: ({}) // What the next game's starts as
+            }
             property JsonObject sound: JsonObject {
                 property bool equalizerOpen: false // The control centre's EQ graph, unfolded
                 // Easy Effects' settings, put back when it starts afresh (it doesn't keep them over a reboot)
