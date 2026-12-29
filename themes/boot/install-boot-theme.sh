@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Ninomae boot splash: a Plymouth theme in the desktop's colours and shapes: the Fedora logo in an accent
-# squircle badge (the shell's bar and lock screen badge), a progress bar while booting, a spinner and a
-# title when shutting down or restarting.
-# Colours come from the matugen-generated SDDM theme.conf.
+# Ninomae boot splash: a Plymouth theme that starts what the login screen goes on with. The same frame, and in it the
+# Fedora logo filling up over your wallpaper's colours (plymouth/ninomae.script draws it, this makes its pictures).
+# Colours come from the matugen-generated SDDM theme.conf, and both are baked in: run it again after a new wallpaper.
 #
 #   sudo ./install-boot-theme.sh               install the boot splash
 #   sudo ./install-boot-theme.sh --remove-grub undo the old Ninomae GRUB theme (back to the stock menu)
@@ -32,45 +31,79 @@ color() { # color <key>: a hex colour from theme.conf
     printf '%s' "$v"
 }
 
+rgb() { # rgb <#hex>: as Plymouth's scripts want it, "0.080, 0.075, 0.090"
+    awk -v r="$((16#${1:1:2}))" -v g="$((16#${1:3:2}))" -v b="$((16#${1:5:2}))" 'BEGIN { printf "%.3f, %.3f, %.3f", r / 255, g / 255, b / 255 }'
+}
+
 build_plymouth() { # build_plymouth <dir>
-    local d="$1" bg surface surface_high primary sym i
-    bg="$(color background_color)"; surface="$(color surface_container)"; surface_high="$(color surface_container_high)"
-    primary="$(color primary)"
+    local d="$1" bg ink quiet primary on_primary sym words figures logo wallpaper name i
+    bg="$(color background_color)"
+    ink="$(color on_surface)"; quiet="$(color on_surface_variant)"
+    primary="$(color primary)"; on_primary="$(color on_primary)"
     sym="$fonts_dir/ttf-material-symbols-variable/MaterialSymbolsRounded[FILL,GRAD,opsz,wght].ttf"
+    words="$fonts_dir/google/RobotoFlex.ttf"; figures="$fonts_dir/google/Rubik.ttf"
+    logo="$dotfiles/themes/sddm/Ninomae/fedora-symbolic.svg"
     mkdir -p "$d"
-    sed -e "s/@background_hex@/0x${bg#\#}/g" -e "s/@primary_hex@/0x${primary#\#}/g" \
-        -e "s/@track_hex@/0x${surface_high#\#}/g" "$script_dir/plymouth/ninomae.plymouth" > "$d/ninomae.plymouth"
-    # The logo in an accent squircle badge, like the shell's distro badge (accent at 18% on the background,
-    # radius about a third of the size: 28 px / 9 in the bar)
-    magick -background none -density 600 "$dotfiles/themes/sddm/Ninomae/fedora-symbolic.svg" -resize 60x60 \
-        -fill "$primary" -colorize 100 "$d/logo.png"
-    magick -size 112x112 xc:none -fill "$primary" -draw "roundrectangle 0,0 111,111 36,36" -channel A -evaluate multiply 0.18 +channel \
-        "$d/logo.png" -gravity center -composite "$d/watermark.png"
-    rm -f "$d/logo.png"
-    # Spinner: a rounded lavender arc on a faint track, 36 frames
-    magick -size 56x56 xc:none -fill none -strokewidth 5 \
-        -stroke "${surface_high}" -draw "circle 28,28 28,6" \
-        -stroke "$primary" -draw "stroke-linecap round arc 6,6 50,50 -90,30" "$d/arc.png"
-    for i in $(seq 1 36); do
-        magick "$d/arc.png" -background none -virtual-pixel transparent -distort SRT "$(( (i - 1) * 10 ))" "$(printf '%s/throbber-%04d.png' "$d" "$i")"
+    cp "$script_dir/plymouth/ninomae.plymouth" "$d/ninomae.plymouth"
+    sed -e "s/@background@/$(rgb "$bg")/g" "$script_dir/plymouth/ninomae.script" > "$d/ninomae.script"
+    # The wallpaper's colours, as soft light: small, the script stretches it over the opening. The installed login
+    # screen's wallpaper is the desktop's current one (sync-theme.sh)
+    wallpaper=/usr/share/sddm/themes/Ninomae/wallpaper.jpg
+    [[ -r "$wallpaper" ]] || wallpaper="$dotfiles/themes/sddm/Ninomae/wallpaper.jpg"
+    magick "$wallpaper" -resize '320x180!' -blur 0x9 -modulate 62,120 -strip "$d/glow.png"
+    # The frame's corners: its colour, but for a quarter circle
+    magick -size 120x120 "xc:$bg" \( -size 120x120 xc:white -fill black -draw "circle 120,120 120,0" \) \
+        -alpha off -compose CopyOpacity -composite -resize 30x30 "$d/corner-tl.png"
+    magick "$d/corner-tl.png" -flop "$d/corner-tr.png"
+    magick "$d/corner-tl.png" -flip "$d/corner-bl.png"
+    magick "$d/corner-tl.png" -flip -flop "$d/corner-br.png"
+    # The logo, and its badge in the foot
+    magick -background none -density 1200 "$logo" -resize 380x380 -fill "$primary" -colorize 100 "$d/mark.png"
+    magick -size 288x288 xc:none -fill "$primary" -draw "roundrectangle 0,0 287,287 96,96" \
+        \( -background none -density 1200 "$logo" -resize 160x160 -fill "$on_primary" -colorize 100 \) \
+        -gravity center -composite -resize 72x72 "$d/badge.png"
+    # The steps on their track
+    magick -size 2512x288 xc:none -fill "${ink}11" -stroke "${ink}17" -strokewidth 4 -draw "roundrectangle 2,2 2509,285 142,142" \
+        -resize 628x72 "$d/track.png"
+    magick -size 80x112 xc:none -fill "${ink}1f" -draw "roundrectangle 0,0 79,111 12,12" -resize 20x28 "$d/step-off.png"
+    magick -size 80x112 xc:none -fill "${primary}99" -draw "roundrectangle 0,0 79,111 12,12" -resize 20x28 "$d/step-on.png"
+    magick -size 80x112 xc:none -fill "$primary" -draw "roundrectangle 0,0 79,111 12,12" -resize 20x28 "$d/step-new.png"
+    # The figure's digits, all one height
+    for i in 0 1 2 3 4 5 6 7 8 9; do
+        magick -background none -fill "$ink" -font "$figures" -pointsize 78 "label:$i" "$d/digit-$i.png"
     done
-    rm -f "$d/arc.png"
-    # Password dialog (needed even without disk encryption: two-step won't start without them). Squircles,
-    # not pills: the card like the shell's popups, the field like the lock screen's password field
-    magick -size 440x150 xc:none -fill "$surface" -draw "roundrectangle 0,0 439,149 20,20" "$d/box.png"
-    magick -size 340x46 xc:none -fill "$surface_high" -draw "roundrectangle 0,0 339,45 14,14" "$d/entry.png"
-    magick -size 12x12 xc:none -fill "$primary" -draw "circle 6,6 6,1" "$d/bullet.png"
-    magick -size 32x32 xc:none -font "$sym" -pointsize 28 -fill "$primary" -gravity center -annotate +0+0 $'' "$d/lock.png"
+    magick -background none -fill "$quiet" -font "$words" -pointsize 26 label:% -gravity south -splice 0x13 "$d/percent.png"
+    # Icons, by their Material Symbols codepoints: power, lock
+    magick -background none -fill "$primary" -font "$sym" -pointsize 44 label:$'\ue8ac' -trim +repage "$d/power.png"
+    magick -background none -fill "$primary" -font "$sym" -pointsize 28 label:$'\ue897' -trim +repage "$d/lock.png"
+    magick -size 48x48 xc:none -fill "$ink" -draw "circle 23.5,23.5 23.5,0" -resize 12x12 "$d/bullet.png"
+    # The words
+    name="$(sed -n 's/^NAME="\?\([^"]*\)"\?$/\1/p' /etc/os-release | head -1)"
+    say_big() { magick -background none -fill "$ink" -stroke "$ink" -strokewidth 0.35 -font "$words" -pointsize 21 "label:$2" "$d/words-$1.png"; }
+    say_small() { magick -background none -fill "$quiet" -font "$words" -pointsize 17 "label:$2" "$d/words-$1.png"; }
+    say_big name "${name:-Linux}"
+    say_big updates "Installing updates"
+    say_big upgrade "Upgrading ${name:-Linux}"
+    say_big firmware "Updating firmware"
+    say_small start "Starting up"
+    say_small network "Connecting to the network"
+    say_small login "Opening the login screen"
+    say_small off "Shutting down"
+    say_small restart "Restarting"
+    say_small keep-on "Don't turn off your computer"
 }
 
 install_plymouth() {
     say "Installing Plymouth"
-    dnf install -y plymouth plymouth-scripts plymouth-plugin-two-step plymouth-plugin-label
+    dnf install -y plymouth plymouth-scripts plymouth-plugin-script plymouth-plugin-label
     install -d -m 0700 "$state_dir"
     [[ -e "$state_dir/plymouth-theme.before" ]] || (plymouth-set-default-theme 2>/dev/null || echo bgrt) > "$state_dir/plymouth-theme.before"
     say "Building the boot splash"
+    # Beside the old one, which stays if this fails
+    rm -rf "$plymouth_theme_dir.new"
+    build_plymouth "$plymouth_theme_dir.new"
     rm -rf "$plymouth_theme_dir"
-    build_plymouth "$plymouth_theme_dir"
+    mv "$plymouth_theme_dir.new" "$plymouth_theme_dir"
     chown -R root:root "$plymouth_theme_dir"; find "$plymouth_theme_dir" -type f -exec chmod 0644 {} +
     say "Setting the splash and rebuilding the initramfs (this takes a minute)"
     plymouth-set-default-theme -R ninomae
@@ -112,6 +145,6 @@ case "${1:-install}" in
     --uninstall)   need_root "$1"; uninstall ;;
     --build)       [[ -n "${2:-}" ]] || die "usage: $0 --build DIR"
                    build_plymouth "$2"; say "Rendered into $2" ;;
-    -h|--help)     sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' ;;
+    -h|--help)     sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' ;;
     *)             die "unknown option: $1 (see --help)" ;;
 esac

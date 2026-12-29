@@ -65,7 +65,7 @@ case "${1:-install}" in
         # so they aren't stored twice in the repo
         install -d "$theme_target/fonts"
         install -m 0644 "$fonts_source/ttf-material-symbols-variable/MaterialSymbolsRounded[FILL,GRAD,opsz,wght].ttf" "$theme_target/fonts/MaterialSymbolsRounded.ttf"
-        for font in RobotoFlex Rubik SpaceGrotesk; do
+        for font in RobotoFlex Rubik; do
             install -m 0644 "$fonts_source/google/$font.ttf" "$theme_target/fonts/$font.ttf"
         done
         install -m 0644 "$fonts_source/google/OFL-licenses.txt" "$theme_target/fonts/OFL-licenses.txt"

@@ -159,7 +159,7 @@ quiet() { timeout 90 python3 -I "$S/setup/background.py" >/tmp/out 2>&1 </dev/nu
 state() { jq -e "$1" $state; }
 git -C /tmp/origin commit -q --allow-empty -m "Calendar: from Settings"; quiet
 check "gets to the end" state '.state == "done"'
-check "every part went somewhere" state '(.parts | length == 8) and all(.parts[]; .status != "wait" and .status != "now")'
+check "every part went somewhere" state '(.parts | length == 9) and all(.parts[]; .status != "wait" and .status != "now")'
 check "a part that fails says why" state 'any(.parts[]; .status == "fail" and .msg != "")'
 check "it pulled" test "$(git -C "$S" log -1 --format=%s)" = "Calendar: from Settings"
 check "one log, and it's there" test -f "$(jq -r .log $state)"

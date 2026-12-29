@@ -39,6 +39,7 @@ Scope {
             }
         }
         onUnlocked: (targetAction) => {
+            if (lockContext.leaving) return; // A finger and the password at once
             // Perform the target action if it's not just unlocking
             if (targetAction == LockContext.ActionEnum.Poweroff) {
                 Session.poweroff(true); // Behind the lock nobody can answer a save dialog: go ahead after the wait
@@ -49,6 +50,16 @@ Scope {
             }
             // Unlock the keyring if configured to do so
             if (Config.options.lock.security.unlockKeyring) root.unlockKeyring();
+            // The frame slides away first, over the wallpaper
+            lockContext.unlockInProgress = true; // Nothing more to type
+            lockContext.leaving = true;
+            leaveTimer.restart();
+        }
+    }
+    Timer {
+        id: leaveTimer
+        interval: lockContext.leaveTime
+        onTriggered: {
             // Unlock the screen before exiting, or the compositor will display a
             // fallback lock you can't interact with.
             GlobalStates.screenLocked = false;

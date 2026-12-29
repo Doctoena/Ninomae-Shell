@@ -11,16 +11,17 @@ LAST="${XDG_CACHE_HOME:-$HOME/.cache}/ninomae-sddm-wallpaper" # Source of the la
 
 # Colours, and what the lock screen shows (the greeter can't read the shell's config): the clock 12-hour when its
 # format has AM/PM in it, the wallpaper's blur (as the lock screen works it out: radius / 64, at most 1) and the
-# password as shapes or dots. Settings runs this when those change. Written over the existing file to keep its
-# permissions
+# password as shapes or dots, and how wide the bar's middle is (the foot keeps to it). Settings runs this when those
+# change. Written over the existing file to keep its permissions
 if [[ -w "$TARGET/theme.conf" ]]; then
-    clock12=false blur=0 shapes=true
+    clock12=false blur=0 shapes=true middle=21:9
     if command -v jq >/dev/null; then
         jq -e '(.time.format // "") | test("[aA][pP]")' "$SHELL_CONFIG" >/dev/null 2>&1 && clock12=true
         blur=$(jq -r 'if (.lock.blur.enable // false) then ([(.lock.blur.radius // 100) / 64, 1] | min) else 0 end' "$SHELL_CONFIG" 2>/dev/null || echo 0)
         jq -e '.lock.materialShapeChars == false' "$SHELL_CONFIG" >/dev/null 2>&1 && shapes=false
+        middle=$(jq -r '.bar.wideMiddle // "21:9"' "$SHELL_CONFIG" 2>/dev/null || echo 21:9)
     fi
-    { grep -v '^blur=' "$HERE/Ninomae/theme.conf"; printf 'clock12=%s\nblur=%s\npasswordShapes=%s\n' "$clock12" "${blur:-0}" "$shapes"; } > "$TARGET/theme.conf"
+    { grep -v '^blur=' "$HERE/Ninomae/theme.conf"; printf 'clock12=%s\nblur=%s\npasswordShapes=%s\nwideMiddle="%s"\n' "$clock12" "${blur:-0}" "$shapes" "$middle"; } > "$TARGET/theme.conf"
 fi
 
 # Wallpaper (only when it changed: re-encoding a big image on every light/dark toggle is wasted work).

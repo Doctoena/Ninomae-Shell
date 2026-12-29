@@ -39,7 +39,7 @@ ContentPage {
         RowLayout {
             Layout.fillWidth: true
             spacing: 0
-            // The wallpaper (blurred as set) and the panel on the right
+            // The wallpaper (blurred as set) in its frame
             ClippingRectangle {
                 id: lockPreview
                 Layout.leftMargin: 16 // Under the section's name
@@ -65,89 +65,106 @@ ContentPage {
                     blurMax: 32
                     blur: Math.min(1, blurRow.shown * (lockPreview.width / 1920) / 8)
                 }
-                Rectangle { // The lock screen's shade: light at the top, deeper at the foot
+                Item { // The frame: a border past the picture's edges, thick at the foot
+                    id: previewFrame
+                    readonly property real k: 1.25 * lockPreview.width / 1920 // The lock screen's sizes, a little larger
+                    readonly property real side: Math.round(14 * k)
+                    readonly property real foot: Math.round(128 * k)
+                    readonly property color colour: Appearance.m3colors.m3background
                     anchors.fill: parent
-                    gradient: Gradient {
-                        GradientStop { position: 0.0; color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.85) }
-                        GradientStop { position: 0.7; color: "transparent" }
-                        GradientStop { position: 1.0; color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.55) }
+                    Rectangle {
+                        readonly property int thick: previewFrame.foot + 10
+                        x: previewFrame.side - thick
+                        y: previewFrame.side - thick
+                        width: parent.width + (thick - previewFrame.side) * 2
+                        height: parent.height - previewFrame.side - previewFrame.foot + thick * 2
+                        radius: thick + 30 * previewFrame.k
+                        color: "transparent"
+                        border { width: thick; color: previewFrame.colour }
                     }
-                }
-                Rectangle { // The panel on the right: dark glass, the well with the time, the lit drawer with the field
-                    id: previewPanel
-                    readonly property real k: lockPreview.width / 1920 // The lock screen's sizes, scaled
-                    anchors { right: parent.right; top: parent.top; bottom: parent.bottom; margins: Math.round(32 * k) }
-                    width: Math.round(480 * k)
-                    radius: 40 * k
-                    color: Appearance.colors.colWindowGlass
-                    border { width: 1; color: Appearance.ink(0.1) }
-                    Rectangle { // The well
-                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: Math.round(14 * previewPanel.k) }
-                        height: parent.height - previewDrawer.height - Math.round(98 * previewPanel.k)
-                        radius: 28 * previewPanel.k
-                        color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4)
+                    Rectangle { // Your next event
+                        visible: page.lock.nextEvent
+                        width: Math.round(250 * previewFrame.k)
+                        height: previewFrame.side + Math.round(52 * previewFrame.k)
+                        bottomRightRadius: 26 * previewFrame.k
+                        color: previewFrame.colour
+                        Rectangle {
+                            x: Math.round(36 * previewFrame.k)
+                            y: previewFrame.side + 1
+                            width: Math.round(170 * previewFrame.k); height: 3; radius: 1.5
+                            color: Appearance.ink(0.35)
+                        }
+                    }
+                    Rectangle { // Battery and power
+                        anchors.right: parent.right
+                        width: Math.round(280 * previewFrame.k)
+                        height: previewFrame.side + Math.round(52 * previewFrame.k)
+                        bottomLeftRadius: 26 * previewFrame.k
+                        color: previewFrame.colour
+                        Rectangle {
+                            anchors { right: parent.right; rightMargin: Math.round(30 * previewFrame.k) }
+                            y: previewFrame.side
+                            width: Math.round(220 * previewFrame.k); height: Math.round(36 * previewFrame.k); radius: height / 2
+                            color: Appearance.ink(0.09)
+                        }
+                    }
+                    Item { // The foot: the time, you with the field, what's playing
+                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                        height: previewFrame.foot
                         StyledText {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: Math.round(parent.height * 0.12)
+                            x: Math.round(36 * previewFrame.k)
+                            anchors.verticalCenter: parent.verticalCenter
                             text: DateTime.timeNoAmPm
-                            font.family: Appearance.font.family.expressive
-                            font.pixelSize: Math.round(176 * previewPanel.k)
-                            font.weight: Font.DemiBold
+                            font.family: Appearance.font.family.numbers
+                            font.variableAxes: Appearance.font.variableAxes.numbersLight
+                            font.pixelSize: Math.round(88 * previewFrame.k)
                             color: Appearance.colors.colOnLayer0
                         }
-                        Column { // The rows
-                            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Math.round(10 * previewPanel.k) }
+                        Row {
+                            id: previewYou
+                            readonly property real tall: Math.round(76 * previewFrame.k)
+                            anchors.centerIn: parent
                             spacing: 1
-                            Repeater {
-                                model: page.lock.nextEvent ? 2 : 1
-                                Rectangle { width: parent.width; height: Math.round(76 * previewPanel.k); radius: 18 * previewPanel.k; color: Appearance.ink(0.06) }
-                            }
-                        }
-                    }
-                    Rectangle { // The drawer
-                        id: previewDrawer
-                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Math.round(14 * previewPanel.k) }
-                        height: Math.round(300 * previewPanel.k)
-                        radius: 32 * previewPanel.k
-                        border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.55) }
-                        gradient: Gradient {
-                            GradientStop { position: 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.72) }
-                            GradientStop { position: 1; color: Appearance.ink(0.04) }
-                        }
-                        Rectangle { // You
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: -height / 2
-                            width: Math.round(114 * previewPanel.k); height: width; radius: width / 2
-                            color: Appearance.colors.colSecondaryContainer
-                            border { width: 1; color: Appearance.colors.colPrimary }
-                        }
-                        Rectangle { // The field
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: Math.round(120 * previewPanel.k)
-                            width: parent.width - Math.round(44 * previewPanel.k)
-                            height: Math.round(56 * previewPanel.k)
-                            radius: height / 2
-                            color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.3)
-                            border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.35) }
-                            Row { // Dots
-                                visible: !page.lock.materialShapeChars
-                                anchors { left: parent.left; leftMargin: 4; verticalCenter: parent.verticalCenter }
-                                spacing: 2
-                                Repeater {
-                                    model: 6
-                                    Rectangle { width: 3; height: 3; radius: 1.5; color: Appearance.colors.colOnLayer1 }
+                            Rectangle { // You
+                                width: previewYou.tall * 1.3; height: previewYou.tall
+                                topLeftRadius: height / 2; bottomLeftRadius: height / 2; topRightRadius: 2; bottomRightRadius: 2
+                                color: Appearance.ink(0.09)
+                                Rectangle {
+                                    x: 2; y: 2
+                                    width: parent.height - 4; height: width; radius: width / 2
+                                    color: Appearance.colors.colSecondaryContainer
                                 }
                             }
-                            Loader { // Or the lock screen's own shapes
-                                active: page.lock.materialShapeChars
-                                anchors { fill: parent; leftMargin: 3; rightMargin: parent.height }
-                                sourceComponent: PasswordChars { length: 6 }
+                            Rectangle { // The field
+                                width: 72; height: previewYou.tall
+                                radius: 2
+                                color: Appearance.ink(0.09)
+                                Row { // Dots
+                                    visible: !page.lock.materialShapeChars
+                                    anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
+                                    spacing: 3
+                                    Repeater {
+                                        model: 6
+                                        Rectangle { width: 4; height: 4; radius: 2; color: Appearance.colors.colOnLayer1 }
+                                    }
+                                }
+                                Loader { // Or the lock screen's own shapes
+                                    active: page.lock.materialShapeChars
+                                    anchors { fill: parent; leftMargin: 3; rightMargin: 3 }
+                                    sourceComponent: PasswordChars { length: 3 }
+                                }
                             }
                             Rectangle { // Unlock
-                                anchors { right: parent.right; rightMargin: 1; verticalCenter: parent.verticalCenter }
-                                width: parent.height - 2; height: width; radius: width / 2
+                                width: previewYou.tall; height: previewYou.tall
+                                topRightRadius: height / 2; bottomRightRadius: height / 2; topLeftRadius: 2; bottomLeftRadius: 2
                                 color: Appearance.colors.colPrimary
                             }
+                        }
+                        Rectangle { // What's playing
+                            anchors { right: parent.right; rightMargin: Math.round(36 * previewFrame.k); verticalCenter: parent.verticalCenter }
+                            width: Math.round(250 * previewFrame.k); height: previewYou.tall
+                            radius: 22 * previewFrame.k
+                            color: Appearance.ink(0.09)
                         }
                     }
                 }
@@ -165,7 +182,7 @@ ContentPage {
                     description: Translation.tr("Anyone at the screen can read its name")
                     option: "lock.nextEvent"
                 }
-                SettingRow { // One slider for lock.blur's switch and amount: 0 is off (then only behind the glass)
+                SettingRow { // One slider for lock.blur's switch and amount: 0 is off
                     id: blurRow
                     text: Translation.tr("Wallpaper blur")
                     description: Translation.tr("0 is sharp")

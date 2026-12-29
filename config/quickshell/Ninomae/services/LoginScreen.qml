@@ -61,7 +61,7 @@ Singleton {
 
     // What the login screen copies from the lock screen: a change re-syncs it (not at startup: it's already in step)
     readonly property var followed: Config.ready ? [Config.options.lock.materialShapeChars, Config.options.lock.blur.enable,
-        Config.options.lock.blur.radius, Config.options.time.format] : []
+        Config.options.lock.blur.radius, Config.options.time.format, Config.options.bar.wideMiddle] : []
     property bool primed: false
     onFollowedChanged: if (primed) syncTimer.restart()
     Timer { // After a moment, so a slider's drag syncs once

@@ -247,8 +247,8 @@ install)
     ;;
 
 update)
-    steps=(update_files update_packages update_codecs comp_configs update_shell update_steam_plugin update_login_screen update_apps)
-    names=("Latest files" "Packages" "Codecs" "Configs" "Shell extras" "Steam" "Login screen" "App themes")
+    steps=(update_files update_packages update_codecs comp_configs update_shell update_steam_plugin update_login_screen update_boot update_apps)
+    names=("Latest files" "Packages" "Codecs" "Configs" "Shell extras" "Steam" "Login screen" "Boot splash" "App themes")
     NAMES=("${names[@]}") # For the progress file, before the list starts
     [[ -n $PROGRESS ]] || (( DRY_RUN )) || rm -f "$PROGRESS_FILE" # Settings' last one is out of date now
     if (( ! RESTARTED )); then
@@ -270,9 +270,9 @@ update)
     # Noted before the rest, which may not get to the end
     pulled=no news=0; [[ ${RES_MSG[0]} == Pulled* ]] && pulled=yes
     news_mark $pulled && news=1
-    # Only installing new packages, a hardware fix, a codec swap or a new login screen needs it
+    # Only installing new packages, a hardware fix, a codec swap, a new login screen or boot splash needs it
     [[ -n $(missing_packages) || -n $(old_quickshell) ]] || hardware_fixes_pending || { rpmfusion_free && codec_swaps_pending; } \
-        || login_theme_outdated || [[ -e /etc/systemd/system/ninomae-steam-port-guard@.service ]] && sudo_keepalive
+        || login_theme_outdated || boot_theme_outdated || [[ -e /etc/systemd/system/ninomae-steam-port-guard@.service ]] && sudo_keepalive
     list_start "Updating" "${names[@]}"
     (( LIVE || DRY_RUN )) || print_part 0
     for s in "${steps[@]:1}"; do "$s"; done
@@ -290,8 +290,8 @@ update)
     ;;
 
 check)
-    steps=(check_links check_settings check_packages check_plugin check_steam check_login_screen check_colours check_python check_running)
-    list_start "Checking" "Config links" "Settings" "Packages" "Drawer plugin" "Steam" "Login screen" "Colours" "Python helpers" "Running shell"
+    steps=(check_links check_settings check_packages check_plugin check_steam check_login_screen check_boot check_colours check_python check_running)
+    list_start "Checking" "Config links" "Settings" "Packages" "Drawer plugin" "Steam" "Login screen" "Boot splash" "Colours" "Python helpers" "Running shell"
     for s in "${steps[@]}"; do "$s"; done
     if flagged; then report "Fix what's flagged with ${c_bold}ninomae update${c_off}"; else report; fi
     (( REPORT_TODO )) && REPORT_FAILED=1 # A check passes only when nothing is flagged

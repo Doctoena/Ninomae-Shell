@@ -1,0 +1,247 @@
+# Ninomae boot splash. The login screen's frame (themes/sddm/Ninomae/Main.qml), so the one turns into the other: in its
+# opening the logo fills from the bottom over your wallpaper's colours, which brighten with it. In the foot: what it's
+# doing, how far as steps and as a figure. Shutting down, the logo drains again.
+# The pictures (words and digits too: the boot image has none of the shell's fonts) and @…@ come from
+# install-boot-theme.sh.
+
+mode = Plymouth.GetMode();
+off = mode == "shutdown" || mode == "reboot";
+updating = mode == "updates" || mode == "system-upgrade" || mode == "firmware-upgrade";
+
+W = Window.GetWidth();
+H = Window.GetHeight();
+Window.SetBackgroundTopColor(@background@);
+Window.SetBackgroundBottomColor(@background@);
+
+# The login screen's sizes, a size down on smaller screens as there
+k = Math.Min(1, Math.Min(W / 1780, H / 900));
+fun px(n) { return Math.Int(n * k + 0.5); }
+fun load(name) {
+    local.image = Image(name + ".png");
+    if (k < 1) image = image.Scale(Math.Max(1, px(image.GetWidth())), Math.Max(1, px(image.GetHeight())));
+    return image;
+}
+# Keep what it gives: a picture nothing holds on to is taken off the screen
+fun place(image, x, y, z) {
+    local.sprite = Sprite(image);
+    sprite.SetPosition(Math.Int(x), Math.Int(y), z);
+    return sprite;
+}
+
+# ── The opening: the wallpaper's colours, the frame's round corners over them ──
+side = px(14);
+footTop = H - px(128);
+openW = W - side * 2;
+openH = footTop - side;
+glow = place(Image("glow.png").Scale(openW, openH), side, side, 1);
+corner = px(30);
+corners[0] = place(load("corner-tl"), side, side, 2);
+corners[1] = place(load("corner-tr"), side + openW - corner, side, 2);
+corners[2] = place(load("corner-bl"), side, footTop - corner, 2);
+corners[3] = place(load("corner-br"), side + openW - corner, footTop - corner, 2);
+
+# ── The logo: faint, and full up to how far it is ──
+markImage = load("mark");
+markW = markImage.GetWidth();
+markH = markImage.GetHeight();
+markX = Math.Int(W / 2 - markW / 2);
+markY = Math.Int(side + openH / 2 - markH / 2);
+markFaint = place(markImage, markX, markY, 3);
+markFull = Sprite();
+
+# ── The foot ──
+middle = footTop + px(64);
+badge = load("badge");
+badgeSprite = place(badge, px(36), middle - badge.GetHeight() / 2, 3);
+wordsX = px(36) + badge.GetWidth() + px(18);
+title = Sprite();
+title.SetZ(3);
+status = Sprite();
+status.SetZ(3);
+fun setTitle(name) {
+    local.image = load(name);
+    title.SetImage(image);
+    title.SetPosition(wordsX, middle - px(1) - image.GetHeight(), 3);
+}
+fun setStatus(name) {
+    if (global.statusName == name) return;
+    global.statusName = name;
+    status.SetImage(load(name));
+    status.SetPosition(wordsX, middle + px(3), 3);
+}
+
+steps = 24;
+track = load("track");
+trackX = Math.Int(W / 2 - track.GetWidth() / 2);
+trackSprite = place(track, trackX, middle - track.GetHeight() / 2, 3);
+stepOff = load("step-off");
+stepOn = load("step-on");
+stepNew = load("step-new");
+stepW = px(24);
+stepsX = Math.Int(W / 2 - (stepW * steps - px(4)) / 2);
+for (i = 0; i < steps; i++) step[i] = place(stepOff, stepsX + i * stepW, middle - stepOff.GetHeight() / 2, 4);
+
+for (i = 0; i < 10; i++) digit[i] = load("digit-" + i);
+percent = load("percent");
+right = W - px(44);
+percentSprite = Sprite();
+for (i = 0; i < 3; i++) figure[i] = Sprite();
+if (off) {
+    power = load("power");
+    powerSprite = place(power, right - power.GetWidth(), middle - power.GetHeight() / 2, 3);
+}
+fun setFigure(n) { # From the right: the %, then the digits
+    local.y = Math.Int(middle - digit[0].GetHeight() / 2);
+    local.x = right - percent.GetWidth();
+    percentSprite.SetImage(percent);
+    percentSprite.SetPosition(x, y + digit[0].GetHeight() - percent.GetHeight(), 3);
+    x -= px(4);
+    local.count = 1;
+    if (n >= 10) count = 2;
+    if (n >= 100) count = 3;
+    for (local.i = 0; i < 3; i++) {
+        if (i < count) {
+            local.d = n % 10;
+            x -= digit[d].GetWidth();
+            figure[i].SetImage(digit[d]);
+            figure[i].SetPosition(x, y, 3);
+            figure[i].SetOpacity(1);
+            n = Math.Int(n / 10);
+        } else figure[i].SetOpacity(0);
+    }
+}
+
+# ── How far ──
+asking = 0; # The disk's password, in the steps' place
+target = 0;
+shown = 0;
+if (off) { target = 1; shown = 1; }
+drawnLevel = -1;
+drawnStep = -1;
+drawnFigure = -1;
+fun draw() {
+    local.level = Math.Int(markH * shown);
+    if (level != global.drawnLevel) {
+        global.drawnLevel = level;
+        if (level < 1) markFull.SetOpacity(0);
+        else {
+            markFull.SetImage(markImage.Crop(0, markH - level, markW, level));
+            markFull.SetPosition(markX, markY + markH - level, 4);
+            markFull.SetOpacity(1);
+        }
+    }
+    local.on = Math.Int(steps * shown + 0.5);
+    if (on != global.drawnStep && !asking) {
+        global.drawnStep = on;
+        for (local.i = 0; i < steps; i++) {
+            if (i == on - 1) step[i].SetImage(stepNew);
+            else if (i < on) step[i].SetImage(stepOn);
+            else step[i].SetImage(stepOff);
+        }
+    }
+    local.n = Math.Int(shown * 100 + 0.5);
+    if (n != global.drawnFigure) { # The glow too: it's most of the screen to draw again, so not at every tick
+        global.drawnFigure = n;
+        glow.SetOpacity(0.2 + 0.0045 * n);
+        if (!off) setFigure(n);
+    }
+}
+fun reach(p) { # Never back
+    p = Math.Min(1, Math.Max(0, p));
+    if (p > global.target) global.target = p;
+}
+
+ticks = 0;
+fun refresh() {
+    global.ticks++;
+    if (off) global.target = Math.Max(0, 1 - ticks / 300); # Nothing says how far: it drains in six seconds
+    global.shown += (target - shown) * 0.08;
+    markFaint.SetOpacity(0.16 + 0.05 * Math.Sin(ticks / 25)); # Breathing: it's still going
+    draw();
+}
+Plymouth.SetRefreshFunction(refresh);
+
+if (updating) {
+    if (mode == "updates") setTitle("words-updates");
+    else if (mode == "system-upgrade") setTitle("words-upgrade");
+    else setTitle("words-firmware");
+    setStatus("words-keep-on");
+} else {
+    setTitle("words-name");
+    if (mode == "reboot") setStatus("words-restart");
+    else if (off) setStatus("words-off");
+    else setStatus("words-start");
+}
+draw();
+
+fun bootProgress(time, progress) { if (!off && !updating) reach(progress); }
+Plymouth.SetBootProgressFunction(bootProgress);
+fun updateProgress(progress) { reach(progress / 100); }
+Plymouth.SetSystemUpdateFunction(updateProgress);
+
+# systemd names what it starts
+fun updateStatus(unit) {
+    if (off || updating || asking) return;
+    if (unit == "NetworkManager.service") setStatus("words-network");
+    else if (unit == "sddm.service" || unit == "plasmalogin.service") setStatus("words-login");
+}
+Plymouth.SetUpdateStatusFunction(updateStatus);
+
+# ── Asked for the disk's password (only on encrypted disks) ──
+lock = Sprite();
+prompt = Sprite();
+bullet = load("bullet");
+bullets = 16;
+for (i = 0; i < bullets; i++) dot[i] = place(bullet, trackX + px(60) + i * px(22), middle - bullet.GetHeight() / 2, 5);
+fun showDots(n) { for (local.i = 0; i < bullets; i++) dot[i].SetOpacity(i < n); }
+showDots(0);
+fun showSteps(yes) { for (local.i = 0; i < steps; i++) step[i].SetOpacity(yes); }
+fun textAbove(sprite, words) { # In the opening, just over the foot. The one place with words we can't know before
+    local.image = Image.Text(words, 0.9, 0.88, 0.91);
+    sprite.SetImage(image);
+    sprite.SetPosition(Math.Int(W / 2 - image.GetWidth() / 2), footTop - px(24) - image.GetHeight(), 6);
+    sprite.SetOpacity(1);
+}
+fun askPassword(words, n) {
+    global.asking = 1;
+    showSteps(0);
+    lock.SetImage(load("lock"));
+    lock.SetPosition(trackX + px(22), middle - px(14), 5);
+    lock.SetOpacity(1);
+    textAbove(prompt, words);
+    showDots(n);
+}
+Plymouth.SetDisplayPasswordFunction(askPassword);
+fun askQuestion(words, entry) {
+    global.asking = 1;
+    showSteps(0);
+    showDots(0);
+    textAbove(prompt, words + " " + entry);
+}
+Plymouth.SetDisplayQuestionFunction(askQuestion);
+fun displayNormal() {
+    global.asking = 0;
+    global.drawnStep = -1;
+    lock.SetOpacity(0);
+    prompt.SetOpacity(0);
+    showDots(0);
+    showSteps(1);
+}
+Plymouth.SetDisplayNormalFunction(displayNormal);
+
+# Something to say (a disk check)
+message = Sprite();
+fun showMessage(words) { if (!asking) textAbove(message, words); }
+fun hideMessage(words) { message.SetOpacity(0); }
+Plymouth.SetDisplayMessageFunction(showMessage);
+Plymouth.SetHideMessageFunction(hideMessage);
+
+# The last picture stays until the login screen draws over it
+fun quit() {
+    if (off || updating) return;
+    displayNormal();
+    global.shown = 1;
+    global.target = 1;
+    draw();
+}
+Plymouth.SetQuitFunction(quit);

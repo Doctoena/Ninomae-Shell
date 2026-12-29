@@ -1,8 +1,8 @@
-// Ninomae SDDM greeter, the twin of the shell's lock screen (modules/lock/LockSurface.qml): one dark glass panel on
-// the right. At its top a well with the time, and rimmed rows along its foot: the day and this computer, the session
-// (a click opens the list), what PAM says when it says something. Under the well a lit drawer that you rise out of,
-// with the greeting and the password field. Keyboard layout, battery and the power buttons along its foot. Colors come
-// from theme.conf, which matugen regenerates from the wallpaper.
+// Ninomae SDDM greeter, the twin of the shell's lock screen (modules/lock/LockSurface.qml): a solid frame around the
+// wallpaper, thick at the foot, and everything sits in it. In the foot: the time with the day and this computer, you with
+// the password field in the middle, and the session (a click opens the list). Two tabs hang into the picture from the
+// frame's top: what PAM says on the left, when it says something, and keyboard layout, battery and power on the right.
+// Colors come from theme.conf, which matugen regenerates from the wallpaper.
 import QtQuick
 import QtQuick.Effects
 // The lock screen's password shapes (the shell's shapes library, copied in by install-theme.sh)
@@ -30,7 +30,7 @@ Item {
 
     // ── Fonts (bundled: the sddm user cannot read ~/.local/share/fonts) ──
     FontLoader { id: fontMain; source: "fonts/RobotoFlex.ttf" }
-    FontLoader { id: fontExpressive; source: "fonts/SpaceGrotesk.ttf" }
+    FontLoader { id: fontNumbers; source: "fonts/Rubik.ttf" }
     FontLoader { id: fontIcons; source: "fonts/MaterialSymbolsRounded.ttf" }
     // Same Roboto Flex tuning as quickshell's Appearance.font.variableAxes.main
     readonly property var mainAxes: ({ "YTUC": 716, "YTFI": 716, "YTAS": 716, "YTLC": 490, "XTRA": 488, "wdth": 105, "GRAD": 175, "wght": 350 })
@@ -39,6 +39,7 @@ Item {
     readonly property var curveDrawerOpen: [0.12, 0.9, 0.22, 1.08, 1, 1]
     readonly property var curveFastSpatial: [0.42, 1.67, 0.21, 0.90, 1, 1]
     readonly property var curveEffects: [0.34, 0.80, 0.34, 1.00, 1, 1]
+    readonly property var curveAccel: [0.3, 0, 0.8, 0.15, 1, 1]
     readonly property var curveDecel: [0.05, 0.7, 0.1, 1, 1, 1]
 
     // ── State ──
@@ -55,6 +56,18 @@ Item {
     property string infoMessage: ""
     property string openPopup: ""   // "", "users", "sessions"
     property bool revealed: false
+    // Smaller screens: the frame and all in it a size down rather than squeezed
+    readonly property real k: Math.min(1, width / 1780, height / 900)
+    // On a screen wider than this shape the foot's ends keep to its middle, as the bar's (GlobalStates.barInsetOn;
+    // sync-theme.sh writes it from Settings)
+    readonly property real middleInset: {
+        const shape = { "21:9": 43 / 18, "16:9": 16 / 9 }[String(config.wideMiddle || "")]
+        const inset = shape ? Math.round((width - height * shape) / 2) : 0
+        return inset >= 100 ? inset : 0
+    }
+    // The frame: 0 past the screen's edges, 1 in place
+    property real framed: revealed ? 1 : 0
+    Behavior on framed { NumberAnimation { duration: root.revealed ? 800 : 260; easing.type: Easing.BezierSpline; easing.bezierCurve: root.revealed ? root.curveDecel : root.curveAccel } }
     property real shakeOffset: 0
     // Laptop battery, read from sysfs (needs QML_XHR_ALLOW_FILE_READ=1, set in 99-ninomae-theme.conf).
     // -1 = no battery (or not readable): its segment stays hidden
@@ -122,11 +135,13 @@ Item {
         onTriggered: root.readBattery()
     }
 
-    // ════════════════════════ Background ════════════════════════
+    // Native rendering is sharpest, but breaks up when it's scaled
+    readonly property int textRender: k < 1 ? Text.QtRendering : Text.NativeRendering
+
+    // ════════════════════════ The wallpaper ════════════════════════
     Rectangle { anchors.fill: parent; color: root.colBackground }
 
-    // The wallpaper, settling from a slight zoom. Blur set in theme.conf: all of it through the blur. None: drawn as
-    // it is, and the blur shows only through the panel's shape (frostMask), as the lock screen's
+    // It settles from a slight zoom. Blurred when theme.conf says so
     property real wallpaperScale: revealed ? 1.0 : 1.08
     Behavior on wallpaperScale { NumberAnimation { duration: 1600; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveDecel } }
     Image {
@@ -136,52 +151,26 @@ Item {
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         opacity: status === Image.Ready ? 1 : 0
+        visible: root.blurAmount <= 0 // The blur draws it then
         scale: root.wallpaperScale
         Behavior on opacity { NumberAnimation { duration: 600 } }
     }
     MultiEffect {
         anchors.fill: parent
+        visible: root.blurAmount > 0 && wallpaper.status === Image.Ready
         source: wallpaper
         autoPaddingEnabled: false
         blurEnabled: true
         blurMax: 64
-        blur: root.blurAmount > 0 ? root.blurAmount : 1
-        maskEnabled: root.blurAmount <= 0
-        maskSource: frostMask
-        maskThresholdMin: 0.5
-        maskSpreadAtMin: 1
-        opacity: wallpaper.status === Image.Ready ? (root.blurAmount > 0 ? 1 : panel.opacity) : 0
+        blur: root.blurAmount
+        opacity: wallpaper.opacity
         scale: root.wallpaperScale
-    }
-    Item { // The panel's shape, where the frost shows
-        id: frostMask
-        anchors.fill: parent
-        layer.enabled: root.blurAmount <= 0
-        visible: false
-        Rectangle {
-            x: panel.x; y: panel.y
-            width: panel.width; height: panel.height
-            radius: panel.radius
-            scale: panel.scale
-            transformOrigin: panel.transformOrigin
-            transform: Translate { x: slideIn.x }
-            color: "white"
-        }
     }
     Rectangle { // An even dim, only when theme.conf asks for one
         anchors.fill: parent
         visible: root.dimAmount > 0
         color: root.colBackground
         opacity: root.dimAmount
-    }
-    Rectangle { // A light shade at the top, a deeper one at the foot
-        anchors.fill: parent
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.alpha(root.colBackground, 0.15) }
-            GradientStop { position: 0.35; color: "transparent" }
-            GradientStop { position: 0.7; color: "transparent" }
-            GradientStop { position: 1.0; color: Qt.alpha(root.colBackground, 0.45) }
-        }
     }
 
     // Clicking empty space closes popups and returns focus to the password field
@@ -190,276 +179,196 @@ Item {
         onClicked: { root.openPopup = ""; root.focusPassword() }
     }
 
-    // ════════════════════════ The panel ════════════════════════
-    Rectangle {
-        id: panel
-        // Shorter screens: the whole panel a size down rather than squeezed
-        readonly property real designHeight: 990
-        scale: Math.min(1, (root.height - 64) / designHeight)
-        transformOrigin: Item.TopRight
-        anchors.right: parent.right
-        anchors.rightMargin: 32
-        y: 32
-        width: 480
-        height: (root.height - 64) / scale
-        radius: 40
-        color: Qt.alpha(root.colBackground, 0.8)
-        border { width: 1; color: root.ink(0.1) }
-        opacity: root.revealed ? 1 : 0
-        transform: Translate {
-            id: slideIn
-            x: root.revealed ? 0 : 48
-            Behavior on x { NumberAnimation { duration: 650; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveDrawerOpen } }
-        }
-        Behavior on opacity { NumberAnimation { duration: 400 } }
-        MouseArea { anchors.fill: parent; onClicked: { root.openPopup = ""; root.focusPassword() } } // Keep clicks inside
-        Rectangle { // The light along the top: brightest in the middle
-            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 120; rightMargin: 120 }
-            height: 1
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: "transparent" }
-                GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.45) }
-                GradientStop { position: 1; color: "transparent" }
+    // ════════════════════════ The frame ════════════════════════
+    Item { // Its opening, onto the wallpaper
+        id: opening
+        readonly property real past: 32 // This far outside the screen while the frame is away
+        readonly property real side: -past + (14 * root.k + past) * root.framed
+        x: side
+        y: side
+        width: root.width - side * 2
+        height: root.height - side + past - (128 * root.k + past) * root.framed
+    }
+    Rectangle { // One border, thick enough to reach past the screen all round
+        readonly property int thick: Math.ceil(128 * root.k) + 60
+        x: opening.x - thick
+        y: opening.y - thick
+        width: opening.width + thick * 2
+        height: opening.height + thick * 2
+        radius: thick + 30 * root.k
+        color: "transparent"
+        border { width: thick; color: root.colBackground }
+    }
+
+    // ── Top left: what PAM says, when it says something ──
+    FrameTab {
+        visible: root.infoMessage !== ""
+        width: noticeRow.width + 22 + 20
+        Row {
+            id: noticeRow
+            x: 22
+            y: 12
+            height: 28
+            spacing: 10
+            Icon { anchors.verticalCenter: parent.verticalCenter; text: "info"; filled: true; color: root.colPrimary; font.pixelSize: 20 }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, root.width / root.k * 0.5)
+                elide: Text.ElideRight
+                text: root.infoMessage.trim().replace(/\s*\n\s*/g, " ")
+                color: root.colOnSurface
+                font.pixelSize: 16
             }
         }
+    }
 
-        // ── The well: the time, then the rows ──
-        Rectangle {
-            id: well
-            x: 14
-            y: 14
-            width: parent.width - 28
-            height: drawer.y - 70 - y // Down to the drawer, leaving room for your picture rising out of it
-            radius: 28
-            color: Qt.alpha(root.colBackground, 0.6)
-            border { width: 1; color: root.ink(0.08) }
+    // ── Top right: keyboard layout and battery, the power buttons ──
+    FrameTab {
+        atRight: true
+        width: toolRow.width + 12 + 22
+        Row {
+            id: toolRow
+            x: 12
+            y: 2
+            spacing: 3
+            readonly property var shown: [sddm.canSuspend, sddm.canReboot, sddm.canPowerOff]
+            readonly property int first: shown.indexOf(true)
+            readonly property int last: shown.lastIndexOf(true)
+            PieceButton { // The keyboard layout: a click switches to the next one, when there are more
+                width: layoutRow.implicitWidth + 32
+                height: 44
+                rl: 22
+                rr: root.batteryPercent >= 0 ? 6 : 22
+                enabled: keyboard.layouts.length > 1
+                onClicked: keyboard.currentLayout = (keyboard.currentLayout + 1) % keyboard.layouts.length
+                Row {
+                    id: layoutRow
+                    anchors.centerIn: parent
+                    spacing: 8
+                    Icon { anchors.verticalCenter: parent.verticalCenter; text: "keyboard_alt"; filled: true; color: root.colOnSurfaceVariant; font.pixelSize: 19 }
+                    Label {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: {
+                            const l = keyboard.layouts[keyboard.currentLayout]
+                            return l ? (l.longName.toLowerCase().indexOf("dvorak") >= 0 ? "dvorak" : l.shortName) : "us"
+                        }
+                        color: root.colOnSurface
+                        font.pixelSize: 15
+                    }
+                }
+            }
+            Piece { // Battery (laptops)
+                id: battery
+                visible: root.batteryPercent >= 0
+                readonly property bool warn: root.batteryPercent <= 20 && !root.batteryCharging
+                width: batteryRow.implicitWidth + 32
+                height: 44
+                rr: 22
+                tinted: warn
+                tone: root.colError
+                Row {
+                    id: batteryRow
+                    anchors.centerIn: parent
+                    spacing: 8
+                    Icon { anchors.verticalCenter: parent.verticalCenter; text: root.batteryCharging ? "bolt" : "battery_android_full"; filled: true; color: battery.warn ? root.colError : root.colOnSurfaceVariant; font.pixelSize: 19 }
+                    Label { anchors.verticalCenter: parent.verticalCenter; text: root.batteryPercent + "%"; color: battery.warn ? root.colError : root.colOnSurface; font.pixelSize: 15 }
+                }
+            }
+            Item { width: 8; height: 1; visible: toolRow.first >= 0 }
+            PieceButton { visible: sddm.canSuspend; width: 50; height: 44; rl: toolRow.first === 0 ? 22 : 6; rr: toolRow.last === 0 ? 22 : 6; icon: "bedtime"; onClicked: sddm.suspend() }
+            PieceButton { visible: sddm.canReboot; width: 50; height: 44; rl: toolRow.first === 1 ? 22 : 6; rr: toolRow.last === 1 ? 22 : 6; icon: "restart_alt"; onClicked: sddm.reboot() }
+            PieceButton { visible: sddm.canPowerOff; width: 50; height: 44; rl: toolRow.first === 2 ? 22 : 6; rr: 22; icon: "power_settings_new"; danger: true; onClicked: sddm.powerOff() }
+        }
+    }
+
+    // ════════════════════════ The foot ════════════════════════
+    Item {
+        id: foot
+        y: opening.y + opening.height
+        width: root.width / root.k
+        height: 128
+        scale: root.k
+        transformOrigin: Item.TopLeft
+        readonly property real margin: 36 + root.middleInset / root.k
+        MouseArea { anchors.fill: parent; onClicked: { root.openPopup = ""; root.focusPassword() } }
+
+        // ── The time, the day and the computer you're signing in to ──
+        Row {
+            x: foot.margin
+            height: parent.height
+            spacing: 20
             Row { // 11:19, the colon in the accent
                 id: bigTime
                 readonly property string text: root.clock12 ? Qt.formatTime(root.now, "h:mm AP").replace(/\s*[AaPp][Mm]$/, "") : Qt.formatTime(root.now, "hh:mm")
                 readonly property int colon: text.indexOf(":")
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: Math.max(14, (rows.y - height) / 2 + 10) // Centred over the rows
+                anchors.verticalCenter: parent.verticalCenter
                 BigDigits { text: bigTime.colon < 0 ? bigTime.text : bigTime.text.slice(0, bigTime.colon) }
                 BigDigits { visible: bigTime.colon >= 0; text: ":"; color: root.colPrimary }
                 BigDigits { visible: bigTime.colon >= 0; text: bigTime.text.slice(bigTime.colon + 1) }
             }
             Column {
-                id: rows
-                x: 10
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 10
-                width: parent.width - 20
-                spacing: 6
-
-                Seg { // What PAM says, when it says something
-                    visible: root.infoMessage !== ""
-                    width: parent.width
-                    height: noticeText.implicitHeight + 28
-                    rl: 18; rr: 18
-                    Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; text: "info"; filled: true; color: root.colPrimary; font.pixelSize: 20 }
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 4
+                Label { text: Qt.formatDate(root.now, "dddd d MMMM"); color: root.colOnSurface; font.pixelSize: 18; font.weight: Font.DemiBold }
+                Row {
+                    spacing: 7
+                    Icon { anchors.verticalCenter: parent.verticalCenter; text: "computer"; filled: true; color: root.colPrimary; font.pixelSize: 18 }
                     Label {
-                        id: noticeText
-                        x: 48
-                        width: parent.width - x - 18
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.infoMessage
-                        wrapMode: Text.Wrap
-                        color: root.colOnSurface
-                        font.pixelSize: 15
-                    }
-                }
-
-                Seg { // The day, and the computer you're signing in to
-                    width: parent.width
-                    height: 76
-                    rl: 18; rr: 18
-                    Column {
-                        x: 18
-                        anchors.verticalCenter: parent.verticalCenter
-                        Label { text: Qt.formatDate(root.now, "dddd"); color: root.colOnSurface; font.pixelSize: 22; font.weight: Font.DemiBold }
-                        Label { text: Qt.formatDate(root.now, "MMMM d"); color: root.colOnSurfaceVariant; font.pixelSize: 15 }
-                    }
-                    Row {
-                        anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
-                        spacing: 12
-                        Column {
-                            anchors.verticalCenter: parent.verticalCenter
-                            Label { anchors.right: parent.right; text: "Signing in to"; color: root.colOnSurfaceVariant; font.pixelSize: 13 }
-                            Label {
-                                anchors.right: parent.right
-                                width: Math.min(implicitWidth, 170)
-                                elide: Text.ElideRight
-                                text: sddm.hostName || "this computer"
-                                color: root.colOnSurface
-                                font.pixelSize: 17
-                                font.weight: Font.DemiBold
-                            }
-                        }
-                        Rectangle {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 40; height: 40; radius: 20
-                            color: Qt.alpha(root.colPrimary, 0.16)
-                            border { width: 1; color: Qt.alpha(root.colPrimary, 0.45) }
-                            Image { id: distroLogo; anchors.centerIn: parent; width: 20; height: 20; source: "fedora-symbolic.svg"; sourceSize: Qt.size(40, 40); visible: false }
-                            MultiEffect { anchors.fill: distroLogo; source: distroLogo; brightness: 1; colorization: 1; colorizationColor: root.colPrimary }
-                        }
-                    }
-                }
-
-                SegButton { // The session: opens the list when there's more than one
-                    id: sessionRow
-                    width: parent.width
-                    height: 64
-                    rl: 18; rr: 18
-                    lit: root.openPopup === "sessions"
-                    enabled: sessionModel.count > 1
-                    onClicked: root.openPopup = root.openPopup === "sessions" ? "" : "sessions"
-                    Rectangle {
-                        x: 14
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 36; height: 36; radius: 12
-                        color: Qt.alpha(root.colPrimary, 0.16)
-                        Icon { anchors.centerIn: parent; text: "desktop_windows"; filled: true; color: root.colPrimary; font.pixelSize: 19 }
-                    }
-                    Column {
-                        x: 62
-                        width: parent.width - x - 48
-                        anchors.verticalCenter: parent.verticalCenter
-                        Label { text: "Session"; color: root.colOnSurfaceVariant; font.pixelSize: 13 }
-                        Label { width: parent.width; elide: Text.ElideRight; text: root.sessionName; color: root.colOnSurface; font.pixelSize: 16; font.weight: Font.DemiBold }
-                    }
-                    Icon {
-                        anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
-                        visible: sessionModel.count > 1
-                        text: "expand_more"
+                        width: Math.min(implicitWidth, 210)
+                        elide: Text.ElideRight
+                        text: sddm.hostName || "This computer"
                         color: root.colOnSurfaceVariant
-                        font.pixelSize: 20
-                        rotation: sessionRow.lit ? 180 : 0
-                        Behavior on rotation { NumberAnimation { duration: 250; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveDrawerOpen } }
+                        font.pixelSize: 15
                     }
                 }
             }
         }
 
-        // ── You: the lit drawer you rise out of, the greeting and the field. It shakes on a wrong password ──
-        Item {
+        // ── You: your picture and the greeting, the field, sign in. It shakes on a wrong password ──
+        Row {
             id: you
-            anchors.fill: parent
+            anchors.centerIn: parent
+            spacing: 3
             transform: Translate { x: root.shakeOffset }
-            // The drawer: the accent from the top, a brighter rim, a round bump in its top for your picture
-            Item {
-                id: drawer
-                readonly property real bump: 66
-                readonly property real rise: 44
-                readonly property color fill: Qt.alpha(root.colAccent, 0.28)
-                readonly property color rim: Qt.alpha(root.colAccent, 0.45)
-                x: 14
-                y: parent.height - height - 14
-                width: parent.width - 28
-                height: root.manualUser ? 366 : 300 // Room for the username too when it's typed in
-                Rectangle {
-                    anchors.fill: parent
-                    radius: 32
-                    border { width: 1; color: drawer.rim }
-                    gradient: Gradient {
-                        GradientStop { position: 0; color: drawer.fill }
-                        GradientStop { position: 0.55; color: Qt.alpha(root.colAccent, 0.08) }
-                        GradientStop { position: 1; color: root.ink(0.04) }
-                    }
-                }
-                Item {
-                    x: parent.width / 2 - drawer.bump
-                    y: -drawer.rise
-                    width: drawer.bump * 2
-                    height: drawer.rise + 1
-                    clip: true
-                    Rectangle {
-                        width: drawer.bump * 2
-                        height: width
-                        radius: drawer.bump
-                        color: drawer.fill
-                        border { width: 1; color: drawer.rim }
-                    }
-                }
-                Rectangle { // No rim where the bump meets the card
-                    x: parent.width / 2 - drawer.bump + 1
-                    y: -1
-                    width: drawer.bump * 2 - 2
-                    height: 2
-                    color: drawer.fill
-                }
-            }
-            Item { // Your picture in a fine ring: switches users when there are several
-                id: face
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: drawer.y - drawer.rise
-                width: 114
-                height: 114
-                Rectangle {
-                    anchors.fill: parent
-                    radius: width / 2
-                    color: "transparent"
-                    border { width: 2; color: root.colAccent }
-                    Behavior on border.color { ColorAnimation { duration: 150 } }
-                }
-                Avatar { anchors.centerIn: parent; size: 96; source: root.manualUser ? "" : root.userIcon }
-                MouseArea {
-                    anchors.fill: parent
-                    enabled: userModel.count > 1
-                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: root.openPopup = root.openPopup === "users" ? "" : "users"
-                }
-            }
-            Row { // The greeting with your name (or what went wrong); the arrows switch users
-                id: greetingRow
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: face.y + 120
-                spacing: 6
-                Label {
-                    width: Math.min(implicitWidth, you.width - 100)
-                    elide: Text.ElideRight
-                    text: root.failed ? "Incorrect password"
-                        : root.manualUser ? root.greeting()
-                        : `${root.greeting()}, ${root.userRealName || root.userName}`
-                    color: root.failed ? root.colError : root.colOnSurface
-                    font.pixelSize: 22
-                    font.weight: Font.DemiBold
+            PieceButton { // Switches users when there are several
+                visible: !root.manualUser
+                width: 250
+                height: 72
+                rl: 36
+                enabled: userModel.count > 1
+                onClicked: root.openPopup = root.openPopup === "users" ? "" : "users"
+                Avatar { x: 8; y: 8; size: 56; source: root.userIcon }
+                Column {
+                    x: 76
+                    width: parent.width - x - (userModel.count > 1 ? 40 : 10)
+                    anchors.verticalCenter: parent.verticalCenter
+                    Label { width: parent.width; elide: Text.ElideRight; text: root.greeting(); color: root.colOnSurfaceVariant; font.pixelSize: 13 }
+                    Label { width: parent.width; elide: Text.ElideRight; text: root.userRealName || root.userName; color: root.colOnSurface; font.pixelSize: 18; font.weight: Font.DemiBold }
                 }
                 Icon {
-                    visible: userModel.count > 1 && !root.failed
-                    anchors.verticalCenter: parent.verticalCenter
+                    visible: userModel.count > 1
+                    anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
                     text: "unfold_more"
                     color: root.colOnSurfaceVariant
                     font.pixelSize: 20
-                    MouseArea {
-                        anchors.fill: parent
-                        anchors.margins: -6
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.openPopup = root.openPopup === "users" ? "" : "users"
-                    }
                 }
             }
-
-            Rectangle { // The username, typed in when there's no list of users
-                id: userField
+            Piece { // Or the username, typed in when there's no list of users
                 visible: root.manualUser
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: face.y + 164
-                width: parent.width - 72
-                height: 56
-                radius: 28
-                color: Qt.alpha(root.colBackground, 0.7)
-                border { width: 1.5; color: Qt.alpha(root.colAccent, manualUserInput.activeFocus ? 0.65 : 0.3) }
+                width: 250
+                height: 72
+                rl: 36
                 MouseArea { anchors.fill: parent; onClicked: manualUserInput.forceActiveFocus() }
-                Icon { id: userIcon; x: 18; anchors.verticalCenter: parent.verticalCenter; text: "person"; filled: true; color: root.colAccent; font.pixelSize: 20 }
+                Icon { id: userIcon; x: 24; anchors.verticalCenter: parent.verticalCenter; text: "person"; filled: true; color: root.colAccent; font.pixelSize: 22 }
                 TextInput {
                     id: manualUserInput
-                    anchors { left: userIcon.right; leftMargin: 10; right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
+                    anchors { left: userIcon.right; leftMargin: 10; right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
                     color: root.colOnSurface
                     font.family: fontMain.name
                     font.variableAxes: root.mainAxes
                     font.pixelSize: 16
+                    renderType: root.textRender
                     selectionColor: root.colSecondaryContainer
                     clip: true
                     onAccepted: passwordInput.forceActiveFocus()
@@ -471,26 +380,22 @@ Item {
                     }
                 }
             }
-
-            // The field: a rimmed capsule, its rim lit while you type, the accent disc to sign in
-            Rectangle {
+            Piece {
                 id: field
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: face.y + (root.manualUser ? 230 : 164)
-                width: parent.width - 72
-                height: 56
-                radius: 28
-                color: Qt.alpha(root.colBackground, 0.7)
-                border { width: 1.5; color: Qt.alpha(root.colAccent, passwordInput.activeFocus || root.failed ? 0.65 : 0.3) }
+                width: 330
+                height: 72
+                tinted: root.failed
+                tone: root.colAccent
                 MouseArea { anchors.fill: parent; onClicked: root.focusPassword() }
-                Icon { id: lockIcon; x: 18; anchors.verticalCenter: parent.verticalCenter; text: root.failed ? "lock_reset" : "lock"; filled: true; color: root.colAccent; font.pixelSize: 20 }
+                Icon { id: lockIcon; x: 20; anchors.verticalCenter: parent.verticalCenter; text: root.failed ? "lock_reset" : "lock"; filled: true; color: root.colAccent; font.pixelSize: 22 }
 
                 TextInput {
                     id: passwordInput
-                    anchors { left: lockIcon.right; leftMargin: 10; right: capsBadge.visible ? capsBadge.left : confirmButton.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                    anchors { left: lockIcon.right; leftMargin: 10; right: capsBadge.visible ? capsBadge.left : parent.right; rightMargin: capsBadge.visible ? 10 : 20; verticalCenter: parent.verticalCenter }
                     height: 26
                     verticalAlignment: TextInput.AlignVCenter
                     echoMode: TextInput.Password
+                    renderType: root.textRender
                     color: root.passwordShapes ? "transparent" : root.colOnSurface // Shapes: drawn by hand below
                     passwordCharacter: "●"
                     selectionColor: "transparent"
@@ -520,7 +425,7 @@ Item {
                 Label {
                     anchors { left: passwordInput.left; verticalCenter: passwordInput.verticalCenter }
                     visible: passwordInput.text.length === 0
-                    text: root.busy ? "Signing in…" : root.failed ? "Try again" : "Password"
+                    text: root.busy ? "Signing in…" : root.failed ? "Wrong password, try again" : "Password"
                     color: root.failed ? root.colError : root.colOnSurfaceVariant
                     font.pixelSize: 16
                 }
@@ -585,111 +490,59 @@ Item {
                 Rectangle { // Caps Lock, when it's on
                     id: capsBadge
                     visible: keyboard.capsLock
-                    anchors { right: confirmButton.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                    anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
                     width: 30; height: 30; radius: 15
                     color: Qt.alpha(root.colError, 0.18)
                     Icon { anchors.centerIn: parent; text: "keyboard_capslock"; color: root.colError; font.pixelSize: 17 }
                 }
-
-                Rectangle {
-                    id: confirmButton
-                    anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
-                    width: 44; height: 44
-                    radius: 22
-                    readonly property color base: root.colAccent
-                    color: confirmMouse.pressed ? Qt.darker(base, 1.08)
-                         : confirmMouse.containsMouse ? Qt.lighter(base, 1.06) : base
-                    scale: confirmMouse.pressed ? 0.94 : 1
-                    Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveFastSpatial } }
-                    Behavior on color { ColorAnimation { duration: 150 } }
-                    Icon {
-                        anchors.centerIn: parent
-                        text: root.busy ? "progress_activity" : "arrow_forward"
-                        filled: true
-                        color: root.failed ? root.colBackground : root.colOnPrimary
-                        font.pixelSize: 21
-                        RotationAnimator on rotation {
-                            running: root.busy
-                            from: 0; to: 360; duration: 900
-                            loops: Animation.Infinite
-                        }
-                        onTextChanged: if (!root.busy) rotation = 0
-                    }
-                    MouseArea {
-                        id: confirmMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        enabled: !root.busy
-                        onClicked: root.login()
-                    }
-                }
+            }
+            PieceButton {
+                width: 84
+                height: 72
+                rr: 36
+                solid: true
+                tone: root.colAccent
+                iconSize: 28
+                spinning: root.busy
+                icon: root.busy ? "progress_activity" : "arrow_forward"
+                enabled: !root.busy
+                onClicked: root.login()
             }
         }
 
-        // ── Along the foot: keyboard layout and battery, the power buttons ──
-        Row {
-            x: 36
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 32
-            spacing: 3
-            SegButton { // The keyboard layout: a click switches to the next one, when there are more
-                width: layoutRow.implicitWidth + 32
-                height: 34
-                rl: 17
-                rr: root.batteryPercent >= 0 ? 8 : 17
-                enabled: keyboard.layouts.length > 1
-                onClicked: keyboard.currentLayout = (keyboard.currentLayout + 1) % keyboard.layouts.length
-                Row {
-                    id: layoutRow
-                    anchors.centerIn: parent
-                    spacing: 6
-                    Icon { anchors.verticalCenter: parent.verticalCenter; text: "keyboard_alt"; filled: true; color: root.colPrimary; font.pixelSize: 16 }
-                    Label {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: {
-                            const l = keyboard.layouts[keyboard.currentLayout]
-                            return l ? (l.longName.toLowerCase().indexOf("dvorak") >= 0 ? "dvorak" : l.shortName) : "us"
-                        }
-                        color: root.colOnSurface
-                        font.pixelSize: 14
-                    }
-                }
+        // ── The session: opens the list when there's more than one ──
+        PieceButton {
+            id: sessionPiece
+            anchors { right: parent.right; rightMargin: foot.margin; verticalCenter: parent.verticalCenter }
+            width: 280
+            height: 72
+            rl: 22
+            rr: 22
+            tinted: root.openPopup === "sessions"
+            enabled: sessionModel.count > 1
+            onClicked: root.openPopup = root.openPopup === "sessions" ? "" : "sessions"
+            Icon { x: 20; anchors.verticalCenter: parent.verticalCenter; text: "desktop_windows"; filled: true; color: root.colPrimary; font.pixelSize: 22 }
+            Column {
+                x: 58
+                width: parent.width - x - 48
+                anchors.verticalCenter: parent.verticalCenter
+                Label { text: "Session"; color: root.colOnSurfaceVariant; font.pixelSize: 13 }
+                Label { width: parent.width; elide: Text.ElideRight; text: root.sessionName; color: root.colOnSurface; font.pixelSize: 16; font.weight: Font.DemiBold }
             }
-            Seg { // Battery (laptops)
-                visible: root.batteryPercent >= 0
-                readonly property bool warn: root.batteryPercent <= 20 && !root.batteryCharging
-                width: batteryRow.implicitWidth + 32
-                height: 34
-                rr: 17
-                Row {
-                    id: batteryRow
-                    anchors.centerIn: parent
-                    spacing: 5
-                    Icon { anchors.verticalCenter: parent.verticalCenter; text: root.batteryCharging ? "bolt" : "battery_android_full"; filled: true; color: parent.parent.warn ? root.colError : root.colPrimary; font.pixelSize: 16 }
-                    Label { anchors.verticalCenter: parent.verticalCenter; text: root.batteryPercent + "%"; color: parent.parent.warn ? root.colError : root.colOnSurface; font.pixelSize: 14 }
-                }
+            Icon {
+                anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
+                visible: sessionModel.count > 1
+                text: "unfold_more"
+                color: root.colOnSurfaceVariant
+                font.pixelSize: 20
             }
-        }
-        Row {
-            anchors.right: parent.right
-            anchors.rightMargin: 36
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 32
-            spacing: 3
-            readonly property var shown: [sddm.canSuspend, sddm.canReboot, sddm.canPowerOff]
-            readonly property int first: shown.indexOf(true)
-            readonly property int last: shown.lastIndexOf(true)
-            SegButton { visible: sddm.canSuspend; width: 40; height: 34; rl: parent.first === 0 ? 17 : 8; rr: parent.last === 0 ? 17 : 8; icon: "bedtime"; onClicked: sddm.suspend() }
-            SegButton { visible: sddm.canReboot; width: 40; height: 34; rl: parent.first === 1 ? 17 : 8; rr: parent.last === 1 ? 17 : 8; icon: "restart_alt"; onClicked: sddm.reboot() }
-            SegButton { visible: sddm.canPowerOff; width: 40; height: 34; rl: parent.first === 2 ? 17 : 8; rr: 17; icon: "power_settings_new"; danger: true; onClicked: sddm.powerOff() }
         }
 
-        // ════════════════════════ Popups, in the panel ════════════════════════
-        PopupCard { // Rises over your picture
+        // ── The lists, rising out of the foot over the picture ──
+        PopupCard {
             shown: root.openPopup === "users"
-            x: (panel.width - width) / 2
-            y: face.y - height - 10 + (shown ? 0 : 12)
+            x: you.x
+            y: -height - 10 + (shown ? 0 : 12)
             transformOrigin: Item.Bottom
             Repeater {
                 model: userModel
@@ -712,11 +565,10 @@ Item {
                 }
             }
         }
-
-        PopupCard { // Rises over the session row
+        PopupCard {
             shown: root.openPopup === "sessions"
-            x: (panel.width - width) / 2
-            y: well.y + rows.y + sessionRow.y - height - 8 + (shown ? 0 : 12)
+            x: sessionPiece.x + sessionPiece.width - width
+            y: -height - 10 + (shown ? 0 : 12)
             transformOrigin: Item.Bottom
             Repeater {
                 model: sessionModel
@@ -773,13 +625,13 @@ Item {
     component Label: Text {
         font.family: fontMain.name
         font.variableAxes: root.mainAxes
-        renderType: Text.NativeRendering
+        renderType: root.textRender
     }
 
     // Same approach as quickshell's MaterialSymbol: curve rendering avoids artifacts on filled glyphs
     component Icon: Text {
         property bool filled: false
-        renderType: filled ? Text.CurveRendering : Text.NativeRendering
+        renderType: filled || root.k < 1 ? Text.CurveRendering : Text.NativeRendering
         font.family: fontIcons.name
         font.hintingPreference: Font.PreferFullHinting
         font.variableAxes: ({ "FILL": filled ? 1 : 0, "opsz": 24 })
@@ -788,54 +640,100 @@ Item {
     }
 
     component BigDigits: Text {
-        font.family: fontExpressive.name
-        font.pixelSize: 176
-        font.weight: Font.DemiBold
+        font.family: fontNumbers.name
+        font.variableAxes: ({ "wght": 300 })
+        font.pixelSize: 88
         color: root.colOnSurface
-        renderType: Text.NativeRendering
+        renderType: root.textRender
     }
 
-    // A rimmed piece, as the shell's bar segments and the calendar's rows: joined ones sit 3 px apart, outer ends round
-    component Seg: Rectangle {
-        property bool lit: false
+    // The curve where the frame's edges meet: the frame's colour filling a square but for a quarter circle
+    component Curve: Item {
+        property bool atRight: false // In its top right corner instead of the top left
+        width: 26
+        height: 26
+        clip: true
+        Rectangle {
+            x: parent.atRight ? -46 : -20
+            y: -20
+            width: 92
+            height: 92
+            radius: 46
+            color: "transparent"
+            border { width: 20; color: root.colBackground }
+        }
+    }
+
+    // A tab filling a top corner of the opening, with the frame's curves where it meets the edges
+    component FrameTab: Rectangle {
+        id: tab
+        property bool atRight: false
+        x: atRight ? opening.x + opening.width - width + 1 : opening.x - 1
+        y: opening.y - 1
+        height: 58
+        bottomLeftRadius: atRight ? 26 : 0
+        bottomRightRadius: atRight ? 0 : 26
+        color: root.colBackground
+        scale: root.k
+        transformOrigin: atRight ? Item.TopRight : Item.TopLeft
+        Curve { x: tab.atRight ? -width : tab.width; atRight: tab.atRight } // Beside it, along the top
+        Curve { x: tab.atRight ? tab.width - width : 0; y: tab.height; atRight: tab.atRight } // Under it, along the side
+    }
+
+    // A flat piece, as the bar's and the drawers': joined ones sit 3 px apart, the outer ends round
+    component Piece: Rectangle {
+        property bool tinted: false
+        property bool solid: false
         property bool hovered: false
-        property bool danger: false // Red while pointed at (shut down)
-        property real rl: 8
-        property real rr: 8
+        property color tone: root.colPrimary
+        property real rl: 6
+        property real rr: 6
         topLeftRadius: rl
         bottomLeftRadius: rl
         topRightRadius: rr
         bottomRightRadius: rr
-        color: lit ? Qt.alpha(root.colPrimary, hovered ? 0.3 : 0.22)
-            : danger && hovered ? Qt.alpha(root.colError, 0.25)
-            : root.ink(hovered ? 0.1 : 0.05)
-        border { width: 1; color: lit ? Qt.alpha(root.colPrimary, 0.55) : root.ink(0.09) }
+        color: solid ? (hovered ? Qt.lighter(tone, 1.06) : tone)
+            : tinted ? Qt.alpha(tone, hovered ? 0.28 : 0.21)
+            : root.ink(hovered ? 0.11 : 0.065)
+        border { width: solid ? 0 : 1; color: tinted ? Qt.alpha(tone, 0.3) : root.ink(0.09) }
         Behavior on color { ColorAnimation { duration: 120 } }
     }
 
-    // A segment you can press: an icon (or its own contents), lit while its list is open
-    component SegButton: Seg {
-        id: segButton
+    // A piece you can press: an icon, or its own contents
+    component PieceButton: Piece {
+        id: pieceButton
         property string icon
+        property int iconSize: 22
+        property bool danger: false // Red while pointed at (shut down)
+        property bool spinning: false
+        readonly property bool warns: danger && hovered
         signal clicked()
-        hovered: segMouse.containsMouse && enabled
-        scale: segMouse.pressed && enabled ? 0.97 : 1
-        Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curveFastSpatial } }
+        hovered: pieceMouse.containsMouse && enabled
+        tinted: warns
+        tone: warns ? root.colError : root.colPrimary
         Icon {
-            visible: segButton.icon !== ""
+            id: pieceIcon
+            visible: pieceButton.icon !== ""
             anchors.centerIn: parent
-            text: segButton.icon
+            text: pieceButton.icon
             filled: true
-            color: segButton.danger && segButton.hovered ? root.colError : root.colOnSurface
-            font.pixelSize: 17
+            color: pieceButton.solid ? (root.failed ? root.colBackground : root.colOnPrimary) : pieceButton.warns ? root.colError : root.colOnSurface
+            font.pixelSize: pieceButton.iconSize
+            RotationAnimator {
+                target: pieceIcon
+                running: pieceButton.spinning
+                from: 0; to: 360; duration: 900
+                loops: Animation.Infinite
+                onStopped: pieceIcon.rotation = 0
+            }
         }
         MouseArea {
-            id: segMouse
+            id: pieceMouse
             anchors.fill: parent
             hoverEnabled: true
-            enabled: segButton.enabled
-            cursorShape: segButton.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onClicked: segButton.clicked()
+            enabled: pieceButton.enabled
+            cursorShape: pieceButton.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: pieceButton.clicked()
         }
     }
 

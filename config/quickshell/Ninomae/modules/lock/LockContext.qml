@@ -15,6 +15,9 @@ Scope {
     property bool showFailure: false
     property bool fingerprintsConfigured: false
     property var targetAction: LockContext.ActionEnum.Unlock
+    // Unlocked, and still covering the screen while the frame slides away (Lock.qml)
+    property bool leaving: false
+    readonly property int leaveTime: 260
     function resetTargetAction() {
         root.targetAction = LockContext.ActionEnum.Unlock;
     }
@@ -28,12 +31,13 @@ Scope {
         root.resetTargetAction();
         root.clearText();
         root.unlockInProgress = false;
+        root.leaving = false;
     }
     Timer {
         id: passwordClearTimer
         interval: 10000
         onTriggered: {
-            root.reset();
+            if (!root.leaving) root.reset();
         }
     }
     onCurrentTextChanged: {
@@ -45,6 +49,7 @@ Scope {
         passwordClearTimer.restart();
     }
     function tryUnlock() {
+        if (root.leaving) return;
         root.unlockInProgress = true;
         pam.start();
     }
