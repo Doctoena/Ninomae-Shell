@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Services.SystemTray
 import qs
 import qs.services
 import qs.modules.common
@@ -195,9 +194,6 @@ Item { // Bar content region
         roundEnd: true
         lit: nextEventPart.close
     }
-    // The tray's apps that show (as SysTray picks them): none, no tray
-    readonly property int trayCount: SystemTray.items.values.filter(i => !Config.options.bar.tray.hiddenItems.includes(i.id)
-        && (!Config.options.bar.tray.filterPassive || i.status !== Status.Passive)).length
     FocusedScrollMouseArea { // Left side | scroll to change brightness
         id: barLeftSideMouseArea
         anchors {
@@ -449,7 +445,7 @@ Item { // Bar content region
             // of it to the left and the disc turns solid with a › to fold them ===
             Item {
                 id: trayPart
-                visible: root.useShortenedForm === 0 && root.trayCount > 0
+                visible: root.useShortenedForm === 0 && sysTray.shownItems.length > 0
                 Layout.alignment: Qt.AlignVCenter
                 implicitHeight: 36 // As every part of the bar
                 implicitWidth: Math.ceil(trayRow.implicitWidth) + 4 * 2 // The disc concentric with the segment's round end
@@ -458,6 +454,7 @@ Item { // Bar content region
                     id: trayRow
                     anchors { left: parent.left; leftMargin: 4; verticalCenter: parent.verticalCenter }
                     SysTray {
+                        id: sysTray
                         anchors.verticalCenter: parent.verticalCenter
                         open: GlobalStates.sysTrayOpen
                     }

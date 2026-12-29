@@ -135,6 +135,7 @@ Singleton {
                     property bool monochromeIcons: true
                     property bool showItemId: false
                     property bool filterPassive: true
+                    property bool showUnread: true // An app with unread notifications: a dot, and out beside the folded tray
                     // Never shown, by id (Easy Effects: it runs in the background for the control centre's Sound page)
                     property list<string> hiddenItems: ["easyeffects"]
                 }

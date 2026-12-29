@@ -181,6 +181,11 @@ ContentPage {
             option: "bar.tray.filterPassive"
         }
         ConfigSwitch {
+            text: Translation.tr("Show unread notifications")
+            description: Translation.tr("An app with something new gets a red dot, and stays out when the tray is folded")
+            option: "bar.tray.showUnread"
+        }
+        ConfigSwitch {
             text: Translation.tr("Monochrome icons")
             description: Translation.tr("In one colour, to match the shell")
             option: "bar.tray.monochromeIcons"
