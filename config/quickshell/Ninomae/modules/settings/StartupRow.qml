@@ -38,6 +38,7 @@ Item {
         implicitWidth: choiceRow.implicitWidth + 28
         implicitHeight: 54
         padding: 0
+        horizontalPadding: 0 // Qt adds 2 px at the sides, which the outline showed
         buttonRadius: Appearance.rounding.inWell
         colBackground: chosen ? Appearance.colors.colLayer3Accent : Appearance.ink(0.04)
         colBackgroundHover: chosen ? Appearance.colors.colLayer3AccentHover : Appearance.ink(can ? 0.09 : 0.04)

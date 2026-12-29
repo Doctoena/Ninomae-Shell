@@ -51,6 +51,7 @@ ColumnLayout {
         implicitWidth: 0
         implicitHeight: 68
         padding: 0
+        horizontalPadding: 0 // Qt adds 2 px at the sides, which the outline showed
         buttonRadius: Appearance.rounding.inWell
         colBackground: on ? Appearance.colors.colLayer3Accent : Appearance.ink(0.04)
         colBackgroundHover: on ? Appearance.colors.colLayer3AccentHover : Appearance.ink(0.09)
@@ -126,6 +127,7 @@ ColumnLayout {
         implicitWidth: 0
         implicitHeight: 88
         padding: 0
+        horizontalPadding: 0 // Qt adds 2 px at the sides, which the outline showed
         buttonRadius: Appearance.rounding.inWell
         colBackground: on ? Appearance.colors.colLayer3Accent : Appearance.ink(0.05)
         colBackgroundHover: on ? Appearance.colors.colLayer3AccentHover : Appearance.ink(0.1)
