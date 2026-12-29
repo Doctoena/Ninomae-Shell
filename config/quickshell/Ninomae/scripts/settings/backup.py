@@ -28,6 +28,7 @@ FILES = { # Name in the copy → where it lives
     "config.json": CONFIG / "ninomae-shell/config.json",
     "keybinds.json": CONFIG / "ninomae-shell/keybinds.json",
     "window-rules.json": CONFIG / "ninomae-shell/window-rules.json",
+    "startup.json": CONFIG / "ninomae-shell/startup.json",
     "displays.json": CONFIG / "ninomae-shell/displays.json", # Only goes back on the same PC
     "keyboard.lua": CONFIG / "hypr/hyprland/keyboard.lua",
     "hypridle.conf": CONFIG / "hypr/hypridle.conf",

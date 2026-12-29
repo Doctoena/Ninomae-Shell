@@ -31,6 +31,8 @@ QtObject {
             description: Translation.tr("Screenshots, recordings and clips, and where they go") },
         { name: Translation.tr("Windows"), group: Translation.tr("System"), icon: "select_window", component: "modules/settings/WindowRulesConfig.qml",
             description: Translation.tr("How windows look and tile, and rules for single apps") },
+        { name: Translation.tr("Startup"), group: Translation.tr("System"), icon: "rocket_launch", component: "modules/settings/StartupConfig.qml",
+            description: Translation.tr("The apps that open when you log in, and where") },
         { name: Translation.tr("Keybinds"), group: Translation.tr("System"), icon: "keyboard", component: "modules/settings/KeybindsConfig.qml",
             description: Translation.tr("Every shortcut, read live from Hyprland. Change them here") },
         { name: Translation.tr("Advanced"), group: Translation.tr("System"), icon: "construction", component: "modules/settings/AdvancedConfig.qml",

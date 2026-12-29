@@ -84,7 +84,7 @@ ShellRoot {
         ConflictKiller.load()
         Cliphist.refresh()
         GameClips.load()
-        SteamAutostart.load()
+        StartupApps.load()
         Crosshair.load()
         WindowRules.load()
         GlassBlur.load()

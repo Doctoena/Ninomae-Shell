@@ -225,7 +225,7 @@ Singleton {
                 property bool fallbackToIcons: true
                 property bool hideWithoutBoxArt: true
                 property bool hidePartialBoxArt: true
-                property bool steamAtLogin: false // Start Steam hidden when you log in (services/SteamAutostart.qml)
+                property bool steamAtLogin: false // Start Steam hidden when you log in (services/StartupApps.qml)
                 property bool launchAnimation: true // Drawer under the bar following a launched game until its window opens (LaunchSplash.qml)
                 property bool particleDepth: true // Far particles drawn soft and out of focus (Ninomae.Particles only)
                 property bool particleParallax: false // The particles shift a little with the pointer (Ninomae.Particles only)

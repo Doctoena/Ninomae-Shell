@@ -30,6 +30,7 @@ config/ninomae-shell/config.json
 config/ninomae-shell/displays.json
 config/ninomae-shell/keybinds.json
 config/ninomae-shell/window-rules.json
+config/ninomae-shell/startup.json
 # Your keyboard layout (from hypr/hyprland/keyboard.default.lua; ./install.sh and Settings → Input write it)
 config/hypr/hyprland/keyboard.lua
 # When the PC locks and sleeps (from hypr/hypridle.default.conf; Settings → Lock & power writes it)

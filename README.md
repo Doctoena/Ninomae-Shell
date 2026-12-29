@@ -276,6 +276,9 @@ change any of them there.
 **Bitwarden** logins, from bitwarden.com or your own Vaultwarden, show in app search once you log in from
 **Settings → Search**. Choosing one copies its password, and the clipboard forgets it after 30 seconds.
 
+Choose what opens when you log in under **Settings → Startup**: in its window, in the tray or on a workspace. Hyprland
+skips the apps that set themselves to start, so they wait there for you to turn them on.
+
 <details>
 <summary><b>Everyday keys</b></summary>
 
