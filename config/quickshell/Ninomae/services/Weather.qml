@@ -219,7 +219,9 @@ Singleton {
         return points[Math.round(((degrees ?? 0) % 360) / 22.5) % 16];
     }
 
+    property string zoneId: "" // The place's time zone, for Settings to offer (TimeSection)
     function refineData(json) {
+        root.zoneId = json.timezone ?? "";
         const c = json.current ?? {};
         const u = json.current_units ?? {};
         const [icon, condition] = wmoInfo(c.weather_code, c.is_day !== 0);

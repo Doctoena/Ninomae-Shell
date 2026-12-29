@@ -6,7 +6,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 
 /**
- * The weather (Settings → Calendar & weather): the forecast itself, today big and the six days after beside it, then
+ * The weather (Settings → Time, calendar & weather): the forecast itself, today big and the six days after beside it, then
  * whether it shows at all, the place (a city, or where the computer is), units and how often it updates.
  */
 ContentSection {

@@ -7,10 +7,10 @@ import qs.modules.common.functions
 import qs.modules.common.widgets
 
 /**
- * Settings → Calendar & weather: the weather (WeatherSection), then your calendar. One row says whether your CalDAV
- * server's connected, Connect or Change opens its sign-in under it (address, username and password, all in the
- * keyring). Once it's connected: which of its calendars show, where new events go, where events show and how often
- * it syncs.
+ * Settings → Time, calendar & weather: the time zone (TimeSection), the weather (WeatherSection), then your calendar.
+ * One row says whether your CalDAV server's connected, Connect or Change opens its sign-in under it (address, username
+ * and password, all in the keyring). Once it's connected: which of its calendars show, where new events go, where
+ * events show and how often it syncs.
  */
 ContentPage {
     id: page
@@ -64,6 +64,7 @@ ContentPage {
             : Translation.tr("Synced %1 h ago").arg(Math.floor(minutes / 60));
     }
 
+    TimeSection {}
     WeatherSection {}
 
     ContentSection {

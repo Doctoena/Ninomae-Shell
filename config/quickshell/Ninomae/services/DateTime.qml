@@ -50,6 +50,18 @@ Singleton {
         hours = clock.hours;
         minutes = clock.minutes;
     }
+    function zoneChanged() { // The clock keeps the old time till its next tick: started again, it's right at once
+        clock.enabled = false;
+        clock.enabled = true;
+        refresh();
+    }
+    IpcHandler {
+        target: "clock"
+        function zoneChanged(): void { // From Settings (TimeSection)
+            root.zoneChanged();
+            if (CalendarService.setUp) CalendarService.keepUp(true);
+        }
+    }
     property string uptime: "0h 0m"
     function updateUptime() {
         fileUptime.reload();
