@@ -109,6 +109,18 @@ Every option, shortcut, window rule and screen is in one searchable window, and 
 
 <br clear="both">
 
+### The same look before you log in
+
+The lock and login screens are one frame around your wallpaper, and the boot splash fills the Fedora logo over its colours. Music, the weather and your next event are there while it's locked.
+
+<img src="assets/readme/lock.webp" width="100%" alt="The lock screen: a dark frame around the wallpaper, with the time and weather, the password field and the music in its foot">
+
+<p align="center"><img src="assets/readme/boot.webp" width="49%" alt="The boot splash: the Fedora logo most of the way full, 71% in the corner"> <img src="assets/readme/login.webp" width="49%" alt="The login screen, in the same frame as the lock screen"></p>
+
+<sub><kbd>Super+P</kbd> locks the screen</sub>
+
+<br>
+
 <sub>Keys here are for QWERTY. <a href="#getting-around">Getting around</a> has the Dvorak ones too.</sub>
 
 <details>
