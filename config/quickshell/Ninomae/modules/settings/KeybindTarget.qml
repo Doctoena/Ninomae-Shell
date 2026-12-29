@@ -15,9 +15,11 @@ ColumnLayout {
     required property var owner
     property bool sites: true // Offers websites and folders too
     property bool commands: true
+    property var without: [] // Apps not to offer: they're on the page's list already
+    signal picked(var tile) // One was clicked, or Enter took the first
     readonly property string typed: owner.newTarget?.typed ?? ""
     readonly property int across: width >= 1100 ? 10 : width >= 720 ? 7 : 4
-    readonly property var apps: Array.from(AppSearch.list).filter(e => !e.noDisplay && e.command.length > 0)
+    readonly property var apps: Array.from(AppSearch.list).filter(e => !e.noDisplay && e.command.length > 0 && !root.without.includes(e.id))
         .map(e => ({ entry: e, score: AppSearch.usageScore(e) })).sort((a, b) => b.score - a.score).map(a => a.entry)
     readonly property var tiles: root.offers(root.typed)
     spacing: 8
@@ -62,6 +64,7 @@ ColumnLayout {
         placeholderText: root.sites ? Translation.tr("Search your apps, or type a website, a folder or a command")
             : root.commands ? Translation.tr("Search your apps, or type a command") : Translation.tr("Search your apps")
         text: root.typed
+        onAccepted: if (root.owner.newTarget?.kind === "app") root.picked(root.owner.newTarget)
         onTextEdited: {
             const now = text.replace(/\n/g, "");
             if (now.trim() !== "") root.owner.choose(root.offers(now)[0] ?? { kind: "none", name: "", command: "" }, now);
@@ -100,7 +103,10 @@ ColumnLayout {
                 buttonRadius: Appearance.rounding.inWell
                 colBackground: on ? Appearance.colors.colLayer3Accent : Appearance.ink(0.04)
                 colBackgroundHover: on ? Appearance.colors.colLayer3AccentHover : Appearance.ink(0.09)
-                onClicked: root.owner.choose(modelData, root.typed)
+                onClicked: {
+                    root.owner.choose(modelData, root.typed);
+                    root.picked(modelData);
+                }
                 contentItem: Item {
                     KeybindIcon {
                         anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 13 }
