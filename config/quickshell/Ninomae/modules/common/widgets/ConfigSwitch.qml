@@ -24,7 +24,7 @@ RippleButton {
     buttonRadius: Appearance.rounding.joined
     readonly property bool settingsRow: true // Joins the rows next to it into one group (GroupCorners)
     property Item stackItem: root // What sits in the section: the Loader it's in, if it's in one
-    GroupCorners { id: corners; item: root.stackItem; outer: 12 }
+    GroupCorners { id: corners; item: root.stackItem; outer: Appearance.rounding.joinedEnd }
     buttonRadiusTopLeft: corners.topLeft
     buttonRadiusTopRight: corners.topRight
     buttonRadiusBottomLeft: corners.bottomLeft

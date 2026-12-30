@@ -11,14 +11,14 @@ import Quickshell.Widgets
 /**
  * What's playing, as a card tinted by the cover's colour with a soft halo behind it, like the app search's
  * chosen result: where it plays (the player's icon and name), the title big and the artist, previous / play /
- * next, then the times with a scrubber between them. withSliders puts the sidebar's sliders (volume…) inside
- * it, under a hairline: one block for sound while something plays. Clicking the card opens the full player.
+ * next, then the times with a scrubber between them. Clicking the card opens the full player.
  * No layers: the colour is the cover's average (ColorQuantizer, on the CPU), and only the cover is clipped.
- * The corners are set from outside (it joins the tiles above it).
+ * A box in the controls' stack: small corners where it meets the next (joinedAbove, joinedBelow).
  */
 Rectangle {
     id: root
-    property bool withSliders: false
+    property bool joinedAbove: false
+    property bool joinedBelow: false
     readonly property MprisPlayer player: MprisController.activePlayer
     readonly property bool isPlaying: player?.isPlaying ?? false
     readonly property string title: StringUtils.cleanMusicTitle(player?.trackTitle, player?.trackArtist) || Translation.tr("Unknown title")
@@ -39,12 +39,13 @@ Rectangle {
     }
     readonly property color tint: hasArt && quantizer.colors.length > 0 ? quantizer.colors[0] : Appearance.colors.colPrimary
 
-    color: ColorUtils.mix(Appearance.colors.colGlass, tint, 0.84)
+    color: ColorUtils.mix(ColorUtils.transparentize(Appearance.m3colors.m3background, 0.45), tint, 0.86)
     Behavior on color { ColorAnimation { duration: 300 } }
-    border.width: 1.5
-    border.color: ColorUtils.transparentize(tint, 0.6)
-    radius: Appearance.rounding.normal
-    implicitHeight: 92 + (withSliders ? slidersLoader.implicitHeight + 21 : 0) // 10 px round the sliders
+    topLeftRadius: joinedAbove ? Appearance.rounding.joined : Appearance.rounding.joinedEnd
+    topRightRadius: topLeftRadius
+    bottomLeftRadius: joinedBelow ? Appearance.rounding.joined : Appearance.rounding.joinedEnd
+    bottomRightRadius: bottomLeftRadius
+    implicitHeight: 92
     clip: true
 
     Halo { // The halo behind the cover
@@ -56,8 +57,7 @@ Rectangle {
     }
 
     MouseArea { // Clicking the card opens the full player
-        anchors { left: parent.left; right: parent.right; top: parent.top }
-        height: 92
+        anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
         onClicked: {
             GlobalStates.sidebarRightOpen = false;
@@ -178,19 +178,6 @@ Rectangle {
             onMoved: if (root.canSeek) root.player.position = value * timing.length
         }
         TimeText { text: StringUtils.friendlyTimeForSeconds(timing.length) }
-    }
-
-    Rectangle { // A hairline over the sliders
-        visible: root.withSliders
-        anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 92; leftMargin: 12; rightMargin: 12 }
-        height: 1
-        color: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.92)
-    }
-    Loader {
-        id: slidersLoader
-        active: root.withSliders
-        anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 103; leftMargin: 10; rightMargin: 10 }
-        sourceComponent: QuickSliders {}
     }
 
     component TimeText: StyledText {

@@ -244,20 +244,20 @@ MouseArea { // Notification group area
                 animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
             }
             clip: true
-            readonly property real topCorners: root.joinedAbove ? 6 : 22
-            readonly property real bottomCorners: root.joinedBelow ? 6 : 22
+            readonly property real topCorners: root.joinedAbove ? Appearance.rounding.joined : 22
+            readonly property real bottomCorners: root.joinedBelow ? Appearance.rounding.joined : root.popup ? 22 : Appearance.rounding.joinedEnd
             topLeftRadius: topCorners
             topRightRadius: topCorners
             bottomLeftRadius: bottomCorners
             bottomRightRadius: bottomCorners
             color: ColorUtils.mix(root.glass, Appearance.ink(0.04), 0.5)
-            border { width: 1; color: root.washTint(root.folded ? 0.8 : 0.62) }
+            border { width: root.popup ? 1 : 0; color: root.washTint(0.62) } // The sidebar's boxes have no outlines
             Rectangle { // The app's colour, washing across from the picture (fainter on a folded one)
-                anchors { fill: parent; margins: 1 }
-                topLeftRadius: card.topCorners - 1
-                topRightRadius: card.topCorners - 1
-                bottomLeftRadius: card.bottomCorners - 1
-                bottomRightRadius: card.bottomCorners - 1
+                anchors { fill: parent; margins: card.border.width }
+                topLeftRadius: card.topCorners - card.border.width
+                topRightRadius: topLeftRadius
+                bottomLeftRadius: card.bottomCorners - card.border.width
+                bottomRightRadius: bottomLeftRadius
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0; color: root.washTint(root.folded ? 0.88 : 0.74) }
@@ -434,9 +434,9 @@ MouseArea { // Notification group area
                                 visible: root.canReply
                                 Layout.fillWidth: true
                                 implicitHeight: 34
-                                topLeftRadius: 17
-                                bottomLeftRadius: 17
-                                topRightRadius: actionPieces.showMarkRead || root.openable ? 6 : 17
+                                topLeftRadius: 10
+                                bottomLeftRadius: 10
+                                topRightRadius: actionPieces.showMarkRead || root.openable ? Appearance.rounding.joined : 10
                                 bottomRightRadius: topRightRadius
                                 color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.45)
                                 border {
@@ -692,10 +692,10 @@ MouseArea { // Notification group area
         property bool roundRight: false
         implicitHeight: 34
         padding: 0
-        buttonRadiusTopLeft: roundLeft ? 17 : 6
-        buttonRadiusBottomLeft: roundLeft ? 17 : 6
-        buttonRadiusTopRight: roundRight ? 17 : 6
-        buttonRadiusBottomRight: roundRight ? 17 : 6
+        buttonRadiusTopLeft: roundLeft ? 10 : Appearance.rounding.joined
+        buttonRadiusBottomLeft: roundLeft ? 10 : Appearance.rounding.joined
+        buttonRadiusTopRight: roundRight ? 10 : Appearance.rounding.joined
+        buttonRadiusBottomRight: roundRight ? 10 : Appearance.rounding.joined
         colBackground: lit ? root.washTint(0.78) : Appearance.ink(0.07)
         colBackgroundHover: lit ? root.washTint(0.68) : Appearance.ink(0.13)
         colRipple: root.washTint(0.55)

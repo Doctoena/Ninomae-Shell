@@ -11,7 +11,7 @@ Rectangle {
     property Item row: parent
     property bool hovered: false
     anchors.fill: parent
-    GroupCorners { id: corners; item: root.row; outer: 12 }
+    GroupCorners { id: corners; item: root.row; outer: Appearance.rounding.joinedEnd }
     topLeftRadius: corners.topLeft
     topRightRadius: corners.topRight
     bottomLeftRadius: corners.bottomLeft

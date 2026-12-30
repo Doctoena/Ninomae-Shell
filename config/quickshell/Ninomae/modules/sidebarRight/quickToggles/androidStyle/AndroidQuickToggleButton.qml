@@ -5,13 +5,12 @@ import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
 /**
- * A quick toggle on the sidebar's controls well (AndroidQuickPanel). Wide: one capsule, a small round icon,
- * the name over the state, and a small faded › at its end that opens its page in the control centre. Tinted while in
- * use, its icon on a solid accent with a soft glow; on but idle, the icon on the accent tint; off, grey.
- * Small: the icon alone, one of its row's joined pieces (round at the row's ends), tinted with the icon filled in the
- * accent when on; while editing, its own capsule. A shade when pointed at. Clicking toggles; a right click also opens
- * the page (GroupButton's altAction), the › is the visible way. In edit mode: click turns it on or off, right-click
- * changes its size, drag moves it.
+ * A quick toggle in the sidebar (AndroidQuickPanel): a box joined to the ones beside it, round only at the block's
+ * corners, a shade up when pointed at. Wide: a small round icon, the name over the state, and a small faded › at its
+ * end that opens its page in the control centre. Tinted while in use, its icon on a solid accent with a soft glow; on
+ * but idle, the icon on the accent tint; off, grey. Small: the icon alone, tinted with the icon filled in the accent
+ * when on. Clicking toggles; a right click also opens the page (GroupButton's altAction), the › is the visible way.
+ * In edit mode each stands apart, and a click turns it on or off, a right click changes its size, a drag moves it.
  */
 GroupButton {
     id: root
@@ -27,10 +26,10 @@ GroupButton {
     property string statusText: toggled ? Translation.tr("On") : Translation.tr("Off")
     readonly property bool editMode: chooser.editMode
     readonly property var panel: chooser.panel
-    // A segment of its row's capsule (not while editing, nor in the unused list)
-    readonly property bool strip: !expandedSize && !editMode && !chooser.unused
-    readonly property bool lastInRow: index >= (parent?.items?.length ?? 0) - 1
-    readonly property bool piece: strip || expandedSize // Drawn as a joined piece (not a capsule of its own)
+    // Its corners: round at the block's own, small where it meets another, all round while editing
+    readonly property bool first: index === 0
+    readonly property bool last: index >= (parent?.items?.length ?? 0) - 1
+    function corner(atEnd, atEdge) { return editMode || (atEnd && atEdge) ? Appearance.rounding.joinedEnd : Appearance.rounding.joined; }
 
     // Dragged in edit mode: it follows the pointer, a little larger, over everything else; where it would land
     // shows as an accent line beside the tile there. Over the unused toggles it fades: let go to take it out
@@ -52,7 +51,7 @@ GroupButton {
     implicitWidth: baseWidth
     implicitHeight: baseHeight
     padding: 0
-    // The capsule's own fill is drawn below; these are the shade over it when pointed at or pressed
+    // The box's own fill is drawn below; these are the shade over it when pointed at or pressed
     colBackground: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 1)
     colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.94)
     colBackgroundActive: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.88)
@@ -72,48 +71,21 @@ GroupButton {
     }
     onClicked: root.mainAction()
 
-    background: Item {
-        // Small ones fill a fixed cell: the capsule sits 3 px in from each side, so neighbours are 6 px apart
-        anchors { fill: parent; leftMargin: root.piece ? 0 : 3; rightMargin: root.piece ? 0 : 3 }
-        anchors.topMargin: root.piece ? 0 : (parent.height - 38) / 2
-        anchors.bottomMargin: anchors.topMargin
-        Rectangle { // The piece: a small one in its row, or a wide one's whole capsule
-            id: pieceShape
-            visible: root.piece
-            readonly property real round: height / 2
-            readonly property real leftRadius: root.expandedSize || root.index === 0 ? round : 6
-            readonly property real rightRadius: root.expandedSize || root.lastInRow ? round : 6
-            width: parent.width
-            height: parent.height
-            topLeftRadius: leftRadius
-            bottomLeftRadius: leftRadius
-            topRightRadius: rightRadius
-            bottomRightRadius: rightRadius
-            color: root.lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : Appearance.ink(0.04)
-            border { width: 1; color: root.lit ? "transparent" : Appearance.ink(0.09) }
-            Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
-            Rectangle { // The shade when pointed at or pressed
-                anchors.fill: parent
-                topLeftRadius: pieceShape.leftRadius
-                bottomLeftRadius: pieceShape.leftRadius
-                topRightRadius: pieceShape.rightRadius
-                bottomRightRadius: pieceShape.rightRadius
-                color: root.color
-            }
-        }
-        LitCapsule { // Editing, a small one: its own capsule, lit when on
-            visible: !root.piece
+    background: Rectangle {
+        id: box
+        topLeftRadius: root.corner(root.first, root.parent?.atTop)
+        topRightRadius: root.corner(root.last, root.parent?.atTop)
+        bottomLeftRadius: root.corner(root.first, root.parent?.atBottom)
+        bottomRightRadius: root.corner(root.last, root.parent?.atBottom)
+        color: root.lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : Appearance.ink(0.045)
+        Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
+        Rectangle { // The shade when pointed at or pressed
             anchors.fill: parent
-            opacity: root.toggled ? 1 : 0
-            Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
-        }
-        Rectangle { // Editing, a small one: off, a faint glass outline; on and off, the shade when pointed at
-            visible: !root.piece
-            anchors.fill: parent
-            radius: height / 2
-            color: root.toggled ? root.color : Qt.tint(Appearance.ink(0.03), root.color)
-            border { width: 1; color: root.toggled ? "transparent" : Appearance.ink(0.1) }
-            Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
+            topLeftRadius: box.topLeftRadius
+            topRightRadius: box.topRightRadius
+            bottomLeftRadius: box.bottomLeftRadius
+            bottomRightRadius: box.bottomRightRadius
+            color: root.color
         }
     }
 
@@ -188,7 +160,7 @@ GroupButton {
             }
         }
         Item { visible: !root.expandedSize; Layout.fillWidth: true }
-        // Opens the tile's page: the capsule's end
+        // Opens the tile's page: the box's end
         Loader {
             Layout.alignment: Qt.AlignVCenter
             Layout.fillHeight: true
@@ -202,10 +174,8 @@ GroupButton {
                 onClicked: root.altAction()
                 Rectangle { // The end's shade when pointed at
                     anchors.fill: parent
-                    topLeftRadius: 0
-                    bottomLeftRadius: 0
-                    topRightRadius: height / 2
-                    bottomRightRadius: height / 2
+                    topRightRadius: box.topRightRadius
+                    bottomRightRadius: box.bottomRightRadius
                     color: ColorUtils.transparentize(Appearance.colors.colOnLayer3, menuArea.containsPress ? 0.88 : menuArea.containsMouse ? 0.94 : 1)
                     Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
                 }

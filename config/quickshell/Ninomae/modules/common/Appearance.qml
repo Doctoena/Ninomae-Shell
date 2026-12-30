@@ -213,6 +213,7 @@ Singleton {
         property int container: 12 // 36 px containers
         property int inWell: normal - 6 // A row in a well, 6 px in: concentric with its corners
         property int joined: 5 // Inside a group of joined cards (Settings' rows, the sidebar's blocks)
+        property int joinedEnd: 12 // At such a group's own corners
         property int screenRounding: large
         property int windowRounding: 18
     }

@@ -8,11 +8,11 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
-// Your machine in a well: RAM, CPU and GPU as slim capsules, 10 px
-// apart, each its icon on a disc, the name and the figure on one line, and the last minute behind them as a faint area
-// up to its level (the capsule is the meter). An asleep GPU folds to a round one with its moon. Clicking one selects it (the bar's lit capsule) and grows the well to hold its panel: the model over one
-// joined card of the last two minutes and the facts with the temperature, and (CPU and RAM) the apps using the most of
-// it, each with End. An asleep GPU's panel is one line saying so. Clicking it again (or the panel) closes it
+// Your machine in a well: RAM, CPU and GPU as a row of joined boxes, each its icon on a disc, the name and the figure
+// on one line, and the last minute behind them as a faint area up to its level (the box is the meter). An asleep GPU
+// folds to its moon. Clicking one lights it and grows the well to hold its panel: the model over one joined card of the
+// last two minutes and the facts with the temperature, and (CPU and RAM) the apps using the most of it, each with End.
+// An asleep GPU's panel is one line saying so. Clicking it again (or the panel) closes it
 Item {
     id: root
     property string selected: "" // "", "ram", "cpu" or "gpu"
@@ -202,30 +202,33 @@ Item {
         }
     }
 
-    // ── One well: the capsules, and the open one's panel under them (the well grows to hold it) ──
+    // ── One well: the boxes, and the open one's panel under them (the well grows to hold it) ──
     GlassWell {
         anchors.fill: parent
     }
     Item {
         id: tileRow
         anchors { left: parent.left; right: parent.right; top: parent.top }
-        implicitHeight: 60 // Slim 38 px capsules, 11 px in from the well's edge: as the controls well below
+        implicitHeight: 50 // 38 px boxes, 6 px in from the well's edge
         RowLayout {
-            anchors { fill: parent; leftMargin: 10; rightMargin: 10; topMargin: 11; bottomMargin: 11 }
-            spacing: 10
-            MeterCapsule {
+            anchors { fill: parent; margins: 6 }
+            spacing: 2
+            MeterBox {
+                first: true
                 key: "ram"; label: "RAM"; icon: "memory"
                 usage: ResourceUsage.memoryUsedPercentage; warning: root.ramWarning
                 history: root.ramHistory
                 detail: root.usedOfTotal(ResourceUsage.memoryUsed / 1048576, ResourceUsage.memoryTotal / 1048576)
             }
-            MeterCapsule {
+            MeterBox {
+                last: !root.hasEnds && !ResourceUsage.gpuDetected
                 key: "cpu"; label: "CPU"; icon: "developer_board"
                 usage: ResourceUsage.cpuUsage; warning: root.cpuWarning
                 history: root.cpuHistory
                 detail: root.temperature(ResourceUsage.cpuTemp)
             }
-            MeterCapsule {
+            MeterBox {
+                last: !root.hasEnds
                 key: "gpu"; label: "GPU"; icon: "stadia_controller"
                 usage: ResourceUsage.gpuUsage; warning: root.gpuWarning
                 history: root.gpuHistory
@@ -236,18 +239,19 @@ Item {
             RowLayout {
                 id: endSlot
                 visible: root.hasEnds
-                spacing: 10
+                Layout.fillWidth: false
+                spacing: 2
             }
         }
     }
     function temperature(c) { return c > 0 ? Math.round(c) + " °C" : ""; }
 
-    // ── The selected one's panel, in the same well under the capsules: the graph in a box tinted its colour, the figure
+    // ── The selected one's panel, in the same well under the boxes: the graph in a box tinted its colour, the figure
     //    big on it with the model under; average, peak, load and the temperature in one strip; the apps using the most ──
     Item {
         id: detail
         anchors { left: tileRow.left; right: tileRow.right; top: tileRow.bottom }
-        implicitHeight: detailColumn.implicitHeight + 18
+        implicitHeight: detailColumn.implicitHeight + 10 // 4 px over it, 6 under
         clip: true // The switch slide stays inside
         opacity: root.open ? 1 : 0
         visible: opacity > 0
@@ -270,9 +274,8 @@ Item {
                 visible: !!root.shown.asleep
                 Layout.fillWidth: true
                 implicitHeight: 48
-                radius: height / 2
-                color: Appearance.ink(0.04)
-                border { width: 1; color: Appearance.ink(0.1) }
+                radius: Appearance.rounding.joinedEnd
+                color: Appearance.ink(0.045)
                 RowLayout {
                     anchors { fill: parent; leftMargin: 8; rightMargin: 14 }
                     spacing: 10
@@ -339,9 +342,8 @@ Item {
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: 56 + 1 + 42
-                    radius: 22
-                    color: Appearance.ink(0.04)
-                    border { width: 1; color: Appearance.ink(0.1) }
+                    radius: Appearance.rounding.joinedEnd
+                    color: Appearance.ink(0.045)
                     SoftLine {
                         anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 14; rightMargin: 14; topMargin: 10 }
                         height: 38
@@ -386,14 +388,14 @@ Item {
                 }
             }
 
-            // The apps using the most of it (CPU and RAM), heaviest first: each a glass capsule
+            // The apps using the most of it (CPU and RAM), heaviest first: joined boxes
             ColumnLayout {
                 Layout.fillWidth: true
                 visible: root.shownApps.length > 0
-                spacing: 6
+                spacing: 2
                 StyledText {
                     Layout.leftMargin: 8
-                    Layout.bottomMargin: 2
+                    Layout.bottomMargin: 4
                     text: Translation.tr("Using the most")
                     font.pixelSize: Appearance.font.pixelSize.smallest
                     font.weight: Font.DemiBold
@@ -413,9 +415,11 @@ Item {
                         visible: index < root.shownApps.length
                         Layout.fillWidth: true
                         implicitHeight: 44
-                        radius: height / 2
-                        color: Appearance.ink(rowHover.hovered ? 0.07 : 0.04)
-                        border { width: 1; color: Appearance.ink(0.1) }
+                        topLeftRadius: index === 0 ? Appearance.rounding.joinedEnd : Appearance.rounding.joined
+                        topRightRadius: topLeftRadius
+                        bottomLeftRadius: index === root.shownApps.length - 1 ? Appearance.rounding.joinedEnd : Appearance.rounding.joined
+                        bottomRightRadius: bottomLeftRadius
+                        color: Appearance.ink(rowHover.hovered ? 0.08 : 0.045)
                         HoverHandler { id: rowHover }
                         Rectangle { // Its icon on a round piece
                             id: appIcon
@@ -515,9 +519,9 @@ Item {
         }
     }
 
-    // A component as a capsule: its icon on a round disc (red at a warning), the name and the figure beside it, the
+    // A component as a box in the strip: its icon on a round disc (red at a warning), the name and the figure beside it, the
     // last minute behind them up to its level. A button: a shade deeper when pointed at, lit while its panel is open
-    component MeterCapsule: Item {
+    component MeterBox: Item {
         id: tile
         required property string key
         required property string label
@@ -526,32 +530,32 @@ Item {
         required property bool warning
         property string detail: "" // Used of total, the temperature: in the tooltip (the panel shows them too)
         property bool asleep: false // Powered-down GPU: no reading. Folds to its moon disc (Asleep on hover)
+        property bool first: false // Round at the strip's ends
+        property bool last: false
         property var history: [] // Its samples (0–1), the oldest first
         // The line: the last minute (20 samples at 3 s), ending on the figure shown now
         readonly property var series: history.slice(-19).concat([Math.min(1, Math.max(0, usage))])
         readonly property bool selected: root.selected === key
         readonly property color accent: warning ? Appearance.colors.colError : Appearance.colors.colPrimary
         Layout.fillWidth: !asleep
-        Layout.preferredWidth: asleep ? height : 1 // Asleep: a circle round its disc, RAM and CPU take the room
+        Layout.preferredWidth: asleep ? 44 : 1 // Asleep: as narrow as power, RAM and CPU take the room
         Layout.fillHeight: true
-        LitCapsule { // Selected: lit
+        Rectangle { // Its box: a shade up when pointed at, tinted while its panel is open
+            id: box
             anchors.fill: parent
-            colour: tile.accent
-            opacity: tile.selected ? 1 : 0
-            Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
-        }
-        Rectangle { // The capsule, as the controls' pieces: a shade deeper when pointed at
-            anchors.fill: parent
-            radius: height / 2
-            visible: !tile.selected
-            color: Appearance.ink(tileMouse.containsMouse ? 0.08 : 0.04)
-            border { width: 1; color: Appearance.ink(0.09) }
+            topLeftRadius: tile.first ? Appearance.rounding.joinedEnd : Appearance.rounding.joined
+            bottomLeftRadius: topLeftRadius
+            topRightRadius: tile.last ? Appearance.rounding.joinedEnd : Appearance.rounding.joined
+            bottomRightRadius: topRightRadius
+            color: tile.selected ? ColorUtils.transparentize(tile.accent, 0.8) : Appearance.ink(tileMouse.containsMouse ? 0.08 : 0.045)
             Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
         }
         SoftLine { // The last minute behind the words, up to its level: red at a warning
             visible: !tile.asleep
             anchors.fill: parent
             areaOnly: true
+            leftRadius: box.topLeftRadius
+            rightRadius: box.topRightRadius
             samples: tile.series
             colour: tile.accent
         }
@@ -566,11 +570,12 @@ Item {
             extraVisibleCondition: tile.detail !== "" && tileMouse.containsMouse
             text: tile.detail
         }
-        RowLayout { // The disc concentric with the round end, the name and the figure beside it
-            anchors { fill: parent; leftMargin: (parent.height - 26) / 2; rightMargin: tile.asleep ? (parent.height - 26) / 2 : 11 }
+        RowLayout { // The disc, the name and the figure beside it
+            anchors { fill: parent; leftMargin: (parent.height - 26) / 2; rightMargin: tile.asleep ? 0 : 11 }
             opacity: tile.asleep && !tile.selected ? 0.6 : 1 // Asleep: a shade quieter, not missing
             spacing: 6
             Rectangle { // Its icon on a round disc, as the toggles': solid accent while its panel is open
+                Layout.leftMargin: tile.asleep ? 3 : 0 // Centred
                 implicitWidth: 26
                 implicitHeight: 26
                 radius: 13

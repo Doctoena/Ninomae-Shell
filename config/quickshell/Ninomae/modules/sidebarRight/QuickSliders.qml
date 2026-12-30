@@ -7,12 +7,9 @@ import Quickshell
 import qs.modules.common.functions
 
 /**
- * The sidebar's sliders, for the volume, brightness and mic as Settings → Sidebar picks: each the control
- * centre's level row without its name: the accent-tinted circle (Mute for the volume and the mic, grey while
- * muted), then the CapsuleSlider (the slim knob slider in a soft capsule, its % joined to the end, typed in on a click).
- * A hairline between the rows. Scrolling a row steps it 5 %. Straight on the controls well, or inside the player's
- * card while music plays (SidebarMedia, withSliders). compact (on the well): no room above or below the rows, 10 px
- * between them with the hairline in the middle, so they keep the well's 10 px gaps.
+ * The sidebar's sliders, for the volume, brightness and mic as Settings → Sidebar picks: each a box joined to the
+ * next, with the accent-tinted circle (Mute for the volume and the mic, grey while muted), then the CapsuleSlider
+ * (its % joined to the end, typed in on a click). Scrolling a row steps it 5 %.
  */
 Item {
     id: root
@@ -20,16 +17,17 @@ Item {
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
     readonly property var options: Config.options.sidebar.quickSliders
     readonly property bool showBrightness: options.showBrightness && !!brightnessMonitor
-    property bool compact: false
+    property bool joinedAbove: false // Something in the stack right over them
     implicitHeight: rows.implicitHeight
 
     ColumnLayout {
         id: rows
         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-        spacing: 0
+        spacing: 2
         SliderLine {
             visible: root.options.showVolume
             first: true
+            last: !root.showBrightness && !root.options.showMic
             node: Audio.sink
             symbol: muted ? "volume_off" : "volume_up"
             tip: muted ? Translation.tr("Unmute") : Translation.tr("Mute")
@@ -38,6 +36,7 @@ Item {
             // Only once there's a monitor to control (none yet while Brightness is still finding them)
             visible: root.showBrightness
             first: !root.options.showVolume
+            last: !root.options.showMic
             symbol: "light_mode"
             level: root.brightnessMonitor?.brightness ?? 0
             apply: value => root.brightnessMonitor?.setBrightness(value)
@@ -45,6 +44,7 @@ Item {
         SliderLine {
             visible: root.options.showMic
             first: !root.options.showVolume && !root.showBrightness
+            last: true
             node: Audio.source
             symbol: muted ? "mic_off" : "mic"
             tip: muted ? Translation.tr("Unmute the mic") : Translation.tr("Mute the mic")
@@ -57,7 +57,8 @@ Item {
         property var node: null // A PipeWire device: volume and mute come from it
         property string symbol
         property string tip: ""
-        property bool first: false // No hairline above it
+        property bool first: false
+        property bool last: false
         property real level: node?.audio?.volume ?? 0
         readonly property bool muted: node?.audio?.muted ?? false
         readonly property bool canMute: node !== null
@@ -67,22 +68,22 @@ Item {
         property real dragLevel: 0
         readonly property real shownLevel: slider.pressed ? dragLevel : level
         Layout.fillWidth: true
-        implicitHeight: root.compact ? (first ? 34 : 44) : 52
+        implicitHeight: 46
 
         WheelHandler { // Scrolling anywhere on the row steps it
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             onWheel: event => line.apply(Math.max(0, Math.min(1, line.level + (event.angleDelta.y > 0 ? 0.05 : -0.05))))
         }
-        Rectangle { // The hairline between rows, from the slider's start
-            visible: !line.first
-            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 54; rightMargin: 6 }
-            anchors.topMargin: root.compact ? 4.5 : 0
-            height: 1
-            color: Appearance.ink(0.08)
+        Rectangle { // Its box, round at the stack's ends
+            anchors.fill: parent
+            topLeftRadius: line.first && !root.joinedAbove ? Appearance.rounding.joinedEnd : Appearance.rounding.joined
+            topRightRadius: topLeftRadius
+            bottomLeftRadius: line.last ? Appearance.rounding.joinedEnd : Appearance.rounding.joined
+            bottomRightRadius: bottomLeftRadius
+            color: Appearance.ink(0.045)
         }
         RowLayout {
-            anchors { fill: parent; leftMargin: 8; rightMargin: 6 }
-            anchors.topMargin: root.compact && !line.first ? 10 : 0
+            anchors { fill: parent; leftMargin: 7; rightMargin: 7 }
             spacing: 12
             Rectangle { // The circle: the accent tint, deeper on hover and press, grey while muted
                 implicitWidth: 34

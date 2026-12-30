@@ -20,7 +20,7 @@ Rectangle {
     Layout.fillWidth: true
     implicitHeight: Math.max(minHeight, column.implicitHeight + verticalPadding * 2)
     readonly property bool settingsRow: true // Joins the rows next to it into one group (GroupCorners)
-    GroupCorners { id: corners; item: root; outer: 12 }
+    GroupCorners { id: corners; item: root; outer: Appearance.rounding.joinedEnd }
     topLeftRadius: corners.topLeft
     topRightRadius: corners.topRight
     bottomLeftRadius: corners.bottomLeft

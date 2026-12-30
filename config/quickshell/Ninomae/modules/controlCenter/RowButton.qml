@@ -19,7 +19,7 @@ RippleButton {
     property alias leading: leadingRow.data
     property bool expanded: false // Shows `below`
     readonly property bool settingsRow: true // One stack with the rows beside it (GroupCorners)
-    GroupCorners { id: corners; item: root; outer: 12 }
+    GroupCorners { id: corners; item: root; outer: Appearance.rounding.joinedEnd }
     Layout.fillWidth: true
     leftPadding: leadingRow.visible ? 12 : 16
     rightPadding: 12

@@ -17,10 +17,9 @@ Item {
     property bool editMode: false
     implicitHeight: mainColumn.implicitHeight + mainColumn.anchors.margins * 2
     implicitWidth: Appearance.sizes.sidebarWidth - Appearance.sizes.hyprlandGapsOut * 2
-    // The sidebar: wells from the top: your machine flat in a slim strip (RAM, CPU, GPU) with power at its
-    // end; the controls (Internet and Bluetooth as lit capsules, the small toggles as one segmented capsule ending in
-    // ⋯ for the rest (opening a strip under them), then the sound: what's playing as a glass piece with the sliders in it, or the sliders alone,
-    // each the control centre's level row); the notifications last, so the one list that grows has the room under it
+    // Three wells of joined boxes (2 px apart, round only at a block's own corners): your machine with power at its end,
+    // the controls (Internet and Bluetooth, the small toggles ending in ⋯, whose strip opens under them, what's playing,
+    // the sliders), and the notifications last, so the one list that grows has the room under it
     ColumnLayout {
         id: mainColumn
         readonly property var sliderOptions: Config.options.sidebar.quickSliders
@@ -33,30 +32,39 @@ Item {
             visible: Config.options.sidebar.resourceMonitor.enable
             Layout.fillWidth: true
             Layout.preferredHeight: implicitHeight
-            PowerDisc { // A round piece as tall as the capsules beside it
-                size: 38
-                iconSize: 16
-                colBackground: Appearance.ink(0.04)
+            PieceButton { // The session screen
+                Layout.fillHeight: true
+                buttonRadiusTopRight: Appearance.rounding.joinedEnd
+                buttonRadiusBottomRight: Appearance.rounding.joinedEnd
+                symbol: "power_settings_new"
+                tip: Translation.tr("Session")
                 colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colError, 0.84)
                 colRipple: ColorUtils.transparentize(Appearance.colors.colError, 0.7)
                 colSymbol: Appearance.colors.colError
+                onClicked: GlobalStates.sessionOpen = true
             }
         }
-        PowerDisc { // The strip off: on its own, on the right
+        TintedDiscButton { // The strip off: power on its own, on the right
             visible: !Config.options.sidebar.resourceMonitor.enable
             Layout.alignment: Qt.AlignRight
             Layout.rightMargin: 4
+            symbol: "power_settings_new"
+            tip: Translation.tr("Session")
+            colSymbol: Appearance.colors.colPrimary
+            onClicked: GlobalStates.sessionOpen = true
         }
         Item { // The controls, in their well: the quick toggles, then the sound
             Layout.fillWidth: true
-            implicitHeight: controlsColumn.implicitHeight + 22 // 11 px above and below: past its 1 px edge, the same 10 px as between
+            implicitHeight: controlsColumn.implicitHeight + 12
             GlassWell {
                 anchors.fill: parent
             }
             ColumnLayout {
                 id: controlsColumn
-                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10; topMargin: 11 }
-                spacing: 10
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 6 }
+                // Joined, but for the classic toggles (a bar of their own) and while editing
+                readonly property bool joined: Config.options.sidebar.quickToggles.style === "android" && !root.editMode
+                spacing: joined ? 2 : 10
                 LoaderedQuickPanelImplementation {
                     styleName: "classic"
                     sourceComponent: ClassicQuickPanel {}
@@ -65,9 +73,14 @@ Item {
                     styleName: "android"
                     sourceComponent: AndroidQuickPanel {
                         editMode: root.editMode
+                        joinedBelow: moreStrip.open || mainColumn.mediaShown || mainColumn.slidersShown
                     }
                 }
-                MoreStrip {}
+                MoreStrip {
+                    id: moreStrip
+                    gap: controlsColumn.spacing
+                    joinedBelow: mainColumn.mediaShown || mainColumn.slidersShown
+                }
                 RowLayout { // Editing: how, and Done (the ⋯ that started it isn't there while editing)
                     visible: root.editMode
                     Layout.fillWidth: true
@@ -86,34 +99,33 @@ Item {
                         onClicked: root.editMode = false
                     }
                 }
-                Loader { // What's playing, a glass piece with the sliders inside it (one block for sound)
+                Loader { // What's playing
                     Layout.fillWidth: true
                     visible: active
                     active: mainColumn.mediaShown
                     sourceComponent: SidebarMedia {
-                        withSliders: mainColumn.slidersShown
-                        radius: Appearance.rounding.normal - 4 // Concentric with the well, 6 px in
-                        color: ColorUtils.mix(ColorUtils.transparentize(Appearance.m3colors.m3background, 0.45), tint, 0.86)
+                        joinedAbove: controlsColumn.joined
+                        joinedBelow: controlsColumn.joined && mainColumn.slidersShown
                     }
                 }
-                Loader { // Nothing playing: the sliders on their own, straight on the well
+                Loader {
                     Layout.fillWidth: true
                     visible: active
-                    active: mainColumn.slidersShown && !mainColumn.mediaShown
-                    sourceComponent: QuickSliders { compact: true }
+                    active: mainColumn.slidersShown
+                    sourceComponent: QuickSliders { joinedAbove: controlsColumn.joined }
                 }
             }
         }
         Item { // The notifications, in their well
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.preferredHeight: notificationList.implicitHeight + 20
+            Layout.preferredHeight: notificationList.implicitHeight + 12
             GlassWell {
                 anchors.fill: parent
             }
             NotificationList { // "Notifications 3", Do not disturb and Clear all, then the cards (or All caught up)
                 id: notificationList
-                anchors { fill: parent; margins: 10 }
+                anchors { fill: parent; margins: 6 }
             }
         }
     }
@@ -146,14 +158,6 @@ Item {
     }
     onEditModeChanged: if (editMode) GlobalStates.sidebarMoreOpen = false
 
-    // The session screen, as a tinted disc with an accent icon (quieter than the meters' neighbours): at the end of
-    // your machine's strip, or on its own when that's off
-    component PowerDisc: TintedDiscButton {
-        symbol: "power_settings_new"
-        tip: Translation.tr("Session")
-        onClicked: GlobalStates.sessionOpen = true
-        colSymbol: Appearance.colors.colPrimary
-    }
     // ⋯'s strip: it opens in the controls well under the toggles, pushing the sound down, in four even
     // columns: the control centre, Settings and Edit quick toggles as icons over their names, then Reload as two
     // halves, the shell and Hyprland (its settings re-read: the heavier one, in the tertiary colour). The pointed part
@@ -161,83 +165,76 @@ Item {
     component MoreStrip: Item {
         id: strip
         readonly property bool open: GlobalStates.sidebarMoreOpen
-        readonly property real columnWidth: (width - 12 - 6) / 4
+        property real gap: 0 // The column's spacing, taken back while it's closed
+        property bool joinedBelow: false
+        readonly property real endCorner: joinedBelow ? Appearance.rounding.joined : Appearance.rounding.joinedEnd
+        readonly property real columnWidth: (width - 6) / 4
         Layout.fillWidth: true
-        implicitHeight: open ? 70 : 0
-        Layout.topMargin: open ? 0 : -10 // Closed: no gap of its own under the toggles
+        implicitHeight: open ? 58 : 0
+        Layout.topMargin: open ? 0 : -gap // Closed: no gap of its own under the toggles
         visible: implicitHeight > 0
         clip: true
         opacity: open ? 1 : 0
         Behavior on implicitHeight { animation: Appearance.animation.elementSettle.numberAnimation.createObject(this) }
         Behavior on Layout.topMargin { animation: Appearance.animation.elementSettle.numberAnimation.createObject(this) }
         Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
-        Rectangle {
-            width: parent.width
-            height: 70
-            radius: 22
-            color: Appearance.colors.colLayer2
-            border { width: 1; color: Appearance.ink(0.12) }
-            Row {
-                x: 6
-                y: 6
+        Row {
+            spacing: 2
+            StripPart {
+                width: strip.columnWidth
+                height: 58
+                bottomLeftRadius: strip.endCorner
+                symbol: "tune"
+                label: Translation.tr("Control centre")
+                onClicked: {
+                    GlobalStates.sidebarMoreOpen = false;
+                    GlobalStates.openControlCenter("");
+                }
+            }
+            StripPart {
+                width: strip.columnWidth
+                height: 58
+                symbol: "settings"
+                label: Translation.tr("Settings")
+                onClicked: {
+                    GlobalStates.sidebarMoreOpen = false;
+                    GlobalStates.sidebarRightOpen = false;
+                    Quickshell.execDetached([root.openSettingsScript]);
+                }
+            }
+            StripPart {
+                width: strip.columnWidth
+                height: 58
+                symbol: "edit"
+                label: Translation.tr("Edit toggles")
+                onClicked: root.editMode = true
+            }
+            Column {
                 spacing: 2
                 StripPart {
                     width: strip.columnWidth
-                    height: 58
-                    leftRadius: 17
-                    symbol: "tune"
-                    label: Translation.tr("Control centre")
+                    height: 28
+                    side: true
+                    symbol: "refresh"
+                    label: Translation.tr("Shell")
+                    tip: Translation.tr("Reload the shell")
                     onClicked: {
                         GlobalStates.sidebarMoreOpen = false;
-                        GlobalStates.openControlCenter("");
+                        Quickshell.reload(true);
                     }
                 }
                 StripPart {
                     width: strip.columnWidth
-                    height: 58
-                    symbol: "settings"
-                    label: Translation.tr("Settings")
+                    height: 28
+                    side: true
+                    bottomRightRadius: strip.endCorner
+                    colour: Appearance.colors.colTertiary
+                    symbol: "restart_alt"
+                    label: Translation.tr("Hyprland")
+                    tip: Translation.tr("Reload Hyprland's settings")
                     onClicked: {
                         GlobalStates.sidebarMoreOpen = false;
-                        GlobalStates.sidebarRightOpen = false;
-                        Quickshell.execDetached([root.openSettingsScript]);
-                    }
-                }
-                StripPart {
-                    width: strip.columnWidth
-                    height: 58
-                    symbol: "edit"
-                    label: Translation.tr("Edit toggles")
-                    onClicked: root.editMode = true
-                }
-                Column {
-                    spacing: 2
-                    StripPart {
-                        width: strip.columnWidth
-                        height: 28
-                        side: true
-                        topRightRadius: 17
-                        symbol: "refresh"
-                        label: Translation.tr("Shell")
-                        tip: Translation.tr("Reload the shell")
-                        onClicked: {
-                            GlobalStates.sidebarMoreOpen = false;
-                            Quickshell.reload(true);
-                        }
-                    }
-                    StripPart {
-                        width: strip.columnWidth
-                        height: 28
-                        side: true
-                        bottomRightRadius: 17
-                        colour: Appearance.colors.colTertiary
-                        symbol: "restart_alt"
-                        label: Translation.tr("Hyprland")
-                        tip: Translation.tr("Reload Hyprland's settings")
-                        onClicked: {
-                            GlobalStates.sidebarMoreOpen = false;
-                            Quickshell.execDetached(["hyprctl", "reload"]); // The Lua API has no reload dispatcher
-                        }
+                        Quickshell.execDetached(["hyprctl", "reload"]); // The Lua API has no reload dispatcher
                     }
                 }
             }
@@ -251,18 +248,16 @@ Item {
         property string tip: ""
         property bool side: false
         property color colour: Appearance.colors.colPrimary // Its icon's (and, pointed at, its name's and tint's)
-        property real leftRadius: 6
-        property real topRightRadius: 6
-        property real bottomRightRadius: 6
+        property real bottomLeftRadius: Appearance.rounding.joined
+        property real bottomRightRadius: Appearance.rounding.joined
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         Rectangle {
             anchors.fill: parent
-            topLeftRadius: part.leftRadius
-            bottomLeftRadius: part.leftRadius
-            topRightRadius: part.topRightRadius
+            radius: Appearance.rounding.joined
+            bottomLeftRadius: part.bottomLeftRadius
             bottomRightRadius: part.bottomRightRadius
-            color: part.containsMouse ? ColorUtils.transparentize(part.colour, 0.8) : Appearance.ink(0.05)
+            color: part.containsMouse ? ColorUtils.transparentize(part.colour, 0.8) : Appearance.ink(0.045)
             Behavior on color { ColorAnimation { duration: 120 } }
         }
         Grid {

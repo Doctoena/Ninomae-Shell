@@ -5,25 +5,25 @@ import QtQuick.Layouts
 import Quickshell
 import qs.modules.sidebarRight.quickToggles.androidStyle
 /**
- * The quick toggles, straight on the sidebar's controls well: the wide ones two to a row as 48 px capsules
- * (a round icon, the name over the state, a faded › at the end), then the small ones just their icons, as many to a
- * row as fit (about 60 px apart), ending with ⋯ for the sidebar's menu, each row split into 36 px joined pieces 2 px
- * apart (round at the row's ends, the ones that are on tinted). 10 px between rows, as in the rest of the well. Edit mode
- * lists the unused toggles under a line, each toggle its own capsule, and tiles can be dragged: onto another tile to
+ * The quick toggles, in the sidebar's controls well: the wide ones two to a row (a round icon, the name over the
+ * state, a faded › at the end), then the small ones just their icons, as many to a row as fit (about 60 px apart),
+ * ending with ⋯ for the sidebar's menu. All joined boxes 2 px apart, round only at the block's corners. Edit mode
+ * sets them apart and lists the unused ones under a line, and tiles can be dragged: onto another tile to
  * move next to it (taking that tile's size), below the line to take it out, from below the line into the block to
  * add it. ⋯ (the sidebar's menu) isn't there while editing: it isn't a toggle, so it can't be moved or taken out.
  */
 AbstractQuickPanel {
     id: root
     property bool editMode: false
+    property bool joinedBelow: false // Something in the stack right under them
     Layout.fillWidth: true
     implicitHeight: (editMode ? contentItem.implicitHeight : usedRows.implicitHeight)
     Behavior on implicitHeight {
         animation: Appearance.animation.elementSettle.numberAnimation.createObject(this)
     }
-    readonly property real spacing: 10
+    readonly property real spacing: editMode ? 10 : 2
     readonly property real wideHeight: 48
-    readonly property real smallHeight: editMode ? 44 : 36 // Editing: a 38 px capsule in it; else the row's 36 px pieces
+    readonly property real smallHeight: editMode ? 38 : 36
     readonly property int smallPerRow: Math.max(1, Math.floor(width / 60))
     readonly property list<string> availableToggleTypes: ["network", "bluetooth", "idleInhibitor", "nightLight", "gameMode", "screenSnip", "colorPicker", "mic", "audio", "notifications", "powerProfile", "antiFlashbang"]
     readonly property list<var> toggles: Config.ready ? Config.options.sidebar.quickToggles.android.toggles.filter(t => !!t) : []
@@ -158,8 +158,9 @@ AbstractQuickPanel {
                 required property int index
                 readonly property var items: block.rows[index] ?? []
                 readonly property bool wide: (items[0]?.size ?? 1) > 1
-                readonly property bool strip: !wide && !root.editMode && !block.unused // Its joined pieces
-                spacing: wide ? root.spacing : strip ? 2 : 0 // Small ones apart from those are spaced by their cells
+                readonly property bool atTop: index === 0
+                readonly property bool atBottom: index === block.rows.length - 1 && !root.joinedBelow
+                spacing: root.editMode ? 6 : 2
                 Repeater {
                     model: ScriptModel {
                         values: toggleRow.items
@@ -169,10 +170,9 @@ AbstractQuickPanel {
                         panel: root
                         editMode: root.editMode
                         unused: block.unused
-                        // Small ones: a fixed cell, so a short row lines up under the full ones (joined pieces share the row)
-                        cellWidth: toggleRow.wide || toggleRow.strip
-                            ? (block.width - toggleRow.spacing * (toggleRow.items.length - 1)) / Math.max(1, toggleRow.items.length)
-                            : block.width / root.smallPerRow
+                        // They share the row. Editing, a small one is a fixed size, so a short row lines up under the full ones
+                        readonly property int across: root.editMode && !toggleRow.wide ? root.smallPerRow : Math.max(1, toggleRow.items.length)
+                        cellWidth: (block.width - toggleRow.spacing * (across - 1)) / across
                         cellHeight: toggleRow.wide ? root.wideHeight : root.smallHeight
                         onOpenAudioOutputPage: root.openAudioOutputPage()
                         onOpenAudioInputPage: root.openAudioInputPage()
