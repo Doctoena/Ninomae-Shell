@@ -192,8 +192,8 @@ ContentPage {
 
     component Tiles: GridLayout {
         Layout.fillWidth: true
-        columnSpacing: 4
-        rowSpacing: 4
+        columnSpacing: 2
+        rowSpacing: 2
         uniformCellWidths: true
     }
 
@@ -211,43 +211,33 @@ ContentPage {
         ContentSection {
             title: Translation.tr("This computer")
             icon: "computer"
-            SettingsCard {
-                padding: 10
-                RowLayout { // The distro
-                    Layout.fillWidth: true
-                    Layout.minimumHeight: 52
-                    Layout.leftMargin: 6
-                    Layout.rightMargin: 6
-                    spacing: 14
-                    IconImage {
-                        implicitSize: 44
-                        source: SystemInfo.logo ? Quickshell.iconPath(SystemInfo.logo) : "" // Read from os-release a moment after start
-                    }
-                    RowText { // "Fedora Linux 45 (Forty Five)"
-                        readonly property var parts: SystemInfo.distroName.match(/^(.*?)\s*\((.+)\)$/)
-                        text: parts?.[1] ?? SystemInfo.distroName
-                        description: parts?.[2] ?? ""
-                    }
-                    RippleButtonWithIcon {
-                        materialIcon: page.copied ? "check" : "content_copy"
-                        mainText: page.copied ? Translation.tr("Copied") : Translation.tr("Copy")
-                        onClicked: page.copyInfo()
-                        StyledToolTip { text: Translation.tr("The versions and this computer as text, for a bug report or a question") }
-                    }
+            SettingRow { // The distro: "Fedora Linux 45 (Forty Five)"
+                readonly property var parts: SystemInfo.distroName.match(/^(.*?)\s*\((.+)\)$/)
+                text: parts?.[1] ?? SystemInfo.distroName
+                description: parts?.[2] ?? ""
+                leading: IconImage {
+                    implicitSize: 36
+                    source: SystemInfo.logo ? Quickshell.iconPath(SystemInfo.logo) : "" // Read from os-release a moment after start
                 }
-                Tiles {
-                    columns: page.wide && !updates.visible ? 4 : page.width >= 560 ? 2 : 1
-                    Repeater {
-                        model: page.facts.length // By number: the clock's tick mustn't make them again
-                        FactTile {
-                            required property int index
-                            readonly property var it: page.facts[index] ?? {}
-                            symbol: it.symbol ?? ""
-                            name: it.name ?? ""
-                            line: it.line ?? ""
-                            more: it.more ?? ""
-                            level: it.level ?? -1
-                        }
+                RippleButtonWithIcon {
+                    materialIcon: page.copied ? "check" : "content_copy"
+                    mainText: page.copied ? Translation.tr("Copied") : Translation.tr("Copy")
+                    onClicked: page.copyInfo()
+                    StyledToolTip { text: Translation.tr("The versions and this computer as text, for a bug report or a question") }
+                }
+            }
+            Tiles {
+                columns: page.wide && !updates.visible ? 4 : page.width >= 560 ? 2 : 1
+                Repeater {
+                    model: page.facts.length // By number: the clock's tick mustn't make them again
+                    FactTile {
+                        required property int index
+                        readonly property var it: page.facts[index] ?? {}
+                        symbol: it.symbol ?? ""
+                        name: it.name ?? ""
+                        line: it.line ?? ""
+                        more: it.more ?? ""
+                        level: it.level ?? -1
                     }
                 }
             }
@@ -255,7 +245,7 @@ ContentPage {
     }
     Loader {
         Layout.fillWidth: true
-        Layout.topMargin: 14 // As a section's own, which a Loader leaves out
+        Layout.topMargin: 4 // As a section's own, which a Loader leaves out
         active: updates.showAll && updates.hasMore
         visible: active
         sourceComponent: ChangesSection { updates: page.updates }
@@ -264,15 +254,12 @@ ContentPage {
     ContentSection {
         title: Translation.tr("Built on")
         icon: "deployed_code"
-        SettingsCard {
-            padding: 10
-            Tiles {
-                columns: page.wide ? 4 : page.width >= 560 ? 2 : 1
-                FactTile { symbol: "flag"; name: "illogical-impulse"; line: Translation.tr("By end-4. Where this began"); url: "https://github.com/end-4/dots-hyprland" }
-                FactTile { symbol: "lightbulb"; name: "Caelestia"; line: Translation.tr("Ideas for drawers and motion"); url: "https://github.com/caelestia-dots/shell" }
-                FactTile { symbol: "deployed_code"; name: "Quickshell"; line: Translation.tr("What the shell is written in"); url: "https://quickshell.org" }
-                FactTile { symbol: "desktop_windows"; name: "Hyprland"; line: Translation.tr("Windows, workspaces and animations"); url: "https://hypr.land" }
-            }
+        Tiles {
+            columns: page.wide ? 4 : page.width >= 560 ? 2 : 1
+            FactTile { symbol: "flag"; name: "illogical-impulse"; line: Translation.tr("By end-4. Where this began"); url: "https://github.com/end-4/dots-hyprland" }
+            FactTile { symbol: "lightbulb"; name: "Caelestia"; line: Translation.tr("Ideas for drawers and motion"); url: "https://github.com/caelestia-dots/shell" }
+            FactTile { symbol: "deployed_code"; name: "Quickshell"; line: Translation.tr("What the shell is written in"); url: "https://quickshell.org" }
+            FactTile { symbol: "desktop_windows"; name: "Hyprland"; line: Translation.tr("Windows, workspaces and animations"); url: "https://hypr.land" }
         }
     }
 }

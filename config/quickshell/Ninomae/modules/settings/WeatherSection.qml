@@ -49,8 +49,7 @@ ContentSection {
     RowLayout { // The forecast
         visible: section.shows
         Layout.fillWidth: true
-        Layout.margins: 6
-        spacing: 4
+        spacing: 2
         Rectangle { // Now
             Layout.fillWidth: true
             Layout.preferredWidth: 2.6 // Shares: a day's is 1
@@ -216,21 +215,13 @@ ContentSection {
         id: which
         visible: section.shows && !section.followsMe && section.places.length > 1
         Layout.fillWidth: true
-        Layout.leftMargin: 6
-        Layout.rightMargin: 6
-        spacing: 8
-        StyledText {
-            Layout.leftMargin: 10
-            Layout.topMargin: 12
-            text: Translation.tr("Which %1?").arg(section.places[0]?.name ?? "")
-            color: Appearance.colors.colOnLayer1
-        }
+        spacing: 2
+        SettingRow { text: Translation.tr("Which %1?").arg(section.places[0]?.name ?? "") }
         GridLayout {
             Layout.fillWidth: true
-            Layout.bottomMargin: 6
             columns: which.width >= 900 ? section.places.length : 3
-            columnSpacing: 4
-            rowSpacing: 4
+            columnSpacing: 2
+            rowSpacing: 2
             uniformCellWidths: true
             Repeater {
                 model: section.places

@@ -22,7 +22,7 @@ ColumnLayout {
     readonly property var apps: Array.from(AppSearch.list).filter(e => !e.noDisplay && e.command.length > 0 && !root.without.includes(e.id))
         .map(e => ({ entry: e, score: AppSearch.usageScore(e) })).sort((a, b) => b.score - a.score).map(a => a.entry)
     readonly property var tiles: root.offers(root.typed)
-    spacing: 8
+    spacing: 2
 
     function quoted(text) { return /^[\w@%+=:,.\/-]+$/.test(text) ? text : "'" + text.replace(/'/g, "'\\''") + "'"; }
     function appTile(entry) {
@@ -57,36 +57,26 @@ ColumnLayout {
         return now !== null && now.kind === tile.kind && (tile.kind !== "app" || now.app === tile.app);
     }
 
-    ChipField {
-        Layout.fillWidth: true
-        icon: "search"
-        pencil: false
-        placeholderText: root.sites ? Translation.tr("Search your apps, or type a website, a folder or a command")
-            : root.commands ? Translation.tr("Search your apps, or type a command") : Translation.tr("Search your apps")
-        text: root.typed
-        onAccepted: if (root.owner.newTarget?.kind === "app") root.picked(root.owner.newTarget)
-        onTextEdited: {
-            const now = text.replace(/\n/g, "");
-            if (now.trim() !== "") root.owner.choose(root.offers(now)[0] ?? { kind: "none", name: "", command: "" }, now);
-            else if (root.owner.newTarget?.kind === "app") root.owner.choose(root.owner.newTarget, "");
-            else root.owner.choose(null, "");
-        }
-    }
-    GridLayout {
-        Layout.fillWidth: true
-        columns: root.across
-        columnSpacing: 4
-        rowSpacing: 4
-        uniformCellWidths: true
-        Repeater { // Holds the columns to the same width, however few are found
-            model: root.across
-            Item {
-                required property int index
-                Layout.row: 0
-                Layout.column: index
-                Layout.fillWidth: true
+    SettingsCard {
+        padding: 10
+        ChipField {
+            Layout.fillWidth: true
+            icon: "search"
+            pencil: false
+            placeholderText: root.sites ? Translation.tr("Search your apps, or type a website, a folder or a command")
+                : root.commands ? Translation.tr("Search your apps, or type a command") : Translation.tr("Search your apps")
+            text: root.typed
+            onAccepted: if (root.owner.newTarget?.kind === "app") root.picked(root.owner.newTarget)
+            onTextEdited: {
+                const now = text.replace(/\n/g, "");
+                if (now.trim() !== "") root.owner.choose(root.offers(now)[0] ?? { kind: "none", name: "", command: "" }, now);
+                else if (root.owner.newTarget?.kind === "app") root.owner.choose(root.owner.newTarget, "");
+                else root.owner.choose(null, "");
             }
         }
+    }
+    TileGrid {
+        columns: root.across
         Repeater {
             model: root.tiles
             RippleButton {

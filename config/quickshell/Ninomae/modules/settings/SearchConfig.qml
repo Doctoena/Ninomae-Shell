@@ -129,13 +129,12 @@ ContentPage {
         icon: "keyboard_command_key"
         ColumnLayout {
             Layout.fillWidth: true
-            Layout.margins: 6
             spacing: 0
             GridLayout { // All on one line, or four to a line
                 Layout.fillWidth: true
                 columns: width >= 800 ? page.kindKeys.length : 4
-                columnSpacing: 4
-                rowSpacing: 4
+                columnSpacing: 2
+                rowSpacing: 2
                 uniformCellWidths: true
                 Repeater {
                     model: page.kindKeys

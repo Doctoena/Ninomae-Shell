@@ -26,11 +26,9 @@ Scope {
         // (ContentSection, SettingsCard, RowButton…) read this and sit straight on wells. Settings, built on the
         // same rows, sets it too
         readonly property bool glass: true
-        // Its design (Settings too): each section one glass card with its rows flat on it (ContentSection, SettingsHeader)
+        // Its design (Settings too): each section a well, its rows one stack of pieces 2 px apart, what's in use with its
+        // circle lit, choices and links joined (ContentSection, SettingsCard, ConfigSelectionArray, PageMenu)
         readonly property bool insetLists: true
-        // Each section's rows one stack of pieces 2 px apart, what's in use with its circle lit, choices and links joined
-        // (ContentSection, SettingsCard, ConfigSelectionArray, PageMenu)
-        readonly property bool pieceRows: true
         color: Appearance.colors.colWindowGlass
         onClosed: GlobalStates.controlCenterOpen = false // Closed by Hyprland (Super+Q, the killactive bind…)
         ControlCenterContent {

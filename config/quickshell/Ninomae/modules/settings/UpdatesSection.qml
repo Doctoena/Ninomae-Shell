@@ -178,7 +178,7 @@ ContentSection {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         font.pixelSize: Appearance.font.pixelSize.smaller
-        color: root.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
+        color: Appearance.colors.colSubtextGlass
     }
     component MainButton: RippleButton { // The one that does the thing, in the accent
         id: mainButton
@@ -199,25 +199,24 @@ ContentSection {
     }
 
     SettingsCard {
-        padding: 10
+        padding: 12
+        verticalPadding: 9
         spacing: 10
         RowLayout {
             Layout.fillWidth: true
-            Layout.minimumHeight: 52
-            Layout.leftMargin: 6
-            Layout.rightMargin: 6
+            Layout.minimumHeight: 38
             spacing: 8
             Rectangle {
                 Layout.rightMargin: 6
-                implicitWidth: 44
-                implicitHeight: 44
-                radius: 22
+                implicitWidth: 36
+                implicitHeight: 36
+                radius: 18
                 color: Qt.alpha(statusMark.color, 0.16)
                 MaterialSymbol {
                     id: statusMark
                     anchors.centerIn: parent
                     text: ({ running: "download", done: "check", behind: "download", latest: root.partsBehind.length > 0 ? "download" : "check", failed: root.stopped ? "priority_high" : "cloud_off" })[root.state] ?? "refresh"
-                    iconSize: 23
+                    iconSize: 20
                     color: root.state === "failed" ? Appearance.colors.colError : Appearance.colors.colPrimary
                 }
             }
@@ -246,7 +245,7 @@ ContentSection {
                     default: return yours;
                     }
                 }
-                descriptionColor: root.state === "failed" ? Appearance.colors.colError : root.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
+                descriptionColor: root.state === "failed" ? Appearance.colors.colError : Appearance.colors.colSubtextGlass
             }
             RippleButtonWithIcon {
                 visible: root.hasMore
@@ -369,22 +368,22 @@ ContentSection {
                 Line { text: need.modelData }
             }
         }
+    }
 
-        ColumnLayout { // The changes: the newest of each part
-            Layout.fillWidth: true
-            visible: !root.working && root.changes.length > 0
-            spacing: 4
-            Repeater {
-                model: root.working ? 0 : Math.min(root.changes.length, root.firstFew)
-                FactTile {
-                    required property int index
-                    readonly property var it: root.changes[index] ?? { name: "", texts: [] }
-                    symbol: root.iconFor(it.name)
-                    name: it.name
-                    line: it.texts[0] ?? ""
-                    extra: it.texts.length - 1
-                    dot: root.state === "behind"
-                }
+    ColumnLayout { // The changes: the newest of each part
+        Layout.fillWidth: true
+        visible: !root.working && root.changes.length > 0
+        spacing: 2
+        Repeater {
+            model: root.working ? 0 : Math.min(root.changes.length, root.firstFew)
+            FactTile {
+                required property int index
+                readonly property var it: root.changes[index] ?? { name: "", texts: [] }
+                symbol: root.iconFor(it.name)
+                name: it.name
+                line: it.texts[0] ?? ""
+                extra: it.texts.length - 1
+                dot: root.state === "behind"
             }
         }
     }

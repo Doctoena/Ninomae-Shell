@@ -153,10 +153,9 @@ ContentPage {
         icon: "folder"
         GridLayout { // Side by side, or one under the other
             Layout.fillWidth: true
-            Layout.margins: 6
             columns: width >= 900 ? 3 : 1
-            columnSpacing: 4
-            rowSpacing: 4
+            columnSpacing: 2
+            rowSpacing: 2
             uniformCellWidths: true
             FolderTile {
                 name: Translation.tr("Screenshots")

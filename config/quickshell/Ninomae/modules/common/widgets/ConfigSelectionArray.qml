@@ -23,8 +23,8 @@ Item {
     property real fitWidth: -1
     readonly property bool oneLine: fitWidth >= 0
     signal selected(var newValue)
-    // A `pieceRows` window (the control centre): joined pieces 2 px apart, no capsule round them
-    readonly property bool pieces: (QsWindow.window?.glass ?? Window.window?.glass ?? false) && (QsWindow.window?.pieceRows ?? Window.window?.pieceRows ?? false)
+    // A `insetLists` window (Settings, the control centre): joined pieces 2 px apart, no capsule round them
+    readonly property bool pieces: (QsWindow.window?.glass ?? Window.window?.glass ?? false) && (QsWindow.window?.insetLists ?? Window.window?.insetLists ?? false)
     readonly property real gaps: pieces ? 2 * Math.max(0, options.length - 1) : 6
     property bool stretch: false // Pieces on one line: across the whole width (a strip of its own), not at the end
     function choices() {

@@ -18,6 +18,8 @@ Item {
     property string name: "" // A built-in one's, for what it matches by and what it does
     property string about: ""
     property string symbol: ""
+    property Item stackItem: ruleRow // What sits in the section: the Loader it's in, if it's in one
+    readonly property bool settingsRow: true // One stack with the rows beside it
     property bool plain: false // Without its note (the shipped ones' are for developers)
     readonly property var rule: modelData.rule
     readonly property int ruleIndex: modelData.index
@@ -32,15 +34,9 @@ Item {
         spacing: 0
         Item { // The header: a click on it opens (or closes) the editor
             Layout.fillWidth: true
-            implicitHeight: ruleContent.implicitHeight + 24
+            implicitHeight: Math.max(52, ruleContent.implicitHeight + 18)
+            RowPiece { row: ruleRow.stackItem; hovered: ruleRow.lit }
             HoverHandler { id: rowHover }
-            Rectangle { // Pointed at, or open: a soft wash, as Keybinds' rows
-                anchors.fill: parent
-                radius: Appearance.rounding.inWell
-                color: ruleRow.owner.glass ? Appearance.colors.colWellRowHover : Appearance.m3colors.m3surfaceContainerHigh
-                opacity: ruleRow.lit ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: 120 } }
-            }
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
@@ -122,10 +118,9 @@ Item {
                 }
             }
         }
-        Loader { // The editor, in place, its groups on the section's card
+        Loader { // The editor, in place: its boxes under this one, in the same stack
             Layout.fillWidth: true
-            Layout.topMargin: 4
-            Layout.bottomMargin: 12
+            Layout.topMargin: 2
             active: ruleRow.open
             visible: active
             sourceComponent: WindowRuleEditor { owner: ruleRow.owner }

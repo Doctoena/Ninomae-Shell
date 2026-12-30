@@ -23,6 +23,7 @@ Item {
         : failed ? (app.went === "closed" && app.installed ? Translation.tr("Closed right after it started") : Translation.tr("It isn't installed any more"))
         : app.on && app.running ? Translation.tr("%1 · Running now").arg(opens)
         : app.on && app.went === "starting" ? Translation.tr("%1 · Starting").arg(opens) : opens
+    readonly property bool settingsRow: true // One stack with the rows beside it
     readonly property bool lit: rowHover.hovered || open
     Layout.fillWidth: true
     implicitHeight: rowColumn.implicitHeight
@@ -84,15 +85,9 @@ Item {
         spacing: 0
         Item {
             Layout.fillWidth: true
-            implicitHeight: rowContent.implicitHeight + 24
+            implicitHeight: Math.max(52, rowContent.implicitHeight + 18)
+            RowPiece { row: root; hovered: root.lit }
             HoverHandler { id: rowHover }
-            Rectangle { // Pointed at, or open: a soft wash
-                anchors.fill: parent
-                radius: Appearance.rounding.inWell
-                color: Appearance.colors.colWellRowHover
-                opacity: root.lit ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: 120 } }
-            }
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
@@ -100,8 +95,8 @@ Item {
             }
             RowLayout {
                 id: rowContent
-                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 12; rightMargin: 14 }
-                spacing: 14
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 12; rightMargin: 12 }
+                spacing: 12
                 KeybindIcon {
                     size: 32
                     picture: KeybindInfo.appIcon(root.app.id)
@@ -147,9 +142,9 @@ Item {
         }
         RowLayout {
             visible: root.open
-            Layout.margins: 12
-            Layout.topMargin: 8
-            spacing: 4
+            Layout.fillWidth: true
+            Layout.topMargin: 2
+            spacing: 2
             Choice {
                 id: windowChoice
                 kind: "window"

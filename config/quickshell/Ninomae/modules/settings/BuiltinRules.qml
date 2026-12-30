@@ -16,7 +16,7 @@ ColumnLayout {
     id: root
     required property var owner // WindowRulesConfig: the editor, and words for a rule
     property string opened: "" // The kind whose rules are listed
-    spacing: 0
+    spacing: 2
     readonly property var kinds: {
         const list = [
             { key: "shell", add: Translation.tr("Add a window"), fresh: { float: true, center: true },
@@ -202,10 +202,9 @@ ColumnLayout {
 
     GridLayout {
         Layout.fillWidth: true
-        Layout.margins: 6
         columns: width >= 1000 ? 6 : 3
-        columnSpacing: 4
-        rowSpacing: 4
+        columnSpacing: 2
+        rowSpacing: 2
         uniformCellWidths: true
         Repeater {
             model: root.kinds
@@ -218,11 +217,13 @@ ColumnLayout {
             id: slot
             required property var modelData
             readonly property int ruleIndex: root.indexOf(modelData.key)
+            readonly property bool settingsRow: true
             Layout.fillWidth: true
             sourceComponent: ruleIndex >= 0 ? listed : gone
             Component {
                 id: listed
                 WindowRuleRow {
+                    stackItem: slot
                     owner: root.owner
                     modelData: ({ rule: WindowRules.rules[slot.ruleIndex] ?? {}, index: slot.ruleIndex })
                     name: slot.modelData.name
@@ -234,6 +235,7 @@ ColumnLayout {
             Component { // Removed before: on brings it back
                 id: gone
                 ConfigSwitch {
+                    stackItem: slot
                     text: slot.modelData.name
                     description: Translation.tr("Removed")
                     checked: false
@@ -257,30 +259,30 @@ ColumnLayout {
     }
     Loader {
         Layout.fillWidth: true
-        Layout.bottomMargin: 12
+        readonly property bool settingsRow: true
         active: root.addingHere
         visible: active
         sourceComponent: WindowRuleEditor { owner: root.owner }
     }
-    RowLayout {
+    SettingsCard {
         visible: (root.openedKind !== null && !root.addingHere) || WindowRules.builtinChanged
-        Layout.leftMargin: 12
-        Layout.topMargin: 6
-        Layout.bottomMargin: 10
-        spacing: 8
-        RippleButtonWithIcon {
-            visible: root.openedKind !== null && !root.addingHere
-            materialIcon: "add"
-            mainText: root.openedKind?.add ?? ""
-            onClicked: root.owner.add(root.opened, root.openedKind.fresh)
-        }
-        RippleButtonWithIcon {
-            visible: WindowRules.builtinChanged
-            materialIcon: "undo"
-            mainText: Translation.tr("Put them back as they came")
-            onClicked: {
-                root.owner.editing = -2;
-                WindowRules.restoreBuiltin();
+        padding: 10
+        RowLayout {
+            spacing: 8
+            RippleButtonWithIcon {
+                visible: root.openedKind !== null && !root.addingHere
+                materialIcon: "add"
+                mainText: root.openedKind?.add ?? ""
+                onClicked: root.owner.add(root.opened, root.openedKind.fresh)
+            }
+            RippleButtonWithIcon {
+                visible: WindowRules.builtinChanged
+                materialIcon: "undo"
+                mainText: Translation.tr("Put them back as they came")
+                onClicked: {
+                    root.owner.editing = -2;
+                    WindowRules.restoreBuiltin();
+                }
             }
         }
     }

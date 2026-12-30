@@ -312,10 +312,11 @@ ContentPage {
     ContentSection { // Out of the way of the search's results
         visible: page.query.trim() === ""
         title: Translation.tr("Your keyboard")
-        KeybindBoard {
-            Layout.fillWidth: true
-            Layout.margins: 14
-            owner: page
+        SettingsCard {
+            KeybindBoard {
+                Layout.fillWidth: true
+                owner: page
+            }
         }
     }
 
@@ -334,23 +335,9 @@ ContentPage {
             required property var modelData
             readonly property int opened: modelData.rows.findIndex(row => row.id === page.openRow)
             title: modelData.name
-            GridLayout {
+            TileGrid {
                 id: grid
-                Layout.fillWidth: true
-                Layout.margins: 6
                 columns: width >= 1150 ? 3 : width >= 720 ? 2 : 1
-                columnSpacing: 12
-                rowSpacing: 0
-                uniformCellWidths: true
-                Repeater { // Holds the columns to the same width, however few shortcuts there are
-                    model: grid.columns
-                    Item {
-                        required property int index
-                        Layout.row: 0
-                        Layout.column: index
-                        Layout.fillWidth: true
-                    }
-                }
                 Repeater { // Every other line is for the opened one
                     model: group.modelData.rows
                     Rectangle {
@@ -363,8 +350,17 @@ ContentPage {
                         Layout.column: index % grid.columns
                         Layout.fillWidth: true
                         implicitHeight: 44
-                        radius: Appearance.rounding.small
-                        color: open ? Appearance.colors.colLayer3Accent : rowArea.containsMouse ? Appearance.colors.colWellRowHover : "transparent"
+                        // Round only at the section's own corners
+                        readonly property bool atLeft: index % grid.columns === 0
+                        readonly property bool atRight: index % grid.columns === grid.columns - 1
+                        readonly property bool last: index === group.modelData.rows.length - 1
+                        readonly property bool atFoot: index + grid.columns >= group.modelData.rows.length
+                        radius: Appearance.rounding.joined
+                        topLeftRadius: index === 0 ? 12 : radius
+                        topRightRadius: index < grid.columns && (atRight || last) ? 12 : radius
+                        bottomLeftRadius: atLeft && atFoot ? 12 : radius
+                        bottomRightRadius: last || (atRight && atFoot) ? 12 : radius
+                        color: open ? Appearance.colors.colLayer3Accent : Appearance.ink(rowArea.containsMouse ? 0.08 : 0.045)
                         MouseArea {
                             id: rowArea
                             anchors.fill: parent
@@ -408,16 +404,11 @@ ContentPage {
                 Component {
                     id: ownForm
                     Rectangle {
-                        implicitHeight: ownFields.implicitHeight + 12
+                        implicitHeight: ownFields.implicitHeight
                         color: "transparent"
-                        Rectangle {
-                            anchors { fill: parent; topMargin: 4; bottomMargin: 8 }
-                            radius: Appearance.rounding.inWell
-                            color: Appearance.ink(0.04)
-                        }
                         KeybindForm {
                             id: ownFields
-                            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 4 }
+                            anchors { left: parent.left; right: parent.right; top: parent.top }
                             owner: page
                         }
                     }
@@ -425,12 +416,12 @@ ContentPage {
                 Component {
                     id: editor
                     Rectangle {
-                        implicitHeight: lines.implicitHeight + 28
+                        implicitHeight: lines.implicitHeight + 24
                         color: "transparent"
                         Rectangle {
-                            anchors { fill: parent; topMargin: 4; bottomMargin: 8 }
-                            radius: Appearance.rounding.inWell
-                            color: Appearance.ink(0.04)
+                            anchors.fill: parent
+                            radius: Appearance.rounding.joined
+                            color: Appearance.ink(0.045)
                         }
                         ColumnLayout {
                             id: lines

@@ -19,12 +19,12 @@ SettingsCard {
     default property alias controls: controlRow.data
     property alias leading: leadingRow.data
     leftPadding: leadingRow.visible ? 12 : 16
-    rightPadding: pieces ? 12 : 14 // Lined up with the control centre's other rows
-    verticalPadding: pieces ? 9 : 12
+    rightPadding: 12
+    verticalPadding: 9
     minHeight: 52
     content: RowLayout {
         Layout.fillWidth: true
-        spacing: root.pieces ? 12 : 14
+        spacing: 12
         RowLayout {
             id: leadingRow
             visible: children.length > 0
@@ -36,7 +36,7 @@ SettingsCard {
             description: root.description !== "" ? root.description : root.tooltip
             tip: root.description !== "" ? root.tooltip : "" // Both: the tooltip on an (i)
             color: root.labelColor
-            descriptionColor: root.descriptionColor ?? (glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext)
+            descriptionColor: root.descriptionColor ?? Appearance.colors.colSubtextGlass
         }
         RowLayout {
             id: controlRow

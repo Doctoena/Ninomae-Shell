@@ -6,7 +6,7 @@ import QtQuick
 import QtQuick.Layouts
 
 /**
- * A settings row with a switch: a card of its own, the name and the line about it on the left. Give it
+ * A settings row with a switch: a box of its section's stack, the name and the line about it on the left. Give it
  * `option: "bar.weather.enable"` to read and write that option, or bind `checked` and handle
  * `onCheckedChanged` yourself. `description` (or else `tooltip`) is the line under the name.
  */
@@ -17,25 +17,26 @@ RippleButton {
     property string description: ""
     Layout.fillWidth: true
     leftPadding: 16
-    rightPadding: 14
-    topPadding: 12
-    bottomPadding: 12
+    rightPadding: 12
+    topPadding: 9
+    bottomPadding: topPadding
     implicitHeight: Math.max(52, contentItem.implicitHeight + topPadding + bottomPadding)
-    buttonRadius: Appearance.rounding.normal
+    buttonRadius: Appearance.rounding.joined
     readonly property bool settingsRow: true // Joins the rows next to it into one group (GroupCorners)
-    GroupCorners { id: corners; item: root }
-    buttonRadiusTop: glass ? Appearance.rounding.inWell : corners.top
-    buttonRadiusBottom: glass ? Appearance.rounding.inWell : corners.bottom
-    // In a glass window (`glass: true`: Settings, the control centre): clear on its section's well, a soft card when pointed at
-    readonly property bool glass: QsWindow.window?.glass ?? Window.window?.glass ?? false
-    colBackground: glass ? ColorUtils.transparentize(Appearance.colors.colOnLayer0, 1) : Appearance.m3colors.m3surfaceContainer
-    colBackgroundHover: glass ? Appearance.colors.colWellRowHover : Appearance.m3colors.m3surfaceContainerHigh
-    colRipple: glass ? Appearance.colors.colWellRowActive : Appearance.m3colors.m3surfaceContainerHighest
+    property Item stackItem: root // What sits in the section: the Loader it's in, if it's in one
+    GroupCorners { id: corners; item: root.stackItem; outer: 12 }
+    buttonRadiusTopLeft: corners.topLeft
+    buttonRadiusTopRight: corners.topRight
+    buttonRadiusBottomLeft: corners.bottomLeft
+    buttonRadiusBottomRight: corners.bottomRight
+    colBackground: Appearance.ink(0.045)
+    colBackgroundHover: Appearance.ink(0.08)
+    colRipple: Appearance.colors.colWellRowActive
     checked: option !== "" ? !!Config.get(option) : false
     // With an option the binding above stays, and the option changes instead
     onClicked: option !== "" ? Config.set(option, !checked) : (checked = !checked)
     contentItem: RowLayout {
-        spacing: 14
+        spacing: 12
         opacity: root.enabled ? 1 : Appearance.fadeOff
         RowText {
             text: root.text

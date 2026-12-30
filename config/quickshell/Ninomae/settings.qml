@@ -214,13 +214,12 @@ ApplicationWindow {
     height: openSize.height
     // Glass (Settings → Appearance → Glass panels): the bar's 80 % over Hyprland's window blur, as the control centre;
     // the rows (ContentSection, SettingsCard…) read `glass`, and `insetLists` gives it the control centre's look:
-    // each group one glass card under its name, the rows flat on it with hairlines from `insetIndent`
+    // each group a well under its name, each row a box of its own in it, 2 px apart
     readonly property bool glass: true
     readonly property bool insetLists: true
     readonly property bool wellLights: false // Its cards are flat: the rim alone, no light along the top
     // How much lower the header is once the page has scrolled (ContentPage leaves that much room over its cards)
     readonly property real headerRoom: 28
-    readonly property real insetIndent: 16 // Its rows start with their name (the control centre's, with an icon)
     color: Appearance.colors.colWindowGlass
     Rectangle { // Glass: the edge light along the top, brightest in the middle, as the control centre's
         anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 160; rightMargin: 160 }

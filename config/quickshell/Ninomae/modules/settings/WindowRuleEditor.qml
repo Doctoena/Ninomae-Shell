@@ -26,7 +26,9 @@ ColumnLayout {
     // A rule that finds its windows some other way than by app: apps added to it would only narrow it
     readonly property bool otherwise: apps === null || (owner.editing >= 0 && !owner.form.match?.[matchKey] && Object.keys(owner.form.match ?? {}).length > 0)
     readonly property bool wide: width >= 900
-    spacing: 0
+    spacing: 2 // Its parts are boxes of their own, in one stack with the rows round it (GroupCorners)
+    readonly property bool joinedAbove: true
+    readonly property bool joinedBelow: true
 
     // ── Apps ──
     property bool adding: false
@@ -129,7 +131,10 @@ ColumnLayout {
         readonly property string current: String(editor.effects[effect] ?? "")
         readonly property var parts: editor.percents(current)
         Layout.fillWidth: true
-        spacing: 0
+        spacing: 2
+        readonly property bool settingsRow: true
+        readonly property bool joinedAbove: true
+        readonly property bool joinedBelow: true
         Repeater {
             model: rows.parts ? 2 : 0
             ConfigSpinBox {
@@ -160,97 +165,6 @@ ColumnLayout {
         }
     }
 
-    Flow { // The apps: a click takes one off
-        Layout.fillWidth: true
-        Layout.leftMargin: 16 // Where the rows' names start
-        Layout.rightMargin: 14
-        Layout.topMargin: 10
-        Layout.bottomMargin: 8
-        spacing: 6
-        visible: !editor.otherwise && (editor.apps.length > 0 || !editor.adding)
-        Repeater {
-            model: editor.apps ?? []
-            delegate: Rectangle {
-                id: chosenChip
-                required property string modelData
-                implicitHeight: 38 // The button's beside it
-                implicitWidth: chosenRow.implicitWidth + 22
-                radius: height / 2
-                color: chipArea.containsMouse ? Appearance.ink(0.11) : Appearance.ink(0.07)
-                Row {
-                    id: chosenRow
-                    x: 10
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 7
-                    IconImage { anchors.verticalCenter: parent.verticalCenter; implicitSize: 18; source: editor.iconOf(chosenChip.modelData); visible: !editor.byTitle }
-                    StyledText { anchors.verticalCenter: parent.verticalCenter; text: editor.nameOf(chosenChip.modelData); width: Math.min(implicitWidth, 360); elide: Text.ElideRight; font.pixelSize: Appearance.font.pixelSize.small; color: Appearance.colors.colOnLayer1 }
-                    MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "close"; iconSize: 14; color: chipArea.containsMouse ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext }
-                }
-                MouseArea {
-                    id: chipArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: editor.setApps(editor.apps.filter(a => a !== chosenChip.modelData))
-                }
-                StyledToolTip { extraVisibleCondition: chipArea.containsMouse; text: editor.byTitle ? Translation.tr("Take off") : Translation.tr("Take off %1 (window class %2)").arg(editor.owner.appName(chosenChip.modelData)).arg(chosenChip.modelData) }
-            }
-        }
-        RippleButtonWithIcon {
-            visible: !editor.adding
-            materialIcon: "add"
-            mainText: editor.byTitle ? Translation.tr("Add a window") : Translation.tr("Add an app")
-            onClicked: {
-                editor.adding = true;
-                appField.forceActiveFocus();
-            }
-        }
-        RippleButtonWithIcon {
-            visible: !editor.adding
-            materialIcon: editor.copying ? "close" : "select_window"
-            mainText: Translation.tr("Copy an open window")
-            onClicked: editor.startCopying()
-        }
-    }
-    StyledText {
-        visible: editor.otherwise && !editor.owner.form.builtin // Those have a name saying it
-        Layout.fillWidth: true
-        Layout.leftMargin: 16
-        Layout.rightMargin: 16
-        Layout.topMargin: 10
-        Layout.bottomMargin: 8
-        wrapMode: Text.Wrap
-        text: editor.owner.form.match?.class || editor.owner.form.match?.title ? Translation.tr("Finds its windows by a pattern")
-            : Translation.tr("For: %1").arg(editor.owner.target(editor.owner.form))
-        font.pixelSize: Appearance.font.pixelSize.small
-        color: Appearance.colors.colSubtextGlass
-    }
-    RowLayout {
-        visible: editor.adding && !editor.otherwise
-        Layout.fillWidth: true
-        Layout.leftMargin: 16
-        Layout.rightMargin: 14
-        Layout.topMargin: (editor.apps ?? []).length > 0 ? 0 : 10 // First, under the section's line
-        Layout.bottomMargin: 6
-        spacing: 8
-        ChipField { // Find an app to add
-            id: appField
-            Layout.fillWidth: true
-            icon: "search"
-            pencil: false
-            placeholderText: editor.byTitle ? Translation.tr("Pick an open window, or type part of its title") : Translation.tr("Search apps to add")
-            onTextChanged: editor.appQuery = text
-            Keys.onEscapePressed: {
-                text = "";
-                editor.adding = (editor.apps ?? []).length === 0;
-            }
-        }
-        RippleButtonWithIcon {
-            materialIcon: editor.copying ? "close" : "select_window"
-            mainText: Translation.tr("Copy an open window")
-            onClicked: editor.startCopying()
-        }
-    }
     component PickRow: RippleButton { // Something to pick: an app, a window
         id: pick
         property string picture: "" // An icon's path
@@ -284,73 +198,178 @@ ColumnLayout {
             MaterialSymbol { Layout.rightMargin: 14; Layout.fillWidth: false; text: pick.added ? "check" : "add"; iconSize: 20; color: Appearance.colors.colPrimary }
         }
     }
-    Repeater {
-        model: editor.results
-        PickRow {
-            required property string modelData
-            readonly property bool typed: modelData.startsWith("\u0001") // Part of a title
-            added: (editor.apps ?? []).includes(modelData)
-            symbol: typed ? "title" : ""
-            picture: typed ? "" : editor.iconOf(modelData)
-            name: typed ? Translation.tr("Any window with “%1” in its title").arg(modelData.slice(1, -1)) : editor.nameOf(modelData)
-            about: editor.byTitle ? "" : modelData
-            onClicked: {
-                if (!added) editor.setApps((editor.apps ?? []).concat([modelData]));
-                editor.adding = false;
-                appField.text = "";
+
+    SettingsCard { // The apps it's for, and finding another
+        visible: !(editor.otherwise && editor.owner.form.builtin)
+        padding: 0
+        spacing: 0
+        Flow { // The apps: a click takes one off
+            Layout.fillWidth: true
+            Layout.leftMargin: 16 // Where the rows' names start
+            Layout.rightMargin: 14
+            Layout.topMargin: 10
+            Layout.bottomMargin: 8
+            spacing: 6
+            visible: !editor.otherwise && (editor.apps.length > 0 || !editor.adding)
+            Repeater {
+                model: editor.apps ?? []
+                delegate: Rectangle {
+                    id: chosenChip
+                    required property string modelData
+                    implicitHeight: 38 // The button's beside it
+                    implicitWidth: chosenRow.implicitWidth + 22
+                    radius: height / 2
+                    color: chipArea.containsMouse ? Appearance.ink(0.11) : Appearance.ink(0.07)
+                    Row {
+                        id: chosenRow
+                        x: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 7
+                        IconImage { anchors.verticalCenter: parent.verticalCenter; implicitSize: 18; source: editor.iconOf(chosenChip.modelData); visible: !editor.byTitle }
+                        StyledText { anchors.verticalCenter: parent.verticalCenter; text: editor.nameOf(chosenChip.modelData); width: Math.min(implicitWidth, 360); elide: Text.ElideRight; font.pixelSize: Appearance.font.pixelSize.small; color: Appearance.colors.colOnLayer1 }
+                        MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: "close"; iconSize: 14; color: chipArea.containsMouse ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext }
+                    }
+                    MouseArea {
+                        id: chipArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: editor.setApps(editor.apps.filter(a => a !== chosenChip.modelData))
+                    }
+                    StyledToolTip { extraVisibleCondition: chipArea.containsMouse; text: editor.byTitle ? Translation.tr("Take off") : Translation.tr("Take off %1 (window class %2)").arg(editor.owner.appName(chosenChip.modelData)).arg(chosenChip.modelData) }
+                }
+            }
+            RippleButtonWithIcon {
+                visible: !editor.adding
+                materialIcon: "add"
+                mainText: editor.byTitle ? Translation.tr("Add a window") : Translation.tr("Add an app")
+                onClicked: {
+                    editor.adding = true;
+                    appField.forceActiveFocus();
+                }
+            }
+            RippleButtonWithIcon {
+                visible: !editor.adding
+                materialIcon: editor.copying ? "close" : "select_window"
+                mainText: Translation.tr("Copy an open window")
+                onClicked: editor.startCopying()
             }
         }
-    }
-    StyledText {
-        visible: editor.copying
-        Layout.leftMargin: 16
-        Layout.bottomMargin: 2
-        text: editor.windows.length > 0 ? Translation.tr("Pick a window. The rule opens its app the way that window is now")
-            : Translation.tr("No windows are open")
-        font.pixelSize: Appearance.font.pixelSize.smaller
-        color: Appearance.colors.colSubtextGlass
-    }
-    Repeater {
-        model: editor.copying ? editor.windows : []
-        PickRow {
-            required property var modelData
-            picture: editor.owner.appIcon(modelData.class)
-            name: modelData.title || editor.owner.appName(modelData.class)
-            about: WindowPlacement.about(modelData)
-            onClicked: editor.copy(modelData)
+        StyledText {
+            visible: editor.otherwise && !editor.owner.form.builtin // Those have a name saying it
+            Layout.fillWidth: true
+            Layout.leftMargin: 16
+            Layout.rightMargin: 16
+            Layout.topMargin: 10
+            Layout.bottomMargin: 8
+            wrapMode: Text.Wrap
+            text: editor.owner.form.match?.class || editor.owner.form.match?.title ? Translation.tr("Finds its windows by a pattern")
+                : Translation.tr("For: %1").arg(editor.owner.target(editor.owner.form))
+            font.pixelSize: Appearance.font.pixelSize.small
+            color: Appearance.colors.colSubtextGlass
         }
-    }
-    StyledText {
-        visible: editor.adding && editor.appQuery.trim() !== "" && editor.results.length === 0
-        Layout.leftMargin: 16
-        Layout.bottomMargin: 6
-        text: Translation.tr("No apps match")
-        font.pixelSize: Appearance.font.pixelSize.small
-        color: Appearance.colors.colSubtextGlass
+        RowLayout {
+            visible: editor.adding && !editor.otherwise
+            Layout.fillWidth: true
+            Layout.leftMargin: 16
+            Layout.rightMargin: 14
+            Layout.topMargin: (editor.apps ?? []).length > 0 ? 0 : 10 // First, under the section's line
+            Layout.bottomMargin: 6
+            spacing: 8
+            ChipField { // Find an app to add
+                id: appField
+                Layout.fillWidth: true
+                icon: "search"
+                pencil: false
+                placeholderText: editor.byTitle ? Translation.tr("Pick an open window, or type part of its title") : Translation.tr("Search apps to add")
+                onTextChanged: editor.appQuery = text
+                Keys.onEscapePressed: {
+                    text = "";
+                    editor.adding = (editor.apps ?? []).length === 0;
+                }
+            }
+            RippleButtonWithIcon {
+                materialIcon: editor.copying ? "close" : "select_window"
+                mainText: Translation.tr("Copy an open window")
+                onClicked: editor.startCopying()
+            }
+        }
+        Repeater {
+            model: editor.results
+            PickRow {
+                required property string modelData
+                readonly property bool typed: modelData.startsWith("\u0001") // Part of a title
+                added: (editor.apps ?? []).includes(modelData)
+                symbol: typed ? "title" : ""
+                picture: typed ? "" : editor.iconOf(modelData)
+                name: typed ? Translation.tr("Any window with “%1” in its title").arg(modelData.slice(1, -1)) : editor.nameOf(modelData)
+                about: editor.byTitle ? "" : modelData
+                onClicked: {
+                    if (!added) editor.setApps((editor.apps ?? []).concat([modelData]));
+                    editor.adding = false;
+                    appField.text = "";
+                }
+            }
+        }
+        StyledText {
+            visible: editor.copying
+            Layout.leftMargin: 16
+            Layout.bottomMargin: 2
+            text: editor.windows.length > 0 ? Translation.tr("Pick a window. The rule opens its app the way that window is now")
+                : Translation.tr("No windows are open")
+            font.pixelSize: Appearance.font.pixelSize.smaller
+            color: Appearance.colors.colSubtextGlass
+        }
+        Repeater {
+            model: editor.copying ? editor.windows : []
+            PickRow {
+                required property var modelData
+                picture: editor.owner.appIcon(modelData.class)
+                name: modelData.title || editor.owner.appName(modelData.class)
+                about: WindowPlacement.about(modelData)
+                onClicked: editor.copy(modelData)
+            }
+        }
+        StyledText {
+            visible: editor.adding && editor.appQuery.trim() !== "" && editor.results.length === 0
+            Layout.leftMargin: 16
+            Layout.bottomMargin: 6
+            text: Translation.tr("No apps match")
+            font.pixelSize: Appearance.font.pixelSize.small
+            color: Appearance.colors.colSubtextGlass
+        }
     }
 
     // ── The picture | how it opens ──
     GridLayout {
+        readonly property bool settingsRow: true
+        readonly property bool joinedAbove: true
+        readonly property bool joinedBelow: true
         Layout.fillWidth: true
         columns: editor.wide ? 2 : 1
-        columnSpacing: 12
-        rowSpacing: 4
-        WindowRulePicture {
+        columnSpacing: 2
+        rowSpacing: 2
+        SettingsCard {
             Layout.fillWidth: !editor.wide
-            Layout.preferredWidth: 460
-            Layout.maximumWidth: 460
-            Layout.leftMargin: 16
-            Layout.rightMargin: editor.wide ? 0 : 16
-            Layout.topMargin: 10
-            Layout.alignment: editor.wide ? Qt.AlignTop : Qt.AlignHCenter
-            effects: editor.effects
-            icon: (editor.apps ?? []).length > 0 ? editor.owner.appIcon(editor.apps[0]) : ""
-            caption: editor.owner.summary({ effects: editor.effects }) || Translation.tr("Opens as usual")
+            Layout.fillHeight: true
+            Layout.preferredWidth: 492
+            verticalPadding: 12
+            WindowRulePicture {
+                Layout.fillWidth: true
+                Layout.maximumWidth: 460
+                Layout.alignment: Qt.AlignHCenter
+                effects: editor.effects
+                icon: (editor.apps ?? []).length > 0 ? editor.owner.appIcon(editor.apps[0]) : ""
+                caption: editor.owner.summary({ effects: editor.effects }) || Translation.tr("Opens as usual")
+            }
         }
         ColumnLayout {
             Layout.fillWidth: true
-            Layout.alignment: Qt.AlignTop
-            spacing: 0
+            Layout.fillHeight: true
+            spacing: 2
+            readonly property bool settingsRow: true
+            readonly property bool joinedAbove: true
+            readonly property bool joinedBelow: true
             ConfigChoiceRow {
                 text: Translation.tr("Opens")
                 currentValue: editor.opens
@@ -456,50 +475,48 @@ ColumnLayout {
                     }
                 }
             }
-        }
-    }
-
-    // ── The small extras ──
-    StyledText {
-        Layout.leftMargin: 16
-        Layout.topMargin: 12
-        text: Translation.tr("Also")
-        color: Appearance.colors.colOnLayer1
-    }
-    Flow {
-        Layout.fillWidth: true
-        Layout.leftMargin: 16
-        Layout.rightMargin: 14
-        Layout.topMargin: 8
-        Layout.bottomMargin: 12
-        spacing: 6
-        Repeater {
-            model: [
-                { key: "pin", name: Translation.tr("On every workspace"), icon: "push_pin", about: Translation.tr("Follows you to whichever workspace you switch to") },
-                { key: "no_initial_focus", name: Translation.tr("Don't take focus"), icon: "do_not_touch", about: Translation.tr("You keep typing where you were when it opens") },
-                { key: "no_blur", name: Translation.tr("No blur"), icon: "blur_off", about: Translation.tr("Its see-through parts show what's behind them sharp") },
-                { key: "no_shadow", name: Translation.tr("No shadow"), icon: "ev_shadow", about: Translation.tr("Without the shadow round it") },
-                { key: "rounding", on: 0, name: Translation.tr("Square corners"), icon: "crop_square", about: Translation.tr("Without the rounded corners") },
-                { key: "no_anim", name: Translation.tr("No animations"), icon: "motion_photos_off", about: Translation.tr("It appears and closes at once") },
-                { key: "keep_aspect_ratio", name: Translation.tr("Keep its shape"), icon: "aspect_ratio", about: Translation.tr("Resizing keeps its width to height") },
-                { key: "immediate", name: Translation.tr("Allow tearing"), icon: "bolt", about: Translation.tr("Less delay in games, at the cost of the odd torn frame") }
-            ]
-            SelectionGroupButton {
-                id: extra
-                required property var modelData
-                readonly property var on: modelData.on ?? true
-                visible: toggled || (modelData.key === "pin" ? editor.placed // Only floating windows can
-                    : modelData.key !== "no_initial_focus" || !["maximize", "fullscreen"].includes(editor.opens))
-                segmented: false
-                horizontalPadding: 13
-                buttonText: modelData.name
-                buttonIcon: modelData.icon
-                toggled: editor.effects[modelData.key] === on
-                onClicked: editor.owner.setEffect(modelData.key, toggled ? undefined : on)
-                StyledToolTip { text: extra.modelData.about }
+            SettingsCard { // The small extras, down to the picture's foot
+                Layout.fillHeight: true
+                verticalPadding: 12
+                spacing: 8
+                StyledText {
+                    text: Translation.tr("Also")
+                    color: Appearance.colors.colOnLayer1
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Repeater {
+                        model: [
+                            { key: "pin", name: Translation.tr("On every workspace"), icon: "push_pin", about: Translation.tr("Follows you to whichever workspace you switch to") },
+                            { key: "no_initial_focus", name: Translation.tr("Don't take focus"), icon: "do_not_touch", about: Translation.tr("You keep typing where you were when it opens") },
+                            { key: "no_blur", name: Translation.tr("No blur"), icon: "blur_off", about: Translation.tr("Its see-through parts show what's behind them sharp") },
+                            { key: "no_shadow", name: Translation.tr("No shadow"), icon: "ev_shadow", about: Translation.tr("Without the shadow round it") },
+                            { key: "rounding", on: 0, name: Translation.tr("Square corners"), icon: "crop_square", about: Translation.tr("Without the rounded corners") },
+                            { key: "no_anim", name: Translation.tr("No animations"), icon: "motion_photos_off", about: Translation.tr("It appears and closes at once") },
+                            { key: "keep_aspect_ratio", name: Translation.tr("Keep its shape"), icon: "aspect_ratio", about: Translation.tr("Resizing keeps its width to height") },
+                            { key: "immediate", name: Translation.tr("Allow tearing"), icon: "bolt", about: Translation.tr("Less delay in games, at the cost of the odd torn frame") }
+                        ]
+                        SelectionGroupButton {
+                            id: extra
+                            required property var modelData
+                            readonly property var on: modelData.on ?? true
+                            visible: toggled || (modelData.key === "pin" ? editor.placed // Only floating windows can
+                                : modelData.key !== "no_initial_focus" || !["maximize", "fullscreen"].includes(editor.opens))
+                            segmented: false
+                            horizontalPadding: 13
+                            buttonText: modelData.name
+                            buttonIcon: modelData.icon
+                            toggled: editor.effects[modelData.key] === on
+                            onClicked: editor.owner.setEffect(modelData.key, toggled ? undefined : on)
+                            StyledToolTip { text: extra.modelData.about }
+                        }
+                    }
+                }
             }
         }
     }
+
     ConfigChoiceRow {
         text: Translation.tr("Keep the screen awake")
         currentValue: editor.effects.idle_inhibit ?? "none"
@@ -536,45 +553,45 @@ ColumnLayout {
         }
     }
 
-    RowLayout { // Save and the rest
-        Layout.fillWidth: true
-        Layout.leftMargin: 12
-        Layout.rightMargin: 12
-        Layout.topMargin: 10
-        spacing: 8
-        RippleButtonWithIcon {
-            materialIcon: editor.patterns ? "expand_less" : "code"
-            mainText: editor.patterns ? Translation.tr("Hide patterns") : Translation.tr("Match by pattern")
-            onClicked: editor.patterns = !editor.patterns
-        }
-        StyledText {
+    SettingsCard {
+        padding: 10
+        RowLayout { // Save and the rest
             Layout.fillWidth: true
-            Layout.leftMargin: 4
-            wrapMode: Text.Wrap
-            text: Object.keys(editor.owner.form.match ?? {}).length === 0 ? (editor.byTitle ? Translation.tr("Pick a window first") : Translation.tr("Add an app first"))
-                : !editor.owner.formValid ? Translation.tr("Choose something for it to do")
-                : WindowRules.rules.filter(r => !r.builtin).length > 1 ? Translation.tr("For windows opened after you save. Where two rules clash, the lower one wins")
-                : Translation.tr("For windows opened after you save")
-            font.pixelSize: Appearance.font.pixelSize.smaller
-            color: Appearance.colors.colSubtextGlass
-        }
-        RippleButtonWithIcon {
-            materialIcon: "close"
-            mainText: Translation.tr("Cancel")
-            onClicked: editor.owner.editing = -2
-        }
-        RippleButtonWithIcon {
-            visible: editor.openNow > 0 && editor.owner.formValid
-            materialIcon: "bolt"
-            mainText: Translation.tr("Save and use now")
-            onClicked: editor.owner.saveForm(true)
-            StyledToolTip { text: editor.openNow === 1 ? Translation.tr("The window that's open changes too") : Translation.tr("The %1 windows that are open change too").arg(editor.openNow) }
-        }
-        LitButton {
-            symbol: "check"
-            label: Translation.tr("Save")
-            ready: editor.owner.formValid
-            onClicked: if (ready) editor.owner.saveForm()
+            spacing: 8
+            RippleButtonWithIcon {
+                materialIcon: editor.patterns ? "expand_less" : "code"
+                mainText: editor.patterns ? Translation.tr("Hide patterns") : Translation.tr("Match by pattern")
+                onClicked: editor.patterns = !editor.patterns
+            }
+            StyledText {
+                Layout.fillWidth: true
+                Layout.leftMargin: 4
+                wrapMode: Text.Wrap
+                text: Object.keys(editor.owner.form.match ?? {}).length === 0 ? (editor.byTitle ? Translation.tr("Pick a window first") : Translation.tr("Add an app first"))
+                    : !editor.owner.formValid ? Translation.tr("Choose something for it to do")
+                    : WindowRules.rules.filter(r => !r.builtin).length > 1 ? Translation.tr("For windows opened after you save. Where two rules clash, the lower one wins")
+                    : Translation.tr("For windows opened after you save")
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                color: Appearance.colors.colSubtextGlass
+            }
+            RippleButtonWithIcon {
+                materialIcon: "close"
+                mainText: Translation.tr("Cancel")
+                onClicked: editor.owner.editing = -2
+            }
+            RippleButtonWithIcon {
+                visible: editor.openNow > 0 && editor.owner.formValid
+                materialIcon: "bolt"
+                mainText: Translation.tr("Save and use now")
+                onClicked: editor.owner.saveForm(true)
+                StyledToolTip { text: editor.openNow === 1 ? Translation.tr("The window that's open changes too") : Translation.tr("The %1 windows that are open change too").arg(editor.openNow) }
+            }
+            LitButton {
+                symbol: "check"
+                label: Translation.tr("Save")
+                ready: editor.owner.formValid
+                onClicked: if (ready) editor.owner.saveForm()
+            }
         }
     }
 }

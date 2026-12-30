@@ -41,7 +41,6 @@ ContentPage {
         title: Translation.tr("Add an app")
         KeybindTarget {
             Layout.fillWidth: true
-            Layout.margins: 12
             owner: page
             sites: false
             commands: false

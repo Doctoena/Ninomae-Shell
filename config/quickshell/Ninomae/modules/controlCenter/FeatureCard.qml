@@ -22,10 +22,7 @@ SettingsCard {
     rightPadding: 12
     verticalPadding: 9
     spacing: 12
-    color: pieces ? (active ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : Appearance.ink(0.045))
-        : glass ? ColorUtils.transparentize(Appearance.colors.colPrimary, active ? 0.92 : 1) // On the well: tinted while on
-        : active ? Qt.tint(Appearance.m3colors.m3surfaceContainer, ColorUtils.transparentize(Appearance.colors.colPrimary, 0.92))
-        : Appearance.m3colors.m3surfaceContainer
+    color: active ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : Appearance.ink(0.045)
     Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
 
     RowLayout {

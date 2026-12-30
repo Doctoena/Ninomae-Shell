@@ -239,14 +239,10 @@ ContentPage {
             mainText: Translation.tr("Get a key")
             onClicked: Quickshell.execDetached(["xdg-open", url])
         }
-        StyledText { // While the keyring is locked
-            Layout.fillWidth: true
-            Layout.margins: 16
+        SettingRow { // While the keyring is locked
             visible: !KeyringStorage.loaded
-            wrapMode: Text.Wrap
-            color: Appearance.colors.colSubtext
-            font.pixelSize: Appearance.font.pixelSize.small
-            text: Translation.tr("Your keyring is locked, so the keys can't be read or saved right now. Log out and back in (logging in unlocks it), then come back here.")
+            text: Translation.tr("Your keyring is locked")
+            description: Translation.tr("The keys can't be read or saved right now. Log out and back in, which unlocks it, then come back here")
         }
         SettingRow {
             text: Translation.tr("Steam Web API")

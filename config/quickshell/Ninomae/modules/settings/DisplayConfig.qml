@@ -252,12 +252,11 @@ ContentPage {
         title: Translation.tr("Arrangement")
         icon: "monitor"
 
-        Rectangle {
+        Item {
             id: arrangement
+            readonly property bool settingsRow: true
             Layout.fillWidth: true
             implicitHeight: canDrag ? 240 : 212
-            radius: Appearance.rounding.normal
-            color: page.glass ? "transparent" : Appearance.colors.colLayer2 // On glass: straight on its well
             readonly property bool canDrag: page.layoutRects.length > 1
             readonly property real minX: Math.min(...page.layoutRects.map(r => r.x))
             readonly property real minY: Math.min(...page.layoutRects.map(r => r.y))
@@ -269,6 +268,7 @@ ContentPage {
             readonly property real offsetX: (width - spanX * factor) / 2
             readonly property real offsetY: (height - spanY * factor) / 2
 
+            RowPiece {}
             Repeater {
                 model: page.layoutRects
                 delegate: Item {
@@ -350,31 +350,34 @@ ContentPage {
         }
 
         // Screens that aren't in the layout: off, or mirroring another
-        Flow {
+        SettingsCard {
             visible: page.monitors.length > page.layoutRects.length
-            Layout.fillWidth: true
-            spacing: 6
-            Repeater {
-                model: page.monitors.filter(m => m.disabled || page.isMirror(m))
-                delegate: RippleButtonWithIcon {
-                    required property var modelData
-                    materialIcon: modelData.disabled ? "desktop_access_disabled" : "screen_share"
-                    mainText: modelData.disabled ? Translation.tr("%1 (off)").arg(page.label(modelData))
-                        : Translation.tr("%1 (mirroring %2)").arg(page.label(modelData)).arg(page.label(page.byName(modelData.mirrorOf) ?? modelData))
-                    toggled: page.selected !== undefined && page.selected.description === modelData.description
-                    onClicked: page.selectedDescription = modelData.description
+            Flow {
+                Layout.fillWidth: true
+                spacing: 6
+                Repeater {
+                    model: page.monitors.filter(m => m.disabled || page.isMirror(m))
+                    delegate: RippleButtonWithIcon {
+                        required property var modelData
+                        materialIcon: modelData.disabled ? "desktop_access_disabled" : "screen_share"
+                        mainText: modelData.disabled ? Translation.tr("%1 (off)").arg(page.label(modelData))
+                            : Translation.tr("%1 (mirroring %2)").arg(page.label(modelData)).arg(page.label(page.byName(modelData.mirrorOf) ?? modelData))
+                        toggled: page.selected !== undefined && page.selected.description === modelData.description
+                        onClicked: page.selectedDescription = modelData.description
+                    }
                 }
             }
         }
 
-        StyledText {
+        SettingsCard {
             visible: arrangement.canDrag
-            Layout.fillWidth: true
-            Layout.leftMargin: 2
-            wrapMode: Text.Wrap
-            text: Translation.tr("Drag the screens to match your desk. Click one to change it.")
-            font.pixelSize: Appearance.font.pixelSize.smaller
-            color: Appearance.colors.colSubtext
+            StyledText {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: Translation.tr("Drag the screens to match your desk. Click one to change it.")
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                color: Appearance.colors.colSubtext
+            }
         }
     }
 
@@ -417,6 +420,8 @@ ContentPage {
                 visible: page.monitors.length === 1
                 Layout.fillWidth: true
                 implicitHeight: 188
+                readonly property bool settingsRow: true
+                RowPiece {}
                 ScreenPicture {
                     readonly property bool turned: section.m.transform % 2 === 1
                     readonly property real ratio: turned ? section.m.height / section.m.width : section.m.width / section.m.height

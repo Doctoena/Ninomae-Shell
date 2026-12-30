@@ -32,8 +32,8 @@ ComboBox {
     readonly property bool open: popup.visible
     readonly property bool inset: lit && (QsWindow.window?.glass ?? Window.window?.glass ?? false)
         && (QsWindow.window?.insetLists ?? Window.window?.insetLists ?? false)
-    // A `pieceRows` window (the control centre): a piece, its icon in a disc
-    readonly property bool discIcon: inset && (QsWindow.window?.pieceRows ?? Window.window?.pieceRows ?? false) && icon !== "" && !iconOnly
+    // With an icon there: a piece, the icon in a disc
+    readonly property bool discIcon: inset && icon !== "" && !iconOnly
     signal selected(var newValue)
 
     function matches(a, b) {

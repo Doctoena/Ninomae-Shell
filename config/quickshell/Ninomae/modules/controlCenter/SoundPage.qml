@@ -401,7 +401,7 @@ ColumnLayout {
                     text: controlRow.tip
                     extraVisibleCondition: text !== "" && nameHover.hovered
                 }
-                descriptionColor: controlRow.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
+                descriptionColor: Appearance.colors.colSubtextGlass
             }
             RowLayout {
                 id: controlSlot

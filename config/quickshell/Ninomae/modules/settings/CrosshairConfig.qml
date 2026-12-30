@@ -172,13 +172,13 @@ ContentPage {
 
     // Side by side where there's room, else one under the other
     readonly property bool wide: column.width >= 860
-    readonly property int boxHeight: 566 // Both boxes', side by side: the inner lines' settings, the most any part has
+    readonly property int boxHeight: 580 // The preview's box beside the parts: as tall as the inner lines' settings, the most any part has, so the page stays put
 
     // ── The preview, styles and colour, with the parts beside them, one at a time ──
     GridLayout {
         Layout.fillWidth: true
         columns: page.wide ? 2 : 1
-        columnSpacing: 24
+        columnSpacing: 14
         rowSpacing: 14
         ContentSection {
             Layout.preferredWidth: 1
@@ -189,12 +189,11 @@ ContentPage {
             ColumnLayout {
                 id: lookCol
                 Layout.fillWidth: true
-                Layout.margins: 6
-                spacing: 10
+                spacing: 2
                 ClippingRectangle { // The preview, drawn as in games and scaled up
                     Layout.fillWidth: true
-                    Layout.preferredHeight: page.wide ? page.boxHeight - lookCol.spacing * 3 - 1 - stylesRow.implicitHeight - colourRow.implicitHeight - 12 : 280
-                    radius: Appearance.rounding.normal - 7
+                    Layout.preferredHeight: page.wide ? page.boxHeight - lookCol.spacing * 2 - stylesRow.implicitHeight - colourCard.implicitHeight : 280
+                    radius: 12
                     color: page.backdrop === "light" ? "#d9d6de" : "#0e0d12"
                     border.width: page.backdrop === "dark" ? 1 : 0 // An edge: the dark one is near the page's colour
                     border.color: Appearance.colors.colLayer4
@@ -250,7 +249,7 @@ ContentPage {
                 RowLayout { // Styles: a tile each, its own preview and name
                     id: stylesRow
                     Layout.fillWidth: true
-                    spacing: 4
+                    spacing: 2
                     Repeater {
                         model: page.styles
                         RippleButton {
@@ -263,7 +262,7 @@ ContentPage {
                             implicitHeight: 84
                             padding: 0
                             buttonRadius: Appearance.rounding.inWell
-                            colBackground: active ? Appearance.colors.colLayer3Accent : ColorUtils.transparentize(page.soft, 1)
+                            colBackground: active ? Appearance.colors.colLayer3Accent : Appearance.ink(0.045)
                             colBackgroundHover: active ? Appearance.colors.colLayer3AccentHover : page.glass ? page.softer : Appearance.colors.colLayer3Hover
                             colRipple: page.glass ? page.softer : Appearance.colors.colLayer3Active
                             onClicked: page.applyStyle(modelData.set)
@@ -298,67 +297,71 @@ ContentPage {
                         }
                     }
                 }
-                Rectangle { Layout.fillWidth: true; Layout.leftMargin: 4; Layout.rightMargin: 4; implicitHeight: 1; color: Appearance.colors.colWellHairline }
-                RowLayout { // Colour: swatches, then Custom
-                    id: colourRow
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 4; Layout.rightMargin: 2
-                    spacing: 5
-                    Swatch { // The accent: follows the wallpaper
-                        fill: Appearance.colors.colPrimary
-                        picked: page.opts.color === "accent"
-                        glyph: "wallpaper"
-                        tip: Translation.tr("Accent colour · follows the wallpaper")
-                        onClicked: { page.opts.color = "accent"; page.pickerOpen = false; }
-                    }
-                    Repeater {
-                        model: page.swatches
-                        Swatch {
-                            required property string modelData
-                            fill: modelData
-                            picked: String(page.opts.color).toLowerCase() === modelData
-                            onClicked: { page.opts.color = modelData; page.pickerOpen = false; }
+                SettingsCard {
+                    id: colourCard
+                    leftPadding: 12
+                    rightPadding: 12
+                    verticalPadding: 10
+                    RowLayout { // Colour: swatches, then Custom
+                        id: colourRow
+                        Layout.fillWidth: true
+                        spacing: 5
+                        Swatch { // The accent: follows the wallpaper
+                            fill: Appearance.colors.colPrimary
+                            picked: page.opts.color === "accent"
+                            glyph: "wallpaper"
+                            tip: Translation.tr("Accent colour · follows the wallpaper")
+                            onClicked: { page.opts.color = "accent"; page.pickerOpen = false; }
                         }
-                    }
-                    Item { Layout.fillWidth: true }
-                    Item { // Any colour: the picker, in the parts' place. Tinted while it's in use, ringed while it's open
-                        readonly property bool on: page.pickerOpen || page.customColour
-                        implicitWidth: customRow.implicitWidth + 22
-                        implicitHeight: 30
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: height / 2
-                            color: parent.on ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : Appearance.ink(customHover.hovered ? 0.11 : 0.07)
-                            border { width: page.pickerOpen ? 1.5 : 0; color: Appearance.colors.colPrimary }
-                            Behavior on color { ColorAnimation { duration: 120 } }
+                        Repeater {
+                            model: page.swatches
+                            Swatch {
+                                required property string modelData
+                                fill: modelData
+                                picked: String(page.opts.color).toLowerCase() === modelData
+                                onClicked: { page.opts.color = modelData; page.pickerOpen = false; }
+                            }
                         }
-                        Row {
-                            id: customRow
-                            anchors.centerIn: parent
-                            spacing: 6
-                            Rectangle { // The custom colour, or every colour while there's none
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 14; height: 14; radius: 7
-                                color: page.shownColour
-                                gradient: page.customColour ? null : rainbow
-                                Gradient {
-                                    id: rainbow
-                                    orientation: Gradient.Horizontal
-                                    GradientStop { position: 0; color: "#ff4b5c" }
-                                    GradientStop { position: 0.5; color: "#ffe14b" }
-                                    GradientStop { position: 1; color: "#3fe0ff" }
+                        Item { Layout.fillWidth: true }
+                        Item { // Any colour: the picker, in the parts' place. Tinted while it's in use, ringed while it's open
+                            readonly property bool on: page.pickerOpen || page.customColour
+                            implicitWidth: customRow.implicitWidth + 22
+                            implicitHeight: 30
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: height / 2
+                                color: parent.on ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : Appearance.ink(customHover.hovered ? 0.11 : 0.07)
+                                border { width: page.pickerOpen ? 1.5 : 0; color: Appearance.colors.colPrimary }
+                                Behavior on color { ColorAnimation { duration: 120 } }
+                            }
+                            Row {
+                                id: customRow
+                                anchors.centerIn: parent
+                                spacing: 6
+                                Rectangle { // The custom colour, or every colour while there's none
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 14; height: 14; radius: 7
+                                    color: page.shownColour
+                                    gradient: page.customColour ? null : rainbow
+                                    Gradient {
+                                        id: rainbow
+                                        orientation: Gradient.Horizontal
+                                        GradientStop { position: 0; color: "#ff4b5c" }
+                                        GradientStop { position: 0.5; color: "#ffe14b" }
+                                        GradientStop { position: 1; color: "#3fe0ff" }
+                                    }
+                                }
+                                StyledText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: Translation.tr("Custom")
+                                    font.pixelSize: Appearance.font.pixelSize.smaller
+                                    font.weight: Font.DemiBold
+                                    color: parent.parent.on ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
                                 }
                             }
-                            StyledText {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: Translation.tr("Custom")
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                font.weight: Font.DemiBold
-                                color: parent.parent.on ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
-                            }
+                            HoverHandler { id: customHover; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { onTapped: page.pickerOpen = !page.pickerOpen }
                         }
-                        HoverHandler { id: customHover; cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: page.pickerOpen = !page.pickerOpen }
                     }
                 }
             }
@@ -371,19 +374,18 @@ ContentPage {
             icon: "category"
             ColumnLayout {
                 Layout.fillWidth: true
-                Layout.preferredHeight: page.wide ? page.boxHeight : implicitHeight
-                spacing: 14
-                RowLayout { // Which part: its icon, filled while the part's on, ringed while its settings are the ones below
-                    Layout.fillWidth: true
-                    Layout.margins: 6
-                    Layout.topMargin: 12
-                    Layout.bottomMargin: 0
-                    spacing: 0
-                    PartButton { part: "lines"; symbol: "add"; name: Translation.tr("Inner lines") }
-                    PartButton { part: "outerLines"; symbol: "open_with"; name: Translation.tr("Outer lines") }
-                    PartButton { part: "dot"; symbol: "fiber_manual_record"; name: Translation.tr("Centre dot") }
-                    PartButton { part: "circle"; symbol: "radio_button_unchecked"; name: Translation.tr("Circle") }
-                    PartButton { part: "outline"; symbol: "border_outer"; name: Translation.tr("Outline") }
+                spacing: 2
+                SettingsCard {
+                    padding: 10
+                    RowLayout { // Which part: its icon, filled while the part's on, ringed while its settings are the ones below
+                        Layout.fillWidth: true
+                        spacing: 0
+                        PartButton { part: "lines"; symbol: "add"; name: Translation.tr("Inner lines") }
+                        PartButton { part: "outerLines"; symbol: "open_with"; name: Translation.tr("Outer lines") }
+                        PartButton { part: "dot"; symbol: "fiber_manual_record"; name: Translation.tr("Centre dot") }
+                        PartButton { part: "circle"; symbol: "radio_button_unchecked"; name: Translation.tr("Circle") }
+                        PartButton { part: "outline"; symbol: "border_outer"; name: Translation.tr("Outline") }
+                    }
                 }
                 PartSettings {
                     part: "lines"; title: Translation.tr("Inner lines")
@@ -426,19 +428,16 @@ ContentPage {
                     Num { key: "outlineThickness"; text: Translation.tr("Thickness"); from: 1; to: 4 }
                     OpacityNum { key: "outlineOpacity" }
                 }
-                ColumnLayout { // Any colour, while Custom is open
+                SettingsCard { // Any colour, while Custom is open
                     visible: page.pickerOpen
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 14; Layout.rightMargin: 14; Layout.bottomMargin: 12
                     spacing: 14
-                    PartHead { title: Translation.tr("Custom colour"); description: Translation.tr("For every part") }
+                    RowText { text: Translation.tr("Custom colour"); description: Translation.tr("For every part") }
                     ColorPicker {
                         Layout.fillWidth: true
                         color: page.shownColour
                         onEdited: c => page.opts.color = c.toString()
                     }
                 }
-                Item { Layout.fillHeight: true }
             }
         }
     }
@@ -462,43 +461,46 @@ ContentPage {
     ContentSection {
         title: Translation.tr("Shows in")
         icon: "sports_esports"
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: 12; Layout.rightMargin: 12; Layout.topMargin: 8; Layout.bottomMargin: 8
-            spacing: 12
-            Flow {
+        SettingsCard {
+            leftPadding: 12
+            rightPadding: 12
+            verticalPadding: 9
+            RowLayout {
                 Layout.fillWidth: true
-                visible: page.games.length > 0
-                spacing: 8
-                Repeater {
-                    model: page.games
-                    GameChip {
-                        required property string modelData
-                        gameId: modelData
-                        on: true
+                spacing: 12
+                Flow {
+                    Layout.fillWidth: true
+                    visible: page.games.length > 0
+                    spacing: 8
+                    Repeater {
+                        model: page.games
+                        GameChip {
+                            required property string modelData
+                            gameId: modelData
+                            on: true
+                        }
                     }
                 }
-            }
-            StyledText {
-                visible: page.games.length === 0
-                Layout.fillWidth: true
-                Layout.leftMargin: 4
-                wrapMode: Text.Wrap
-                text: Translation.tr("Not on for any game yet")
-                color: Appearance.colors.colSubtextGlass
-            }
-            RippleButtonWithIcon {
-                Layout.alignment: Qt.AlignTop
-                Layout.topMargin: 3
-                materialIcon: page.adding ? "check" : "add"
-                mainText: page.adding ? Translation.tr("Done") : Translation.tr("Add a game")
-                onClicked: page.adding = !page.adding
+                StyledText {
+                    visible: page.games.length === 0
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 4
+                    wrapMode: Text.Wrap
+                    text: Translation.tr("Not on for any game yet")
+                    color: Appearance.colors.colSubtextGlass
+                }
+                RippleButtonWithIcon {
+                    Layout.alignment: Qt.AlignTop
+                    Layout.topMargin: 3
+                    materialIcon: page.adding ? "check" : "add"
+                    mainText: page.adding ? Translation.tr("Done") : Translation.tr("Add a game")
+                    onClicked: page.adding = !page.adding
+                }
             }
         }
-        ColumnLayout { // Add a game: the last played ones, or what's typed
+        SettingsCard { // Add a game: the last played ones, or what's typed
             visible: page.adding
-            Layout.fillWidth: true
-            Layout.leftMargin: 12; Layout.rightMargin: 12; Layout.topMargin: 10; Layout.bottomMargin: 12
+            padding: 12
             spacing: 10
             ChipField {
                 id: gameSearch
@@ -556,7 +558,7 @@ ContentPage {
 
     // A number in an open part: its name above, the joined capsule slider and figure under
     // it, so names never wrap
-    component Num: ColumnLayout {
+    component Num: SettingsCard {
         id: sn
         required property string key
         property string text
@@ -565,10 +567,10 @@ ContentPage {
         property real from: 0
         property real to: 10
         property real stepSize: 1
-        Layout.fillWidth: true
-        Layout.preferredWidth: 1
-        Layout.minimumWidth: 0
-        spacing: 7
+        leftPadding: 12
+        rightPadding: 12
+        verticalPadding: 8
+        spacing: 6
         StyledText { Layout.leftMargin: 4; text: sn.text; font.pixelSize: Appearance.font.pixelSize.small; color: Appearance.colors.colOnLayer1 }
         CapsuleSlider {
             zeroText: sn.zeroText
@@ -580,17 +582,12 @@ ContentPage {
     }
     component OpacityNum: Num { text: Translation.tr("Opacity"); suffix: "%"; from: 10; to: 100; stepSize: 10 }
     // A switch in an open part: its name and note, the switch at the end
-    component PartSwitch: RowLayout {
-        property string text; property string note; property string key
-        Layout.fillWidth: true; Layout.preferredWidth: 1; Layout.minimumWidth: 0
-        spacing: 10
-        ColumnLayout {
-            Layout.fillWidth: true; Layout.leftMargin: 4
-            spacing: 1
-            StyledText { text: parent.parent.text; font.pixelSize: Appearance.font.pixelSize.small; color: Appearance.colors.colOnLayer1 }
-            StyledText { Layout.fillWidth: true; elide: Text.ElideRight; text: parent.parent.note; font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colSubtextGlass }
-        }
-        StyledSwitch { checked: page.opts[parent.key]; onClicked: page.opts[parent.key] = !page.opts[parent.key] }
+    component PartSwitch: SettingRow {
+        id: partSwitch
+        required property string key
+        property string note
+        description: note
+        StyledSwitch { sizeScale: 0.6; checked: page.opts[partSwitch.key]; onClicked: page.opts[partSwitch.key] = !page.opts[partSwitch.key] }
     }
 
     // A part's button: a round icon, its name under it
@@ -633,21 +630,6 @@ ContentPage {
         HoverHandler { id: partHover; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: { page.openPart = partButton.part; page.pickerOpen = false; } }
     }
-    // What the box shows: its name and what it is, and its switch at the end
-    component PartHead: RowLayout {
-        id: partHead
-        property string title
-        property string description
-        Layout.fillWidth: true
-        Layout.leftMargin: 4
-        spacing: 10
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 1
-            StyledText { Layout.fillWidth: true; text: partHead.title; font.weight: Font.DemiBold; color: Appearance.colors.colOnLayer1 }
-            StyledText { Layout.fillWidth: true; elide: Text.ElideRight; text: partHead.description; font.pixelSize: Appearance.font.pixelSize.smaller; color: Appearance.colors.colSubtextGlass }
-        }
-    }
     // The settings of the part that's picked: its switch, then its own (Num, OpacityNum, PartSwitch), faded while it's off
     component PartSettings: ColumnLayout {
         id: partSettings
@@ -658,20 +640,23 @@ ContentPage {
         readonly property bool on: page.opts[part] ?? false
         visible: page.openPart === part && !page.pickerOpen
         Layout.fillWidth: true
-        Layout.leftMargin: 14; Layout.rightMargin: 14; Layout.bottomMargin: 12
-        spacing: 14
-        PartHead {
-            title: partSettings.title
+        readonly property bool settingsRow: true // Goes on from the box over it
+        readonly property bool joinedAbove: true
+        spacing: 2
+        SettingRow {
+            text: partSettings.title
             description: partSettings.description
-            StyledSwitch { checked: partSettings.on; onClicked: Config.options.crosshair[partSettings.part] = !partSettings.on }
+            StyledSwitch { sizeScale: 0.6; checked: partSettings.on; onClicked: Config.options.crosshair[partSettings.part] = !partSettings.on }
         }
         ColumnLayout {
             id: rows
+            readonly property bool settingsRow: true
+            readonly property bool joinedAbove: true
             Layout.fillWidth: true
             enabled: partSettings.on
             opacity: enabled ? 1 : Appearance.fadeOff
             Behavior on opacity { NumberAnimation { duration: 120 } }
-            spacing: 12
+            spacing: 2
         }
     }
 
@@ -842,12 +827,15 @@ ContentPage {
         readonly property bool bright: inUse || changed || rowButton.hovered || mode !== ""
         Layout.fillWidth: true
         implicitHeight: 64 + (changed && mode === "" ? 46 : 0)
-        RippleButton { // Flat on the card (its hairlines part the rows); in use or changed, the soft wash
+        readonly property bool settingsRow: true // One stack with the rows beside it
+        GroupCorners { id: savedCorners; item: savedRow; outer: 12 }
+        RippleButton { // Its box, brighter while it's in use or changed
             id: rowButton
-            anchors { fill: parent; topMargin: 2; bottomMargin: 2 }
-            buttonRadius: Appearance.rounding.inWell
-            colBackground: savedRow.inUse || savedRow.changed ? page.soft : "transparent"
-            colBackgroundHover: page.soft
+            anchors.fill: parent
+            buttonRadiusTop: savedCorners.top
+            buttonRadiusBottom: savedCorners.bottom
+            colBackground: Appearance.ink(savedRow.inUse || savedRow.changed ? 0.1 : 0.045)
+            colBackgroundHover: Appearance.ink(savedRow.inUse || savedRow.changed ? 0.12 : 0.08)
             colRipple: page.softer
             enabled: savedRow.mode === ""
             onClicked: page.useSaved(savedRow.row)
@@ -950,7 +938,9 @@ ContentPage {
     component SaveNewRow: Item {
         id: newRowItem
         Layout.fillWidth: true
-        implicitHeight: 60
+        implicitHeight: 52
+        readonly property bool settingsRow: true // One stack with the rows over it
+        RowPiece {}
         property bool naming: false
         onNamingChanged: if (naming) nameField.begin(Translation.tr("Crosshair %1").arg(page.saved.length + 1))
         function save() { page.saveNew(nameField.text); naming = false; }

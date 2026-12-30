@@ -15,8 +15,8 @@ ContentPage {
         GridLayout {
             Layout.fillWidth: true
             columns: page.width >= 1100 ? 2 : 1
-            columnSpacing: 24
-            rowSpacing: 0
+            columnSpacing: 2
+            rowSpacing: 2
             uniformCellWidths: true
             ConfigSwitch {
                 Layout.fillWidth: true

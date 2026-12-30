@@ -198,42 +198,41 @@ ContentPage {
         }
         Loader { // A new rule, over the others
             Layout.fillWidth: true
-            Layout.bottomMargin: 12
+            readonly property bool settingsRow: true
             active: page.editing === -1 && page.newKind === ""
             visible: active
             sourceComponent: WindowRuleEditor { owner: page }
         }
-        ChipField {
+        SettingsCard {
             visible: page.searchable
-            Layout.fillWidth: true
-            Layout.leftMargin: 16
-            Layout.rightMargin: 14
-            Layout.topMargin: 8
-            Layout.bottomMargin: 8
-            icon: "search"
-            pencil: false
-            placeholderText: Translation.tr("Search rules")
-            onTextChanged: page.query = text
-            Keys.onEscapePressed: text = ""
+            padding: 10
+            ChipField {
+                Layout.fillWidth: true
+                icon: "search"
+                pencil: false
+                placeholderText: Translation.tr("Search rules")
+                onTextChanged: page.query = text
+                Keys.onEscapePressed: text = ""
+            }
         }
         Repeater {
             model: page.shownApps
             delegate: WindowRuleRow { owner: page }
         }
-        StyledText {
+        SettingRow {
             visible: page.shownApps.length === 0 && page.appRules.length > 0
-            Layout.leftMargin: 16
-            Layout.topMargin: 8
-            Layout.bottomMargin: 8
             text: Translation.tr("No rules match")
-            color: Appearance.colors.colSubtextGlass
         }
         RippleButton { // The built-in fixes, folded
             Layout.fillWidth: true
-            implicitHeight: builtinHeader.implicitHeight + 24
-            buttonRadius: Appearance.rounding.inWell
-            colBackground: "transparent"
-            colBackgroundHover: page.glass ? Appearance.colors.colWellRowHover : Appearance.m3colors.m3surfaceContainerHigh
+            id: builtinRow
+            readonly property bool settingsRow: true // One stack with the rows over it
+            GroupCorners { id: builtinCorners; item: builtinRow; outer: 12 }
+            implicitHeight: Math.max(52, builtinHeader.implicitHeight + 18)
+            buttonRadiusTop: builtinCorners.top
+            buttonRadiusBottom: builtinCorners.bottom
+            colBackground: Appearance.ink(0.045)
+            colBackgroundHover: Appearance.ink(0.08)
             onClicked: page.builtinOpen = !page.builtinOpen
             contentItem: RowLayout {
                 id: builtinHeader

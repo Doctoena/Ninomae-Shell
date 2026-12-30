@@ -15,10 +15,9 @@ Item {
     ColumnLayout {
         id: rows
         anchors { left: parent.left; right: parent.right; top: parent.top }
-        spacing: 0
+        spacing: 2
         KeybindTarget {
             Layout.fillWidth: true
-            Layout.margins: 12
             owner: root.owner
         }
         SettingRow {
@@ -93,5 +92,4 @@ Item {
             }
         }
     }
-    InsetHairlines { rows: rows }
 }

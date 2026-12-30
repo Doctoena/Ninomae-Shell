@@ -98,6 +98,8 @@ ColumnLayout {
         ConfigSelectionArray {
             Layout.fillWidth: false
             Layout.alignment: Qt.AlignTop
+            Layout.topMargin: columnsBeside ? 4 : 0 // Level with the line beside it
+            readonly property bool columnsBeside: root.width >= 1150
             currentValue: root.following ? root.layers.findIndex(l => l && l.join(" ") === root.held.join(" ")) : root.heldSet
             onSelected: value => root.heldSet = value
             options: [
@@ -111,6 +113,7 @@ ColumnLayout {
         ColumnLayout {
             Layout.fillWidth: true
             Layout.minimumHeight: 38
+            Layout.alignment: Qt.AlignVCenter
             spacing: 4
             Repeater {
                 model: root.pickedUses

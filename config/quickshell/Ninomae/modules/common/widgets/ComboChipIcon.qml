@@ -2,7 +2,7 @@ import QtQuick
 import qs.modules.common
 
 /**
- * What a `lit` StyledComboBox sets: its icon, in a disc in a `pieceRows` window. The chip's, and the open menu's right
+ * What a `lit` StyledComboBox sets: its icon, in a disc in a `insetLists` window. The chip's, and the open menu's right
  * over it. `on`: in the accent.
  */
 Item {

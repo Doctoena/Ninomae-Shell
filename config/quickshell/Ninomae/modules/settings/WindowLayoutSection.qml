@@ -112,10 +112,9 @@ ContentSection {
 
     GridLayout {
         Layout.fillWidth: true
-        Layout.margins: 6
         columns: width >= 620 ? 5 : 3
-        columnSpacing: 4
-        rowSpacing: 4
+        columnSpacing: 2
+        rowSpacing: 2
         uniformCellWidths: true
         Repeater {
             model: TilingLayouts.choices
@@ -143,8 +142,8 @@ ContentSection {
     GridLayout { // Two to a line, or one
         Layout.fillWidth: true
         columns: width >= 900 ? 2 : 1
-        columnSpacing: 12
-        rowSpacing: 0
+        columnSpacing: 2
+        rowSpacing: 2
         uniformCellWidths: true
         ConfigSpinBox {
             text: Translation.tr("Gaps between windows")

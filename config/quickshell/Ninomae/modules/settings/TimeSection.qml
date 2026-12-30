@@ -149,45 +149,27 @@ ContentSection {
         active: section.choosing
         visible: active
         sourceComponent: ColumnLayout {
-            spacing: 0
-            ChipField {
-                Layout.fillWidth: true
-                Layout.margins: 12
-                Layout.bottomMargin: 8
-                icon: "search"
-                pencil: false
-                placeholderText: Translation.tr("Search for a city or a country")
-                Component.onCompleted: forceActiveFocus()
-                onTextEdited: section.query = text
-                onAccepted: if (section.query.trim() !== "" && section.tiles.length > 0) section.use(section.tiles[0].id)
+            spacing: 2
+            SettingsCard {
+                padding: 10
+                ChipField {
+                    Layout.fillWidth: true
+                    icon: "search"
+                    pencil: false
+                    placeholderText: Translation.tr("Search for a city or a country")
+                    Component.onCompleted: forceActiveFocus()
+                    onTextEdited: section.query = text
+                    onAccepted: if (section.query.trim() !== "" && section.tiles.length > 0) section.use(section.tiles[0].id)
+                }
             }
-            StyledText {
+            SettingRow {
                 visible: section.tiles.length === 0
-                Layout.leftMargin: 16
-                Layout.bottomMargin: 14
                 text: lookUp.running || finder.running ? Translation.tr("Searching") : Translation.tr("No place by that name")
-                font.pixelSize: Appearance.font.pixelSize.small
-                color: Appearance.colors.colSubtextGlass
             }
-            GridLayout {
+            TileGrid {
                 id: grid
                 visible: section.tiles.length > 0
-                Layout.fillWidth: true
-                Layout.margins: 12
-                Layout.topMargin: 0
                 columns: width >= 1000 ? 6 : 3
-                columnSpacing: 4
-                rowSpacing: 4
-                uniformCellWidths: true
-                Repeater { // Holds the columns to the same width, however few are found
-                    model: grid.columns
-                    Item {
-                        required property int index
-                        Layout.row: 0
-                        Layout.column: index
-                        Layout.fillWidth: true
-                    }
-                }
                 Repeater {
                     model: section.tiles
                     RippleButton {

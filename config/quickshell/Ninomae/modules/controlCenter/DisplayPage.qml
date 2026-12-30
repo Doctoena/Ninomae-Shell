@@ -92,7 +92,7 @@ ColumnLayout {
                     Layout.preferredWidth: 160 // Its slider starts where the brightness rows' do
                     text: Translation.tr("Warmth")
                     font.pixelSize: Appearance.font.pixelSize.small
-                    color: nightCard.glass ? Appearance.colors.colSubtextGlass : Appearance.colors.colSubtext
+                    color: Appearance.colors.colSubtextGlass
                 }
                 CapsuleSlider { // Right is warmer: the level runs from 6500 K down to 1200 K, in steps of 100
                     Layout.leftMargin: 2

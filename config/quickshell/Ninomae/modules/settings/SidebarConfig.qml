@@ -300,7 +300,7 @@ ContentPage {
             visible: Config.options.sidebar.resourceMonitor.enable
             option: "resources.updateInterval"
             factor: 0.001 // Stored in milliseconds
-            suffix: Translation.tr("/ s")
+            suffix: Translation.tr("s")
             from: 1
             to: 10
             stepSize: 1 // Whole seconds: a half step showed every figure with a decimal ("3.0")
@@ -338,7 +338,7 @@ ContentPage {
             description: Translation.tr("Then they wait in the sidebar")
             option: "notifications.timeout"
             factor: 0.001 // Stored in milliseconds
-            suffix: Translation.tr("/ s")
+            suffix: Translation.tr("s")
             from: 1
             to: 30
             stepSize: 1 // Whole seconds: a half step showed every figure with a decimal ("3.0")
@@ -353,7 +353,7 @@ ContentPage {
             description: Translation.tr("After the last change")
             option: "osd.timeout"
             factor: 0.001 // Stored in milliseconds
-            suffix: Translation.tr("/ s")
+            suffix: Translation.tr("s")
             from: 1
             to: 5
             stepSize: 1 // Whole seconds: a half step showed every figure with a decimal ("3.0")

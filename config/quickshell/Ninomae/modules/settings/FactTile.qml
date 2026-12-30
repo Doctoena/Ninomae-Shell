@@ -21,7 +21,7 @@ RippleButton {
     implicitHeight: 68
     padding: 0
     buttonRadius: Appearance.rounding.inWell
-    colBackground: Appearance.ink(0.04)
+    colBackground: Appearance.ink(0.045)
     colBackgroundHover: url !== "" ? Appearance.ink(0.09) : colBackground
     rippleEnabled: url !== ""
     pointingHandCursor: url !== ""

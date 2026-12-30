@@ -109,9 +109,8 @@ ColumnLayout {
     }
     component Tiles: GridLayout {
         Layout.fillWidth: true
-        Layout.margins: 6
-        columnSpacing: 4
-        rowSpacing: 4
+        columnSpacing: 2
+        rowSpacing: 2
         uniformCellWidths: true
     }
 
@@ -172,39 +171,27 @@ ColumnLayout {
     }
     component Choices: ContentSection {
         title: root.openedTile?.name ?? ""
-        ColumnLayout { // One row to the section: no hairlines between its parts
+        ColumnLayout {
             Layout.fillWidth: true
-            spacing: 0
-            StyledText {
-                Layout.margins: 12
-                Layout.bottomMargin: 0
-                visible: text !== ""
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                text: DefaultApps.installing !== "" && DefaultApps.installing === root.opened ? Translation.tr("Installing. Answer dnf in the terminal, and it's chosen once it's done")
-                    : root.openedTile?.about ?? ""
-                font.pixelSize: Appearance.font.pixelSize.small
-                color: Appearance.colors.colSubtextGlass
+            spacing: 2
+            SettingsCard {
+                visible: aboutText.text !== ""
+                verticalPadding: 12
+                StyledText {
+                    id: aboutText
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    text: DefaultApps.installing !== "" && DefaultApps.installing === root.opened ? Translation.tr("Installing. Answer dnf in the terminal, and it's chosen once it's done")
+                        : root.openedTile?.about ?? ""
+                    font.pixelSize: Appearance.font.pixelSize.small
+                    color: Appearance.colors.colSubtextGlass
+                }
             }
-            GridLayout {
+            TileGrid {
                 id: grid
                 readonly property var tiles: (root.now?.options ?? []).map(o => ({ app: o.id, name: DefaultApps.entry(o.id)?.name || o.id || o.command.split(" ")[0].split("/").pop(), command: o.command }))
                     .concat((root.now?.get ?? []).map(g => ({ get: g.package, name: Translation.tr("Get %1").arg(g.name) })), [{ other: true, name: Translation.tr("Another app") }])
-                Layout.fillWidth: true
-                Layout.margins: 12
                 columns: width >= 1100 ? 8 : width >= 720 ? 6 : 4
-                columnSpacing: 4
-                rowSpacing: 4
-                uniformCellWidths: true
-                Repeater { // Holds the columns to the same width
-                    model: grid.columns
-                    Item {
-                        required property int index
-                        Layout.row: 0
-                        Layout.column: index
-                        Layout.fillWidth: true
-                    }
-                }
                 Repeater {
                     model: grid.tiles
                     ChoiceTile {
@@ -227,25 +214,27 @@ ColumnLayout {
             }
             Loader {
                 Layout.fillWidth: true
-                Layout.margins: 12
                 active: root.searching
                 visible: active
                 sourceComponent: ColumnLayout {
-                    spacing: 12
+                    spacing: 2
                     KeybindTarget {
                         Layout.fillWidth: true
                         owner: root
                         sites: false
                         commands: DefaultApps.options[root.opened] !== undefined && root.opened !== "terminal"
                     }
-                    RippleButtonWithIcon {
-                        enabled: root.newTarget !== null && root.newTarget.kind !== "none"
-                        opacity: enabled ? 1 : Appearance.fadeOff
-                        materialIcon: "check"
-                        mainText: enabled ? Translation.tr("Use %1").arg(root.newTarget.name) : Translation.tr("Use it")
-                        onClicked: {
-                            const target = root.newTarget;
-                            root.use(target.app ?? "", root.opened === "terminal" ? target.command + " -e" : target.command);
+                    SettingsCard {
+                        padding: 10
+                        RippleButtonWithIcon {
+                            enabled: root.newTarget !== null && root.newTarget.kind !== "none"
+                            opacity: enabled ? 1 : Appearance.fadeOff
+                            materialIcon: "check"
+                            mainText: enabled ? Translation.tr("Use %1").arg(root.newTarget.name) : Translation.tr("Use it")
+                            onClicked: {
+                                const target = root.newTarget;
+                                root.use(target.app ?? "", root.opened === "terminal" ? target.command + " -e" : target.command);
+                            }
                         }
                     }
                 }
@@ -347,7 +336,7 @@ ColumnLayout {
     }
     Loader {
         Layout.fillWidth: true
-        Layout.topMargin: 14 // As a section's own, which a Loader leaves out
+        Layout.topMargin: 4 // As a section's own, which a Loader leaves out
         active: root.opened !== "" && !root.shellKind
         visible: active
         sourceComponent: Choices {}
@@ -385,7 +374,7 @@ ColumnLayout {
     }
     Loader {
         Layout.fillWidth: true
-        Layout.topMargin: 14 // As a section's own, which a Loader leaves out
+        Layout.topMargin: 4 // As a section's own, which a Loader leaves out
         active: root.shellKind
         visible: active
         sourceComponent: Choices {}

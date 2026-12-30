@@ -107,13 +107,11 @@ ContentPage {
                 onClicked: page.check()
             }
         }
-        ColumnLayout { // Signing in
+        SettingsCard { // Signing in
             id: signIn
             visible: page.signingIn
             readonly property bool filled: addressField.text.trim() !== ""
-            Layout.fillWidth: true
-            Layout.leftMargin: 14
-            Layout.rightMargin: 14
+            padding: 12
             spacing: 8
             onVisibleChanged: if (visible) {
                 addressField.text = KeyringStorage.get("calendar", "url");
@@ -126,7 +124,6 @@ ContentPage {
                 page.trying = true;
                 page.store(addressField.text.trim(), usernameField.text.trim(), passwordField.text);
             }
-            Item { implicitHeight: 4 }
             GridLayout {
                 Layout.fillWidth: true
                 columns: width > 720 ? 3 : 1
@@ -163,7 +160,6 @@ ContentPage {
             }
             RowLayout {
                 Layout.fillWidth: true
-                Layout.bottomMargin: 10
                 spacing: 8
                 StyledText {
                     Layout.fillWidth: true

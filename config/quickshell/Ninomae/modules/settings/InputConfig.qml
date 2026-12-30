@@ -109,6 +109,7 @@ ContentPage {
     SectionPair { // Mouse beside the touchpad
         ContentSection {
             id: mouseSection
+            stretch: true // The touchpad has more
             title: Translation.tr("Mouse")
             icon: "mouse"
             readonly property var accelProfiles: [
@@ -118,6 +119,7 @@ ContentPage {
                     about: Translation.tr("the pointer goes further the faster you move") }
             ]
             ConfigSpinBox {
+                Layout.fillHeight: true
                 text: Translation.tr("Pointer speed")
                 description: Translation.tr("0 % is the mouse's own speed")
                 option: "input.mouse.sensitivity"
@@ -128,6 +130,7 @@ ContentPage {
                 stepSize: 5
             }
             ConfigChoiceRow {
+                Layout.fillHeight: true
                 text: Translation.tr("Acceleration")
                 option: "input.mouse.accelProfile"
                 options: mouseSection.accelProfiles
@@ -137,6 +140,7 @@ ContentPage {
                 tooltip: mouseSection.accelProfiles.map(a => `${a.displayName}: ${a.about}`).join("\n")
             }
             ConfigSpinBox {
+                Layout.fillHeight: true
                 text: Translation.tr("Scroll speed")
                 description: Translation.tr("How far one notch of the wheel goes")
                 option: "input.mouse.scrollFactor"
@@ -147,11 +151,13 @@ ContentPage {
                 stepSize: 10
             }
             ConfigSwitch {
+                Layout.fillHeight: true
                 text: Translation.tr("Natural scrolling")
                 option: "input.mouse.naturalScroll"
                 tooltip: Translation.tr("The page follows the wheel, like on a phone")
             }
             ConfigSwitch {
+                Layout.fillHeight: true
                 text: Translation.tr("Left-handed")
                 option: "input.mouse.leftHanded"
                 tooltip: Translation.tr("Swaps the left and right buttons")
