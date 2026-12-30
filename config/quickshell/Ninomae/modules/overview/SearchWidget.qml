@@ -193,6 +193,7 @@ Item { // Wrapper
         appResults.positionViewAtBeginning();
         // Open at the empty search's height straight away, not the last search's growing into it
         appResults.snapHeight = true;
+        appResults.allFit = false;
         appResults.fitHeight = appResults.restFitHeight > 0 ? appResults.restFitHeight : appResults.maxHeight;
         fitTimer.restart();
     }
@@ -349,8 +350,6 @@ Item { // Wrapper
             comment: [e.user, e.uri.replace(/^https?:\/\//, "").replace(/\/.*$/, ""), e.totp ? "2FA" : ""].filter(x => x).join(" · "),
             materialSymbol: "key",
             clickActionName: Translation.tr("Copy password"),
-            mainInLine: true, // Nothing to launch: Copy password leads the line of buttons
-            mainIcon: "password",
             type: Translation.tr("Password"),
             execute: () => Vault.copy(e.id, "password"),
             actions: [
@@ -411,7 +410,6 @@ Item { // Wrapper
             clickActionName: Translation.tr("Copy"),
             type: Translation.tr("Clipboard"),
             execute: copy,
-            roundActions: true,
             actions: [{ name: Translation.tr("Copy"), materialIcon: "content_copy", main: true, execute: copy }].concat(pinned
                 ? [{ name: Translation.tr("Unpin"), materialIcon: "keep_off", stay: true, execute: () => Cliphist.unpin(entry) }]
                 : [{ name: Translation.tr("Pin"), materialIcon: "keep", stay: true, execute: () => Cliphist.pin(entry) },
@@ -626,8 +624,8 @@ Item { // Wrapper
     property var places: new Map()
     function findPlaces() {
         const heads = root.headsFor(root.results), map = new Map();
-        root.results.forEach((e, i) => map.set(e.key, { head: heads[i], first: i === 0 || heads[i] !== "",
-            last: i === heads.length - 1 || heads[i + 1] !== "" }));
+        root.results.forEach((e, i) => map.set(e.key, { head: heads[i],
+            headHeight: heads[i] === "" ? 0 : i === 0 ? root.firstHeadHeight : root.headHeight }));
         root.places = map;
     }
     // While typing, how many each segment has (the web search isn't something found)
@@ -660,8 +658,9 @@ Item { // Wrapper
     readonly property bool barAttached: GlobalStates.barShownOn(root.QsWindow.window?.screen ?? null)
     readonly property real bottomRadius: 28
     readonly property int maxShown: 7 // Plain rows under the chosen one before the list scrolls
-    readonly property real itemHeight: 40 // A plain row (SearchItem)
-    readonly property real headHeight: 26 // A section's name over one
+    readonly property real itemHeight: 42 // A plain row (SearchItem)
+    readonly property real headHeight: 30 // A section's name over one
+    readonly property real firstHeadHeight: 24 // The top one has the gap under the search card too
     readonly property real fullHeight: content.implicitHeight
     // 0 = fully out, 1 = tucked behind the bar. Overview.qml keeps the window
     // mapped while this animates so the drawer can slide back in on close.
@@ -833,87 +832,85 @@ Item { // Wrapper
                 }
                 spacing: 10
 
-                SearchBar {
-                    id: searchBar
+                Rectangle { // The search field and the segments, one card
                     Layout.fillWidth: true
-                    widget: root
-                    Synchronizer on searchingText {
-                        property alias source: root.searchingText
-                    }
-                }
+                    implicitHeight: 82
+                    radius: 22
+                    color: Appearance.ink(0.07)
 
-                Item { // The segments: one joined strip, the chosen one solid accent, counts while typing
-                    Layout.fillWidth: true
-                    implicitHeight: 34
-                    Row {
-                        id: segmentRow
-                        anchors.fill: parent
-                        spacing: 2
-                        // Each as wide as its icon, name and count need, and an equal share of the rest. The count's place
-                        // is kept while there's none, so typing doesn't move them
-                        property real needed: 0
-                        function measure() { needed = Array.from(children).reduce((all, s) => all + (s.need ?? 0), 0); }
-                        Repeater {
-                            model: root.modes
-                            onItemRemoved: Qt.callLater(segmentRow.measure)
-                            delegate: RippleButton {
-                                id: segment
-                                required property var modelData
-                                required property int index
-                                readonly property bool chosen: root.effectiveMode === modelData.key
-                                readonly property int count: root.counts[modelData.key] ?? -1
-                                readonly property real enter: root.entrance(index * 0.6)
-                                opacity: enter
-                                transform: Translate { y: (1 - segment.enter) * 10 }
-                                readonly property bool counted: modelData.key !== "clipboard" && modelData.key !== "emoji"
-                                readonly property real need: Math.ceil(nameSize.advanceWidth) + 20 + (counted ? 22 : 0)
-                                onNeedChanged: Qt.callLater(segmentRow.measure)
-                                Component.onCompleted: Qt.callLater(segmentRow.measure)
-                                TextMetrics { // As when it's chosen, its widest
-                                    id: nameSize
-                                    text: segment.modelData.name
-                                    font { family: segmentName.font.family; pixelSize: segmentName.font.pixelSize; weight: Font.DemiBold }
-                                }
-                                width: need + (segmentRow.width - segmentRow.spacing * (root.modes.length - 1) - segmentRow.needed) / root.modes.length
-                                implicitHeight: 34
-                                buttonRadius: Appearance.rounding.joined
-                                buttonRadiusLeft: index === 0 ? height / 2 : -1
-                                buttonRadiusRight: index === root.modes.length - 1 ? height / 2 : -1
-                                colBackground: chosen ? Appearance.colors.colPrimary : Appearance.ink(0.07)
-                                colBackgroundHover: chosen ? Appearance.colors.colPrimaryHover : Appearance.ink(0.11)
-                                colRipple: chosen ? Appearance.colors.colPrimaryActive : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
-                                onClicked: root.setMode(modelData.key)
-                                StyledToolTip { text: Translation.tr("Ctrl+Tab: the next one") }
-                                contentItem: Item {
-                                    RowLayout {
-                                        anchors.centerIn: parent
-                                        spacing: segment.count > 0 ? 4 : 6
-                                        MaterialSymbol {
-                                            text: segment.modelData.symbol
-                                            iconSize: 16
-                                            fill: segment.chosen ? 1 : 0
-                                            color: segment.chosen ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3
-                                        }
-                                        StyledText {
-                                            id: segmentName
-                                            text: segment.modelData.name
-                                            font.pixelSize: Appearance.font.pixelSize.smallie
-                                            font.weight: segment.chosen ? Font.DemiBold : Font.Medium
-                                            color: segment.chosen ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3
-                                        }
-                                        Rectangle { // How many, while typing
-                                            visible: segment.count > 0
-                                            implicitWidth: Math.max(16, countText.implicitWidth + 8)
-                                            implicitHeight: 16
-                                            radius: 8
-                                            color: segment.chosen ? ColorUtils.transparentize(Appearance.colors.colOnPrimary, 0.82) : Appearance.ink(0.08)
+                    SearchBar {
+                        id: searchBar
+                        anchors { left: parent.left; right: parent.right; top: parent.top }
+                        widget: root
+                        Synchronizer on searchingText {
+                            property alias source: root.searchingText
+                        }
+                    }
+
+                    Item { // The segments: the chosen one on a tinted pill, counts while typing
+                        anchors { left: parent.left; right: parent.right; top: searchBar.bottom; leftMargin: 8; rightMargin: 8 }
+                        implicitHeight: 28
+                        Row {
+                            id: segmentRow
+                            anchors.fill: parent
+                            // Each as wide as its icon, name and count need, and an equal share of the rest. The count's place
+                            // is kept while there's none, so typing doesn't move them
+                            property real needed: 0
+                            function measure() { needed = Array.from(children).reduce((all, s) => all + (s.need ?? 0), 0); }
+                            Repeater {
+                                model: root.modes
+                                onItemRemoved: Qt.callLater(segmentRow.measure)
+                                delegate: RippleButton {
+                                    id: segment
+                                    required property var modelData
+                                    required property int index
+                                    readonly property bool chosen: root.effectiveMode === modelData.key
+                                    readonly property int count: root.counts[modelData.key] ?? -1
+                                    readonly property real enter: root.entrance(index * 0.6)
+                                    opacity: enter
+                                    transform: Translate { y: (1 - segment.enter) * 10 }
+                                    readonly property bool counted: modelData.key !== "clipboard" && modelData.key !== "emoji"
+                                    readonly property real need: Math.ceil(nameSize.advanceWidth) + 22 + (counted ? 16 : 0)
+                                    onNeedChanged: Qt.callLater(segmentRow.measure)
+                                    Component.onCompleted: Qt.callLater(segmentRow.measure)
+                                    TextMetrics { // As when it's chosen, its widest
+                                        id: nameSize
+                                        text: segment.modelData.name
+                                        font { family: segmentName.font.family; pixelSize: segmentName.font.pixelSize; weight: Font.DemiBold }
+                                    }
+                                    width: need + (segmentRow.width - segmentRow.needed) / root.modes.length
+                                    readonly property color ink: chosen ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass
+                                    implicitHeight: 28
+                                    buttonRadius: 14
+                                    colBackground: chosen ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : "transparent"
+                                    colBackgroundHover: chosen ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.75) : Appearance.ink(0.07)
+                                    colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+                                    onClicked: root.setMode(modelData.key)
+                                    StyledToolTip { text: Translation.tr("Ctrl+Tab: the next one") }
+                                    contentItem: Item {
+                                        RowLayout {
+                                            anchors.centerIn: parent
+                                            spacing: 6
+                                            MaterialSymbol {
+                                                text: segment.modelData.symbol
+                                                iconSize: 16
+                                                fill: segment.chosen ? 1 : 0
+                                                color: segment.ink
+                                            }
                                             StyledText {
-                                                id: countText
-                                                anchors.centerIn: parent
+                                                id: segmentName
+                                                text: segment.modelData.name
+                                                font.pixelSize: Appearance.font.pixelSize.smaller
+                                                font.weight: segment.chosen ? Font.DemiBold : Font.Medium
+                                                color: segment.ink
+                                            }
+                                            StyledText { // How many, while typing
+                                                visible: segment.count > 0
                                                 text: segment.count
                                                 font.pixelSize: Appearance.font.pixelSize.smallest
                                                 font.weight: Font.Bold
-                                                color: segment.chosen ? Appearance.colors.colOnPrimary : Appearance.colors.colSubtext
+                                                color: segment.ink
+                                                opacity: 0.75
                                             }
                                         }
                                     }
@@ -934,7 +931,7 @@ Item { // Wrapper
                     onLoaded: emojiGrid.target = item
                 }
 
-                Item { // The results, joined pieces
+                Item { // The results, each a card of its own
                     visible: root.listMode && appResults.count > 0
                     Layout.fillWidth: true
                     implicitHeight: appResults.implicitHeight
@@ -944,21 +941,23 @@ Item { // Wrapper
                         cacheBuffer: 0 // Only the rows in view: typing swaps them all, and one more is quick to make
                         anchors { left: parent.left; right: parent.right; top: parent.top }
                         // The chosen result's row and up to maxShown rows under it, ending on a whole row (fitHeight)
-                        readonly property real maxHeight: 110 + (root.itemHeight + spacing) * root.maxShown
+                        readonly property real maxHeight: root.firstHeadHeight + 60 + (root.itemHeight + spacing) * root.maxShown
                         property real fitHeight: maxHeight
                         property real restFitHeight: 0 // The empty search's fitted height, which reopening starts at
                         property bool snapHeight: false // Reopening: no resize animation until the rows have been fitted
-                        implicitHeight: Math.min(contentHeight, fitHeight)
+                        property bool allFit: false // No scrolling: it follows its rows, as when the chosen one's actions open
+                        implicitHeight: Math.min(contentHeight, allFit ? maxHeight : fitHeight)
                         function fit() { // The rows from the top that fit whole (the chosen one grown)
-                            let h = 0;
-                            for (let i = 0; i < count; i++) {
+                            let h = 0, i = 0;
+                            for (; i < count; i++) {
                                 // One that isn't made yet is a plain row
                                 const row = itemAtIndex(i)?.settledHeight
-                                    ?? root.itemHeight + (root.places.get(root.results[i]?.key)?.head ? root.headHeight : 0);
+                                    ?? root.itemHeight + (root.places.get(root.results[i]?.key)?.headHeight ?? 0);
                                 const more = row + (i > 0 ? spacing : 0);
                                 if (h + more > maxHeight) break;
                                 h += more;
                             }
+                            allFit = i === count;
                             fitHeight = h > 0 ? h : maxHeight;
                             if (!root.typing && root.mode === "all") restFitHeight = fitHeight;
                             snapHeight = false;
@@ -973,7 +972,7 @@ Item { // Wrapper
                             NumberAnimation { duration: Appearance.durations.normal; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel }
                         }
                         clip: true
-                        spacing: 3
+                        spacing: 5
                         // No add/move transitions: they work out where each row goes when they start, and the chosen card
                         // growing at the same moment left rows stranded on top of each other while typing fast
                         highlightFollowsCurrentItem: false
@@ -1056,25 +1055,29 @@ Item { // Wrapper
                             listChanging: appResults.changing
                             readonly property var place: root.places.get(modelData?.key)
                             sectionHead: place?.head ?? ""
-                            first: place?.first ?? false
-                            last: place?.last ?? false
+                            headHeight: place?.headHeight ?? 0
                             enter: root.entrance(index)
                             onBackRequested: root.focusSearchInput()
+                            onShowAllActionsChanged: if (grown) { // Taller: all of it in view
+                                fitTimer.restart();
+                                positionTimer.restart();
+                            }
                             query: root.matchQuery
                         }
                     }
                 }
 
-                FlatPiece { // Nothing found
+                Rectangle { // Nothing found
                     // Not while a sum's first answer is on its way
                     visible: root.listMode ? appResults.count === 0 && !nonAppResultsTimer.running && !mathProcess.running : (emojiGrid.target?.count ?? 1) === 0
                     Layout.fillWidth: true
-                    implicitHeight: 56
-                    radius: 20
+                    implicitHeight: 60
+                    radius: 22
+                    color: Appearance.ink(0.045)
                     Rectangle {
                         id: noneDisc
-                        anchors { left: parent.left; leftMargin: 9; verticalCenter: parent.verticalCenter }
-                        width: 38; height: 38; radius: 19
+                        anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
+                        width: 42; height: 42; radius: 21
                         color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.86)
                         MaterialSymbol {
                             anchors.centerIn: parent
@@ -1084,7 +1087,7 @@ Item { // Wrapper
                         }
                     }
                     StyledText {
-                        anchors { left: noneDisc.right; leftMargin: 11; right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                        anchors { left: noneDisc.right; leftMargin: 12; right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
                         text: root.typing ? Translation.tr("Nothing matches \"%1\"").arg(root.modeQuery.trim()) : Translation.tr("Nothing here yet")
                         color: Appearance.colors.colOnLayer3
                         font.pixelSize: Appearance.font.pixelSize.small

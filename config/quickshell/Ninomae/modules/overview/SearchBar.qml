@@ -2,9 +2,11 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.functions
 import QtQuick
-// The search field: a flat piece, over the segments and the results
-Rectangle {
+// The search field: the first line of the top card, over the segments. Its icon is on a disc over the results' icons, and
+// what's typed starts where the chosen result's name does
+Item {
     id: root
     property alias searchInput: searchInput
     property string searchingText
@@ -21,27 +23,30 @@ Rectangle {
         return symbols.find(([prefix]) => prefix && root.searchingText.startsWith(prefix))?.[1] ?? "";
     }
 
-    implicitHeight: 48
-    radius: height / 2
-    color: Appearance.ink(0.07)
+    implicitHeight: 46
 
-    MaterialSymbol {
+    Rectangle {
         id: searchIcon
-        anchors { left: parent.left; leftMargin: 18; verticalCenter: parent.verticalCenter }
-        iconSize: Appearance.font.pixelSize.larger
-        color: Appearance.colors.colPrimary
-        animateChange: true
-        text: root.prefixSymbol || (root.widget?.modes.find(m => m.key === root.widget.mode && m.key !== "all")?.symbol ?? "search")
+        anchors { left: parent.left; leftMargin: 15; verticalCenter: parent.verticalCenter; verticalCenterOffset: 1 }
+        width: 32; height: 32; radius: 16
+        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.86)
+        MaterialSymbol {
+            anchors.centerIn: parent
+            iconSize: 18
+            color: Appearance.colors.colPrimary
+            animateChange: true
+            text: root.prefixSymbol || (root.widget?.modes.find(m => m.key === root.widget.mode && m.key !== "all")?.symbol ?? "search")
+        }
     }
 
     ToolbarTextField { // Search box
         id: searchInput
         anchors {
             left: searchIcon.right
-            right: trailing.visible ? trailing.left : parent.right
-            leftMargin: 8
+            right: clearButton.visible ? clearButton.left : parent.right
+            leftMargin: 9
             rightMargin: 4
-            verticalCenter: parent.verticalCenter
+            verticalCenter: searchIcon.verticalCenter
         }
         implicitHeight: root.height
         padding: 4
@@ -81,25 +86,22 @@ Rectangle {
         Keys.onRightPressed: event => event.accepted = root.widget.horizontal(1)
     }
 
-    Row { // Clear, only while there's text (the counts are on the segments)
-        id: trailing
-        anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
-        spacing: 12
+    RippleButton { // Clear, only while there's text (the counts are on the segments)
+        id: clearButton
+        anchors { right: parent.right; rightMargin: 14; verticalCenter: searchIcon.verticalCenter }
         visible: searchInput.text.length > 0
-        MaterialSymbol { // Clear
-            anchors.verticalCenter: parent.verticalCenter
-            text: "close"
-            iconSize: Appearance.font.pixelSize.larger
-            color: Appearance.colors.colOnSurfaceVariant
-            MouseArea {
-                anchors.fill: parent
-                anchors.margins: -6
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    searchInput.text = "";
-                    searchInput.forceActiveFocus();
-                }
-            }
+        implicitWidth: 30
+        implicitHeight: 30
+        buttonRadius: 15
+        colBackground: Appearance.ink(0.08)
+        colBackgroundHover: Appearance.ink(0.14)
+        colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+        onClicked: {
+            searchInput.text = "";
+            searchInput.forceActiveFocus();
+        }
+        contentItem: Item {
+            MaterialSymbol { anchors.centerIn: parent; text: "close"; iconSize: 17; color: Appearance.colors.colOnSurfaceVariant }
         }
     }
 }

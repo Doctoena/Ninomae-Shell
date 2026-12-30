@@ -9,11 +9,10 @@ import Quickshell
 import Quickshell.Widgets
 
 /**
- * One search result, a joined piece like Settings' search results. A plain one is a line: its icon, its name, and what
- * it is on the right. The chosen one is tinted and taller: its description under the name, the main button solid on its
- * right, and its actions on a darker foot, starting under the name (Alt+1–9 runs them, Tab goes into them). A lone
- * action, or a clipboard row's, is a round button beside the main one instead. Clipboard rows show what they hold: a
- * picture, a colour.
+ * One search result, a card of its own. A plain one is a line: its icon, its name, and what it is on the right. The
+ * chosen one is tinted and a little taller: its description under the name, the main button solid on its right, and its
+ * actions as round buttons beside that (Alt+1–9 runs them, Tab goes into them). With more than fit, ⋯ opens them all
+ * under the row, with their names. Clipboard rows show what they hold: a picture, a colour.
  * The chosen row's parts are only built while it's shown, and a row builds only the icon, marks and section name it has:
  * typing swaps a dozen rows at once. A section's name goes over the row that starts it.
  */
@@ -24,8 +23,7 @@ RippleButton {
     property bool grown: false // The chosen result
     property bool listChanging: false // Its list is taking new results: being chosen may only be for a moment
     property string sectionHead: "" // A section starts here: its name over the row
-    property bool first: false // At an end of its section: round corners there
-    property bool last: false
+    property real headHeight: 0 // The room that takes
     property string itemType: entry?.type ?? Translation.tr("App")
     property string itemName: entry?.name ?? ""
     readonly property string shownName: entry?.shownName || itemName // A link without its https
@@ -41,26 +39,19 @@ RippleButton {
     readonly property string itemSubtitle: entry?.comment || entry?.genericName || (itemType !== Translation.tr("App") ? itemType : "")
     // What it is, on the right of a plain row
     readonly property string itemKind: entry?.kind ?? (entry?.categories ? AppSearch.kind(entry) : itemSubtitle)
-    // Nothing to launch (a password): the main action leads the actions, lit, in place of the solid button
-    readonly property bool mainInLine: entry?.mainInLine ?? false
-    readonly property var itemActions: mainInLine ? [{ name: itemClickActionName, materialIcon: entry?.mainIcon ?? "", lit: true,
-        execute: () => root.entry?.execute?.() }].concat(entry?.actions ?? []) : (entry?.actions ?? [])
+    readonly property var itemActions: entry?.actions ?? []
     // The ones with a button of their own, by their place in itemActions (Copy is the solid button already)
     readonly property var chips: {
         const list = [];
         for (let i = 0; i < itemActions.length; i++) if (!itemActions[i].main) list.push(i);
         return list;
     }
-    // Round buttons beside the main one, no foot: a lone action, or an entry that asks for it (the clipboard's)
-    readonly property bool lone: chips.length > 0 && (chips.length === 1 || (entry?.roundActions ?? false)) && !mainInLine
+    readonly property int roundCount: chips.length > 4 ? 3 : chips.length // Beside the main button. ⋯ has the rest
     property bool showAllActions: false
     onGrownChanged: if (!grown) showAllActions = false
     signal backRequested() // Leaving the actions: focus goes back to the search field
 
-    readonly property real headHeight: sectionHead !== "" ? 26 : 0
-    readonly property real rowHeight: 40
-    readonly property real topRadius: first ? 20 : Appearance.rounding.joined
-    readonly property real bottomRadius: last ? 20 : Appearance.rounding.joined
+    readonly property real rowHeight: 42
     readonly property real settledHeight: headHeight + (grown ? (card.item?.fullHeight ?? rowHeight) : rowHeight) // Once it has grown
     implicitHeight: settledHeight
     Behavior on implicitHeight { // The list's height goes at the same speed
@@ -84,9 +75,8 @@ RippleButton {
     padding: 0
     contentItem: Item {} // Its parts are laid out below
     topInset: headHeight // The ripple stays off the section's name
-    buttonRadiusTop: topRadius
-    buttonRadiusBottom: bottomRadius
-    // The piece under it has the colour (pointing at a row chooses it, so the tint's the hover too)
+    buttonRadius: piece.radius
+    // The card under it has the colour (pointing at a row chooses it, so the tint's the hover too)
     colBackground: "transparent"
     colBackgroundHover: colBackground
     colRipple: grown ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.75) : Appearance.colors.colLayer3Active
@@ -204,28 +194,28 @@ RippleButton {
         }
     }
 
-    // ── A section's name, small accent capitals ──
+    // ── A section's name, small quiet capitals close over its first card ──
     Loader {
         active: root.sectionHead !== ""
         x: 12
-        height: root.headHeight
+        height: root.headHeight - 7
         sourceComponent: StyledText {
-            verticalAlignment: Text.AlignVCenter
+            verticalAlignment: Text.AlignBottom
             text: root.sectionHead.toUpperCase()
             font.pixelSize: Appearance.font.pixelSize.smallest
             font.weight: Font.DemiBold
             font.letterSpacing: 1.1
-            color: Appearance.colors.colPrimary
+            color: Appearance.colors.colSubtextGlass
             MouseArea { anchors.fill: parent } // Not part of the row's button
         }
     }
-    FlatPiece {
+    Rectangle { // The card
+        id: piece
         anchors { fill: parent; topMargin: root.headHeight }
-        lit: root.grown
-        topLeftRadius: root.topRadius
-        topRightRadius: root.topRadius
-        bottomLeftRadius: root.bottomRadius
-        bottomRightRadius: root.bottomRadius
+        radius: root.grown ? 22 : 16
+        color: root.grown ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78) : Appearance.ink(0.045)
+        border { width: root.grown ? 1 : 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6) }
+        Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
     }
 
     // ── A plain line ──
@@ -294,38 +284,33 @@ RippleButton {
         active: (root.grown && !root.listChanging) || root.reveal > 0
         sourceComponent: Item {
             id: cardItem
-            readonly property real nameX: 58 // Where the name starts, and the actions' symbols under it
-            readonly property real topHeight: Math.max(56, words.implicitHeight + 18)
-            readonly property bool hasFoot: root.chips.length > 0 && !root.lone
-            readonly property real footHeight: hasFoot ? actionFlow.implicitHeight + 8 : 0
+            readonly property real nameX: 64 // Where the name starts, under what's typed, and the named actions under it
+            readonly property real topHeight: Math.max(60, words.implicitHeight + 18)
+            readonly property real footHeight: root.showAllActions ? actionFlow.implicitHeight + 7 : 0
             readonly property real fullHeight: topHeight + footHeight
             function actionButtons() {
-                const list = [];
-                if (root.lone) {
-                    for (let i = 0; i < roundRepeater.count; i++) list.push(roundRepeater.itemAt(i));
-                    return list;
-                }
-                for (let i = 0; i < chipRepeater.count; i++) list.push(chipRepeater.itemAt(i));
+                const list = [], from = root.showAllActions ? chipRepeater : roundRepeater;
+                for (let i = 0; i < from.count; i++) list.push(from.itemAt(i));
                 return list.concat(moreButton);
             }
             opacity: root.reveal
             transform: Translate { y: (1 - root.reveal) * 6 }
             ResultIcon {
-                x: 9
+                x: 10
                 y: 9
-                size: 38
+                size: 42
             }
             Column {
                 id: words
                 x: cardItem.nameX
                 y: (cardItem.topHeight - height) / 2
-                width: (root.mainInLine ? parent.width - 14 : mainButtons.x - 14) - x
+                width: mainButtons.x - 14 - x
                 StyledText { // Name (a sum or a command in monospace, clipboard text wrapped)
                     width: parent.width
                     text: root.shownName
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
-                    wrapMode: root.isClipboard ? Text.WrapAnywhere : Text.NoWrap
+                    wrapMode: root.isClipboard ? Text.Wrap : Text.NoWrap
                     maximumLineCount: root.isClipboard ? 4 : 1
                     color: Appearance.colors.colOnLayer3
                     font.family: root.fontType === "monospace" ? Appearance.font.family.monospace : Appearance.font.family.main
@@ -341,41 +326,39 @@ RippleButton {
                     color: Appearance.colors.colSubtextGlass
                 }
             }
-            Row { // The main action, solid, and any round ones before it
+            Row { // The main action, solid, with the others round before it
                 id: mainButtons
-                visible: !root.mainInLine
-                anchors { right: parent.right; rightMargin: 12 }
+                anchors { right: parent.right; rightMargin: 14 }
                 y: (cardItem.topHeight - height) / 2
                 spacing: 6
                 Repeater {
                     id: roundRepeater
-                    model: root.lone ? root.chips : []
-                    delegate: RippleButton {
+                    model: root.showAllActions ? [] : root.chips.slice(0, root.roundCount)
+                    delegate: RoundAction {
                         id: roundButton
                         required property int modelData
                         readonly property var act: root.itemActions[modelData]
-                        implicitWidth: 30
-                        implicitHeight: 30
-                        buttonRadius: 15
-                        colBackground: activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.7) : Appearance.ink(0.08)
-                        colBackgroundHover: activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.65) : Appearance.ink(0.14)
-                        colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+                        symbol: act?.materialIcon || root.actionSymbol(act?.name ?? "")
+                        hint: (act?.name ?? "") + (modelData < 9 ? ` · Alt+${modelData + 1}` : "")
                         onClicked: root.runAction(modelData)
                         Keys.onPressed: event => root.actionKey(roundButton, event)
-                        StyledToolTip { text: roundButton.act?.name ?? "" }
-                        contentItem: Item {
-                            MaterialSymbol {
-                                anchors.centerIn: parent
-                                text: roundButton.act ? roundButton.act.materialIcon || root.actionSymbol(roundButton.act.name) : ""
-                                iconSize: 17
-                                color: Appearance.colors.colPrimary
-                            }
-                        }
+                    }
+                }
+                RoundAction { // All of them, with their names
+                    id: moreButton
+                    visible: !root.showAllActions && root.roundCount < root.chips.length
+                    symbol: "more_horiz"
+                    hint: Translation.tr("More")
+                    Keys.onPressed: event => root.actionKey(moreButton, event)
+                    onClicked: {
+                        const byKey = activeFocus;
+                        root.showAllActions = true;
+                        if (byKey) chipRepeater.itemAt(root.roundCount)?.forceActiveFocus(); // It goes: on to the first new one
                     }
                 }
                 RippleButton {
-                    implicitHeight: 30
-                    implicitWidth: mainRow.implicitWidth + 24
+                    implicitHeight: 32
+                    implicitWidth: mainRow.implicitWidth + 28
                     visible: root.itemClickActionName !== ""
                     buttonRadius: height / 2
                     colBackground: Appearance.colors.colPrimary
@@ -402,73 +385,21 @@ RippleButton {
                     }
                 }
             }
-            Rectangle { // The foot, inside the piece's rim
-                visible: cardItem.hasFoot
-                x: 1
-                y: cardItem.topHeight
-                width: parent.width - 2
-                height: Math.max(0, cardItem.footHeight - 1)
-                color: Appearance.recess(0.17)
-                bottomLeftRadius: root.bottomRadius - 1
-                bottomRightRadius: root.bottomRadius - 1
-            }
-            FontMetrics { // How wide the names are, so whole actions are left out rather than cut short
-                id: nameMetrics
-                font {
-                    family: Appearance.font.family.main
-                    pixelSize: Appearance.font.pixelSize.smaller
-                    variableAxes: Appearance.font.variableAxes.main
-                }
-            }
-            Flow {
+            Flow { // All the actions by name, once ⋯ is pressed
                 id: actionFlow
-                readonly property real room: cardItem.width - x - 6
-                readonly property int fitting: { // The first ones that fit on a line, with More after them if there are others
-                    let used = 0;
-                    for (let i = 0; i < root.chips.length; i++) {
-                        used += (i > 0 ? spacing : 0) + nameMetrics.advanceWidth(root.itemActions[root.chips[i]].name) + 37;
-                        if (used > room - (i < root.chips.length - 1 ? 30 : 0)) return Math.max(1, i);
-                    }
-                    return root.chips.length;
-                }
-                visible: cardItem.hasFoot
+                visible: root.showAllActions
                 x: cardItem.nameX - 8 // The symbols start under the name
-                y: cardItem.topHeight + 4
-                width: room
+                y: cardItem.topHeight - 3
+                width: cardItem.width - x - 10
                 spacing: 3
                 Repeater {
                     id: chipRepeater
-                    model: cardItem.hasFoot ? root.chips : []
+                    model: root.showAllActions ? root.chips : []
                     delegate: ActionChip {
                         required property int modelData
-                        required property int index
                         actionIndex: modelData
-                        maxWidth: actionFlow.room - (moreButton.visible ? 30 : 0)
-                        visible: root.showAllActions || index < actionFlow.fitting
+                        maxWidth: actionFlow.width
                     }
-                }
-            }
-            RippleButton { // The rest
-                id: moreButton
-                visible: cardItem.hasFoot && !root.showAllActions && actionFlow.fitting < root.chips.length
-                anchors { right: parent.right; rightMargin: 6 }
-                y: cardItem.topHeight + 4
-                implicitWidth: 30
-                implicitHeight: 26
-                buttonRadius: 13
-                colBackground: activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.75) : "transparent"
-                colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
-                colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
-                onClicked: {
-                    const next = actionFlow.fitting;
-                    const byKey = activeFocus;
-                    root.showAllActions = true;
-                    if (byKey) chipRepeater.itemAt(next)?.forceActiveFocus(); // It goes: on to the first one it showed
-                }
-                Keys.onPressed: event => root.actionKey(moreButton, event)
-                StyledToolTip { text: Translation.tr("More") }
-                contentItem: Item {
-                    MaterialSymbol { anchors.centerIn: parent; text: "more_horiz"; iconSize: 17; color: Appearance.colors.colPrimary }
                 }
             }
         }
@@ -479,29 +410,27 @@ RippleButton {
         const n = name.toLowerCase();
         const symbols = [[/copy/, "content_copy"], [/delete|remove/, "delete"], [/private|incognito/, "visibility_off"], [/profile|account|user/, "manage_accounts"],
             [/setting|preference|config|option/, "settings"], [/window/, "open_in_new"], [/\btab\b/, "tab"],
-            [/store|shop/, "storefront"], [/library/, "video_library"], [/friend|community|people|contact/, "group"],
-            [/news/, "newspaper"], [/screenshot|picture|photo|image/, "photo_library"], [/server/, "dns"],
-            [/big picture|\btv\b/, "tv"], [/quit|exit|close/, "close"], [/play|pause/, "play_pause"], [/next/, "skip_next"],
+            [/store|shop/, "storefront"], [/library/, "video_library"], [/friend|people|contact/, "group"], [/community|forum/, "forum"],
+            [/news/, "newspaper"], [/big picture|\btv\b/, "tv"], [/screenshot|picture|photo|image/, "photo_library"], [/server/, "dns"],
+            [/quit|exit|close/, "close"], [/play|pause/, "play_pause"], [/next/, "skip_next"],
             [/previous|prev/, "skip_previous"], [/compose|message|mail|write|note/, "edit"], [/search|find/, "search"],
             [/terminal|shell|console/, "terminal"], [/folder|file|home/, "folder"], [/download/, "download"],
             [/new\b|add|create/, "add"]];
         return symbols.find(([re]) => re.test(n))?.[1] ?? "arrow_outward";
     }
 
-    // One of the chosen result's actions: its symbol and name, on a soft pill when pointed at or Tab is on it (Alt + its
+    // One of the actions under the row: its symbol and name, on a soft pill when pointed at or Tab is on it (Alt + its
     // number runs it)
     component ActionChip: RippleButton {
         id: chip
         property int actionIndex: 0
         property real maxWidth: 400
         readonly property var act: root.itemActions[actionIndex]
-        readonly property bool lit: act?.lit ?? false // The main action, when it leads them
         implicitWidth: Math.min(chipRow.implicitWidth + 16, maxWidth)
         implicitHeight: 26
         buttonRadius: height / 2
-        colBackground: lit ? (activeFocus ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary)
-            : activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.75) : "transparent"
-        colBackgroundHover: lit ? Appearance.colors.colPrimaryHover : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+        colBackground: activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.75) : "transparent"
+        colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
         colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
         onClicked: root.runAction(actionIndex)
         Keys.onPressed: event => root.actionKey(chip, event)
@@ -518,7 +447,7 @@ RippleButton {
                     anchors.verticalCenter: parent.verticalCenter
                     text: chip.act?.materialIcon || root.actionSymbol(chip.act?.name ?? "") // Its own, else from its name
                     iconSize: 15
-                    color: chip.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary
+                    color: Appearance.colors.colPrimary
                 }
                 StyledText {
                     anchors.verticalCenter: parent.verticalCenter
@@ -526,8 +455,7 @@ RippleButton {
                     text: chip.act?.name ?? ""
                     elide: Text.ElideRight
                     font.pixelSize: Appearance.font.pixelSize.smaller
-                    font.weight: chip.lit ? Font.DemiBold : Font.Normal
-                    color: chip.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3
+                    color: Appearance.colors.colOnLayer3
                 }
             }
         }
