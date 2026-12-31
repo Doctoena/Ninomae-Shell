@@ -576,7 +576,7 @@ Item {
         readonly property string art: CoverArt.coverFor(modelData)
         CoverTint { id: tabTint; overDark: true; cover: tab.art }
         height: 30
-        width: shown ? tabRow.implicitWidth + 22 : 42
+        width: shown ? tabRow.implicitWidth + 17 : 42
         Behavior on width { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
         topLeftRadius: index === 0 ? height / 2 : 5
         bottomLeftRadius: topLeftRadius
@@ -590,7 +590,7 @@ Item {
         Row {
             id: tabRow
             x: tab.shown ? 5 : (tab.width - 20) / 2
-            anchors.verticalCenter: parent.verticalCenter
+            height: parent.height // An even height: its parts land on whole pixels, in the middle
             spacing: 7
             Item { // Its cover, round (a logo: a film symbol on its colour)
                 id: thumbItem
@@ -632,7 +632,7 @@ Item {
             }
             StyledText {
                 visible: tab.shown
-                anchors.verticalCenter: parent.verticalCenter
+                anchors { verticalCenter: parent.verticalCenter; verticalCenterOffset: 1 } // The font's letters sit a little high
                 width: Math.min(implicitWidth, Math.max(40, tabs.nameRoom))
                 elide: Text.ElideRight
                 text: root.labelOf(tab.modelData)
@@ -645,6 +645,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.isPlaying ? "graphic_eq" : "pause"
                 fill: 1; iconSize: 14
+                renderType: Text.CurveRendering // Native text snaps it off the middle
                 color: ColorUtils.mix(root.accent, "white", 0.4)
                 // A new symbol (play ↔ pause) springs in from half size
                 onTextChanged: tabSymbolPop.restart()
