@@ -71,7 +71,7 @@ Scope {
             readonly property bool picksApp: root.options.sound === "app" || root.options.sound === "allbut"
             readonly property bool appMissing: picksApp && root.options.app === ""
             readonly property bool again: root.options.kind === "area" && !!rec.lastArea // Start records the last area
-            // When it starts, on Start's line
+            // When it starts, at Start's end
             readonly property string starts: root.options.countdown > 0 ? Translation.tr("in %1 s").arg(root.options.countdown) : Translation.tr("at once")
             // The recording being edited, the editor filling the window (rec.editFile: the notification's Edit opens it too)
             readonly property var edited: rec.recordings.find(r => r.file === rec.editFile) ?? null
@@ -269,8 +269,6 @@ Scope {
                                     implicitWidth: drawRow.implicitWidth + 36
                                     implicitHeight: 52
                                     buttonRadius: 16
-                                    lit: true
-                                    tone: Appearance.colors.colError
                                     onClicked: rec.choose(true)
                                     contentItem: Item {
                                         Row {
@@ -546,9 +544,11 @@ Scope {
                 }
                 StyledToolTip { text: toggle.tip }
             }
-            // Start, solid red: the record dot, its name over when it starts. A quiet card while there's an app to pick first
+            // Start, tinted red: the record dot on a glowing disc, what it records, and when it starts at its end. A quiet
+            // card while there's an app to pick first
             component StartButton: RippleButton {
                 id: start
+                readonly property color tone: Appearance.colors.colError
                 implicitHeight: 52
                 padding: 0
                 horizontalPadding: 0
@@ -557,25 +557,39 @@ Scope {
                 colBackgroundHover: "transparent"
                 enabled: !win.appMissing
                 opacity: 1 // Its line says what to do first: not faded
-                readonly property color ink: enabled ? Appearance.colors.colOnError : Appearance.colors.colOnLayer0
                 onClicked: rec.choose(false)
                 contentItem: Rectangle {
                     radius: 16
-                    color: !start.enabled ? ColorUtils.transparentize(Appearance.colors.colError, 0.8) : start.hovered ? ColorUtils.mix(Appearance.colors.colError, Appearance.colors.colOnError, 0.9) : Appearance.colors.colError
+                    color: ColorUtils.transparentize(start.tone, !start.enabled ? 0.92 : start.hovered ? 0.76 : 0.84)
                     Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
+                    Rectangle { // The glow
+                        visible: start.enabled
+                        anchors.centerIn: disc
+                        width: 40
+                        height: 40
+                        radius: 20
+                        color: ColorUtils.transparentize(start.tone, 0.75)
+                    }
                     Rectangle {
-                        id: dot
-                        x: 20
+                        id: disc
+                        x: 9
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 16
-                        height: 16
-                        radius: 8
-                        color: start.ink
-                        scale: start.down ? 0.85 : start.hovered ? 1.15 : 1
-                        Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                        width: 34
+                        height: 34
+                        radius: 17
+                        color: start.enabled ? start.tone : Appearance.ink(0.1)
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 12
+                            height: 12
+                            radius: 6
+                            color: start.enabled ? Appearance.colors.colOnError : Appearance.colors.colSubtextGlass
+                            scale: start.down ? 0.85 : start.hovered ? 1.2 : 1
+                            Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                        }
                     }
                     Column {
-                        anchors { left: dot.right; leftMargin: 16; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                        anchors { left: disc.right; leftMargin: 12; right: when.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
                         StyledText {
                             width: parent.width
                             elide: Text.ElideRight
@@ -583,18 +597,34 @@ Scope {
                                 : root.options.kind === "window" ? Translation.tr("Pick a window") : Translation.tr("Draw an area")
                             font.pixelSize: Appearance.font.pixelSize.normal
                             font.weight: Font.Bold
-                            color: start.ink
+                            color: Appearance.colors.colOnLayer0
                         }
                         StyledText {
                             width: parent.width
                             elide: Text.ElideRight
                             text: win.appMissing ? Translation.tr("Pick the app first")
-                                : win.again ? `${rec.lastAreaSize} · ${win.starts}`
-                                : root.options.kind === "screen" ? `${Quickshell.screens.length > 1 ? Hyprland.focusedMonitor?.name ?? "" : Translation.tr("Screen")} · ${win.starts}`
-                                : Translation.tr("Then it starts %1").arg(win.starts)
+                                : win.again ? rec.lastAreaSize
+                                : root.options.kind !== "screen" ? Translation.tr("Then it starts")
+                                : Quickshell.screens.length > 1 && Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : Translation.tr("The whole screen")
                             font.pixelSize: Appearance.font.pixelSize.smallest
-                            opacity: 0.8
-                            color: start.ink
+                            color: Appearance.colors.colSubtextGlass
+                        }
+                    }
+                    Rectangle {
+                        id: when
+                        visible: start.enabled
+                        anchors { right: parent.right; rightMargin: 13; verticalCenter: parent.verticalCenter }
+                        width: whenText.implicitWidth + 20
+                        height: 26
+                        radius: 13
+                        color: ColorUtils.transparentize(start.tone, 0.8)
+                        StyledText {
+                            id: whenText
+                            anchors.centerIn: parent
+                            text: win.starts
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            font.weight: Font.DemiBold
+                            color: start.tone
                         }
                     }
                 }
