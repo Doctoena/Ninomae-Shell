@@ -12,9 +12,9 @@ import qs.modules.common.widgets
  * `lit` (a Settings row's): a lit chip like the text boxes (ChipField), an `icon` for what it sets, its name bold and an
  * arrow that turns over while open. In an `insetLists` window its chip is the controls' capsule instead (InsetCapsule),
  * 32 px as a CapsuleSlider.
- * It's as wide as the option showing (not one width for all: short ones left dead space). Open, the chip stays where it
- * is and a frame grows round it, as Settings' search: the options join on under it as pieces (over it when it opens
- * upward), the chosen one tinted, with a check piece at its end in line with the arrow.
+ * It's as wide as the option showing (not one width for all: short ones left dead space). It opens over itself: a round
+ * card unrolls from the value, the chosen option right where it was (or as near as the window lets it), the others above
+ * and under it as plain rows. The chosen one and the one pointed at are capsules, its check where the arrow was.
  */
 ComboBox {
     id: root
@@ -25,10 +25,10 @@ ComboBox {
     property string icon: "" // With `lit`
     property bool accentText: false // With `lit`: its icon and name in the accent (an app sent to another output)
     property bool iconOnly: false // With `lit` and `icon`: a round button of just its icon, its list as wide as ever
-    // A piece (the launcher's lit look): no rim, joined to the pieces beside it (their sides 5 px round, -1 for round)
+    // A piece (the launcher's lit look): no rim, a flat capsule
     property bool piece: false
-    property real pieceLeftRadius: -1
-    property real pieceRightRadius: -1
+    property bool bare: false // With `piece`: just its value and arrow, on a card that opens it when clicked
+    property bool endAligned: false // Its value beside the arrow, in a chip wider than it
     readonly property bool open: popup.visible
     readonly property bool inset: lit && (QsWindow.window?.glass ?? Window.window?.glass ?? false)
         && (QsWindow.window?.insetLists ?? Window.window?.insetLists ?? false)
@@ -54,8 +54,13 @@ ComboBox {
     leftPadding: 0 // The style's own kept room for the arrow besides the text's padding: short text was cut off
     rightPadding: 0
     FontMetrics { id: textMetrics; font: root.contentItem.font }
-    FontMetrics { id: optionMetrics; font.family: textMetrics.font.family; font.pixelSize: Appearance.font.pixelSize.small }
-    readonly property real longestText: Math.max(0, ...options.map(o => optionMetrics.advanceWidth(String(o.displayName ?? ""))))
+    FontMetrics { // The options' own font, axes and all: without them it measured short, and the longest was cut off
+        id: optionMetrics
+        font { family: Appearance.font.family.main; pixelSize: Appearance.font.pixelSize.small; variableAxes: Appearance.font.variableAxes.main }
+    }
+    readonly property real textStart: bare && !endAligned ? 12 : textPadding - 36
+    // Only measured for a menu that's open: a page of them made ahead costs nothing
+    readonly property real longestText: !open ? 0 : Math.max(0, ...options.map(o => optionMetrics.advanceWidth(String(o.displayName ?? ""))))
     readonly property real textPadding: (discIcon ? 40 : lit && icon !== "" ? 36 : 16) + 36
     // As wide as the one showing (sized for the longest option, short ones sat in a box of dead space). A Settings
     // section's are matched to the widest (ConfigComboBox). The open list is as wide as its options need
@@ -76,8 +81,9 @@ ComboBox {
     }
     contentItem: StyledText {
         visible: !root.iconOnly
-        leftPadding: root.textPadding - 36
+        leftPadding: root.textStart
         rightPadding: 36
+        horizontalAlignment: root.endAligned ? Text.AlignRight : Text.AlignLeft
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
         text: root.displayText
@@ -113,25 +119,24 @@ ComboBox {
         id: glassBackground
         visible: !root.lit
         radius: height / 2
-        topLeftRadius: root.pieceLeftRadius >= 0 ? root.pieceLeftRadius : radius; bottomLeftRadius: topLeftRadius
-        topRightRadius: root.pieceRightRadius >= 0 ? root.pieceRightRadius : radius; bottomRightRadius: topRightRadius
-        color: root.piece ? (root.popup.visible ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : Appearance.ink(root.down || root.hovered ? 0.08 : 0.045))
-            : Appearance.ink(root.down || root.popup.visible || root.hovered ? 0.08 : 0.04)
-        border { width: root.piece ? 0 : 1; color: root.popup.visible ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : Appearance.ink(0.1) }
+        color: root.bare ? "transparent" : root.piece && root.open ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+            : Appearance.ink(root.down || root.open || root.hovered ? 0.08 : root.piece ? 0.045 : 0.04)
+        border { width: root.piece ? 0 : 1; color: root.open ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) : Appearance.ink(0.1) }
         Behavior on color {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
         }
     }
     popup: Popup {
         id: menu
-        readonly property real pad: 6 // From the pieces to the frame
-        readonly property real gap: 3 // Between pieces
-        readonly property real rowStep: 32 + gap
+        readonly property real pad: 6 // From the rows to the card's edge
+        readonly property real gap: 3 // Between rows
+        readonly property real rowHeight: 32
+        readonly property real rowStep: rowHeight + gap
         readonly property real mostHeight: 12 * rowStep
-        readonly property real endWidth: 34 // The check's piece, in line with the arrow
-        readonly property real roundness: Math.min(root.height / 2, 19) // The outer corners, the chip's own
+        readonly property real edge: 8 // Kept from the window's top and foot
+        readonly property real textStart: root.iconOnly || root.endAligned ? 14 : root.textStart
         // Over the chip and as wide as it (wider when an option needs it, lined up with its right end)
-        readonly property real fullWidth: Math.max(root.width, Math.min(Math.ceil(root.longestText) + 28 + endWidth + gap, 360))
+        readonly property real fullWidth: Math.max(root.width, Math.min(Math.ceil(root.longestText) + textStart + 40, 380))
         // All of the options when there's room, else as many as fit and half of one more, to show that it scrolls
         property real room: 400
         readonly property real allHeight: root.options.length * rowStep - gap
@@ -139,29 +144,30 @@ ComboBox {
             const most = Math.min(room, mostHeight);
             return allHeight <= most ? allHeight : Math.max(1, Math.floor(most / rowStep - 0.5)) * rowStep + rowStep / 2;
         }
-        property bool upward: false
-        property real reveal: 0 // 0 = the chip, 1 = the whole list: the frame unrolls from round the chip and back
+        // Where the chosen row is over the chip, and where the card goes once it's out: that much higher, inside the window
+        readonly property real chipY: Math.round((root.height - rowHeight) / 2) - pad
+        property real chosenY: 0 // The chosen row's place in the list, as scrolled
+        property real openY: 0
+        property real reveal: 0 // 0 = just the chosen row, 1 = the whole list: the card unrolls from the value and back
         readonly property real shownWidth: root.width + (fullWidth - root.width) * reveal
         width: shownWidth + pad * 2
+        height: rowHeight + (listHeight - rowHeight) * reveal + pad * 2
         x: root.width - shownWidth - pad
-        y: upward ? root.height - height + pad : -pad
-        height: root.height + pad * 2 + (listHeight + gap) * reveal
+        y: chipY + (openY - chipY) * reveal
         padding: 0
         onAboutToShow: {
-            // Upward when the list doesn't fit below and there's more room above (near the bottom of the window)
             const win = root.Window.window;
-            const top = root.mapToItem(null, 0, 0).y, rest = pad + gap + 8;
-            const below = win ? win.height - top - root.height - rest : Infinity, above = top - rest;
-            upward = below < Math.min(allHeight, mostHeight) && above > below;
-            room = upward ? above : below;
-            // The chosen one in sight, with a few before it. Whole rows from the top, so none is cut under the chip.
+            const top = root.mapToItem(null, 0, 0).y;
+            room = win ? win.height - (edge + pad) * 2 : Infinity;
+            // The chosen one in sight, with a few before it. Whole rows from the top, or the very end for the last one
+            const index = Math.max(0, root.currentIndex), last = allHeight - listHeight;
+            const scroll = index === root.options.length - 1 ? Math.max(0, last)
+                : Math.max(0, Math.min(index - 3, Math.floor(last / rowStep))) * rowStep;
+            chosenY = index * rowStep - scroll;
+            const full = listHeight + pad * 2, wanted = chipY - chosenY;
+            openY = win ? Math.max(edge - top, Math.min(wanted, win.height - edge - full - top)) : wanted;
             // Later: ComboBox puts the chosen one at the top itself as it opens, so a long list started at its end
-            Qt.callLater(() => {
-                const last = allHeight - listHeight;
-                const first = Math.max(0, Math.min(root.currentIndex - 3, Math.floor(last / rowStep)));
-                // The very last one: the end, to show all of it
-                optionList.contentY = root.currentIndex === root.options.length - 1 ? Math.max(0, last) : first * rowStep;
-            });
+            Qt.callLater(() => { optionList.contentY = scroll; });
         }
         // Quick to start, soft to settle. It starts over the chip, so it only needs a moment to fade in
         enter: Transition {
@@ -180,120 +186,59 @@ ComboBox {
             Rectangle { // Near solid: Hyprland's blur is behind the window, so what it opens over would show through sharp
                 id: frame
                 anchors.fill: parent
-                radius: menu.roundness + menu.pad
+                radius: menu.rowHeight / 2 + menu.pad
                 color: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.03)
                 border { width: 1; color: Appearance.ink(0.12) }
             }
         }
         contentItem: Item {
-            FlatPiece { // The chip: what it sets, the value, the arrow turned over
-                id: head
-                lit: true
-                hovered: headArea.containsMouse
-                x: menu.pad
-                y: menu.upward ? parent.height - height - menu.pad : menu.pad
-                width: menu.shownWidth
-                height: root.height
-                readonly property real joinRadius: menu.roundness - (menu.roundness - 5) * menu.reveal // Towards the options
-                topLeftRadius: menu.upward ? joinRadius : menu.roundness
-                topRightRadius: topLeftRadius
-                bottomLeftRadius: menu.upward ? menu.roundness : joinRadius
-                bottomRightRadius: bottomLeftRadius
-                Item { // Right over the chip (the frame can be wider), so nothing moves as it opens
-                    id: headChip
-                    anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
-                    width: root.width
-                    ComboChipIcon { combo: root; on: true }
-                    MaterialSymbol {
-                        visible: !root.iconOnly
-                        anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                        text: menu.upward ? "expand_more" : "expand_less"
-                        iconSize: 18
-                        color: Appearance.colors.colPrimary
-                    }
-                }
-                StyledText { // Beside the icon. An `iconOnly` chip has no name: it comes in as the frame widens
-                    anchors {
-                        left: root.iconOnly ? parent.left : headChip.left; leftMargin: root.iconOnly ? 14 : root.textPadding - 36
-                        right: root.iconOnly ? headChip.left : headChip.right; rightMargin: root.iconOnly ? 4 : 36
-                        verticalCenter: parent.verticalCenter
-                    }
-                    opacity: root.iconOnly ? menu.reveal : 1
-                    elide: Text.ElideRight
-                    text: root.displayText
-                    font.pixelSize: root.contentItem.font.pixelSize
-                    font.weight: root.contentItem.font.weight
-                    color: Appearance.colors.colOnLayer1
-                }
-                MouseArea { id: headArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: menu.close() }
-            }
-            Item { // The frame's growing edge uncovers the options, at full size from the start (they don't re-lay out each frame)
-                x: menu.pad
-                width: menu.shownWidth
-                y: menu.upward ? menu.pad : head.y + head.height + menu.gap
-                height: Math.max(0, parent.height - menu.pad * 2 - head.height - menu.gap)
+            Item { // The card's growing edges uncover the options, at full size from the start (they don't re-lay out each frame)
+                anchors { fill: parent; margins: menu.pad }
                 clip: true
                 ListView {
                     id: optionList
                     x: parent.width - width
-                    y: menu.upward ? parent.height - height : 0
+                    y: -menu.chosenY * (1 - menu.reveal) // The chosen one stays put while the rest unrolls round it
                     width: menu.fullWidth
                     height: menu.listHeight
-                    opacity: Math.min(1, menu.reveal * 1.6)
                     spacing: menu.gap
                     interactive: contentHeight > height
                     boundsBehavior: Flickable.StopAtBounds
                     model: root.open ? root.options : [] // Built as it opens: a page's closed menus cost nothing
-                    delegate: Item {
+                    delegate: Rectangle {
                         id: option
                         required property var modelData
                         required property int index
                         readonly property bool current: root.currentIndex === index
-                        readonly property real topRadius: menu.upward && index === 0 ? menu.roundness : 5
-                        readonly property real footRadius: !menu.upward && index === root.options.length - 1 ? menu.roundness : 5
+                        readonly property bool hovered: optionArea.containsMouse
                         width: ListView.view.width
-                        height: menu.rowStep - menu.gap
-                        FlatPiece {
-                            width: parent.width - (option.current ? menu.endWidth + menu.gap : 0)
-                            height: parent.height
-                            lit: option.current
-                            hovered: optionArea.containsMouse
-                            topLeftRadius: option.topRadius
-                            bottomLeftRadius: option.footRadius
-                            topRightRadius: option.current ? 5 : option.topRadius
-                            bottomRightRadius: option.current ? 5 : option.footRadius
-                            StyledText {
-                                anchors { left: parent.left; leftMargin: 14; right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
-                                elide: Text.ElideRight
-                                text: option.modelData.displayName
-                                font.pixelSize: Appearance.font.pixelSize.small
-                                color: Appearance.colors.colOnLayer1
-                            }
+                        height: menu.rowHeight
+                        radius: height / 2
+                        color: current ? ColorUtils.transparentize(Appearance.colors.colPrimary, hovered ? 0.76 : 0.8) : Appearance.ink(hovered ? 0.1 : 0)
+                        Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
+                        StyledText { // In line with the chip's value, on the side it's on
+                            anchors { left: parent.left; leftMargin: menu.textStart; right: parent.right; rightMargin: 36; verticalCenter: parent.verticalCenter }
+                            horizontalAlignment: root.endAligned ? Text.AlignRight : Text.AlignLeft
+                            elide: Text.ElideRight
+                            text: option.modelData.displayName
+                            font.pixelSize: Appearance.font.pixelSize.small
+                            color: option.current ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer1
                         }
-                        FlatPiece { // The chosen one's check
+                        MaterialSymbol { // Where the arrow was
                             visible: option.current
-                            anchors.right: parent.right
-                            width: menu.endWidth
-                            height: parent.height
-                            lit: true
-                            hovered: optionArea.containsMouse
-                            topRightRadius: option.topRadius
-                            bottomRightRadius: option.footRadius
-                            MaterialSymbol {
-                                anchors.centerIn: parent
-                                text: "check"
-                                iconSize: 18
-                                color: Appearance.colors.colPrimary
-                            }
+                            anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                            text: "check"
+                            iconSize: 18
+                            color: Appearance.colors.colPrimary
                         }
                         MouseArea {
                             id: optionArea
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: {
+                            onClicked: { // The chosen one again: just closes
                                 menu.close();
-                                root.selected(option.modelData.value);
+                                if (!option.current) root.selected(option.modelData.value);
                             }
                         }
                     }

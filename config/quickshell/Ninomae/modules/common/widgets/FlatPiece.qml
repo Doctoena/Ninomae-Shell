@@ -3,7 +3,7 @@ import qs.modules.common.functions
 import QtQuick
 
 /**
- * One of a menu's joined pieces (a drop-down's options, Settings' search results): a soft fill with a fine rim, a shade
+ * One of a list's joined pieces (Settings' search results, the recorder's): a soft fill with a fine rim, a shade
  * brighter when `hovered`, tinted in the accent when it's the chosen one (`lit`). Its corners are nearly square, and
  * the menu rounds the ones at its own ends.
  */
