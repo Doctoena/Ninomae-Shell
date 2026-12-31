@@ -12,10 +12,11 @@ import Quickshell
  * - pick: drag an area, or click a window or a picture in one (Area); click a window (Window); the screen (Screen).
  *   The last area used shows dashed, to take again with a click or L. Image search can circle round it instead.
  * - adjust: the box stays, to fit with its handles, drag about or nudge with the arrow keys (a loupe while a handle's
- *   in hand), its size over its corner and what to do with it in a row under it: Copy (Enter), Save, Save as,
- *   Markup, Text, Search.
+ *   in hand), its size over its corner and what to do with it in a row under it: Copy (Enter), Save, Markup, and
+ *   Save as, Text and Search in a menu.
  * - markup: drawing on it, the dock turned to tools, Copy, Save and Save as under the box. Select picks a drawing
- *   up, with a chip by it to recolour, resize or delete it.
+ *   up, with a chip by it to recolour, resize or delete it. Back to the box keeps the drawing: it stays put on the
+ *   screen while the box is fitted, and is part of whatever's done with it.
  * Given a saved picture (`picture`, the notification's Edit), it goes straight to marking that up, centred on the
  * frozen screen, its name over it; Save writes over it.
  * Opened to do one thing (`quick`: Search, Text, Markup from their keys) it does it on letting go.
@@ -43,7 +44,7 @@ Item {
     signal timerRequested(int seconds)
     signal dismiss()
     signal act(string what, real x, real y, real w, real h) // copy, save, saveas, text, search
-    signal exported(string how) // Markup written out (exportPath): copy, save or saveas
+    signal exported(string how) // Markup written out (exportPath): copy, save, saveas, text or search
     property string exportPath: ""
 
     property string phase: "pick"
@@ -56,7 +57,14 @@ Item {
     property real boxY: 0
     property real boxWidth: 0
     property real boxHeight: 0
-    function setBox(x, y, w, h) { boxX = x; boxY = y; boxWidth = w; boxHeight = h; }
+    function setBox(x, y, w, h) {
+        if (drawnOn) markup.shift(x - boxX, y - boxY);
+        boxX = x;
+        boxY = y;
+        boxWidth = w;
+        boxHeight = h;
+    }
+    readonly property bool drawnOn: phase === "adjust" && markup.shapes.length > 0 // Fitting a box with a drawing on it
     readonly property bool hasBox: boxWidth > 0 && boxHeight > 0
 
     // Dragging
@@ -68,6 +76,7 @@ Item {
     property var button: Qt.LeftButton
     readonly property bool draggedAway: dragging && (Math.abs(pointerX - dragStartX) >= 4 || Math.abs(pointerY - dragStartY) >= 4)
     property list<point> points: []
+    property bool repicking: false // Pressed outside the box while adjusting, not let go yet
 
     // What a click would take: the topmost region under the pointer that's shown
     property var targeted: null
@@ -84,7 +93,7 @@ Item {
     }
 
     // The last area, dashed while picking with nothing drawn: a click inside it (or L) takes it again
-    readonly property bool lastShown: lastArea !== null && phase === "pick" && !draggedAway
+    readonly property bool lastShown: lastArea !== null && phase === "pick" && !draggedAway && !repicking
         && shape === RegionSelection.SelectionMode.RectCorners
     function inLast(x, y) {
         return lastShown && x >= lastArea.x && x <= lastArea.x + lastArea.width && y >= lastArea.y && y <= lastArea.y + lastArea.height;
@@ -122,6 +131,7 @@ Item {
     }
     // Picked: on to adjusting it, or, opened to do one thing, done
     function picked() {
+        repicking = false;
         if (!hasBox) { reset(); return; }
         if (quick === RegionSelection.SnipAction.Edit || (button === Qt.RightButton && quick === null)) {
             phase = "markup";
@@ -138,11 +148,18 @@ Item {
         picked();
     }
     function doAction(what) {
-        if (what === "markup") phase = "markup";
+        if (what === "markup") {
+            markup.settle();
+            phase = "markup";
+        } else if (drawnOn) finishMarkup(what); // As it shows: text and search too, so what's pixelated stays hidden
         else act(what, boxX, boxY, boxWidth, boxHeight);
     }
     function nudge(dx, dy) { // Kept on the screen
         setBox(Math.max(0, Math.min(width - boxWidth, boxX + dx)), Math.max(0, Math.min(height - boxHeight, boxY + dy)), boxWidth, boxHeight);
+    }
+    function leaveMarkup() {
+        markup.rest();
+        phase = "adjust";
     }
     function finishMarkup(how) {
         if (exportPath === "") return;
@@ -155,19 +172,20 @@ Item {
         if (shape === RegionSelection.SelectionMode.Screen) Qt.callLater(wholeScreen);
     }
 
-    // Keys: Esc leaves markup, else closes. Enter: the whole screen / Copy. Tab: the next shape. Picking, L the last
-    // area. Adjusting, Ctrl+C copy, Ctrl+S save, Ctrl+Shift+S save as, E markup, T text, F search, the arrows move it
-    // (Shift: 10 px). Drawing, P A B T H X the tools, Ctrl+Z undo,
-    // Ctrl+Shift+Z or Ctrl+Y redo, Ctrl+C, Ctrl+S, Ctrl+Shift+S as adjusting
+    // Keys: Esc shuts an open menu, leaves markup (the drawing kept), else closes. Enter: the whole screen / Copy.
+    // Tab: the next shape. Picking, L the last area. Adjusting, Ctrl+C copy, Ctrl+S save, Ctrl+Shift+S save as, E markup,
+    // T text, F search, the arrows move it (Shift: 10 px). Drawing, V P A B T H X the tools, Ctrl+Z undo, Ctrl+Shift+Z or
+    // Ctrl+Y redo, Ctrl+C, Ctrl+S, Ctrl+Shift+S as adjusting
     focus: true
     Keys.onPressed: event => {
         const ctrl = event.modifiers & Qt.ControlModifier, shift = event.modifiers & Qt.ShiftModifier;
         const k = event.key;
         if (k === Qt.Key_Escape) {
-            if (phase !== "markup") root.dismiss();
+            if (menuOpen) closeMenus();
+            else if (phase !== "markup") root.dismiss();
             else if (markup.selected >= 0) markup.selected = -1;
             else if (editing) root.dismiss();
-            else { markup.clear(); phase = "adjust"; }
+            else leaveMarkup();
         }
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) {
             if (phase === "pick") wholeScreen();
@@ -200,6 +218,11 @@ Item {
         }
         event.accepted = true;
     }
+    readonly property bool menuOpen: actions.menuOpen || dock.flyout !== ""
+    function closeMenus() {
+        actions.menuOpen = false;
+        dock.flyout = "";
+    }
     function cycleShape() {
         const order = [RegionSelection.SelectionMode.RectCorners, RegionSelection.SelectionMode.Window, RegionSelection.SelectionMode.Screen];
         root.shapeRequested(order[(order.indexOf(shape) + 1) % order.length]);
@@ -212,7 +235,11 @@ Item {
         hoverEnabled: true
         cursorShape: root.shape === RegionSelection.SelectionMode.Window ? Qt.PointingHandCursor : Qt.CrossCursor
         onPressed: mouse => {
-            if (root.phase === "adjust") root.reset();
+            if (root.phase === "adjust") { // What's under the pointer wasn't followed: looked up now, for a click
+                root.repicking = true;
+                root.reset();
+                root.updateTargeted(mouse.x, mouse.y);
+            }
             root.dragStartX = root.pointerX = mouse.x;
             root.dragStartY = root.pointerY = mouse.y;
             root.points = [];
@@ -337,26 +364,11 @@ Item {
         overlayColor: root.overlayColor
         points: root.points
     }
-    AdjustBox {
-        id: box
-        anchors.fill: parent
-        visible: root.hasBox
-        boxX: root.boxX
-        boxY: root.boxY
-        boxWidth: root.boxWidth
-        boxHeight: root.boxHeight
-        colour: root.boxColour
-        overlayColor: root.overlayColor
-        pixelRatio: root.pixelRatio
-        editable: root.phase === "adjust"
-        sizeShown: root.phase !== "markup"
-        sizeInside: actions.visible && actions.placement === "above"
-        onChanged: (x, y, w, h) => root.setBox(x, y, w, h)
-    }
     MarkupLayer {
         id: markup
-        visible: root.phase === "markup"
-        enabled: visible
+        // Fitting the box again, what's drawn still shows (and is copied with it)
+        visible: root.phase === "markup" || root.drawnOn
+        enabled: root.phase === "markup"
         x: root.boxX
         y: root.boxY
         width: root.boxWidth
@@ -374,6 +386,22 @@ Item {
         pen: dock.pen
         size: dock.size
     }
+    AdjustBox {
+        id: box
+        anchors.fill: parent
+        visible: root.hasBox
+        boxX: root.boxX
+        boxY: root.boxY
+        boxWidth: root.boxWidth
+        boxHeight: root.boxHeight
+        colour: root.boxColour
+        overlayColor: root.overlayColor
+        pixelRatio: root.pixelRatio
+        editable: root.phase === "adjust"
+        sizeShown: root.phase !== "markup"
+        sizeInside: actions.visible && actions.placement === "above"
+        onChanged: (x, y, w, h) => root.setBox(x, y, w, h)
+    }
 
     // Where the loupe looks: the pointer while drawing a box, the handle in hand while adjusting
     readonly property bool loupeShown: (phase === "pick" && draggedAway && !isCircle) || box.grabbing
@@ -387,11 +415,20 @@ Item {
         y: root.loupeAt.y + 28 + height > root.height ? root.loupeAt.y - 28 - height : root.loupeAt.y + 28
     }
 
+    MouseArea { // A click elsewhere shuts an open menu, and does nothing else
+        anchors.fill: parent
+        visible: root.menuOpen
+        acceptedButtons: Qt.AllButtons
+        onPressed: root.closeMenus()
+    }
+
     // What to do with it, in a row under the box (over it when there's no room under, else inside its foot)
     ActionRow {
         id: actions
         visible: (root.phase === "adjust" && !box.grabbing) || root.phase === "markup"
+        z: menuOpen ? 1 : 0 // Its menu over the dock
         drawing: root.phase === "markup"
+        menuAbove: y + height + menuHeight > root.height - 12
         saveTip: root.editing ? Translation.tr("Save over %1 (Ctrl+S)").arg(root.pictureName) : Translation.tr("Save it to your screenshots folder (Ctrl+S)")
         readonly property real under: root.boxY + root.boxHeight + 18
         readonly property real over: root.boxY - 18 - height
@@ -440,12 +477,11 @@ Item {
             RoundChoice {
                 required property var modelData
                 required property int index
-                dot: Appearance.colors.colInk
-                dotSize: modelData.dot + 2
                 on: (selectionChip.shape?.size ?? 1) === index
                 ring: selectionChip.shape?.colour ?? "white"
                 tip: modelData.name
                 onClicked: markup.changeSelected({ size: index })
+                SizeLine { height: parent.modelData.line }
             }
         }
         ChipDivider { visible: selectionChip.styled }
@@ -488,7 +524,8 @@ Item {
             || actions.visible && reaches(actions.x, actions.y, actions.width, actions.height))
         x: Math.round((root.width - width) / 2)
         y: meets ? 34 : footY
-        opacity: root.phase === "adjust" && !hover.hovered ? 0.5 : 1
+        atTop: meets
+        opacity: root.phase === "adjust" && !hover.hovered && flyout === "" ? 0.6 : 1
         Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
         HoverHandler { id: hover }
         phase: root.phase
@@ -505,6 +542,6 @@ Item {
         onSizePicked: s => { dock.size = s; markup.changeSelected({ size: s }); }
         onUndo: markup.undo()
         onRedo: markup.redo()
-        onLeaveMarkup: { markup.clear(); root.phase = "adjust"; }
+        onLeaveMarkup: root.leaveMarkup()
     }
 }

@@ -172,7 +172,10 @@ PanelWindow {
             onExported: how => {
                 const picture = root.picturePath;
                 if (picture === "") root.areaUsed(Qt.rect(view.boxX, view.boxY, view.boxWidth, view.boxHeight));
-                if (picture !== "" && how === "save") root.snip("filesaveto", root.markupPath, root.screenshotPath, picture);
+                if (how === "text" || how === "search") { // Read or searched as drawn on: the drawing alone, whole
+                    root.snip(how === "text" ? "ocr" : "search", root.markupPath, "100%x100%+0+0", root.imageSearchEngineBaseUrl);
+                    Quickshell.execDetached(["rm", "-f", root.screenshotPath]);
+                } else if (picture !== "" && how === "save") root.snip("filesaveto", root.markupPath, root.screenshotPath, picture);
                 else if (picture !== "") root.snip(how === "copy" ? "file" : "filesaveas", root.markupPath, root.screenshotPath,
                     how === "copy" ? "" : picture.slice(0, picture.lastIndexOf("/")));
                 else root.snip({ copy: "file", save: "filesave", saveas: "filesaveas" }[how], root.markupPath,

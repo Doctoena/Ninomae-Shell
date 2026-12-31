@@ -4,9 +4,10 @@ import qs.modules.common
 import QtQuick
 
 /**
- * The selector's dock, a capsule at the foot of the screen. Picking: how to pick (Area, Window, Screen, the chosen one
- * named), a timer (3 or 10 s, above it) and Close. Drawing (markup): the tools, the inks, three sizes, undo and redo,
- * then Back (Close when it's a saved picture being edited). Every key is in the tooltips.
+ * The selector's dock, a capsule of plain icons at the foot of the screen. Picking: how to pick (Area, Window, Screen,
+ * the chosen one named), a timer (3 or 10 s, beside it) and Close. Drawing (markup): Back (Close when it's a saved
+ * picture being edited), the tools, the inks, the size (three to choose from, beside it), undo and redo. Every key is
+ * in the tooltips.
  */
 Panel {
     id: root
@@ -20,7 +21,7 @@ Panel {
     property bool canUndo: false
     property bool canRedo: false
     readonly property var inks: ["#ff6b9a", "#ffd166", "#7bd88f", "#6cb6ff", "#ffffff"]
-    readonly property var sizes: [{ name: Translation.tr("Thin"), dot: 5 }, { name: Translation.tr("Medium"), dot: 9 }, { name: Translation.tr("Thick"), dot: 14 }]
+    readonly property var sizes: [{ name: Translation.tr("Thin"), line: 2.5 }, { name: Translation.tr("Medium"), line: 4 }, { name: Translation.tr("Thick"), line: 7 }]
     signal shapePicked(var shape)
     signal timerPicked(int seconds)
     signal dismiss()
@@ -31,9 +32,14 @@ Panel {
     signal redo()
     signal leaveMarkup()
 
-    property bool timerOpen: false
-    onPhaseChanged: timerOpen = false
-    spacing: 12
+    property string flyout: "" // What's open beside it: timer, sizes or nothing
+    property bool atTop: false // At the top of the screen: they open under it
+    readonly property bool inked: phase === "markup" && tool !== "pixelate" // The tool has a colour and a size
+    onPhaseChanged: flyout = ""
+    onInkedChanged: flyout = ""
+    padding: 6
+    spacing: 0
+    blocking: true
 
     readonly property var shapes: [
         { shape: RegionSelection.SelectionMode.RectCorners, icon: "crop_free", name: Translation.tr("Area"), tip: Translation.tr("Drag an area, or click a window (Tab)") },
@@ -51,117 +57,93 @@ Panel {
     ]
 
     // Picking
-    Group {
-        visible: root.phase !== "markup"
-        Repeater {
-            model: root.shapes
-            Piece {
-                required property var modelData
-                required property int index
-                first: index === 0
-                last: index === root.shapes.length - 1
-                icon: modelData.icon
-                label: root.shape === modelData.shape ? modelData.name : ""
-                tip: modelData.tip
-                chosen: root.shape === modelData.shape
-                onClicked: root.shapePicked(modelData.shape)
-            }
-        }
-    }
-    Group {
-        visible: root.phase !== "markup"
+    Repeater {
+        model: root.phase !== "markup" ? root.shapes : []
         Piece {
-            id: timerPiece
-            visible: !root.quick
-            last: false
-            icon: "timer"
-            tip: Translation.tr("Wait, then freeze the screen: for a menu that closes when you click")
-            chosen: root.timerOpen
-            onClicked: root.timerOpen = !root.timerOpen
+            required property var modelData
+            icon: modelData.icon
+            label: chosen ? modelData.name : ""
+            tip: modelData.tip
+            chosen: root.shape === modelData.shape
+            onClicked: root.shapePicked(modelData.shape)
         }
-        Piece { first: root.quick; icon: "close"; tip: Translation.tr("Close (Esc)"); onClicked: root.dismiss() }
     }
+    BarDivider { visible: root.phase !== "markup" }
+    Piece {
+        id: timerPiece
+        visible: root.phase !== "markup" && !root.quick
+        icon: "timer"
+        tip: Translation.tr("Wait, then freeze the screen: for a menu that closes when you click")
+        open: root.flyout === "timer"
+        onClicked: root.flyout = open ? "" : "timer"
+    }
+    Piece { visible: root.phase !== "markup"; icon: "close"; tip: Translation.tr("Close (Esc)"); onClicked: root.dismiss() }
 
     // Drawing
-    Group {
+    Piece {
         visible: root.phase === "markup"
-        Repeater {
-            model: root.tools
-            Piece {
-                required property var modelData
-                required property int index
-                first: index === 0
-                last: index === root.tools.length - 1
-                icon: modelData.icon
-                tip: modelData.tip
-                chosen: root.tool === modelData.tool
-                onClicked: root.toolPicked(modelData.tool)
-            }
+        icon: root.editing ? "close" : "arrow_back"
+        tip: root.editing ? Translation.tr("Close, without saving (Esc)") : Translation.tr("Back to the box, keeping the drawing (Esc)")
+        onClicked: root.editing ? root.dismiss() : root.leaveMarkup()
+    }
+    BarDivider { visible: root.phase === "markup" }
+    Repeater {
+        model: root.phase === "markup" ? root.tools : []
+        Piece {
+            required property var modelData
+            icon: modelData.icon
+            tip: modelData.tip
+            chosen: root.tool === modelData.tool
+            onClicked: root.toolPicked(modelData.tool)
         }
     }
-    Group {
-        visible: root.phase === "markup" && root.tool !== "pixelate"
-        Repeater {
-            model: root.inks
-            Piece {
-                required property string modelData
-                required property int index
-                first: index === 0
-                last: index === root.inks.length - 1
-                width: 40
-                dot: modelData
-                chosen: Qt.colorEqual(root.pen, modelData)
-                onClicked: root.penPicked(modelData)
-            }
+    BarDivider { visible: root.inked }
+    Repeater {
+        model: root.inked ? root.inks : []
+        RoundChoice {
+            required property string modelData
+            anchors.verticalCenter: parent?.verticalCenter
+            width: 34
+            dot: modelData
+            on: Qt.colorEqual(root.pen, modelData)
+            onClicked: root.penPicked(modelData)
         }
     }
-    Group {
-        visible: root.phase === "markup" && root.tool !== "pixelate"
+    Item { visible: root.inked; width: 8; height: 1 }
+    Piece {
+        id: sizePiece
+        visible: root.inked
+        tip: Translation.tr("How thick lines and text are")
+        open: root.flyout === "sizes"
+        onClicked: root.flyout = open ? "" : "sizes"
+        SizeLine { height: root.sizes[root.size].line }
+    }
+    BarDivider { visible: root.phase === "markup" }
+    Piece { visible: root.phase === "markup"; icon: "undo"; tip: Translation.tr("Undo (Ctrl+Z)"); enabledLook: root.canUndo; onClicked: root.undo() }
+    Piece { visible: root.phase === "markup"; icon: "redo"; tip: Translation.tr("Redo (Ctrl+Shift+Z)"); enabledLook: root.canRedo; onClicked: root.redo() }
+
+    DockFlyout {
+        dock: root
+        name: "timer"
+        from: timerPiece
+        Piece { icon: "timer_3"; label: Translation.tr("3 s"); onClicked: root.timerPicked(3) }
+        Piece { icon: "timer_10"; label: Translation.tr("10 s"); onClicked: root.timerPicked(10) }
+    }
+    DockFlyout {
+        dock: root
+        name: "sizes"
+        from: sizePiece
         Repeater {
             model: root.sizes
-            Piece {
-                id: sizePiece
+            RoundChoice {
                 required property var modelData
                 required property int index
-                first: index === 0
-                last: index === root.sizes.length - 1
-                width: 40
+                ring: root.pen
                 tip: Translation.tr("%1 lines and text").arg(modelData.name)
-                chosen: root.size === index
-                onClicked: root.sizePicked(index)
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: sizePiece.modelData.dot + 2
-                    height: width
-                    radius: width / 2
-                    color: sizePiece.chosen ? Appearance.colors.colOnPrimary : Appearance.colors.colInk
-                }
+                on: root.size === index
+                onClicked: { root.flyout = ""; root.sizePicked(index); }
+                SizeLine { height: parent.modelData.line }
             }
         }
-    }
-    Group {
-        visible: root.phase === "markup"
-        Piece { last: false; icon: "undo"; tip: Translation.tr("Undo (Ctrl+Z)"); enabledLook: root.canUndo; onClicked: root.undo() }
-        Piece { first: false; last: false; icon: "redo"; tip: Translation.tr("Redo (Ctrl+Shift+Z)"); enabledLook: root.canRedo; onClicked: root.redo() }
-        Piece {
-            first: false
-            icon: root.editing ? "close" : "arrow_back"
-            tip: root.editing ? Translation.tr("Close, without saving (Esc)") : Translation.tr("Back to the box, without the drawing (Esc)")
-            onClicked: root.editing ? root.dismiss() : root.leaveMarkup()
-        }
-    }
-
-    Panel { // The timer's choices, above its button
-        parent: root
-        visible: root.timerOpen
-        // Worked out as it opens: mapToItem alone isn't followed
-        x: root.timerOpen ? timerPiece.mapToItem(root, 0, 0).x + timerPiece.width / 2 - width / 2 : 0
-        y: -height - 10
-        Piece { last: false; icon: "timer_3"; label: Translation.tr("3 s"); onClicked: root.timerPicked(3) }
-        Piece { first: false; icon: "timer_10"; label: Translation.tr("10 s"); onClicked: root.timerPicked(10) }
-    }
-
-    component Group: Row {
-        spacing: 3
     }
 }

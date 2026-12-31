@@ -3,9 +3,9 @@ import qs.modules.common.widgets
 import QtQuick
 
 /**
- * A flat button in the selector's panels: an icon, a name beside it when `label` is set. Pieces side by side join:
- * 3 px apart, the inner corners small and the row's ends round (`first`, `last`). The chosen one is solid in the
- * accent. `dot` puts a dot of that colour in place of the icon (the inks).
+ * A button in the selector's bars: a plain icon, a name beside it when `label` is set, a round shade under the
+ * pointer. The one in use (`chosen`) has a soft tint of the accent. `solid` fills it in the accent (Copy), `open`
+ * keeps the shade while what it opens shows.
  */
 Rectangle {
     id: root
@@ -13,19 +13,18 @@ Rectangle {
     property string label: ""
     property string tip: ""
     property bool chosen: false
-    property bool first: true
-    property bool last: true
+    property bool solid: false
+    property bool open: false
     property bool enabledLook: true
-    property color dot: "transparent"
     signal clicked()
-    readonly property bool hovered: mouse.containsMouse
-    implicitHeight: 44
-    implicitWidth: label !== "" ? content.implicitWidth + 32 : 44
-    topLeftRadius: first ? height / 2 : 6
-    bottomLeftRadius: first ? height / 2 : 6
-    topRightRadius: last ? height / 2 : 6
-    bottomRightRadius: last ? height / 2 : 6
-    color: chosen ? (hovered ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary) : Appearance.ink(hovered ? 0.11 : 0.07)
+    readonly property bool hovered: mouse.containsMouse && enabledLook
+    readonly property color colContent: solid ? Appearance.colors.colOnPrimary : chosen ? Appearance.colors.colPrimary : Appearance.colors.colInk
+    implicitHeight: 42
+    implicitWidth: label !== "" ? content.implicitWidth + 30 : 42
+    radius: height / 2
+    color: solid ? (hovered ? Appearance.colors.colPrimaryHover : Appearance.colors.colPrimary)
+        : chosen ? Qt.alpha(Appearance.colors.colPrimary, hovered ? 0.3 : 0.24)
+        : Appearance.ink(hovered || open ? 0.1 : 0)
     opacity: enabledLook ? 1 : Appearance.fadeOff
     Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
     Row {
@@ -33,29 +32,20 @@ Rectangle {
         anchors.centerIn: parent
         spacing: 7
         MaterialSymbol {
-            visible: root.icon !== "" && root.dot.a === 0
+            visible: root.icon !== ""
             anchors.verticalCenter: parent.verticalCenter
             text: root.icon
             iconSize: 20
-            fill: root.chosen ? 1 : 0
-            color: root.chosen ? Appearance.colors.colOnPrimary : Appearance.colors.colInk
-        }
-        Rectangle {
-            visible: root.dot.a > 0
-            anchors.verticalCenter: parent.verticalCenter
-            width: root.chosen ? 22 : 18
-            height: width
-            radius: width / 2
-            color: root.dot
-            border { width: root.chosen ? 2 : 1; color: root.chosen ? Appearance.colors.colOnPrimary : Appearance.ink(0.25) }
+            fill: root.solid || root.chosen ? 1 : 0
+            color: root.colContent
         }
         StyledText {
             visible: root.label !== ""
             anchors.verticalCenter: parent.verticalCenter
             text: root.label
             font.pixelSize: Appearance.font.pixelSize.smallie
-            font.weight: root.chosen ? Font.DemiBold : Font.Medium
-            color: root.chosen ? Appearance.colors.colOnPrimary : Appearance.colors.colInk
+            font.weight: root.solid ? Font.DemiBold : Font.Medium
+            color: root.colContent
         }
     }
     MouseArea {
@@ -66,7 +56,7 @@ Rectangle {
         onClicked: if (root.enabledLook) root.clicked()
     }
     StyledToolTip {
-        extraVisibleCondition: mouse.containsMouse && root.tip !== ""
+        extraVisibleCondition: mouse.containsMouse && root.tip !== "" && !root.open
         text: root.tip
     }
 }

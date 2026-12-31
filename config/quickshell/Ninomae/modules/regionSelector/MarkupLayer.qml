@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import qs.modules.common
 import qs.modules.common.widgets
 import QtQuick
+import Quickshell
 
 /**
  * Drawing on the box (markup): over it, what's drawn on (the frozen frame's own pixels of the box, or a saved
@@ -69,7 +70,31 @@ Item {
         shapes = future[future.length - 1];
         future = future.slice(0, -1);
     }
+    // The box moved under the drawings (its top left by dx, dy): they stay where they are on the screen. The steps to
+    // undo follow in settle(), once, as moving them all with every move of the pointer would be slow
+    property real owedX: 0
+    property real owedY: 0
+    function shift(dx, dy) {
+        if (dx === 0 && dy === 0) return;
+        shapes = shapes.map(s => moved(s, -dx, -dy));
+        owedX -= dx;
+        owedY -= dy;
+    }
+    function settle() {
+        if (owedX === 0 && owedY === 0) return;
+        const step = list => list.map(s => moved(s, owedX, owedY));
+        past = past.map(step);
+        future = future.map(step);
+        owedX = owedY = 0;
+    }
+    // Drawing stopped for now, the drawings kept
+    function rest() {
+        commitText();
+        current = null;
+        selected = -1;
+    }
     function clear() {
+        owedX = owedY = 0;
         shapes = [];
         past = [];
         future = [];
@@ -92,12 +117,11 @@ Item {
         selected = -1;
         commit(shapes.filter((_, j) => j !== i));
     }
-    // Writes it out at its own pixels, then calls done(ok)
+    // Writes it out at its own pixels, then calls done(ok). The grab multiplies the size by the window's scale
     function exportTo(path, done) {
-        commitText();
-        current = null;
-        selected = -1;
-        grabToImage(result => done(result.saveToFile(path)), Qt.size(Math.round(exportWidth), Math.round(exportHeight)));
+        rest();
+        const scale = QsWindow.window?.devicePixelRatio || 1;
+        grabToImage(result => done(result.saveToFile(path)), Qt.size(Math.round(exportWidth) / scale, Math.round(exportHeight) / scale));
     }
 
     // Where a drawing is, and whether a point is on it
@@ -292,6 +316,8 @@ Item {
         }
     }
     onShapesChanged: kept.requestPaint()
+    onWidthChanged: if (shapes.length > 0) kept.requestPaint()
+    onHeightChanged: if (shapes.length > 0) kept.requestPaint()
     onCurrentChanged: live.requestPaint()
     Repeater { // Text
         model: root.shapes.length // Counted, as the patches
