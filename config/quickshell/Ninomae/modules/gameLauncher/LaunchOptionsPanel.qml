@@ -11,14 +11,14 @@ import Quickshell.Io
 /**
  * A Steam game's launch options, in a panel growing up out of the launcher (LauncherTopPanel). Written into
  * Steam's own settings by scripts/game-launcher/launch_options.py, so Steam's Launch Options box shows the same.
- * On top, an art banner (ArtBanner, the game's logo) with how saving works and close. Joined under it, three wells of
- * capsule rows: the tools (GameMode, MangoHud, gamescope), each switching its word in front of %command%; Proton's
- * switches (Wayland, HDR, NTSYNC, a variable each, in the theme's second colour); and Steam's: the Proton version and
- * Updates (once it's installed: the mode lives in the game's appmanifest). Under them, "Starts as": the whole line as
- * Steam will run it, the switches' words as lit chips, typed into once clicked, with Undo and Save. Then
- * a well with the settings of the tools that are on (MangoHud's layout, as MANGOHUD_CONFIGFILE=…;
+ * On top, an art banner (ArtBanner, the game's logo) with how saving works and close. Under it, three columns of
+ * cards, a row each, tinted while on: the tools (GameMode, MangoHud, gamescope), each switching its word in front of
+ * %command%; Proton's switches (Wayland, HDR, NTSYNC, a variable each, in the theme's second colour); and Steam's: the
+ * Proton version and Updates (once it's installed: the mode lives in the game's appmanifest). Under them,
+ * the settings of the tools that are on, a card each that opens its menu (LaunchSetting; MangoHud's layout, as MANGOHUD_CONFIGFILE=…;
  * gamescope's screen, refresh rate and mode; the picture (the whole screen, or 21:9 or 16:9 in the middle of an ultrawide)
- * and whether the mouse is locked to the game; FSR upscaling; any other flags).
+ * and whether the mouse is locked to the game; FSR upscaling; any other flags). At the foot, "Starts as": the whole
+ * line as Steam will run it, the switches' words in their colour, typed into once clicked, with Undo and Save.
  * With the shell's Millennium plugin in Steam (themes/steam/ninomae-plugin) every change goes straight to
  * Steam as it's made (typing, after a pause), and Undo puts back what it was on opening. Without it Steam
  * rewrites its settings when it quits, so there's a Save, which closes and restarts Steam while it's open.
@@ -28,7 +28,7 @@ LauncherTopPanel {
     id: root
     required property var game
     panelWidth: 1160
-    // As tall as what's in it (the banner, the wells, the tools' settings), up to gamescope's settings without scrolling
+    // As tall as what's in it (the banner, the cards, the tools' settings), up to gamescope's settings without scrolling
     panelHeight: loaded ? Math.min(640, bodyClip.y + bodyColumn.implicitHeight + bodyClip.anchors.bottomMargin) : 300
     readonly property string appid: game?.id?.startsWith("steam_") ? game.id.substring(6) : ""
     readonly property string helper: Quickshell.shellPath("scripts/game-launcher/launch_options.py")
@@ -85,22 +85,15 @@ LauncherTopPanel {
         return wrap.length ? `${wrap.join(" ")} %command% ${p.game}`.trim() : p.game;
     }
     readonly property var parsed: parse(options)
-    // The line in words, for "Starts as": what's before %command% as chips (Proton's variables in their colour, a
-    // known word with its switch's symbol), gamescope as one chip, then the game's own arguments as they are
+    // The line in words, for "Starts as": what's before %command% word by word (Proton's variables in their
+    // colour), gamescope as one word, then the game's own arguments as they are
     readonly property var commandWords: {
-        const symbols = { gamemoderun: "speed", mangohud: "monitoring" };
         const out = [];
         for (const t of parsed.pre) {
             const mango = root.mangohudLayout(t);
-            const env = t.includes("=") && !mango;
-            const proton = env && t.startsWith("PROTON_");
-            out.push({
-                text: mango ? Translation.tr("MangoHud layout") : t,
-                symbol: mango ? "monitoring" : t === envs.wayland ? "web_asset" : t === envs.hdr ? "contrast" : t === envs.ntsync ? "sync" : symbols[t] ?? "",
-                proton: proton
-            });
+            out.push({ text: mango ? Translation.tr("MangoHud layout") : t, proton: t.startsWith("PROTON_") && t.includes("=") });
         }
-        if (parsed.gamescope !== null) out.push({ text: "gamescope", symbol: "fit_screen", proton: false });
+        if (parsed.gamescope !== null) out.push({ text: "gamescope", proton: false });
         return out;
     }
     // Proton's switches: a variable each, in front of the rest (HDR needs Wayland, so it brings it)
@@ -199,9 +192,9 @@ LauncherTopPanel {
     }
     // FSR's levels: the share of the output the game is drawn at
     readonly property var fsrLevels: [
-        { value: "", label: Translation.tr("No FSR") }, { value: "0.77", label: Translation.tr("Ultra") },
-        { value: "0.67", label: Translation.tr("Quality") }, { value: "0.59", label: Translation.tr("Balanced") },
-        { value: "0.5", label: Translation.tr("Performance") }
+        { value: "", displayName: Translation.tr("Off") }, { value: "0.77", displayName: Translation.tr("Ultra") },
+        { value: "0.67", displayName: Translation.tr("Quality") }, { value: "0.59", displayName: Translation.tr("Balanced") },
+        { value: "0.5", displayName: Translation.tr("Performance") }
     ]
     // Its share of the output's height, which holds whatever the picture's shape
     readonly property string fsrLevel: {
@@ -237,13 +230,14 @@ LauncherTopPanel {
         setScope(change);
     }
     // A game keeps the resolution it saved, and draws that squeezed into a narrower picture
-    readonly property var aspectOptions: [{ value: "", label: Translation.tr("Whole screen") }].concat(narrowShapes.map(k => {
-        const w = Math.round(outH * shapes[k]);
-        return { value: k, label: k, tip: Translation.tr("%1 × %2 in the middle. Set the game's own resolution to it too, or it draws squeezed").arg(w).arg(outH) };
-    }))
+    readonly property var aspectOptions: [{ value: "", displayName: Translation.tr("Whole screen") }].concat(narrowShapes.map(k => ({ value: k, displayName: k })))
+    readonly property string aspectTip: gameAspect === "" ? Translation.tr("The game's shape on a wide screen, black at the sides")
+        : Translation.tr("%1 × %2 in the middle. Set the game's own resolution to it too, or it draws squeezed").arg(Math.round(outH * shapes[gameAspect])).arg(outH)
+    // gamescope flips the mouse between the desktop's pointer and the game's own movement as the game hides and shows
+    // its cursor: inside Hyprland that made aiming catch. Locked, it's the game's
     readonly property var mouseOptions: [
-        { value: "grab", label: Translation.tr("Mouse locked"), tip: Translation.tr("Always the game's, so aiming doesn't catch") },
-        { value: "", label: Translation.tr("Mouse free"), tip: Translation.tr("gamescope switches it as the game hides and shows its cursor") }
+        { value: "grab", displayName: Translation.tr("Locked") },
+        { value: "", displayName: Translation.tr("Free") }
     ]
     // The screens' sizes, and the one in use if it's another
     readonly property var sizeOptions: {
@@ -359,7 +353,7 @@ LauncherTopPanel {
         text: root.status.startsWith("error:") ? root.status.substring(6) : Translation.tr("Reading Steam's settings…")
     }
 
-    // ── Banner: the game, how saving works (and how it's going), close. Joined over the wells under it ──
+    // ── Banner: the game, how saving works (and how it's going), close. ──
     ArtBanner {
         id: banner
         visible: root.loaded
@@ -369,7 +363,7 @@ LauncherTopPanel {
         anchors { top: parent.top; topMargin: 12; left: parent.left; right: parent.right; leftMargin: 20; rightMargin: 20 }
         height: 84
         topLeftRadius: Appearance.rounding.normal; topRightRadius: Appearance.rounding.normal
-        bottomLeftRadius: root._join; bottomRightRadius: root._join
+        bottomLeftRadius: Appearance.rounding.normal; bottomRightRadius: Appearance.rounding.normal
         Column {
             anchors { left: banner.coverItem.right; leftMargin: 18; right: closeButton.left; rightMargin: 18; top: parent.top; topMargin: 16 }
             spacing: 3
@@ -419,33 +413,20 @@ LauncherTopPanel {
         }
     }
 
-    // What a row says while it's on: MangoHud's layout; gamescope's size (the picture's shape, when it's narrower), refresh and FSR
     readonly property var mangohudPresets: [
-        { value: "", label: Translation.tr("Default") },
-        { value: "1", label: Translation.tr("FPS only") },
-        { value: "2", label: Translation.tr("Horizontal") },
-        { value: "3", label: Translation.tr("Extended") },
-        { value: "4", label: Translation.tr("Detailed") }
+        { value: "", displayName: Translation.tr("Default") },
+        { value: "1", displayName: Translation.tr("FPS only") },
+        { value: "2", displayName: Translation.tr("Horizontal") },
+        { value: "3", displayName: Translation.tr("Extended") },
+        { value: "4", displayName: Translation.tr("Detailed") }
     ]
-    readonly property string mangohudSetting: mangohudPreset === "custom" ? Translation.tr("Your own")
-        : mangohudPresets.find(p => p.value === mangohudPreset)?.label ?? ""
-    readonly property string scopeSetting: {
-        const parts = [];
-        if (gameAspect) parts.push(gameAspect);
-        else if (scope.W && scope.H) parts.push(`${scope.W}×${scope.H}`);
-        if (scope.r) parts.push(`${scope.r} Hz`);
-        if (fsrLevel) parts.push("FSR");
-        return parts.join(" · ");
-    }
-    readonly property int _join: Appearance.rounding.joined
-
-    // ── Under the banner: Tools, Proton and Steam, each a well of one-line rows (as the side menus'); the settings of
-    //    the tools that are on in a well across under them. Scrolls when gamescope's are out ──
-    // Rounded at the foot as the rim round it: cut off square, a well scrolled under its corners stuck out past them
+    // ── Under the banner: Tools, Proton and Steam, each a column of cards; the settings of the tools that are on, a
+    //    card each, under them, then the line. Scrolls if it's taller than the room ──
+    // Rounded at the foot: cut off square, a card scrolled under its corners stuck out past them
     ClippingRectangle {
         id: bodyClip
         visible: root.loaded
-        anchors { top: banner.bottom; topMargin: 3; left: parent.left; right: parent.right; leftMargin: 20; rightMargin: 20; bottom: parent.bottom; bottomMargin: 16 }
+        anchors { top: banner.bottom; topMargin: 8; left: parent.left; right: parent.right; leftMargin: 20; rightMargin: 20; bottom: parent.bottom; bottomMargin: 16 }
         color: "transparent"
         topLeftRadius: 0; topRightRadius: 0
         bottomLeftRadius: Appearance.rounding.normal; bottomRightRadius: Appearance.rounding.normal
@@ -462,9 +443,8 @@ LauncherTopPanel {
                 spacing: 8
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 8
+                    spacing: 14
                     Section {
-                        first: true
                         iconName: "build"; title: Translation.tr("Tools")
                         ToolRow {
                             tool: "gamemode"; iconName: "speed"; title: "GameMode"; pkg: "gamemode"
@@ -473,12 +453,10 @@ LauncherTopPanel {
                         ToolRow {
                             tool: "mangohud"; iconName: "monitoring"; title: "MangoHud"; pkg: "mangohud"
                             description: Translation.tr("FPS, frame times and temperatures")
-                            setting: root.mangohudSetting
                         }
                         ToolRow {
                             tool: "gamescope"; iconName: "fit_screen"; title: "gamescope"; pkg: "gamescope"
                             description: Translation.tr("A set size and refresh rate, and upscaling")
-                            setting: root.scopeSetting
                         }
                     }
                     Section {
@@ -497,7 +475,6 @@ LauncherTopPanel {
                     }
                     Section { // Which Proton, and when Steam updates it (once it's installed: the mode lives in its appmanifest)
                         visible: root.hasProton || root.autoUpdate >= 0
-                        last: true
                         iconName: "cloud"; title: "Steam"
                         MenuRow {
                             visible: root.hasProton
@@ -516,20 +493,16 @@ LauncherTopPanel {
                             onSelected: v => root.autoUpdate = v
                         }
                         GlassRow { // The rest of Steam's settings for it (cloud, overlay, betas): its own Properties window
-                            id: propertiesRow
-                            readonly property bool settingsRow: true
-                            GroupCorners { id: propertiesCorners; item: propertiesRow; outer: 14; inner: 5 }
                             Layout.fillWidth: true
                             implicitHeight: 44
-                            buttonRadiusTop: propertiesCorners.top
-                            buttonRadiusBottom: propertiesCorners.bottom
-                            colBackground: Appearance.ink(0.045)
-                            colBackgroundHover: Appearance.ink(0.08)
+                            buttonRadius: 14
+                            colBackground: Appearance.ink(0.05)
+                            colBackgroundHover: Appearance.ink(0.09)
                             onClicked: Qt.openUrlExternally(`steam://gameproperties/${root.appid}`)
                             contentItem: RowLayout {
                                 anchors { fill: parent; leftMargin: 8; rightMargin: 15 }
                                 spacing: 10
-                                Rectangle { // A link: a grey disc, as the side menus' link rows
+                                Rectangle {
                                     implicitWidth: 28; implicitHeight: 28; radius: 14
                                     color: Appearance.ink(0.07)
                                     MaterialSymbol { anchors.centerIn: parent; text: "tune"; iconSize: 16; fill: 1; color: Appearance.colors.colOnLayer3 }
@@ -548,14 +521,102 @@ LauncherTopPanel {
                         }
                     }
                 }
-                GlassWell { // "Starts as": what Steam runs, as you change it, the switches' words lit; clicked, typed into
+                GridLayout { // The settings of the tools that are on, a card each
+                    id: settingsGrid
+                    // Three across, in line with the columns, four for more than six (the last then fills what's left)
+                    readonly property int count: (root.toolsOn.mangohud ? 1 : 0) + (root.toolsOn.gamescope ? (root.canNarrow ? 7 : 6) : 0)
+                    visible: count > 0
+                    Layout.fillWidth: true
+                    columns: count > 6 ? 4 : 3
+                    columnSpacing: columns === 3 ? 14 : 6; rowSpacing: 6
+                    LaunchSetting {
+                        visible: root.toolsOn.mangohud
+                        label: Translation.tr("MangoHud layout")
+                        options: root.mangohudPresets
+                        value: root.mangohudPreset
+                        fallbackText: Translation.tr("Your own")
+                        onSelected: v => root.setMangohudPreset(v)
+                    }
+                    LaunchSetting {
+                        visible: root.toolsOn.gamescope
+                        label: Translation.tr("Screen")
+                        options: root.sizeOptions
+                        value: root.scope.W ? `${root.scope.W}x${root.scope.H}` : ""
+                        fallbackText: Translation.tr("Not set")
+                        onSelected: v => { const [W, H] = v.split("x").map(Number); root.setScope({ W: W, H: H }); }
+                    }
+                    LaunchSetting {
+                        visible: root.toolsOn.gamescope
+                        label: Translation.tr("Refresh")
+                        options: root.refreshOptions
+                        value: root.scope.r
+                        fallbackText: Translation.tr("Not set")
+                        onSelected: v => root.setScope({ r: v })
+                    }
+                    LaunchSetting {
+                        visible: root.toolsOn.gamescope
+                        label: Translation.tr("Mode")
+                        options: root.modeOptions
+                        value: root.scope.mode
+                        onSelected: v => root.setScope({ mode: v })
+                    }
+                    LaunchSetting { // The picture's shape, only on a screen wider than 16:9
+                        visible: root.toolsOn.gamescope && root.canNarrow
+                        label: Translation.tr("Picture")
+                        tip: root.aspectTip
+                        options: root.aspectOptions
+                        value: root.gameAspect
+                        onSelected: v => root.setPicture(v, root.fsrLevel)
+                    }
+                    LaunchSetting {
+                        visible: root.toolsOn.gamescope
+                        label: Translation.tr("FSR")
+                        options: root.fsrLevels
+                        value: root.fsrLevel
+                        onSelected: v => root.setPicture(root.gameAspect, v)
+                    }
+                    LaunchSetting {
+                        visible: root.toolsOn.gamescope
+                        label: Translation.tr("Mouse")
+                        tip: root.scope.grab ? Translation.tr("Always the game's, so aiming doesn't catch")
+                            : Translation.tr("gamescope switches it as the game hides and shows its cursor")
+                        options: root.mouseOptions
+                        value: root.scope.grab ? "grab" : ""
+                        onSelected: v => root.setScope({ grab: v === "grab" })
+                    }
+                    LaunchSetting { // Any other flags, as typed
+                        visible: root.toolsOn.gamescope
+                        Layout.columnSpan: settingsGrid.count === 7 ? 2 : 1
+                        Layout.preferredWidth: Layout.columnSpan
+                        label: Translation.tr("Other flags")
+                        active: flagsBox.typing
+                        onClicked: flagsBox.focusField()
+                        MaterialSymbol { // Where the menus have their arrow
+                            anchors { right: parent.right; rightMargin: 15; bottom: parent.bottom; bottomMargin: 8 }
+                            text: "edit"; iconSize: 16
+                            color: Appearance.colors.colPrimary
+                        }
+                        OptionBox {
+                            id: flagsBox
+                            x: 2; y: 23
+                            width: parent.width - 38
+                            implicitHeight: 28
+                            followWhileTyping: false
+                            text: root.scope.rest.join(" ")
+                            placeholder: Translation.tr("None")
+                            onEdited: t => root.setScope({ rest: t.trim().split(/\s+/).filter(x => x) })
+                        }
+                    }
+                }
+                Rectangle { // "Starts as": what Steam runs, as you change it, the switches' words in their colour; clicked, typed into
                     id: commandWell
                     property bool editing: false
                     Layout.fillWidth: true
                     implicitHeight: 52
                     radius: height / 2
+                    color: Appearance.ink(0.05)
                     RowLayout {
-                        anchors { fill: parent; margins: 7; leftMargin: 16 }
+                        anchors { fill: parent; margins: 7; leftMargin: 14 }
                         spacing: 8
                         MaterialSymbol { text: "terminal"; iconSize: 16; color: Appearance.colors.colPrimary }
                         StyledText {
@@ -566,11 +627,10 @@ LauncherTopPanel {
                         Item {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            Layout.leftMargin: 6
-                            Rectangle { // A piece, its rim in the accent while it's typed into
+                            Rectangle { // A soft piece when pointed at, its rim in the accent while it's typed into
                                 anchors.fill: parent
                                 radius: height / 2
-                                color: commandWell.editing ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.9) : Appearance.ink(lineHover.hovered ? 0.07 : 0.045)
+                                color: commandWell.editing ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.9) : Appearance.ink(lineHover.hovered ? 0.05 : 0)
                                 border { width: commandWell.editing ? 1 : 0; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45) }
                             }
                             HoverHandler { id: lineHover; cursorShape: commandWell.editing ? Qt.IBeamCursor : Qt.PointingHandCursor }
@@ -580,53 +640,29 @@ LauncherTopPanel {
                             }
                             Item { // The words
                                 visible: !commandWell.editing
-                                anchors { fill: parent; leftMargin: 6; rightMargin: editHint.width + 22 }
+                                anchors { fill: parent; leftMargin: 12; rightMargin: editHint.width + 22 } // As the box's text, so it stays put
                                 clip: true
                                 Row {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    spacing: 2
+                                    spacing: 10
                                     Repeater {
-                                        id: wordsRepeater
                                         model: root.commandWords
-                                        delegate: Rectangle { // A joined run of tinted pieces, round only at its ends
-                                            id: word
+                                        StyledText {
                                             required property var modelData
-                                            required property int index
-                                            readonly property color c: modelData.proton ? Appearance.colors.colTertiary : Appearance.colors.colPrimary
                                             anchors.verticalCenter: parent.verticalCenter
-                                            width: wordRow.implicitWidth + 20
-                                            height: 28
-                                            topLeftRadius: index === 0 ? 14 : 5; bottomLeftRadius: topLeftRadius
-                                            topRightRadius: index === wordsRepeater.count - 1 ? 14 : 5; bottomRightRadius: topRightRadius
-                                            color: ColorUtils.transparentize(c, 0.78)
-                                            Row {
-                                                id: wordRow
-                                                anchors.centerIn: parent
-                                                spacing: 4
-                                                MaterialSymbol {
-                                                    visible: word.modelData.symbol !== ""
-                                                    anchors.verticalCenter: parent.verticalCenter
-                                                    text: word.modelData.symbol; iconSize: 13; fill: 1
-                                                    color: word.c
-                                                }
-                                                StyledText {
-                                                    anchors.verticalCenter: parent.verticalCenter
-                                                    text: word.modelData.text
-                                                    font.family: Appearance.font.family.monospace
-                                                    font.pixelSize: Appearance.font.pixelSize.smaller
-                                                    color: ColorUtils.mix(word.c, Appearance.colors.colInk, 0.5)
-                                                }
-                                            }
+                                            text: modelData.text
+                                            font.family: Appearance.font.family.monospace
+                                            font.pixelSize: Appearance.font.pixelSize.smaller
+                                            color: ColorUtils.mix(modelData.proton ? Appearance.colors.colTertiary : Appearance.colors.colPrimary, Appearance.colors.colInk, 0.75)
                                         }
                                     }
                                     StyledText { // %command% (the game) and its own arguments, or what's typed without one
                                         anchors.verticalCenter: parent.verticalCenter
-                                        leftPadding: root.commandWords.length > 0 ? 6 : 0
                                         readonly property bool wraps: root.options.includes("%command%")
                                         text: root.options.trim() === "" ? Translation.tr("The game, as it is")
                                             : [wraps ? "%command%" : "", root.parsed.game].filter(t => t).join(" ")
                                         font.family: root.options.trim() === "" ? Appearance.font.family.main : Appearance.font.family.monospace
-                                        font.pixelSize: Appearance.font.pixelSize.small
+                                        font.pixelSize: Appearance.font.pixelSize.smaller
                                         color: Appearance.colors.colSubtext
                                     }
                                 }
@@ -643,8 +679,6 @@ LauncherTopPanel {
                                 id: commandBox
                                 visible: commandWell.editing
                                 anchors.fill: parent
-                                color: "transparent"
-                                border.width: 0
                                 text: root.options
                                 placeholder: "gamemoderun %command% -novid"
                                 tip: Translation.tr("What Steam runs. %command% is the game: words before it run it, words after it go to the game")
@@ -667,132 +701,25 @@ LauncherTopPanel {
                         }
                     }
                 }
-                GlassWell { // The settings of the tools that are on
-                    visible: root.toolsOn.mangohud || root.toolsOn.gamescope
-                    Layout.fillWidth: true
-                    implicitHeight: settingsColumn.implicitHeight + 24
-                    ColumnLayout {
-                        id: settingsColumn
-                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12; leftMargin: 16 }
-                        spacing: 8
-                        SettingRow {
-                            visible: root.toolsOn.mangohud
-                            iconName: "monitoring"; label: Translation.tr("MangoHud layout")
-                            Segmented {
-                                Layout.fillWidth: true
-                                value: root.mangohudPreset
-                                options: root.mangohudPresets
-                                onPicked: v => root.setMangohudPreset(v)
-                            }
-                        }
-                        SettingRow {
-                            visible: root.toolsOn.gamescope
-                            iconName: "fit_screen"; label: Translation.tr("Screen")
-                            RowLayout { // Size, refresh and mode as joined pieces
-                            Layout.fillWidth: true
-                            spacing: 2
-                            StyledComboBox {
-                                Layout.fillWidth: true; Layout.preferredWidth: 4; minimumWidth: 0
-                                piece: true; pieceRightRadius: 5
-                                options: root.sizeOptions
-                                value: root.scope.W ? `${root.scope.W}x${root.scope.H}` : ""
-                                fallbackText: Translation.tr("Size")
-                                onSelected: v => { const [W, H] = v.split("x").map(Number); root.setScope({ W: W, H: H }); }
-                            }
-                            StyledComboBox {
-                                Layout.fillWidth: true; Layout.preferredWidth: 3; minimumWidth: 0
-                                piece: true; pieceLeftRadius: 5; pieceRightRadius: 5
-                                options: root.refreshOptions
-                                value: root.scope.r
-                                fallbackText: Translation.tr("Refresh")
-                                onSelected: v => root.setScope({ r: v })
-                            }
-                            StyledComboBox {
-                                Layout.fillWidth: true; Layout.preferredWidth: 4; minimumWidth: 0
-                                piece: true; pieceLeftRadius: 5
-                                options: root.modeOptions
-                                value: root.scope.mode
-                                onSelected: v => root.setScope({ mode: v })
-                            }
-                            }
-                        }
-                        SettingRow { // The picture's shape (only on a screen wider than 16:9) and the mouse
-                            visible: root.toolsOn.gamescope
-                            iconName: root.canNarrow ? "aspect_ratio" : "mouse"
-                            label: root.canNarrow ? Translation.tr("Picture") : Translation.tr("Mouse")
-                            Segmented {
-                                visible: root.canNarrow
-                                Layout.fillWidth: true; Layout.horizontalStretchFactor: 1 // Halves with the mouse's
-                                value: root.gameAspect
-                                options: root.aspectOptions
-                                onPicked: v => root.setPicture(v, root.fsrLevel)
-                            }
-                            // gamescope flips the mouse between the desktop's pointer and the game's own movement as the
-                            // game hides and shows its cursor: inside Hyprland that made aiming catch. Locked, it's the game's
-                            Segmented {
-                                Layout.fillWidth: true; Layout.horizontalStretchFactor: 1
-                                Layout.leftMargin: root.canNarrow ? 6 : 0
-                                value: root.scope.grab ? "grab" : ""
-                                options: root.mouseOptions
-                                onPicked: v => root.setScope({ grab: v === "grab" })
-                            }
-                        }
-                        SettingRow {
-                            visible: root.toolsOn.gamescope
-                            iconName: "open_in_full"; label: Translation.tr("FSR") // (The font has no "upscale": it drew "UP" and a scale)
-                            Segmented {
-                                Layout.fillWidth: true
-                                value: root.fsrLevel
-                                options: root.fsrLevels
-                                onPicked: v => root.setPicture(root.gameAspect, v)
-                            }
-                        }
-                        SettingRow {
-                            visible: root.toolsOn.gamescope
-                            iconName: "flag"; label: Translation.tr("Other flags")
-                            OptionBox { // Any other flags, as typed
-                                Layout.fillWidth: true
-                                implicitHeight: 34
-                                followWhileTyping: false
-                                text: root.scope.rest.join(" ")
-                                placeholder: Translation.tr("Other gamescope flags")
-                                onEdited: t => root.setScope({ rest: t.trim().split(/\s+/).filter(x => x) })
-                            }
-                        }
-                    }
-                }
             }
         }
     }
-    Rectangle { // The fine edge light round the banner and the wells as one object
-        visible: root.loaded
-        x: banner.x; y: banner.y; width: banner.width
-        height: Math.min(bodyClip.y + bodyColumn.implicitHeight, bodyClip.y + bodyClip.height) - banner.y
-        radius: Appearance.rounding.normal
-        color: "transparent"
-        border { width: 1; color: Appearance.ink(0.16) }
-    }
 
-    // A column under the banner: its name in its colour, then its rows as one stack (2 px apart, round only at its
-    // ends). The outer two meet the banner's corners joined
-    component Section: GlassWell {
+    // A column under the banner: its name in its colour, then its rows, a card each
+    component Section: Item {
         id: section
         property string iconName
         property string title
         property color colour: Appearance.colors.colPrimary
-        property bool first: false
-        property bool last: false
         default property alias rows: sectionRows.data
         Layout.fillWidth: true
         Layout.preferredWidth: 1 // Even widths
         Layout.fillHeight: true // As tall as the tallest
-        implicitHeight: sectionRows.implicitHeight + 44
-        topLeftRadius: first ? root._join : Appearance.rounding.normal
-        topRightRadius: last ? root._join : Appearance.rounding.normal
+        implicitHeight: sectionRows.implicitHeight + 34
         Row {
-            x: 14; y: 12
+            x: 14; y: 8
             spacing: 8
-            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: section.iconName; iconSize: 15; fill: 1; color: section.colour }
+            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: section.iconName; iconSize: 16; fill: 1; color: section.colour }
             StyledText {
                 anchors.verticalCenter: parent.verticalCenter
                 text: section.title
@@ -802,8 +729,8 @@ LauncherTopPanel {
         }
         ColumnLayout {
             id: sectionRows
-            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 38; leftMargin: 6; rightMargin: 6 }
-            spacing: 2
+            anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 34 }
+            spacing: 6
         }
     }
 
@@ -818,25 +745,25 @@ LauncherTopPanel {
         implicitWidth: fbRow.implicitWidth + 28
         buttonRadius: height / 2
         property bool dim: false // Nothing to do yet: its words in the subtext
-        // A glass piece on the banner's art, as the line before it
-        colBackground: primary ? Appearance.colors.colPrimary : root.glassOverArt
+        colBackground: primary ? Appearance.colors.colPrimary : Appearance.ink(0.07)
         colBackgroundHover: primary ? Appearance.colors.colPrimaryHover : dim ? colBackground
-            : root.glassOverArtHover
+            : Appearance.ink(0.13)
         colRipple: primary ? Appearance.colors.colPrimaryActive : dim ? "transparent" : Appearance.colors.colLayer3Active
         pointingHandCursor: !dim
         readonly property color fg: primary ? Appearance.colors.colOnPrimary : dim ? Appearance.colors.colSubtext : Appearance.colors.colOnLayer3
-        contentItem: Row {
-            id: fbRow
-            anchors.centerIn: parent; spacing: 6
-            MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: fb.symbol; iconSize: 17; color: fb.fg }
-            StyledText { anchors.verticalCenter: parent.verticalCenter; text: fb.label; color: fb.fg; font.pixelSize: Appearance.font.pixelSize.smallie; font.weight: Font.DemiBold }
+        contentItem: Item { // The button sizes this; the words sit in its middle
+            Row {
+                id: fbRow
+                anchors.centerIn: parent; spacing: 6
+                MaterialSymbol { anchors.verticalCenter: parent.verticalCenter; text: fb.symbol; iconSize: 17; color: fb.fg }
+                StyledText { anchors.verticalCenter: parent.verticalCenter; text: fb.label; color: fb.fg; font.pixelSize: Appearance.font.pixelSize.smallie; font.weight: Font.DemiBold }
+            }
         }
     }
 
-    // A tool or Proton switch, a piece of its column's stack: its word in front of %command%, switched by a click
-    // anywhere on it. Its symbol in a disc (the accent, Proton's the second colour), its name, its switch. On: the
-    // piece tinted, the disc solid with a glow, what's set in a disc before the switch. The description (or, missing,
-    // how to get it) in its tooltip
+    // A tool or Proton switch, a card in its column: its word in front of %command%, switched by a click anywhere on
+    // it. Its symbol in a disc, its name, its switch. On: the card tinted and the disc solid in its colour (the accent,
+    // Proton's the second colour). The description (or, missing, how to get it) in its tooltip
     component ToolRow: GlassRow {
         id: tile
         property color colour: Appearance.colors.colPrimary
@@ -844,43 +771,29 @@ LauncherTopPanel {
         property string iconName
         property string title
         property string description
-        property string setting: "" // While it's on, in a disc before the switch
         property string pkg: "" // A program to install (the tools); Proton's switches need none
         property string missing: pkg ? Translation.tr("Not installed: sudo dnf install %1").arg(pkg) : ""
         readonly property bool isOn: root.toolsOn[tool]
         readonly property bool available: pkg ? (root.info?.tools?.[tool] ?? false) : tool === "ntsync" ? (root.info?.ntsync ?? false) : true
-        readonly property bool settingsRow: true
-        GroupCorners { id: tileCorners; item: tile; outer: 14; inner: 5 }
         usable: available || isOn // Can always be switched off
         Layout.fillWidth: true
         implicitHeight: 44
-        buttonRadiusTop: tileCorners.top
-        buttonRadiusBottom: tileCorners.bottom
-        colBackground: isOn ? ColorUtils.transparentize(colour, 0.8) : Appearance.ink(0.045)
-        colBackgroundHover: !usable ? colBackground : isOn ? ColorUtils.transparentize(colour, 0.74) : Appearance.ink(0.08)
+        buttonRadius: 14
+        colBackground: isOn ? ColorUtils.transparentize(colour, 0.82) : Appearance.ink(0.05)
+        colBackgroundHover: !usable ? colBackground : isOn ? ColorUtils.transparentize(colour, 0.76) : Appearance.ink(0.09)
         onClicked: if (usable) root.toggle(tool)
         contentItem: RowLayout {
             anchors { fill: parent; leftMargin: 8; rightMargin: 6 }
             spacing: 10
-            Item {
-                implicitWidth: 28; implicitHeight: 28
+            Rectangle {
+                implicitWidth: 28; implicitHeight: 28; radius: 14
                 opacity: tile.usable ? 1 : Appearance.fadeOff
-                Rectangle { // On: a soft ring of its colour round the solid disc
-                    visible: tile.isOn
+                color: tile.isOn ? tile.colour : Appearance.ink(0.07)
+                Behavior on color { ColorAnimation { duration: 150 } }
+                MaterialSymbol {
                     anchors.centerIn: parent
-                    width: 34; height: 34; radius: 17
-                    color: ColorUtils.transparentize(tile.colour, 0.75)
-                }
-                Rectangle {
-                    anchors.fill: parent
-                    radius: 14
-                    color: tile.isOn ? tile.colour : ColorUtils.transparentize(tile.colour, 0.78)
-                    Behavior on color { ColorAnimation { duration: 150 } }
-                    MaterialSymbol {
-                        anchors.centerIn: parent
-                        text: tile.iconName; iconSize: 16; fill: 1
-                        color: tile.isOn ? Appearance.colors.colOnPrimary : tile.colour
-                    }
+                    text: tile.iconName; iconSize: 16; fill: 1
+                    color: tile.isOn ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3
                 }
             }
             StyledText {
@@ -897,24 +810,6 @@ LauncherTopPanel {
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 color: Appearance.colors.colSubtext
             }
-            Rectangle { // What's set, while it's on: in a solid disc of its colour
-                visible: tile.available && tile.isOn && tile.setting !== ""
-                Layout.maximumWidth: 160
-                implicitWidth: Math.min(160, settingText.implicitWidth + 20); implicitHeight: 28
-                radius: 14
-                color: tile.colour
-                StyledText {
-                    id: settingText
-                    anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
-                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                    elide: Text.ElideRight
-                    text: tile.setting
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    font.family: Appearance.font.family.numbers
-                    font.variableAxes: Appearance.font.variableAxes.numbersBold
-                    color: Appearance.colors.colOnPrimary
-                }
-            }
             StyledSwitch {
                 checked: tile.isOn
                 enabled: tile.usable
@@ -927,136 +822,61 @@ LauncherTopPanel {
         StyledToolTip { text: tile.available ? tile.description : tile.missing; extraVisibleCondition: tileHover.hovered }
     }
 
-    // A setting in the well under the columns: its icon and name, then its controls (the row's children after them)
-    component SettingRow: RowLayout {
-        id: settingRow
-        property string iconName
-        property string label
-        Layout.fillWidth: true
-        spacing: 6
-        MaterialSymbol { Layout.preferredWidth: 22; text: settingRow.iconName; iconSize: 16; color: Appearance.colors.colSubtext }
-        StyledText {
-            Layout.preferredWidth: 120
-            text: settingRow.label
-            font.pixelSize: Appearance.font.pixelSize.smaller
-            color: Appearance.colors.colSubtext
-        }
-    }
-
-    // A choice, a piece of its column's stack: its symbol in a disc, its name, the menu on the right
+    // A choice, a card in its column: its symbol in a disc, its name, the menu on the right
     component MenuRow: Rectangle {
         id: menuRow
         property string iconName
         property string label
-        property alias options: menu.options
-        property alias value: menu.value
-        property alias fallbackText: menu.fallbackText
+        property alias options: rowMenu.options
+        property alias value: rowMenu.value
+        property alias fallbackText: rowMenu.fallbackText
         signal selected(var v)
-        readonly property bool settingsRow: true
-        GroupCorners { id: menuCorners; item: menuRow; outer: 14; inner: 5 }
         Layout.fillWidth: true
         implicitHeight: 44
-        topLeftRadius: menuCorners.top; topRightRadius: menuCorners.top
-        bottomLeftRadius: menuCorners.bottom; bottomRightRadius: menuCorners.bottom
-        color: Appearance.ink(0.045)
+        radius: 14
+        color: Appearance.ink(menuHover.hovered ? 0.09 : 0.05)
+        Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
+        HoverHandler { id: menuHover; cursorShape: Qt.PointingHandCursor }
+        MenuCardArea { menu: rowMenu }
         RowLayout {
             anchors { fill: parent; leftMargin: 8; rightMargin: 6 }
             spacing: 10
             Rectangle {
                 implicitWidth: 28; implicitHeight: 28; radius: 14
-                color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78)
-                MaterialSymbol { anchors.centerIn: parent; text: menuRow.iconName; iconSize: 16; fill: 1; color: Appearance.colors.colPrimary }
+                color: Appearance.ink(0.07)
+                MaterialSymbol { anchors.centerIn: parent; text: menuRow.iconName; iconSize: 16; fill: 1; color: Appearance.colors.colOnLayer3 }
             }
             StyledText { text: menuRow.label; font.pixelSize: Appearance.font.pixelSize.small; color: Appearance.colors.colOnLayer3 }
             StyledComboBox {
-                id: menu
+                id: rowMenu
                 Layout.fillWidth: true
                 implicitHeight: 32
                 minimumWidth: 0
-                piece: true
+                piece: true; bare: true; endAligned: true
                 onSelected: v => menuRow.selected(v)
             }
         }
     }
 
-    // A row of choices, one picked (a value not among them, as "custom", picks none): joined pieces 2 px apart, round
-    // only at the row's ends, the picked one tinted with its words in the accent
-    component Segmented: Item {
-        id: seg
-        property var options: []
-        property string value
-        signal picked(string v)
-        implicitHeight: 36
-        RowLayout {
-            anchors.fill: parent
-            spacing: 2
-            Repeater {
-                model: seg.options
-                Rectangle {
-                    id: segItem
-                    required property var modelData
-                    required property int index
-                    readonly property bool active: seg.value === modelData.value
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    topLeftRadius: index === 0 ? height / 2 : 5; bottomLeftRadius: topLeftRadius
-                    topRightRadius: index === seg.options.length - 1 ? height / 2 : 5; bottomRightRadius: topRightRadius
-                    color: active ? ColorUtils.transparentize(Appearance.colors.colPrimary, segMa.containsMouse ? 0.7 : 0.76)
-                        : Appearance.ink(segMa.containsMouse ? 0.08 : 0.045)
-                    Behavior on color { ColorAnimation { duration: 120 } }
-                    StyledText {
-                        anchors.centerIn: parent
-                        text: segItem.modelData.label
-                        font.pixelSize: Appearance.font.pixelSize.smaller
-                        font.weight: segItem.active ? Font.DemiBold : Font.Normal
-                        color: segItem.active ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer3
-                    }
-                    MouseArea {
-                        id: segMa
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: seg.picked(segItem.modelData.value)
-                    }
-                    StyledToolTip { // An option's tip, if it has one
-                        extraVisibleCondition: segMa.containsMouse && !!segItem.modelData.tip
-                        text: segItem.modelData.tip ?? ""
-                    }
-                }
-            }
-        }
-    }
-
-    // A one-line box for options, in monospace, an icon before it if it has one, and a tip on hover. Enter saves,
-    // Esc closes. followWhileTyping: false for a box whose text comes back rewritten (gamescope's other flags, split
+    // A line of options typed into, in monospace, with a tip on hover if it has one. What it's on lights up for it
+    // (`typing`). Enter saves, Esc closes. followWhileTyping: false for a box whose text comes back rewritten (gamescope's other flags, split
     // into words: a trailing space would go)
-    component OptionBox: Rectangle {
+    component OptionBox: Item {
         id: box
         property string text
         property string placeholder
-        property string icon: ""
         property string tip: ""
         property bool followWhileTyping: true
+        readonly property bool typing: field.activeFocus
         signal edited(string text)
         signal focusLost()
         function focusField() { field.forceActiveFocus(); field.selectAll(); }
-        implicitHeight: 42
-        radius: height / 2
-        // A piece, as the rows', its rim in the accent while it's typed into
-        color: field.activeFocus ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.9) : Appearance.ink(boxHover.hovered ? 0.07 : 0.045)
-        border.width: field.activeFocus ? 1 : 0
-        border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.45)
         HoverHandler { id: boxHover }
-        MaterialSymbol {
-            visible: box.icon !== ""
-            anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
-            text: box.icon
-            iconSize: 17
-            color: Appearance.colors.colSubtext
-        }
         ToolbarTextField {
             id: field
-            anchors { fill: parent; leftMargin: box.icon !== "" ? 34 : 14; rightMargin: 12 }
+            anchors.fill: parent
+            topPadding: 0; bottomPadding: 0 // Centred, whatever the box's height
+            leftPadding: 12 // In line with the menus' values
             colBackground: "transparent"
             font.family: Appearance.font.family.monospace
             font.pixelSize: Appearance.font.pixelSize.small
