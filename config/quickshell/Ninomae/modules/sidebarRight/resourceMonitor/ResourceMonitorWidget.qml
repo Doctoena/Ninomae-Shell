@@ -40,10 +40,11 @@ Item {
     Component.onDestruction: if (_watching) ResourceUsage.watchers--
 
     function formatKB(kb) {
-        return (kb / (1024 * 1024)).toFixed(1) + " GB";
+        return gigabytes(kb / 1048576) + " GB";
     }
+    function gigabytes(n) { return n.toFixed(1).replace(".0", ""); } // "15.3", "8"
     function usedOfTotal(used, total) { // "3.1 / 16 GB"
-        return used.toFixed(1) + " / " + (total >= 10 ? total.toFixed(0) : total.toFixed(1)) + " GB";
+        return used.toFixed(1) + " / " + (total >= 10 ? total.toFixed(0) : gigabytes(total)) + " GB";
     }
     function percent(fraction) {
         return Math.round(fraction * 100) + "%";
@@ -370,7 +371,6 @@ Item {
                             StatCell {
                                 required property int index
                                 readonly property var stat: root.shown.stats[index] ?? { label: "", value: "", icon: "" }
-                                first: index === 0
                                 value: stat.value
                                 label: stat.label
                                 icon: stat.icon ?? ""
@@ -388,14 +388,14 @@ Item {
                 }
             }
 
-            // The apps using the most of it (CPU and RAM), heaviest first: joined boxes
+            // The apps using the most of it (CPU and RAM), heaviest first: rows of one box, fine lines between them
             ColumnLayout {
                 Layout.fillWidth: true
                 visible: root.shownApps.length > 0
-                spacing: 2
+                spacing: 0
                 StyledText {
                     Layout.leftMargin: 8
-                    Layout.bottomMargin: 4
+                    Layout.bottomMargin: 6
                     text: Translation.tr("Using the most")
                     font.pixelSize: Appearance.font.pixelSize.smallest
                     font.weight: Font.DemiBold
@@ -415,12 +415,18 @@ Item {
                         visible: index < root.shownApps.length
                         Layout.fillWidth: true
                         implicitHeight: 44
-                        topLeftRadius: index === 0 ? Appearance.rounding.joinedEnd : Appearance.rounding.joined
+                        topLeftRadius: index === 0 ? Appearance.rounding.joinedEnd : 0
                         topRightRadius: topLeftRadius
-                        bottomLeftRadius: index === root.shownApps.length - 1 ? Appearance.rounding.joinedEnd : Appearance.rounding.joined
+                        bottomLeftRadius: index === root.shownApps.length - 1 ? Appearance.rounding.joinedEnd : 0
                         bottomRightRadius: bottomLeftRadius
                         color: Appearance.ink(rowHover.hovered ? 0.08 : 0.045)
                         HoverHandler { id: rowHover }
+                        Rectangle { // Between it and the one over it, from the names on
+                            visible: appRow.index > 0
+                            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 48; rightMargin: 8 }
+                            height: 1
+                            color: Appearance.ink(0.07)
+                        }
                         Rectangle { // Its icon on a round piece
                             id: appIcon
                             anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
@@ -471,24 +477,16 @@ Item {
         }
     }
 
-    // A fact in the panel's strip: the figure over its name, a hairline before it unless it's the first
+    // A fact in the panel's strip: the figure over its name
     component StatCell: Item {
         id: cell
         property string value
         property string label
-        property bool first: false
         property color valueColor: Appearance.colors.colOnLayer3
         property string icon: "" // A small one before the figure
         Layout.fillWidth: true
         Layout.preferredWidth: 1 // Equal widths whatever the text length
         Layout.fillHeight: true
-        Rectangle {
-            visible: !cell.first
-            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-            width: 1
-            height: parent.height - 18
-            color: Appearance.ink(0.1)
-        }
         Column {
             anchors.centerIn: parent
             spacing: -1
@@ -594,6 +592,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignVCenter
                 text: tile.label
+                lower: 1 // Capitals and figures: level with the disc
                 font.pixelSize: Appearance.font.pixelSize.smallie
                 fontSizeMode: Text.HorizontalFit // A long figure (100%) takes its room: a little smaller, never under it
                 minimumPixelSize: 9
@@ -604,6 +603,7 @@ Item {
                 visible: !tile.asleep
                 Layout.alignment: Qt.AlignVCenter
                 text: root.percent(tile.usage)
+                lower: 1
                 font.pixelSize: Appearance.font.pixelSize.smallie
                 font.family: Appearance.font.family.numbers
                 font.variableAxes: Appearance.font.variableAxes.numbersSemiBold
