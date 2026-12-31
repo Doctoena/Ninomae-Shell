@@ -10,7 +10,7 @@ import Quickshell
 import Quickshell.Hyprland
 
 /**
- * The screen recorder's window (RecorderService records), opened by Super+Shift+R or app search, in flat joined pieces:
+ * The screen recorder's window (RecorderService records), opened by Super+Shift+R or app search, in rounded cards:
  * the one picked is solid, what's on is tinted with a tick. On the left, what to record, the sound (with a row under it:
  * the device and its live level, or the apps playing, to pick one) and your mic, the options, and Start. On the right,
  * your recordings (RecordingsList). Editing one fills the window with the editor (RecordingEditor). A window or a new area
@@ -177,18 +177,16 @@ Scope {
 
                             Heading { text: Translation.tr("Sound") }
                             ColumnLayout {
-                                spacing: 2
+                                spacing: 5
                                 Strip {
                                     options: win.sounds
                                     current: root.options.sound
-                                    joinedBelow: true
                                     onPicked: id => { root.options.sound = id; rec.listApps(); }
                                 }
                                 SoundDetails {}
                                 Piece { // Your mic, with whatever sound
                                     Layout.fillWidth: true
                                     implicitHeight: 44
-                                    ends: "bl br"
                                     lit: root.options.mic
                                     onClicked: root.options.mic = !root.options.mic
                                     contentItem: RowWords {
@@ -210,12 +208,10 @@ Scope {
 
                             Heading { text: Translation.tr("Options") }
                             ColumnLayout {
-                                spacing: 2
-                                FlatPiece {
+                                spacing: 5
+                                RowCard {
                                     Layout.fillWidth: true
                                     implicitHeight: 44
-                                    topLeftRadius: 18
-                                    topRightRadius: 18
                                     RowWords {
                                         anchors.fill: parent
                                         symbol: "timer"
@@ -228,7 +224,7 @@ Scope {
                                         }
                                     }
                                 }
-                                FlatPiece {
+                                RowCard {
                                     Layout.fillWidth: true
                                     implicitHeight: 44
                                     RowWords {
@@ -244,9 +240,8 @@ Scope {
                                     }
                                 }
                                 RowLayout {
-                                    spacing: 2
+                                    spacing: 6
                                     Toggle {
-                                        ends: "bl"
                                         symbol: "arrow_selector_tool"
                                         name: Translation.tr("Pointer")
                                         tip: Translation.tr("Shows your pointer in the video")
@@ -254,7 +249,6 @@ Scope {
                                         onClicked: root.options.cursor = !root.options.cursor
                                     }
                                     Toggle {
-                                        ends: "br"
                                         symbol: "notifications_off"
                                         name: Translation.tr("No pop-ups")
                                         tip: Translation.tr("Holds notifications back while it records")
@@ -267,14 +261,14 @@ Scope {
                             Item { Layout.fillHeight: true } // Start stays at the foot as the window grows
                             RowLayout {
                                 Layout.topMargin: 2
-                                spacing: 2
+                                spacing: 6
                                 StartButton { Layout.fillWidth: true }
                                 Piece { // Another area than the last
                                     visible: win.again
                                     enabled: !win.appMissing
                                     implicitWidth: drawRow.implicitWidth + 36
                                     implicitHeight: 52
-                                    ends: "tr br"
+                                    buttonRadius: 16
                                     lit: true
                                     tone: Appearance.colors.colError
                                     onClicked: rec.choose(true)
@@ -353,21 +347,18 @@ Scope {
                 property var options
                 property string current
                 property real pieceHeight: 58
-                property bool joinedBelow: false // A row under it: its foot isn't round
                 signal picked(string id)
                 Layout.fillWidth: true
-                spacing: 2
+                spacing: 6
                 Repeater {
                     model: strip.options
                     Piece {
                         id: choice
                         required property var modelData
-                        required property int index
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
                         implicitHeight: strip.pieceHeight
                         solid: strip.current === modelData.id
-                        ends: (index === 0 ? strip.joinedBelow ? "tl " : "tl bl " : "") + (index === strip.options.length - 1 ? strip.joinedBelow ? "tr" : "tr br" : "")
                         onClicked: strip.picked(modelData.id)
                         contentItem: Item {
                             Column {
@@ -433,7 +424,7 @@ Scope {
                 }
             }
             // Under the sound: what's heard and its level, or the apps playing, to pick the one. The same height for all
-            component SoundDetails: FlatPiece {
+            component SoundDetails: RowCard {
                 Layout.fillWidth: true
                 implicitHeight: 44
                 RowWords {
@@ -468,12 +459,10 @@ Scope {
                                 Piece {
                                     id: appPiece
                                     required property string modelData
-                                    required property int index
                                     readonly property var entry: AppSearch.appEntry([modelData])
                                     implicitWidth: appName.x + appName.width + 12
                                     implicitHeight: 28
-                                    endRadius: 10
-                                    ends: (index === 0 ? "tl bl " : "") + (index === details.apps.length - 1 ? "tr br" : "")
+                                    plain: true
                                     solid: root.options.app === modelData
                                     onClicked: root.options.app = modelData
                                     contentItem: Item {
@@ -518,11 +507,9 @@ Scope {
                     Piece {
                         id: number
                         required property int modelData
-                        required property int index
-                        implicitWidth: 38
+                        implicitWidth: 40
                         implicitHeight: 28
-                        endRadius: 10
-                        ends: (index === 0 ? "tl bl " : "") + (index === numbers.shown.length - 1 ? "tr br" : "")
+                        plain: true
                         solid: numbers.current === modelData
                         onClicked: numbers.picked(modelData)
                         contentItem: StyledText {
@@ -559,65 +546,55 @@ Scope {
                 }
                 StyledToolTip { text: toggle.tip }
             }
-            // Start: a solid red piece with the record dot, joined to its name over when it starts. One button
+            // Start, solid red: the record dot, its name over when it starts. A quiet card while there's an app to pick first
             component StartButton: RippleButton {
                 id: start
                 implicitHeight: 52
                 padding: 0
                 horizontalPadding: 0
-                rippleEnabled: false // It'd run over the gap between the two
+                rippleEnabled: false // Its fill is drawn below: the button's own goes clear while it's off
                 colBackground: "transparent"
                 colBackgroundHover: "transparent"
                 enabled: !win.appMissing
+                opacity: 1 // Its line says what to do first: not faded
+                readonly property color ink: enabled ? Appearance.colors.colOnError : Appearance.colors.colOnLayer0
                 onClicked: rec.choose(false)
-                contentItem: Item {
+                contentItem: Rectangle {
+                    radius: 16
+                    color: !start.enabled ? ColorUtils.transparentize(Appearance.colors.colError, 0.8) : start.hovered ? ColorUtils.mix(Appearance.colors.colError, Appearance.colors.colOnError, 0.9) : Appearance.colors.colError
+                    Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
                     Rectangle {
-                        id: lead
-                        width: 58
-                        height: parent.height
-                        radius: 5
-                        topLeftRadius: 18
-                        bottomLeftRadius: 18
-                        color: Appearance.colors.colError
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: 16
-                            height: 16
-                            radius: 8
-                            color: Appearance.colors.colOnError
-                            scale: start.down ? 0.85 : start.hovered ? 1.15 : 1
-                            Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                        }
+                        id: dot
+                        x: 20
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 16
+                        height: 16
+                        radius: 8
+                        color: start.ink
+                        scale: start.down ? 0.85 : start.hovered ? 1.15 : 1
+                        Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                     }
-                    Rectangle {
-                        anchors { left: lead.right; leftMargin: 2; right: parent.right; top: parent.top; bottom: parent.bottom }
-                        radius: 5
-                        topRightRadius: win.again ? 5 : 18
-                        bottomRightRadius: topRightRadius
-                        color: ColorUtils.transparentize(Appearance.colors.colError, start.hovered ? 0.72 : 0.8)
-                        border { width: 1; color: ColorUtils.transparentize(Appearance.colors.colError, 0.68) }
-                        Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
-                        Column {
-                            anchors { left: parent.left; leftMargin: 16; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                            StyledText {
-                                width: parent.width
-                                elide: Text.ElideRight
-                                text: win.again ? Translation.tr("Same area again") : root.options.kind === "screen" ? Translation.tr("Start recording")
-                                    : root.options.kind === "window" ? Translation.tr("Pick a window") : Translation.tr("Draw an area")
-                                font.pixelSize: Appearance.font.pixelSize.normal
-                                font.weight: Font.Bold
-                                color: Appearance.colors.colOnLayer0
-                            }
-                            StyledText {
-                                width: parent.width
-                                elide: Text.ElideRight
-                                text: win.appMissing ? Translation.tr("Pick the app first")
-                                    : win.again ? `${rec.lastAreaSize} · ${win.starts}`
-                                    : root.options.kind === "screen" ? `${Quickshell.screens.length > 1 ? Hyprland.focusedMonitor?.name ?? "" : Translation.tr("Screen")} · ${win.starts}`
-                                    : Translation.tr("Then it starts %1").arg(win.starts)
-                                font.pixelSize: Appearance.font.pixelSize.smallest
-                                color: Appearance.colors.colSubtextGlass
-                            }
+                    Column {
+                        anchors { left: dot.right; leftMargin: 16; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                        StyledText {
+                            width: parent.width
+                            elide: Text.ElideRight
+                            text: win.again ? Translation.tr("Same area again") : root.options.kind === "screen" ? Translation.tr("Start recording")
+                                : root.options.kind === "window" ? Translation.tr("Pick a window") : Translation.tr("Draw an area")
+                            font.pixelSize: Appearance.font.pixelSize.normal
+                            font.weight: Font.Bold
+                            color: start.ink
+                        }
+                        StyledText {
+                            width: parent.width
+                            elide: Text.ElideRight
+                            text: win.appMissing ? Translation.tr("Pick the app first")
+                                : win.again ? `${rec.lastAreaSize} · ${win.starts}`
+                                : root.options.kind === "screen" ? `${Quickshell.screens.length > 1 ? Hyprland.focusedMonitor?.name ?? "" : Translation.tr("Screen")} · ${win.starts}`
+                                : Translation.tr("Then it starts %1").arg(win.starts)
+                            font.pixelSize: Appearance.font.pixelSize.smallest
+                            opacity: 0.8
+                            color: start.ink
                         }
                     }
                 }

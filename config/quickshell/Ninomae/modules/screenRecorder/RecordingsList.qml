@@ -7,8 +7,8 @@ import QtQuick.Layouts
 import Quickshell.Widgets
 
 /**
- * The recorder window's right side: the newest recording big, its name and buttons on the piece under it, the rest as
- * joined rows. A row shows Play and ⋯, with Edit and Copy too when pointed at; ⋯ opens the rest (Rename, Show in
+ * The recorder window's right side: the newest recording big, its name and buttons under it on the same card, the rest
+ * a card each. A row shows Play and ⋯, with Edit and Copy too when pointed at; ⋯ opens the rest (Rename, Show in
  * folder, Trash) beside them, Play staying where it was.
  */
 ColumnLayout {
@@ -44,7 +44,7 @@ ColumnLayout {
         }
     }
 
-    FlatPiece { // None yet
+    RowCard { // None yet
         visible: root.recordings.length === 0
         Layout.fillWidth: true
         Layout.fillHeight: true
@@ -82,7 +82,7 @@ ColumnLayout {
         visible: root.recordings.length > 0
         Layout.fillWidth: true
         Layout.fillHeight: true
-        spacing: 2
+        spacing: 0
         readonly property var newest: root.recordings[0] ?? null
 
         ClippingRectangle { // The newest
@@ -90,7 +90,6 @@ ColumnLayout {
             Layout.fillWidth: true
             implicitHeight: width * 9 / 16
             Layout.maximumHeight: Math.max(120, list.height - 160) // In a wide, short window the rows keep some room
-            radius: 5
             topLeftRadius: 18
             topRightRadius: 18
             color: Appearance.recess(0.3)
@@ -128,11 +127,12 @@ ColumnLayout {
                 }
             }
         }
-        FlatPiece {
+        RowCard {
             Layout.fillWidth: true
-            implicitHeight: 46
-            bottomLeftRadius: root.recordings.length === 1 ? 18 : 5
-            bottomRightRadius: bottomLeftRadius
+            implicitHeight: 50
+            radius: 0
+            bottomLeftRadius: 18
+            bottomRightRadius: 18
             Words {
                 anchors { left: parent.left; leftMargin: 14; right: newestActions.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
                 recording: list.newest
@@ -148,28 +148,25 @@ ColumnLayout {
         ListView { // The rest
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.topMargin: 5
             clip: true
-            spacing: 2
+            spacing: 5
             boundsBehavior: Flickable.StopAtBounds
             model: root.recordings.slice(1)
-            delegate: FlatPiece {
+            delegate: RowCard {
                 id: row
                 required property var modelData
-                required property int index
                 readonly property bool isOpen: root.opened === modelData.file
                 width: ListView.view.width
                 height: 54
                 hovered: pointer.hovered
-                bottomLeftRadius: index === ListView.view.count - 1 ? 18 : 5
-                bottomRightRadius: bottomLeftRadius
                 HoverHandler { id: pointer }
                 ClippingRectangle {
                     id: frame
                     anchors { left: parent.left; leftMargin: 7; verticalCenter: parent.verticalCenter }
                     width: 71
                     height: 40
-                    radius: 7
-                    bottomLeftRadius: row.bottomLeftRadius > 5 ? 11 : 7 // Round with the row's own corner
+                    radius: 8
                     color: Appearance.recess(0.3)
                     Image {
                         anchors.fill: parent
