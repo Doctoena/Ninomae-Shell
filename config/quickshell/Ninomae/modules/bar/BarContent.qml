@@ -423,13 +423,15 @@ Item { // Bar content region
                     }
                     StatusChip {
                         visible: BluetoothStatus.available
-                        Layout.rightMargin: 4
+                        implicitWidth: 18 // A narrow icon: the same room on both sides of it as the Wi-Fi's
+                        Layout.rightMargin: 5
                         icon: BluetoothStatus.connected ? "bluetooth_connected" : BluetoothStatus.enabled ? "bluetooth" : "bluetooth_disabled"
                         on: BluetoothStatus.connected
                         dim: !BluetoothStatus.enabled
                     }
                     StatusChip {
-                        icon: Network.materialSymbol
+                        icon: Network.showsBars ? Network.wifiArcs : Network.materialSymbol
+                        under: Network.showsBars ? "wifi" : ""
                         on: rightSidebarButton.online
                         dim: !rightSidebarButton.online
                     }
@@ -521,19 +523,30 @@ Item { // Bar content region
     component StatusChip: Item {
         id: chip
         property string icon
+        property string under // Faint behind it: what isn't lit of it
         property bool on: false
         property bool dim: false
         readonly property bool sidebarOpen: rightSidebarButton.toggled
+        readonly property color colour: sidebarOpen ? rightSidebarButton.colText
+            : dim ? Appearance.colors.colOnLayer1Inactive : Appearance.colors.colOnLayer0
         Layout.alignment: Qt.AlignVCenter
         implicitWidth: 24
         implicitHeight: 24
         MaterialSymbol {
+            visible: chip.under !== ""
+            anchors.centerIn: parent
+            text: chip.under
+            iconSize: 18
+            fill: chip.on ? 1 : 0
+            color: chip.colour
+            opacity: 0.3
+        }
+        MaterialSymbol {
             anchors.centerIn: parent
             text: chip.icon
-            iconSize: Appearance.font.pixelSize.large
+            iconSize: 18 // Even, as the box is, so it sits in its middle
             fill: chip.on ? 1 : 0
-            color: chip.sidebarOpen ? rightSidebarButton.colText
-                : chip.dim ? Appearance.colors.colOnLayer1Inactive : Appearance.colors.colOnLayer0
+            color: chip.colour
         }
     }
 }
