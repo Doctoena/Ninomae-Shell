@@ -9,7 +9,15 @@ if ! "${SCRIPT_DIR}/is_unlocked.sh" 2>/dev/null; then
     echo 'locked'
     exit 2
 fi
-data=$(secret-tool lookup 'application' 'ninomae-shell')
+# A lookup that fails (the keyring stopped halfway) looks like one that finds nothing, but for what it says on
+# stderr. The keys are still in there: try later
+errors=$(mktemp)
+trap 'rm -f -- "$errors"' EXIT
+data=$(secret-tool lookup 'application' 'ninomae-shell' 2>"$errors")
+if [[ -z "$data" && -s "$errors" ]]; then
+    echo 'failed'
+    exit 2
+fi
 if [[ -z "$data" ]]; then
     echo 'not found'
     exit 1

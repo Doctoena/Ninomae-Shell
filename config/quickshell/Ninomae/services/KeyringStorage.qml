@@ -25,6 +25,11 @@ Singleton {
     function fetchKeyringData() {
         getData.running = true;
     }
+    Timer { // Locked, or it didn't answer: looked at again until it does (a locked one's never asked, so no prompt)
+        id: retry
+        interval: 60000
+        onTriggered: root.fetchKeyringData()
+    }
     signal saved(bool ok)
     function saveKeyringData() {
         saveData.stdinEnabled = true;
@@ -35,6 +40,7 @@ Singleton {
     function set(group, key, value) { setAll(group, { [key]: value }); }
     // Several at once, in one save: one asked for while another's being written is lost
     function setAll(group, values) {
+        if (!root.loaded) { root.saved(false); return; } // Not read yet: these alone would replace all the rest
         const data = Object.assign({}, root.keyringData);
         data[group] = Object.assign({}, data[group] ?? {}, values);
         root.keyringData = data;
@@ -67,21 +73,16 @@ Singleton {
                 try {
                     root.keyringData = JSON.parse(data);
                 } catch (e) {
-                    console.error("[KeyringStorage] Failed to get keyring data, reinitializing.");
-                    root.keyringData = {};
-                    saveKeyringData()
+                    console.error("[KeyringStorage] The saved data can't be read"); // Left as it is until something's saved
                 }
             }
         }
         onExited: (exitCode, exitStatus) => {
             if (exitCode === 1) {
-                console.error("[KeyringStorage] Entry not found, initializing.");
-                root.keyringData = {};
-                saveKeyringData()
+                root.keyringData = {}; // Nothing saved yet: the first set() makes the entry
             }
-            if (exitCode !== 2) {
-                root.loaded = true;
-            }
+            if (exitCode !== 2) root.loaded = true;
+            else if (!root.loaded) retry.restart();
         }
     }
 }

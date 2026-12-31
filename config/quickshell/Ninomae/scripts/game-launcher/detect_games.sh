@@ -11,6 +11,9 @@ CACHE_DIR="${1:-$HOME/.cache/game-launcher}"
 BOX_ART_DIR="${2:-$CACHE_DIR/box-art}"
 # Steam Web API key from the environment (arguments show in ps); curl reads it from there too
 export STEAM_API_KEY="${STEAM_API_KEY:-}"
+# The keyring is locked, so whether there's a key isn't known: with a list from Steam already here, there was one
+STEAM_LIST_SAVED=""
+[[ -n "${STEAM_KEY_LOCKED:-}" ]] && compgen -G "$CACHE_DIR/steam_api_library_*.json" >/dev/null && STEAM_LIST_SAVED=1
 STEAM_DIR="$HOME/.local/share/Steam"
 LUTRIS_DIR="$HOME/.config/lutris"
 LUTRIS_DATA_DIR="$HOME/.local/share/lutris"
@@ -53,7 +56,8 @@ _compute_fingerprint() {
         ((${#present[@]})) && awk 'FNR == 1 { print FILENAME } !/"(Bytes(ToDownload|Downloaded|ToStage|Staged)|StagingSize)"/' \
             "${present[@]}" 2>/dev/null
         # Steam API key presence (invalidate cache if key added/removed)
-        echo "steam_api_key=${STEAM_API_KEY:+set}"
+        local key="$STEAM_API_KEY$STEAM_LIST_SAVED"
+        echo "steam_api_key=${key:+set}"
     } | md5sum | cut -d' ' -f1
 }
 
@@ -435,7 +439,7 @@ detect_uninstalled_steam_games() {
     # when packageinfo.vdf has their license too: that's how family sharing reaches this account, and it
     # leaves out games that can't be shared. A member with private game details adds nothing.
     local _api_ok=false
-    if [[ -n "$STEAM_API_KEY" ]]; then
+    if [[ -n "$STEAM_API_KEY$STEAM_LIST_SAVED" ]]; then
         local steam_id="" _lc_cfg
         if [[ -f "$STEAM_DIR/config/loginusers.vdf" ]]; then
             steam_id=$(awk -F'"' '/^[[:space:]]*"[0-9]{17}"/ && !found { print $2; found=1 }' "$STEAM_DIR/config/loginusers.vdf")
@@ -460,7 +464,8 @@ detect_uninstalled_steam_games() {
                 _own=false; [[ "$_sid" == "$steam_id" ]] && _own=true
                 _api_cache="$CACHE_DIR/steam_api_library_$_sid.json"
                 _mtime=$(stat -c %Y "$_api_cache" 2>/dev/null || echo 0)
-                if (( $(date +%s) - _mtime >= 86400 )) || { $_own && [[ ! -f "$_known_licenses" ]]; }; then # Re-asked once a day
+                # Re-asked once a day. Not without the key (locked): the saved list does, however old
+                if [[ -n "$STEAM_API_KEY" ]] && { (( $(date +%s) - _mtime >= 86400 )) || { $_own && [[ ! -f "$_known_licenses" ]]; }; }; then
                     curl -sL --max-time 10 --retry 1 --retry-delay 2 --variable %STEAM_API_KEY --expand-url \
                         "https://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/?key={{STEAM_API_KEY}}&steamid=${_sid}&include_played_free_games=1&include_appinfo=1&format=json" \
                         -o "$_api_cache.tmp" 2>/dev/null || true

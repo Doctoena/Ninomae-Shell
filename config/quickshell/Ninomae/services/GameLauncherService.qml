@@ -1430,7 +1430,9 @@ Singleton {
         id: detectGamesProc
         running: false
         command: [Quickshell.shellPath("scripts/game-launcher/detect_games.sh"), root.cacheDir, root.boxArtDir]
-        environment: ({ STEAM_API_KEY: root.steamApiKey }) // Not an argument: any process can read those (ps)
+        // The key isn't an argument: any process can read those (ps). A locked keyring isn't "no key": the scan
+        // then keeps to the list Steam last sent
+        environment: ({ STEAM_API_KEY: root.steamApiKey, STEAM_KEY_LOCKED: KeyringStorage.loaded ? "" : "1" })
         // A scan that started before the keyring handed over the API key misses the API's games: run again
         onRunningChanged: {
             if (running) root._scanProblem = ""; // Its own warning, if any, comes on stderr
