@@ -521,9 +521,9 @@ Item {
     readonly property Item _sideMenuShown: [moreMenu, launchMenu, webMenu, libraryMenu, tagMenuPopup].find(d => d.visible && d._shown >= 1) ?? null
     readonly property var _rimNone: Array(16).fill(Qt.point(0, 0)) // A side menu's light points while it's tucked away
     readonly property real _railClear: railShape.r + 20 + 14 // How far the side menus keep from the rail's top and foot
-    readonly property real _rowGap: 2 // Between the rail's rows: joined
+    readonly property real _rowGap: sidebarRepeater.count > 4 ? 4 : 6 // Between the rail's rows, each a card
     readonly property real _wellPad: 0 // Round the rows (straight in the rail's well, as Play and the strip)
-    // The rows share out the room between the strip and the rail's foot (at least 44 px each), so the well reaches as far
+    // The rows share out the room between the strip and the rail's foot (at least 42 px each), so the well reaches as far
     // down the rail as Play is from its top. Whole pixels at rest (crisp), but not while the launcher grows into the
     // page (400 → 420 px from the grid): rounded down, every row stepped a pixel at a time and the lower ones jumped
     readonly property real _railRowH: {
@@ -531,7 +531,7 @@ Item {
         const foot = sidebarPanel.y + sidebarPanel.height - 18 - root._wellPad; // The well's foot, less its padding
         const room = foot - (sidebarContent.y + railWell.y + root._wellPad) - (n - 1) * root._rowGap;
         const share = room / n;
-        return Math.max(44, Number.isInteger(root.height) ? Math.floor(share) : share); // Moving: a fraction of a pixel
+        return Math.max(42, Number.isInteger(root.height) ? Math.floor(share) : share); // Moving: a fraction of a pixel
     }
     // What a Lutris game runs with (a game added by hand: only that it's a Flatpak), for the facts and their About
     readonly property string _runnerLabel: {
@@ -1126,12 +1126,12 @@ Item {
         id: topLeftButtons
         x: Math.round(sidebarContent.x + actionRowSlot.x)
         y: Math.round(sidebarContent.y + actionRowSlot.y)
-        spacing: 2; z: 11
+        spacing: 6; z: 11
         opacity: bannerFrame.opacity
-        RippleButton { // Back to the library: the strip's first piece, round on the left
+        RippleButton { // Back to the library: first in the strip
             id: backBtn
             width: root._stripCell; height: actionRowSlot.height
-            buttonRadius: Appearance.rounding.joined; padding: 0
+            buttonRadius: height / 2; padding: 0
             activeFocusOnTab: true
             colBackground: "transparent"
             colBackgroundHover: "transparent"
@@ -1139,7 +1139,6 @@ Item {
             contentItem: StripCell {
                 iconName: "arrow_back"
                 back: true
-                roundL: true
                 hot: backBtn.hovered || backBtn.activeFocus
                 pressed: backBtn.down
             }
@@ -1162,7 +1161,7 @@ Item {
         RippleButton {
             id: tagIconBtn
             width: root._stripCell; height: actionRowSlot.height
-            buttonRadius: Appearance.rounding.joined; padding: 0
+            buttonRadius: height / 2; padding: 0
             colBackground: "transparent"
             colBackgroundHover: "transparent"
             rippleEnabled: false // The cell shows the press, in its own round shape
@@ -1192,13 +1191,12 @@ Item {
         RippleButton {
             id: moreBtn
             width: root._stripLastCell; height: actionRowSlot.height; padding: 0
-            buttonRadius: Appearance.rounding.joined
+            buttonRadius: height / 2
             colBackground: "transparent"
             colBackgroundHover: "transparent"
             rippleEnabled: false // The cell shows the press, in its own round shape
             contentItem: StripCell {
                 iconName: "more_horiz"
-                roundR: true
                 on: moreMenu.open
                 hot: moreBtn.hovered
                 pressed: moreBtn.down
@@ -2029,7 +2027,7 @@ Item {
                 StyledToolTip { text: Translation.tr("Other ways to start it") }
             }
         }
-        Item { // Where the action strip goes, under Play (topLeftButtons is positioned on it): six joined pieces
+        Item { // Where the action strip goes, under Play (topLeftButtons is positioned on it): six capsules
             id: actionRowSlot
             Layout.fillWidth: true
             Layout.topMargin: 14; Layout.bottomMargin: 12 // Play's width
@@ -2070,7 +2068,7 @@ Item {
             actions.push({ icon: "public", label: qsTr("Web"), type: "web" });
             return actions;
         }
-        Item { // The menu: the rows as one joined stack (round only at its top and foot), each with its value in a disc at its right end
+        Item { // The menu: a card per row, each with its value in a disc at its right end
             id: railWell
             Layout.fillWidth: true
             implicitHeight: railRows.implicitHeight + 2 * root._wellPad
@@ -2092,10 +2090,7 @@ Item {
                         required property int index
                         Layout.fillWidth: true
                         Layout.preferredHeight: root._railRowH
-                        readonly property real outer: Math.min(22, height / 2)
-                        buttonRadius: 5
-                        buttonRadiusTop: index === 0 ? outer : 5
-                        buttonRadiusBottom: index === sidebarRepeater.count - 1 ? outer : 5
+                        buttonRadius: 18
                         padding: 0
                         activeFocusOnTab: true
                         colBackground: "transparent"
@@ -2144,13 +2139,12 @@ Item {
                             implicitHeight: actionBtn.Layout.preferredHeight
                             // On, as the sidebar's toggles: its panel open, or something new in it, the row tinted
                             readonly property bool tinted: actionBtn.panelOpen || actionBtn.unread > 0
-                            Rectangle { // The row: a piece of the stack
+                            Rectangle { // Its card
                                 id: namePiece
                                 anchors.fill: parent
-                                topLeftRadius: actionBtn.index === 0 ? actionBtn.outer : 5; topRightRadius: topLeftRadius
-                                bottomLeftRadius: actionBtn.index === sidebarRepeater.count - 1 ? actionBtn.outer : 5; bottomRightRadius: bottomLeftRadius
+                                radius: actionBtn.buttonRadius
                                 color: rowBody.tinted ? ColorUtils.transparentize(Appearance.colors.colPrimary, actionBtn.lit ? 0.74 : 0.8)
-                                    : Appearance.ink(actionBtn.lit ? 0.09 : 0.05)
+                                    : Appearance.ink(actionBtn.lit ? 0.1 : 0.06)
                                 Behavior on color { ColorAnimation { duration: 150 } }
                             }
                             Item { // Its circle, which says what's inside: the newest capture, ProtonDB's tier colour; solid
@@ -2298,11 +2292,11 @@ Item {
             }
         }
     }
-    // Back and the five, each a whole number of pixels, 2 px apart (a fractional width put the icons between pixels, a
+    // Back and the five, each a whole number of pixels, 6 px apart (a fractional width put the icons between pixels, a
     // touch off centre). The last (More) takes the pixels left over, so the strip still ends level with Play (split
     // between the ends instead, an odd width put those two icons half a pixel off)
-    readonly property int _stripCell: Math.floor((actionRowSlot.width - 10) / 6)
-    readonly property int _stripLastCell: Math.round(actionRowSlot.width) - 10 - 5 * _stripCell
+    readonly property int _stripCell: Math.floor((actionRowSlot.width - 30) / 6)
+    readonly property int _stripLastCell: Math.round(actionRowSlot.width) - 30 - 5 * _stripCell
     // For the Captures row: how many screenshots (find_screenshots.py, newest first, its folder on the first line)
     // and clips (a last "clips" line) the game has, for its pill: the total over a shots | clips bar
     property var _localShots: [] // Their file names
@@ -2557,7 +2551,7 @@ Item {
         property string tip
         signal flipped() // (not toggled(): buttons have that already)
         width: root._stripCell; height: actionRowSlot.height
-        buttonRadius: Appearance.rounding.joined; padding: 0
+        buttonRadius: height / 2; padding: 0
         colBackground: "transparent" // The piece draws it (StripCell)
         colBackgroundHover: "transparent"
         rippleEnabled: false // The cell shows the press, in its own round shape (a square ripple stuck out of it)
@@ -2571,9 +2565,8 @@ Item {
         onClicked: { if (!game) return; ti.flipped(); tiCell.bounce(); focus = false; }
         StyledToolTip { text: ti.tip }
     }
-    // A piece of the action strip under Play: glass like the rail's rows, 2 px from the next, round at the strip's
-    // ends. On, as the sidebar's toggles: the piece tinted in the accent (no rim), the icon in it and filled. A count
-    // (Tags) beside its icon
+    // A capsule of the action strip under Play. On, as the sidebar's toggles: tinted in the accent, the icon in it and
+    // filled. A count (Tags) beside its icon
     component StripCell: Item {
         id: cell
         property string iconName
@@ -2581,18 +2574,14 @@ Item {
         property bool hot: false
         property bool pressed: false // Held down
         property bool back: false // Back: its arrow quieter
-        property bool roundL: false
-        property bool roundR: false
         property int count: 0
         function bounce() { cellBounce.start(); }
         implicitHeight: 36
         Rectangle {
             anchors.fill: parent
-            topLeftRadius: cell.roundL ? height / 2 : 5; bottomLeftRadius: topLeftRadius
-            topRightRadius: cell.roundR ? height / 2 : 5; bottomRightRadius: topRightRadius
-            color: cell.on ? ColorUtils.transparentize(Appearance.colors.colPrimary, cell.pressed ? 0.68 : cell.hot ? 0.74 : 0.8)
-                : Appearance.ink(cell.pressed ? 0.12 : cell.hot ? 0.08 : 0.045)
-            border { width: cell.on ? 0 : 1; color: Appearance.ink(cell.hot ? 0.14 : 0.09) }
+            radius: height / 2
+            color: cell.on ? ColorUtils.transparentize(Appearance.colors.colPrimary, cell.pressed ? 0.6 : cell.hot ? 0.66 : 0.72)
+                : Appearance.ink(cell.pressed ? 0.13 : cell.hot ? 0.1 : 0.06)
             Behavior on color { ColorAnimation { duration: 150 } }
         }
         Row {

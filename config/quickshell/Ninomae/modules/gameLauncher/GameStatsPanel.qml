@@ -11,12 +11,12 @@ import Quickshell.Widgets
 // Library statistics. A header: ← Library joined to the page itself, tinted (Stats and the hours played), then three
 // facts as one capsule of joined pieces (games played, the last two weeks tinted, ProtonDB; the median and the tiers
 // in their tooltips). Under it, two wells: Recently played (what you've played most lately on its art with its time
-// big, joined to the latest as a stack of rows with when and a bar of their last two weeks, the one played last
-// tinted) and Most played (seven, ranked in discs with the top one lit, then the rest as one, in two stacked columns:
+// big, beside the latest as cards with when and a bar of their last two weeks, the one played last
+// tinted) and Most played (seven, ranked in discs with the top one lit, then the rest as one, in two columns of cards:
 // each with its share of all your time and when it was last played, dimmed after a year). Across the foot one slim
-// well: the drive as a bar of joined slices in one fading accent, a joined piece under each as wide as it (its cover,
+// well: the drive as a bar of slices in one fading accent, a card under each as wide as it (its cover,
 // name and size), what's downloading tinted with its slice filling up, free at the end, what uninstalled games left
-// on its title's line; the newest captures at its right end, the folders joined on after them. Every game opens its
+// on its title's line; the newest captures at its right end, the folders after them. Every game opens its
 // details.
 Item {
     id: root
@@ -273,7 +273,7 @@ Item {
     }
 
     // ─── Layout ───────────────────────────────────────────────
-    // As the home: the header straight on the launcher, then a block (its edge lit). In the block, Recently played
+    // As the home: the header straight on the launcher, then the wells. On top, Recently played
     // and Most played side by side, the drive and the captures in one slim well across the foot
     readonly property color _wellColor: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.45)
     ColumnLayout {
@@ -410,15 +410,13 @@ Item {
             }
         }
 
-        // ── The block: the two wells, then storage and captures ──
-        Rectangle {
+        // ── The two wells, then storage and captures, straight on the launcher ──
+        Item {
             id: block
             Layout.fillWidth: true
             Layout.fillHeight: true
-            radius: Appearance.rounding.normal
-            color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.55)
             ColumnLayout {
-                anchors { fill: parent; margins: 8 }
+                anchors.fill: parent
                 spacing: 8
                 visible: root._stats !== null
 
@@ -431,7 +429,7 @@ Item {
                     // Recently played: what you've played most lately on its art with its time big, then the latest
                     // as rows: when, and a bar of their time in the last two weeks
                     Item {
-                        Layout.preferredWidth: Math.round((block.width - 24) * 0.44) // From the block's: the row's own is the layout's, a loop
+                        Layout.preferredWidth: Math.round((block.width - 8) * 0.44) // From the block's: the row's own is the layout's, a loop
                         Layout.fillHeight: true
                         Well { anchors.fill: parent; radius: 24 }
                         // 4 px down, the 4 under it taken off: centred between the well's top and what's under it
@@ -440,13 +438,12 @@ Item {
                             id: recentHero
                             anchors { left: parent.left; top: recentTitle.bottom; bottom: parent.bottom; margins: 10; topMargin: 0 }
                             width: Math.round(parent.width * 0.42)
-                            topRightRadius: 5; bottomRightRadius: 5 // Joined to its rows
                             row: root._recentHero
                         }
                         StatList {
                             id: recentList
-                            anchors { left: recentHero.right; right: parent.right; top: recentHero.top; bottom: parent.bottom; leftMargin: recentHero.visible ? 2 : 10; rightMargin: 10; bottomMargin: 10 }
-                            spacing: 2
+                            anchors { left: recentHero.right; right: parent.right; top: recentHero.top; bottom: parent.bottom; leftMargin: recentHero.visible ? 6 : 10; rightMargin: 10; bottomMargin: 10 }
+                            spacing: 6
                             model: root._recentRows
                             readonly property real maxRecent: Math.max(1, ...root._recentRows.map(r => r.recentMin))
                             // Whole rows only: as many as fit at about 38 px, stretched to fill it exactly (none cut off)
@@ -456,11 +453,6 @@ Item {
                             delegate: RecentRow {
                                 required property var modelData
                                 required property int index
-                                // One stack with the hero: round only on its outer corners
-                                buttonRadiusTopLeft: recentHero.visible || index > 0 ? 5 : 18
-                                buttonRadiusBottomLeft: recentHero.visible || index < recentList.count - 1 ? 5 : 18
-                                buttonRadiusTopRight: index === 0 ? 18 : 5
-                                buttonRadiusBottomRight: index === recentList.count - 1 ? 18 : 5
                                 latest: index === 0
                                 width: recentList.width
                                 height: recentList.rowHeight
@@ -484,10 +476,10 @@ Item {
                         }
                         GridView {
                             id: mostList
-                            anchors { left: parent.left; right: parent.right; top: mostTitle.bottom; bottom: parent.bottom; margins: 10; topMargin: 0 }
+                            anchors { left: parent.left; right: parent.right; top: mostTitle.bottom; bottom: parent.bottom; margins: 10; topMargin: 0; rightMargin: 4 } // Each cell ends in the 6 px gap
                             interactive: false
                             cellWidth: Math.floor(width / 2)
-                            cellHeight: Math.floor((height + 2) / 4)
+                            cellHeight: Math.floor((height + 6) / 4)
                             // Seven games, then all the others as one: each with its share of all your time (its
                             // bar too), when it was last played beside its name, dimmed when that's over a year ago
                             readonly property var rows: {
@@ -501,11 +493,7 @@ Item {
                                 required property var modelData
                                 required property int index
                                 readonly property bool others: modelData.others !== undefined
-                                readonly property int line: Math.floor(index / 2)
-                                width: mostList.cellWidth - 7; height: mostList.cellHeight - 2
-                                // Each column one stack: round only at its top and foot
-                                buttonRadiusTop: line === 0 ? 18 : 5
-                                buttonRadiusBottom: line === Math.floor((mostList.count - 1) / 2) ? 18 : 5
+                                width: mostList.cellWidth - 6; height: mostList.cellHeight - 6
                                 game: others ? { name: modelData.others === 1 ? Translation.tr("1 other game") : Translation.tr("%1 other games").arg(root._thousands(modelData.others)), _placeholder: true } : modelData.game
                                 rank: others ? 0 : index + 1
                                 rankLabel: others ? "…" : ""
@@ -571,7 +559,7 @@ Item {
                             id: slices
                             anchors { left: parent.left; right: parent.right; top: storageTitle.bottom; topMargin: -4 }
                             height: 60 // The bar, then the pieces under it
-                            spacing: 2 // Joined: round only at the bar's two ends
+                            spacing: 6
                             readonly property real minSlice: 108
                             readonly property real freeWidth: root._freeBytes >= 0 ? 150 : 0
                             readonly property var downloads: root._downloads.slice(0, 2) // More are in Downloads
@@ -592,20 +580,16 @@ Item {
                                     required property var modelData
                                     required property int index
                                     readonly property string cover: GameLauncherService.localArt(modelData.game, "boxArt")
-                                    readonly property bool first: index === 0
-                                    readonly property bool last: index === root._driveSlices.length - 1 && slices.downloads.length === 0 && slices.freeWidth === 0
                                     width: slices.widths[index] ?? 0
                                     height: slices.height
                                     Rectangle {
                                         width: parent.width * (root.animationReady ? 1 : 0)
                                         height: 10
-                                        topLeftRadius: slice.first ? 5 : 2; bottomLeftRadius: topLeftRadius
-                                        topRightRadius: slice.last ? 5 : 2; bottomRightRadius: topRightRadius
+                                        radius: 5
                                         color: root._sliceColor(slice.modelData.slice)
                                         Behavior on width { NumberAnimation { duration: Appearance.durations.large; easing.type: Easing.OutCubic } }
                                     }
                                     SlicePiece { // Its cover in a round, its name over its size
-                                        first: slice.first; last: slice.last
                                         hovered: sliceHover.hovered && !!slice.modelData.game
                                         ClippingRectangle {
                                             id: sliceCover
@@ -654,25 +638,21 @@ Item {
                                     required property int index
                                     readonly property var item: root._downloadItem(modelData.appid) // Live
                                     readonly property real progress: Math.max(0, Math.min(1, item?.progress ?? 0))
-                                    readonly property bool last: index === slices.downloads.length - 1 && slices.freeWidth === 0
                                     width: slices.downloadWidth
                                     height: slices.height
                                     Rectangle {
                                         width: parent.width; height: 10
-                                        topLeftRadius: root._driveSlices.length === 0 && dlSlice.index === 0 ? 5 : 2; bottomLeftRadius: topLeftRadius
-                                        topRightRadius: dlSlice.last ? 5 : 2; bottomRightRadius: topRightRadius
+                                        radius: 5
                                         color: Appearance.ink(0.07)
                                         Rectangle {
-                                            width: Math.max(4, parent.width * dlSlice.progress)
+                                            width: Math.max(height, parent.width * dlSlice.progress)
                                             height: parent.height
-                                            topLeftRadius: parent.topLeftRadius; bottomLeftRadius: parent.bottomLeftRadius
-                                            topRightRadius: 2; bottomRightRadius: 2
+                                            radius: 5
                                             color: Appearance.colors.colPrimary
                                             Behavior on width { NumberAnimation { duration: Appearance.durations.large; easing.type: Easing.OutCubic } }
                                         }
                                     }
                                     SlicePiece {
-                                        first: root._driveSlices.length === 0 && dlSlice.index === 0; last: dlSlice.last
                                         tinted: true
                                         hovered: dlHover.hovered
                                         Disc { anchors.verticalCenter: parent.verticalCenter; lit: true; icon: "download" }
@@ -707,9 +687,8 @@ Item {
                                 visible: slices.freeWidth > 0
                                 width: slices.freeWidth
                                 height: slices.height
-                                Rectangle { width: parent.width; height: 10; topLeftRadius: 2; bottomLeftRadius: 2; topRightRadius: 5; bottomRightRadius: 5; color: Appearance.ink(0.05) }
+                                Rectangle { width: parent.width; height: 10; radius: 5; color: Appearance.ink(0.05) }
                                 SlicePiece {
-                                    first: root._driveSlices.length === 0 && slices.downloads.length === 0; last: true
                                     leftPadding: 12
                                     Column {
                                         anchors.verticalCenter: parent.verticalCenter
@@ -771,8 +750,8 @@ Item {
                         }
                         Row {
                             id: capturesRow
-                            anchors { left: parent.left; right: folders.left; rightMargin: folders.visible ? 2 : 0; top: capturesTitle.bottom; bottom: parent.bottom; topMargin: -6 }
-                            spacing: 2 // Joined: round only at the row's ends (the folders joined on after it)
+                            anchors { left: parent.left; right: folders.left; rightMargin: folders.visible ? 6 : 0; top: capturesTitle.bottom; bottom: parent.bottom; topMargin: -6 }
+                            spacing: 6
                             clip: true
                             // As many as fit at 16:9, widened a little to fill the row exactly
                             readonly property int fits: Math.max(1, Math.floor((width + spacing) / (height * 16 / 9 + spacing)))
@@ -781,22 +760,18 @@ Item {
                                 model: captures.latest.slice(0, capturesRow.fits)
                                 CaptureThumb {
                                     required property var modelData
-                                    required property int index
-                                    readonly property real leftR: index === 0 ? Appearance.rounding.small : 4
-                                    readonly property real rightR: !folders.visible && index === Math.min(captures.latest.length, capturesRow.fits) - 1 ? Appearance.rounding.small : 4
-                                    topLeftRadius: leftR; bottomLeftRadius: leftR; topRightRadius: rightR; bottomRightRadius: rightR
                                     width: capturesRow.thumbW
                                     height: capturesRow.height
                                     capture: modelData
                                 }
                             }
                         }
-                        Column { // The folders (each opens in the file manager), joined on at the row's end
+                        Column { // The folders (each opens in the file manager), at the row's end
                             id: folders
                             visible: folderPieces.count > 0
                             anchors { right: parent.right; top: capturesRow.top }
                             width: visible ? 84 : 0
-                            spacing: 2
+                            spacing: 6
                             Repeater {
                                 id: folderPieces
                                 model: [
@@ -805,14 +780,10 @@ Item {
                                 ].filter(f => f.dir !== "")
                                 RippleButton {
                                     required property var modelData
-                                    required property int index
-                                    readonly property real outer: Appearance.rounding.small
                                     implicitWidth: folders.width
-                                    implicitHeight: Math.floor((capturesRow.height - 2 * (folderPieces.count - 1)) / folderPieces.count)
+                                    implicitHeight: Math.floor((capturesRow.height - 6 * (folderPieces.count - 1)) / folderPieces.count)
                                     padding: 0; horizontalPadding: 0
-                                    buttonRadius: 4
-                                    buttonRadiusTopRight: index === 0 ? outer : 4
-                                    buttonRadiusBottomRight: index === folderPieces.count - 1 ? outer : 4
+                                    buttonRadius: height / 2
                                     colBackground: Appearance.ink(0.05)
                                     colBackgroundHover: Appearance.ink(0.09)
                                     colRipple: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.85)
@@ -883,34 +854,17 @@ Item {
             }
         }
     }
-    Rectangle { // The block's fine edge light, round it and along its top
-        x: page.x + block.x; y: page.y + block.y
-        width: block.width; height: block.height
-        radius: Appearance.rounding.normal
-        color: "transparent"
-        opacity: page.opacity
-        border { width: 1; color: Appearance.ink(0.16) }
-        EdgeLight {
-            anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 40; rightMargin: 40 }
-            strength: 0.3
-        }
-    }
-
     // ─── Components ───────────────────────────────────────────
-    // The piece under a storage slice, as wide as it: joined to its neighbours (round only at the row's two ends),
-    // tinted for a download. Its children go in a row, centred down it
+    // The card under a storage slice, as wide as it, tinted for a download. Its children go in a row, centred down it
     component SlicePiece: Rectangle {
         id: piece
-        property bool first: false
-        property bool last: false
         property bool tinted: false
         property bool hovered: false
         property real leftPadding: 8
         default property alias content: pieceRow.data
         y: 14
         width: parent.width; height: 46
-        topLeftRadius: first ? 14 : 5; bottomLeftRadius: topLeftRadius
-        topRightRadius: last ? 14 : 5; bottomRightRadius: topRightRadius
+        radius: 14
         color: tinted ? ColorUtils.transparentize(Appearance.colors.colPrimary, hovered ? 0.72 : 0.8) : Appearance.ink(hovered ? 0.09 : 0.05)
         clip: true
         Row {
@@ -1030,7 +984,7 @@ Item {
         readonly property bool fresh: Date.now() - (row?.last ?? 0) < 7 * 86400000
         implicitHeight: 38
         padding: 0; horizontalPadding: 0
-        buttonRadius: 5
+        buttonRadius: 16
         colBackground: latest ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : Appearance.ink(0.05)
         colBackgroundHover: latest ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.72) : Appearance.ink(0.09)
         colRipple: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.85)
