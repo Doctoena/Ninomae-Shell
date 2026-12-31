@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The time zones to pick from in Settings (modules/settings/TimeSection.qml), as JSON:
 
-{"now": "America/Edmonton", "zones": [{"id", "city", "country", "code", "minutes"}]}
+{"now": "Europe/London", "zones": [{"id", "city", "country", "code", "minutes"}]}
 
 `minutes` is how far it is from UTC today. In the time zone database's order: a country's main cities come first.
 """

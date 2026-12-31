@@ -13,7 +13,7 @@ import qs.modules.common.widgets
  */
 ContentSection {
     id: section
-    property string now: "" // "America/Edmonton"
+    property string now: "" // "Europe/London"
     property var zones: [] // scripts/time/zones.py: { id, city, country, code, minutes }
     readonly property var zone: zones.find(z => z.id === now) ?? null
     property bool choosing: false

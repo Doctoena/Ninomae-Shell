@@ -237,7 +237,7 @@ def unfold(text):
 
 def unescape(value):
     text = re.sub(r"\\(.)", lambda m: "\n" if m.group(1) in "nN" else m.group(1), value)
-    # Some apps escape twice ("NW\\\, Edmonton" on the server): the commas and semicolons still escaped after one pass
+    # Some apps escape twice ("High St\\\, London" on the server): the commas and semicolons still escaped after one pass
     return re.sub(r"\\([,;])", r"\1", text)
 
 

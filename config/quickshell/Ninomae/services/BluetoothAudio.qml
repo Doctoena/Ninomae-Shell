@@ -7,7 +7,7 @@ import Quickshell.Io
  * A Bluetooth headset's audio mode, from its PipeWire device: "hq" (A2DP: the best sound, no mic) or "mic" (the
  * headset profile: the mic on, lower quality). Each mode picks the device's best codec for it (the highest priority).
  * The control centre's Bluetooth page refreshes it while open.
- *   modes["80:7B:1E:04:6A:57"]: { id, mode: "hq" | "mic" | "", hq: profile index | null, mic: … }
+ *   modes["00:11:22:33:44:55"]: { id, mode: "hq" | "mic" | "", hq: profile index | null, mic: … }
  *   set(address, "mic")
  */
 Singleton {
