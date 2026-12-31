@@ -52,7 +52,7 @@ RowLayout {
         contentItem: MaterialSymbol {
             anchors.centerIn: parent
             text: root.revealed ? "visibility_off" : "visibility"
-            iconSize: 17
+            iconSize: 18
             color: Appearance.colors.colOnLayer1
         }
         StyledToolTip { text: root.revealed ? Translation.tr("Hide") : Translation.tr("Show") }

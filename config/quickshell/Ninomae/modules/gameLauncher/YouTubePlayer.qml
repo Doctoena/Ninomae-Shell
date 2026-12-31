@@ -477,7 +477,7 @@ Item {
             MaterialSymbol {
                 anchors.centerIn: parent
                 text: rb.symbol
-                fill: 1; iconSize: rb.lit ? 22 : 19
+                fill: 1; iconSize: rb.lit ? 22 : 20
                 color: rb.lit ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
             }
         }

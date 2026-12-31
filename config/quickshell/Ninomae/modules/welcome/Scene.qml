@@ -256,7 +256,7 @@ ClippingRectangle {
             Row {
                 id: savedRow
                 x: 9; anchors.verticalCenter: parent.verticalCenter; spacing: 10
-                Rectangle { width: 40; height: 40; radius: 20; color: Appearance.colors.colPrimary; MaterialSymbol { anchors.centerIn: parent; text: "movie"; fill: 1; iconSize: 21; color: Appearance.colors.colOnPrimary } }
+                Rectangle { width: 40; height: 40; radius: 20; color: Appearance.colors.colPrimary; MaterialSymbol { anchors.centerIn: parent; text: "movie"; fill: 1; iconSize: 22; color: Appearance.colors.colOnPrimary } }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
                     StyledText { text: Translation.tr("Clip saved"); font.weight: Font.DemiBold; font.pixelSize: 13; color: Appearance.colors.colOnLayer0 }

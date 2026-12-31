@@ -442,7 +442,7 @@ Item {
                                 radius: width / 2
                                 color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.78)
                             }
-                            MaterialSymbol { anchors.centerIn: parent; text: root.editing ? "edit_calendar" : root.copyOf ? "content_copy" : "event"; iconSize: 21; fill: 1; color: Appearance.colors.colOnPrimary }
+                            MaterialSymbol { anchors.centerIn: parent; text: root.editing ? "edit_calendar" : root.copyOf ? "content_copy" : "event"; iconSize: 22; fill: 1; color: Appearance.colors.colOnPrimary }
                         }
                         StyledText {
                             anchors.verticalCenter: parent.verticalCenter
@@ -1320,7 +1320,7 @@ Item {
                 height: 30
                 radius: 10
                 color: Appearance.ink(0.08)
-                MaterialSymbol { anchors.centerIn: parent; text: wellRow.symbol; iconSize: 17; color: Appearance.colors.colPrimary }
+                MaterialSymbol { anchors.centerIn: parent; text: wellRow.symbol; iconSize: 18; color: Appearance.colors.colPrimary }
             }
             StyledText {
                 x: 49

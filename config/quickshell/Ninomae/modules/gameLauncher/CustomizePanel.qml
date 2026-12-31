@@ -412,7 +412,7 @@ LauncherTopPanel {
                 MaterialSymbol {
                     anchors.centerIn: parent
                     text: band.icon
-                    iconSize: Math.round(parent.size * 0.55)
+                    iconSize: Math.round(parent.size * 0.275) * 2
                     fill: 1
                     color: band.open ? Appearance.colors.colOnPrimary : "white"
                 }
@@ -760,7 +760,7 @@ LauncherTopPanel {
                                 MaterialSymbol {
                                     anchors.centerIn: parent
                                     text: cell.applying ? "progress_activity" : "check"
-                                    iconSize: 13
+                                    iconSize: 14
                                     color: Appearance.colors.colOnPrimary
                                     RotationAnimation on rotation { running: cell.applying; from: 0; to: 360; duration: 900; loops: Animation.Infinite }
                                 }
@@ -895,7 +895,7 @@ LauncherTopPanel {
                                 }
                                 MaterialSymbol {
                                     anchors.centerIn: parent
-                                    text: effectTile.modelData.icon; iconSize: 17; fill: 1
+                                    text: effectTile.modelData.icon; iconSize: 18; fill: 1
                                     color: effectTile.inUse ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer3
                                 }
                             }

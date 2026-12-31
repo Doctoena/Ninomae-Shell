@@ -1160,7 +1160,7 @@ Item {
         Item { // The icon, centred on the text's first line
             width: 16
             height: detailText.contentHeight / Math.max(1, detailText.lineCount)
-            MaterialSymbol { anchors.centerIn: parent; text: detail.symbol; iconSize: 15; color: Appearance.colors.colSubtextGlass }
+            MaterialSymbol { anchors.centerIn: parent; text: detail.symbol; iconSize: 16; color: Appearance.colors.colSubtextGlass }
         }
         StyledText {
             id: detailText

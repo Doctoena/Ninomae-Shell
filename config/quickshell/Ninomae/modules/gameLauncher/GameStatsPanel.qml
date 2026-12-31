@@ -929,9 +929,9 @@ Item {
         property string label: ""
         implicitWidth: size; implicitHeight: size
         width: size; height: size
-        Rectangle { anchors.centerIn: parent; width: disc.size + 7; height: width; radius: width / 2; visible: disc.lit; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82) }
+        Rectangle { anchors.centerIn: parent; width: disc.size + 8; height: width; radius: width / 2; visible: disc.lit; color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.82) }
         Rectangle { anchors.fill: parent; radius: width / 2; color: disc.lit ? Appearance.colors.colPrimary : Appearance.ink(0.09) }
-        MaterialSymbol { anchors.centerIn: parent; visible: disc.icon !== ""; text: disc.icon; iconSize: Math.round(disc.size * 0.6); fill: 1
+        MaterialSymbol { anchors.centerIn: parent; visible: disc.icon !== ""; text: disc.icon; iconSize: Math.round(disc.size * 0.3) * 2; fill: 1
             color: disc.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colSubtext }
         StyledText { anchors.centerIn: parent; visible: disc.label !== ""; text: disc.label
             font.pixelSize: Math.round(disc.size * 0.48)

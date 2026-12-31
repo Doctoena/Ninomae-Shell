@@ -573,7 +573,7 @@ ApplicationWindow {
                                     anchors.fill: parent
                                     radius: 14
                                     color: Appearance.colors.colPrimary
-                                    MaterialSymbol { anchors.centerIn: parent; text: piece.symbol; iconSize: 17; color: Appearance.colors.colOnPrimary }
+                                    MaterialSymbol { anchors.centerIn: parent; text: piece.symbol; iconSize: 16; color: Appearance.colors.colOnPrimary }
                                 }
                             }
                             StyledText {

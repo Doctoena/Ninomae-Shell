@@ -768,7 +768,7 @@ Scope {
                                         visible: !failButton.lead
                                         anchors.centerIn: parent
                                         text: failButton.modelData.symbol ?? ""
-                                        iconSize: 17
+                                        iconSize: 18
                                         fill: 1
                                         color: Appearance.colors.colInk
                                     }

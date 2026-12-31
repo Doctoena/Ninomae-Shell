@@ -302,7 +302,7 @@ LauncherTopPanel {
                                             MaterialSymbol {
                                                 anchors.centerIn: parent
                                                 text: banner.row ? root.stateIcon(banner.row) : ""
-                                                iconSize: 13; fill: 1
+                                                iconSize: 14; fill: 1
                                                 color: banner.live ? Appearance.colors.colOnPrimary : "white"
                                             }
                                         }
@@ -738,7 +738,7 @@ LauncherTopPanel {
                 anchors.centerIn: parent
                 visible: rowItem.cover === ""
                 text: rowItem.game ? "sports_esports" : "build"
-                iconSize: 13
+                iconSize: 14
                 color: Appearance.colors.colPrimary
             }
         }
@@ -923,7 +923,7 @@ LauncherTopPanel {
                     Rectangle {
                         anchors.centerIn: parent
                         visible: capsule.lit && !capsule.big
-                        width: 27; height: 27; radius: width / 2
+                        width: 28; height: 28; radius: width / 2
                         color: ColorUtils.transparentize(capsule.colour, 0.8)
                     }
                     Rectangle {

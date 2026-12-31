@@ -182,7 +182,7 @@ GroupButton {
                 MaterialSymbol {
                     anchors.centerIn: parent
                     text: "chevron_right"
-                    iconSize: 17
+                    iconSize: 18
                     opacity: menuArea.containsMouse ? 1 : 0.55
                     color: root.lit ? Appearance.colors.colPrimary : Appearance.colors.colSubtextGlass
                     Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }

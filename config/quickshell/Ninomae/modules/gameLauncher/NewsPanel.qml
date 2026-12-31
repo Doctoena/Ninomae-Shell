@@ -310,7 +310,7 @@ LauncherTopPanel {
                                 width: 22; height: 22; radius: 11
                                 color: Appearance.colors.colArtAccent
                                 Rectangle { anchors.centerIn: parent; width: 28; height: 28; radius: 14; z: -1; color: ColorUtils.transparentize(Appearance.colors.colArtAccent, 0.8) }
-                                MaterialSymbol { anchors.centerIn: parent; text: "build"; iconSize: 13; fill: 1; color: Appearance.colors.colOnPrimary }
+                                MaterialSymbol { anchors.centerIn: parent; text: "build"; iconSize: 14; fill: 1; color: Appearance.colors.colOnPrimary }
                             }
                             StyledText {
                                 anchors.verticalCenter: parent.verticalCenter
@@ -393,7 +393,7 @@ LauncherTopPanel {
             width: 42; height: 38
             topLeftRadius: height / 2; bottomLeftRadius: height / 2; topRightRadius: 5; bottomRightRadius: 5
             color: root.glassOverArt
-            MaterialSymbol { anchors.centerIn: parent; text: "newspaper"; iconSize: 19; fill: 1; color: Appearance.colors.colOnLayer0 }
+            MaterialSymbol { anchors.centerIn: parent; text: "newspaper"; iconSize: 20; fill: 1; color: Appearance.colors.colOnLayer0 }
         }
         FilterTab { label: Translation.tr("All"); on: !root.updatesOnly; onClicked: Config.options.gameLauncher.newsUpdatesOnly = false }
         FilterTab { last: true; label: Translation.tr("Updates"); on: root.updatesOnly; onClicked: Config.options.gameLauncher.newsUpdatesOnly = true }

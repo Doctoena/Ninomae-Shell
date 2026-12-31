@@ -350,7 +350,7 @@ Item {
                             height: 26
                             radius: 13
                             color: Appearance.colors.colError
-                            MaterialSymbol { anchors.centerIn: parent; text: "content_cut"; iconSize: 15; fill: 1; color: Appearance.colors.colOnError }
+                            MaterialSymbol { anchors.centerIn: parent; text: "content_cut"; iconSize: 16; fill: 1; color: Appearance.colors.colOnError }
                         }
                         Rectangle {
                             anchors { fill: parent; margins: -2 }

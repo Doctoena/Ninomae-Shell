@@ -53,7 +53,7 @@ Item {
             anchors.centerIn: parent
             text: header.page.icon
             rotation: header.page.iconRotation || 0
-            iconSize: 23
+            iconSize: 24
             fill: 1
             color: Appearance.colors.colPrimary
         }

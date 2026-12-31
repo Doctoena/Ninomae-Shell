@@ -8,7 +8,7 @@ IconButton {
     size: 30
     round: true
     filled: true
-    iconSize: 15
+    iconSize: 16
     colBackground: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.84)
     colBackgroundHover: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.74)
     colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.6)

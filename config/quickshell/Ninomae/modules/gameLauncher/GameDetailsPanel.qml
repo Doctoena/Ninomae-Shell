@@ -1582,7 +1582,7 @@ Item {
                         width: 28; height: 28; radius: 14
                         color: parent.lit ? Appearance.colors.colPrimary : ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
                         Behavior on color { ColorAnimation { duration: 150 } }
-                        MaterialSymbol { anchors.centerIn: parent; text: "sell"; iconSize: 15; fill: 1; color: parent.parent.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary }
+                        MaterialSymbol { anchors.centerIn: parent; text: "sell"; iconSize: 16; fill: 1; color: parent.parent.lit ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary }
                     }
                     TextInput {
                         id: tagInputField

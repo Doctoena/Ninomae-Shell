@@ -16,6 +16,6 @@ RippleButton {
     colRipple: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
     StyledToolTip { text: root.hint }
     contentItem: Item {
-        MaterialSymbol { anchors.centerIn: parent; text: root.symbol; iconSize: 17; color: Appearance.colors.colPrimary }
+        MaterialSymbol { anchors.centerIn: parent; text: root.symbol; iconSize: 18; color: Appearance.colors.colPrimary }
     }
 }

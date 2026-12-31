@@ -62,7 +62,7 @@ GridLayout {
                 MaterialSymbol {
                     anchors.centerIn: parent
                     text: root.applying === tile.modelData ? "hourglass_top" : "check"
-                    iconSize: 17
+                    iconSize: 16
                     color: Appearance.colors.colOnPrimary
                 }
             }

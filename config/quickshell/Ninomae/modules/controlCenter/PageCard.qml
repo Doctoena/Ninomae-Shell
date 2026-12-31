@@ -87,7 +87,7 @@ FocusScope {
             MaterialSymbol {
                 anchors.centerIn: parent
                 text: root.symbol
-                iconSize: 27
+                iconSize: 28
                 fill: 1
                 color: root.tint
             }

@@ -37,7 +37,7 @@ ContentSection {
                         MaterialSymbol {
                             anchors.centerIn: parent
                             text: root.updates.iconFor(change.modelData.name)
-                            iconSize: 19
+                            iconSize: 20
                             color: Appearance.colors.colPrimary
                         }
                     }

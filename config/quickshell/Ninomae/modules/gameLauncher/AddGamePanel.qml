@@ -260,7 +260,7 @@ LauncherTopPanel {
                                 color: factChip.modelData.lit ? root.inColour : Appearance.ink(0.1)
                                 MaterialSymbol {
                                     anchors.centerIn: parent
-                                    text: factChip.modelData.icon; iconSize: 13; fill: 1
+                                    text: factChip.modelData.icon; iconSize: 14; fill: 1
                                     color: factChip.modelData.lit ? ColorUtils.mix(root.inColour, "black", 0.75) : Appearance.colors.colOnLayer0
                                 }
                             }
@@ -317,7 +317,7 @@ LauncherTopPanel {
                         MaterialSymbol {
                             anchors.centerIn: parent
                             text: root.currentIn ? "open_in_new" : "library_add"
-                            iconSize: 21; fill: 1
+                            iconSize: 22; fill: 1
                             color: root.currentIn ? Appearance.colors.colOnLayer0 : Appearance.colors.colOnPrimary
                         }
                     }
@@ -371,7 +371,7 @@ LauncherTopPanel {
                         MaterialSymbol {
                             anchors.centerIn: parent
                             text: bin.armed ? "delete_forever" : "delete"
-                            iconSize: 19
+                            iconSize: 20
                             fill: bin.armed ? 1 : 0
                             color: bin.armed ? Appearance.colors.colOnError : bin.hovered ? Appearance.colors.colError : Appearance.colors.colOnLayer0
                         }

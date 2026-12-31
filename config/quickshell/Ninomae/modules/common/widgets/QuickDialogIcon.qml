@@ -19,7 +19,7 @@ Rectangle {
     MaterialSymbol {
         anchors.centerIn: parent
         text: root.icon
-        iconSize: 19
+        iconSize: 20
         fill: root.active ? 1 : 0
         color: root.active ? root.inkOnAccent : Appearance.colors.colOnLayer2
     }

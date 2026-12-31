@@ -257,7 +257,7 @@ Scope {
                         MaterialSymbol {
                             anchors.centerIn: parent
                             text: root.fixed ? "task_alt" : "check"
-                            iconSize: 15
+                            iconSize: 16
                             fill: 1
                             color: Appearance.colors.colOnPrimary
                         }
@@ -398,7 +398,7 @@ Scope {
                                     MaterialSymbol {
                                         anchors.centerIn: parent
                                         text: cornerButton.modelData.symbol
-                                        iconSize: 17
+                                        iconSize: 18
                                         fill: 1
                                         color: cornerButton.lead ? Appearance.colors.colOnPrimary : Appearance.colors.colInk
                                     }

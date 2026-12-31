@@ -34,7 +34,7 @@ RippleButton {
         MaterialSymbol {
             anchors.centerIn: parent
             text: pb.iconName
-            iconSize: 17
+            iconSize: 18
             fill: pb.lit ? 1 : 0
             color: pb.armed ? Appearance.colors.colOnError : pb.lit ? Appearance.colors.colArtAccent : pb.danger ? Appearance.colors.colArtError : "white"
         }

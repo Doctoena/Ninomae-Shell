@@ -282,7 +282,7 @@ ComboBox {
                             MaterialSymbol {
                                 anchors.centerIn: parent
                                 text: "check"
-                                iconSize: 17
+                                iconSize: 18
                                 color: Appearance.colors.colPrimary
                             }
                         }

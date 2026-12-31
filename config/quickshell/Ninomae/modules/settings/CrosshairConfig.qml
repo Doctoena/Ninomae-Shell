@@ -700,7 +700,7 @@ ContentPage {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 26; height: 26
                 Rectangle { anchors.fill: parent; radius: width / 2; color: Appearance.ink(gameChip.on && removeArea.containsMouse ? 0.12 : 0) }
-                MaterialSymbol { anchors.centerIn: parent; text: gameChip.on ? "close" : "add"; iconSize: 15; color: removeArea.containsMouse ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext }
+                MaterialSymbol { anchors.centerIn: parent; text: gameChip.on ? "close" : "add"; iconSize: 14; color: removeArea.containsMouse ? Appearance.colors.colOnLayer1 : Appearance.colors.colSubtext }
                 StyledToolTip { text: Translation.tr("Turn it off for this game"); extraVisibleCondition: gameChip.on && removeArea.containsMouse }
             }
         }

@@ -100,7 +100,7 @@ Item {
         MaterialSymbol {
             anchors.centerIn: parent
             text: root.symbol
-            iconSize: 19
+            iconSize: 20
             fill: 1
             color: root.ink
         }

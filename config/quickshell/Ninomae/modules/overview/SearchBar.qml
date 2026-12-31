@@ -101,7 +101,7 @@ Item {
             searchInput.forceActiveFocus();
         }
         contentItem: Item {
-            MaterialSymbol { anchors.centerIn: parent; text: "close"; iconSize: 17; color: Appearance.colors.colOnSurfaceVariant }
+            MaterialSymbol { anchors.centerIn: parent; text: "close"; iconSize: 18; color: Appearance.colors.colOnSurfaceVariant }
         }
     }
 }

@@ -124,7 +124,7 @@ ColumnLayout {
                 visible: root.asker.icon === ""
                 anchors.centerIn: parent
                 text: root.asker.symbol
-                iconSize: 27
+                iconSize: 28
                 fill: 1
                 color: root.tint
             }

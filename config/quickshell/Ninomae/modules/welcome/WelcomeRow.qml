@@ -52,7 +52,7 @@ Rectangle {
                 MaterialSymbol {
                     anchors.centerIn: parent
                     text: root.symbol
-                    iconSize: Math.round(parent.width * 0.55)
+                    iconSize: Math.round(parent.width * 0.275) * 2
                     fill: root.on ? 1 : 0
                     color: root.on ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
                 }
