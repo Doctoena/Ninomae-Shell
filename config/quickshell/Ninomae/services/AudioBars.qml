@@ -81,7 +81,7 @@ Singleton {
                 lows = frame.map(() => 0);
                 highs = frame.map(() => 0.3);
             }
-            const glide = 0.004; // Per frame: about four seconds
+            const glide = 0.008; // Per frame: about four seconds, at visualizer.conf's 30 a second
             let top = 0;
             frame.forEach((level, i) => {
                 highs[i] = Math.max(level, highs[i] + (level - highs[i]) * glide);
