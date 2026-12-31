@@ -7,6 +7,7 @@ AndroidQuickToggleButton {
     statusText: Network.networkName
     toggled: Network.wifiStatus !== "disabled"
     buttonIcon: Network.materialSymbol
+    iconUnder: Network.wifiUnder
     mainAction: () => Network.toggleWifi()
     altAction: () => {
         root.openMenu()

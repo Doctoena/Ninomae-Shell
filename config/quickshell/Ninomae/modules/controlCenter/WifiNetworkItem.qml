@@ -21,7 +21,8 @@ RowButton {
         : !(wifiNetwork?.isSecure ?? true) ? Translation.tr("Open") : ""
     leading: RowSquircle {
         accent: root.current
-        symbol: Network.wifiBars(root.strength)
+        symbol: Network.wifiArcs(root.strength)
+        under: "wifi"
     }
     expanded: wifiNetwork?.askingPassword ?? false
     onClicked: Network.connectToWifiNetwork(wifiNetwork)

@@ -7,6 +7,7 @@ import Quickshell
 QuickToggleButton {
     toggled: Network.wifiStatus !== "disabled"
     buttonIcon: Network.materialSymbol
+    iconUnder: Network.wifiUnder
     onClicked: Network.toggleWifi()
     altAction: () => {
         Quickshell.execDetached(["bash", "-c", `${Network.ethernet ? Config.options.apps.networkEthernet : Config.options.apps.network}`])

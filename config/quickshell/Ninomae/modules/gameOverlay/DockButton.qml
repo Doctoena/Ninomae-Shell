@@ -8,7 +8,7 @@ import QtQuick
 // its tooltip (which says why)
 Item {
     id: root
-    property string symbol
+    property string symbol // None: a red dot, for recording
     property string label
     property string tip
     property real nudge: 0 // For an icon that's drawn off its own middle
@@ -32,6 +32,14 @@ Item {
         color: root.solid ? (root.pointed ? ColorUtils.mix(root.tone, Appearance.colors.colInk, 0.88) : root.tone)
             : root.warns ? ColorUtils.transparentize(root.tone, root.pointed ? 0.76 : 0.86) : Appearance.ink(root.pointed ? 0.16 : 0.09)
         Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
+        Rectangle {
+            visible: root.symbol === ""
+            anchors.centerIn: parent
+            width: 16
+            height: 16
+            radius: 8
+            color: Appearance.colors.colError
+        }
         MaterialSymbol {
             anchors.centerIn: parent
             anchors.horizontalCenterOffset: root.nudge

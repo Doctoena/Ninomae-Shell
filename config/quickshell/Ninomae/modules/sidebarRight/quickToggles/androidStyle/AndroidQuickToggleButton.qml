@@ -21,6 +21,7 @@ GroupButton {
     readonly property var buttonData: modelData
     readonly property bool expandedSize: modelData.size > 1
     required property string buttonIcon
+    property string iconUnder: "" // Faint behind it (SignalSymbol)
     required property string name
     required property var mainAction
     property string statusText: toggled ? Translation.tr("On") : Translation.tr("Off")
@@ -119,8 +120,9 @@ GroupButton {
                 opacity: root.toggled && root.inUse ? 1 : 0
                 Behavior on opacity { animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this) }
             }
-            MaterialSymbol {
+            SignalSymbol {
                 anchors.centerIn: parent
+                under: root.iconUnder
                 fill: 1
                 iconSize: 18
                 color: root.toggled && root.inUse ? Appearance.colors.colOnPrimary
@@ -129,8 +131,9 @@ GroupButton {
             }
         }
         // Small: the icon alone, in the accent and filled when on
-        MaterialSymbol {
+        SignalSymbol {
             visible: !root.expandedSize
+            under: root.iconUnder
             Layout.alignment: Qt.AlignVCenter
             fill: root.toggled ? 1 : 0
             iconSize: 18

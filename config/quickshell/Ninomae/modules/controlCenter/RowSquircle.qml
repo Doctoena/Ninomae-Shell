@@ -9,6 +9,7 @@ import QtQuick.Layouts
 Rectangle {
     id: root
     property string symbol
+    property string under: "" // Faint behind it (SignalSymbol)
     property bool accent: false
     Layout.alignment: Qt.AlignVCenter
     implicitWidth: 34
@@ -23,9 +24,10 @@ Rectangle {
         width: parent.width + 6; height: width; radius: width / 2
         color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.75)
     }
-    MaterialSymbol {
+    SignalSymbol {
         anchors.centerIn: parent
         text: root.symbol
+        under: root.under
         iconSize: 18
         fill: root.accent ? 1 : 0
         color: root.accent ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1

@@ -37,18 +37,15 @@ Singleton {
         : "disconnected"
     readonly property string networkName: ethernet ? (wiredDevice.network?.name ?? "") : (active?.ssid ?? "")
     readonly property int networkStrength: active?.strength ?? 0
-    // The bars for a signal (0–100): the sidebar's toggle, and each network in the control centre
-    function wifiBars(strength) {
-        return strength > 83 ? "signal_wifi_4_bar" : strength > 67 ? "network_wifi" : strength > 50 ? "network_wifi_3_bar"
-            : strength > 33 ? "network_wifi_2_bar" : strength > 17 ? "network_wifi_1_bar" : "signal_wifi_0_bar";
+    // The arcs lit for a signal (0–100), over all of them faint (SignalSymbol's `under`). None without a signal
+    function wifiArcs(strength) {
+        return strength > 67 ? "wifi" : strength > 33 ? "wifi_2_bar" : strength > 0 ? "wifi_1_bar" : "";
     }
-    // The same as arcs lit over faint ones, which stay clean when small (the bar's icon). Nothing lit without a signal
-    readonly property bool showsBars: !root.ethernet && root.wifiEnabled
-    readonly property string wifiArcs: networkStrength > 67 ? "wifi" : networkStrength > 33 ? "wifi_2_bar" : networkStrength > 0 ? "wifi_1_bar" : ""
+    readonly property string wifiUnder: !root.ethernet && root.wifiEnabled ? "wifi" : "" // materialSymbol's
     property string materialSymbol: root.ethernet
         ? "lan"
         : root.wifiEnabled
-            ? root.wifiBars(root.networkStrength)
+            ? root.wifiArcs(root.networkStrength)
             : (root.wifiStatus === "connecting")
                 ? "signal_wifi_statusbar_not_connected"
                 : (root.wifiStatus === "disconnected")

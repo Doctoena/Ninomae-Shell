@@ -73,7 +73,7 @@ EdgePanel {
             }
             DockButton {
                 id: record
-                symbol: root.recordingNow ? "stop" : "fiber_manual_record"
+                symbol: root.recordingNow ? "stop" : ""
                 label: root.recordingNow ? (root.recording === "recording" && ScreenRecorder.service?.clock(ScreenRecorder.service.seconds)) || Translation.tr("Stop")
                     : Translation.tr("Record")
                 tip: root.recordingNow ? Translation.tr("Ends the recording") : Translation.tr("Records the screen until you stop it")

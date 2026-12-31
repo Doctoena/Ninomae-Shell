@@ -430,8 +430,8 @@ Item { // Bar content region
                         dim: !BluetoothStatus.enabled
                     }
                     StatusChip {
-                        icon: Network.showsBars ? Network.wifiArcs : Network.materialSymbol
-                        under: Network.showsBars ? "wifi" : ""
+                        icon: Network.materialSymbol
+                        under: Network.wifiUnder
                         on: rightSidebarButton.online
                         dim: !rightSidebarButton.online
                     }
@@ -471,7 +471,7 @@ Item { // Bar content region
                         MaterialSymbol {
                             anchors.centerIn: parent
                             text: GlobalStates.sysTrayOpen ? "chevron_right" : "apps"
-                            iconSize: 16 // Even, as the disc is: at 15 both glyphs sat half a pixel up and left
+                            iconSize: 16
                             color: GlobalStates.sysTrayOpen ? Appearance.colors.colOnPrimary : Appearance.colors.colPrimary
                         }
                         MouseArea {
@@ -532,19 +532,11 @@ Item { // Bar content region
         Layout.alignment: Qt.AlignVCenter
         implicitWidth: 24
         implicitHeight: 24
-        MaterialSymbol {
-            visible: chip.under !== ""
-            anchors.centerIn: parent
-            text: chip.under
-            iconSize: 18
-            fill: chip.on ? 1 : 0
-            color: chip.colour
-            opacity: 0.3
-        }
-        MaterialSymbol {
+        SignalSymbol {
             anchors.centerIn: parent
             text: chip.icon
-            iconSize: 18 // Even, as the box is, so it sits in its middle
+            under: chip.under
+            iconSize: 18
             fill: chip.on ? 1 : 0
             color: chip.colour
         }

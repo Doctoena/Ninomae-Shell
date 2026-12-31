@@ -79,7 +79,8 @@ ColumnLayout {
                 .arg(page.connected?.isSecure ? page.connected.security : Translation.tr("Open network"))
             leading: RowSquircle {
                 accent: true
-                symbol: Network.wifiBars(page.connected?.strength ?? 0)
+                symbol: Network.wifiArcs(page.connected?.strength ?? 0)
+                under: "wifi"
             }
             Row { // Joined links, Forget in red
                 spacing: 2
