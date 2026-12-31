@@ -110,9 +110,10 @@ Singleton {
     readonly property var extra: linked.filter(id => !wanted.includes(id))
     onWantedChanged: {
         linker.interval = 100;
-        if (wanted.length > 0) unheard = false;
+        if (wanted.length > 0) Qt.callLater(root.hearAgain);
     }
-    onPlayerAppChanged: unheard = false
+    onPlayerAppChanged: Qt.callLater(root.hearAgain)
+    function hearAgain() { unheard = false; } // A turn later: the streams above are worked out from it
     Timer { // Not at once: a browser makes its stream again on every play
         interval: 4000
         running: root.watchers > 0 && root.wanted.length === 0

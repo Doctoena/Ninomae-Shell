@@ -60,6 +60,7 @@ def inline(text):
     text = re.sub(r'\[\*\]\s*', '• ', text)  # A point outside any list (old posts): a bullet all the same
     text = re.sub(r'\[/?[a-zA-Z][^\]]*\]', '', text)  # Unknown or unpaired tags
     text = re.sub(r'[ \t]*\n[ \t]*', '<br>', text.strip())
+    text = re.sub(r'^((?:<[^>/]+>)*?)(?:<br>)+', r'\1', text)  # An empty line first, in its bold or italics
     return text
 
 
