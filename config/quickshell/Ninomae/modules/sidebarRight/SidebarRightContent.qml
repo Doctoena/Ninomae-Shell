@@ -17,9 +17,9 @@ Item {
     property bool editMode: false
     implicitHeight: mainColumn.implicitHeight + mainColumn.anchors.margins * 2
     implicitWidth: Appearance.sizes.sidebarWidth - Appearance.sizes.hyprlandGapsOut * 2
-    // Three wells of joined boxes (2 px apart, round only at a block's own corners): your machine with power at its end,
-    // the controls (Internet and Bluetooth, the small toggles ending in ⋯, whose strip opens under them, what's playing,
-    // the sliders), and the notifications last, so the one list that grows has the room under it
+    // Two wells of joined boxes (2 px apart, round only at a block's own corners) and a frame of cards: your machine with
+    // power at its end, the controls (Internet and Bluetooth, the small toggles ending in ⋯, whose strip opens under them,
+    // what's playing, the sliders), and the notifications last, so the one list that grows has the room under it
     ColumnLayout {
         id: mainColumn
         readonly property var sliderOptions: Config.options.sidebar.quickSliders
@@ -122,8 +122,9 @@ Item {
             Layout.preferredHeight: notificationList.implicitHeight + 12
             GlassWell {
                 anchors.fill: parent
+                radius: 22 // The cards' corners and the 6 px round them
             }
-            NotificationList { // "Notifications 3", Do not disturb and Clear all, then the cards (or All caught up)
+            NotificationList { // "Notifications", Do not disturb and Clear 3, then the cards (or All caught up)
                 id: notificationList
                 anchors { fill: parent; margins: 6 }
             }

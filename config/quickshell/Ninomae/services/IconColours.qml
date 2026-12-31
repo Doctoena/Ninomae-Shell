@@ -28,6 +28,12 @@ Singleton {
         const name = normalise(rawName);
         return name !== "" && !!root.colours[name];
     }
+    // Its colour for a tinted card and words on it: vivid, and light enough to read on the dark
+    function washFor(rawName) {
+        if (!hasColour(rawName)) return Appearance.colors.colPrimary;
+        const c = colourFor(rawName);
+        return Qt.hsla(c.hslHue, Math.min(0.85, Math.max(0.5, c.hslSaturation)), 0.75, 1);
+    }
     // "file:///…" → the path, "image://icon/steam" → "steam"
     function normalise(name) {
         const n = String(name ?? "");

@@ -22,7 +22,7 @@ StyledListView { // Scrollable window
     // pass (forceLayout() only applies changes the view already knows about), and the nudge is undone
     // straight away, so only the pass runs. Debounced: a burst of resizes costs one pass
     property real spacingNudge: 0
-    spacing: (root.popup ? 6 : 2) + spacingNudge // Pop-ups each their own card; the sidebar's join into one stack
+    spacing: (root.popup ? 6 : 5) + spacingNudge
     function requestRelayout() {
         relayoutTimer.restart();
     }
@@ -34,7 +34,7 @@ StyledListView { // Scrollable window
             root.spacingNudge = 0;
         }
     }
-    topMargin: root.popup ? 0 : 2 // Joined under the sidebar's header; a popup drawer's own padding is even all round
+    topMargin: root.popup ? 0 : 5 // The same gap under the sidebar's header; a popup drawer's own padding is even all round
     // Where the lowest card's bottom edge is right now, transitions included: the pop-up drawer is this tall
     readonly property real cardsBottom: contentItem.childrenRect.y + contentItem.childrenRect.height
 
@@ -138,8 +138,6 @@ StyledListView { // Scrollable window
         required property var modelData
         popup: root.popup
         folded: !root.popup && root.names.length > 1 && modelData !== root.shownApp
-        joinedAbove: !root.popup // Under the next card, or the sidebar's header
-        joinedBelow: !root.popup && index < root.names.length - 1
         onUnfold: root.openApp = modelData
         anchors.left: parent?.left
         anchors.right: parent?.right

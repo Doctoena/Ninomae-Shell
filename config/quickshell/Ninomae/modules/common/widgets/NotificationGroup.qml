@@ -10,14 +10,15 @@ import Quickshell.Services.Notifications
 /**
  * A group of notifications from the same app, pop-ups and sidebar alike: a card washed across in its app's colour
  * (the app icon's most colourful shade, the accent when it has none, the error colour when urgent), the newest's
- * picture round in a ring of that colour (or the app's icon in a disc), the title beside a lit app · time chip with
- * how many, copy and × on the right, then its text, and the older ones as one-line rows under hairlines (pointed
- * at, × dismisses just that one). Clicking the card opens it (its Open action, or the command it brought).
- * In the sidebar its actions are joined pieces along its foot, Open last: a reply field (Enter or its send disc
+ * picture round in a ring of that colour (or the app's icon in a disc), the title beside the app · time (a lit chip on
+ * a pop-up, plain words in the sidebar) with how many, copy and × on the right, then its text, and the older ones as
+ * one-line rows, under hairlines on a pop-up, lined up with the title in the sidebar (pointed at, × dismisses just that
+ * one). Clicking the card opens it (its Open action, or the command it brought).
+ * In the sidebar its actions are capsules along its foot, Open last: a reply field (Enter or its send disc
  * sends) with Mark read for an app that takes replies, else the app's own actions. A pop-up can't take typing, so its
  * actions are one capsule across the card split evenly, the first lit (Reply there opens the sidebar on this card's
- * field), with Open as a disc by ×. In the sidebar the cards join into one stack 2 px apart under the header (round
- * only at the bottom), and all but one are folded to a single line: who sent it (their picture, the app's icon in its
+ * field), with Open as a disc by ×. In the sidebar each card stands on its own, a little apart from the next with the
+ * same corners, and all but one are folded to a single line: who sent it (their picture, the app's icon in its
  * corner, else the app's icon), the title and text, how many, the time. Clicking a folded one opens it instead.
  */
 MouseArea { // Notification group area
@@ -34,13 +35,12 @@ MouseArea { // Notification group area
     property bool expanded: false
     property bool popup: false
     property bool folded: false
-    property bool joinedAbove: false // In the sidebar's stack: small corners where it meets the next card
-    property bool joinedBelow: false
     signal unfold()
     readonly property var newestFirst: notifications.slice().reverse()
     readonly property var newest: newestFirst[0] ?? null
     // The older ones: two rows collapsed, all of them expanded
     readonly property var older: expanded ? newestFirst.slice(1) : newestFirst.slice(1, 3)
+    readonly property real olderInset: root.popup ? 0 : newestItem.leadSize + 14 // The older rows start under the title
     // A view transition still moving the cards below won't notice this one grew (see NotificationListView)
     onImplicitHeightChanged: root.ListView.view?.requestRelayout?.()
     implicitHeight: background.implicitHeight
@@ -70,11 +70,7 @@ MouseArea { // Notification group area
         root.takeReply();
     }
     // Its most vivid shade, made light enough to read on the dark card (the accent for a grey icon)
-    readonly property color appColour: {
-        if (!IconColours.hasColour(root.appIconName)) return Appearance.colors.colPrimary;
-        const c = IconColours.colourFor(root.appIconName);
-        return Qt.hsla(c.hslHue, Math.min(0.85, Math.max(0.5, c.hslSaturation)), 0.75, 1);
-    }
+    readonly property color appColour: IconColours.washFor(root.appIconName)
     readonly property color wash: root.isUrgent ? Appearance.colors.colError : root.appColour
     function washTint(alpha) { return ColorUtils.transparentize(root.wash, alpha); }
     readonly property var newestActions: root.newest?.actions ?? []
@@ -239,25 +235,17 @@ MouseArea { // Notification group area
             id: card
             width: parent.width
             // Sized by its rows, animated both ways and clipped, so expanding reveals the extra rows as it grows
-            height: root.folded ? 38 : contentCol.implicitHeight + 28
+            height: root.folded ? 44 : contentCol.implicitHeight + 28
             Behavior on height {
                 animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
             }
             clip: true
-            readonly property real topCorners: root.joinedAbove ? Appearance.rounding.joined : 22
-            readonly property real bottomCorners: root.joinedBelow ? Appearance.rounding.joined : root.popup ? 22 : Appearance.rounding.joinedEnd
-            topLeftRadius: topCorners
-            topRightRadius: topCorners
-            bottomLeftRadius: bottomCorners
-            bottomRightRadius: bottomCorners
+            radius: root.popup ? 22 : 16 // The sidebar's follow the corners of the frame round them
             color: ColorUtils.mix(root.glass, Appearance.ink(0.04), 0.5)
             border { width: root.popup ? 1 : 0; color: root.washTint(0.62) } // The sidebar's boxes have no outlines
             Rectangle { // The app's colour, washing across from the picture (fainter on a folded one)
                 anchors { fill: parent; margins: card.border.width }
-                topLeftRadius: card.topCorners - card.border.width
-                topRightRadius: topLeftRadius
-                bottomLeftRadius: card.bottomCorners - card.border.width
-                bottomRightRadius: bottomLeftRadius
+                radius: card.radius - card.border.width
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0; color: root.washTint(root.folded ? 0.88 : 0.74) }
@@ -267,13 +255,13 @@ MouseArea { // Notification group area
 
             RowLayout { // Folded: one line, who sent it in a ring of the app's colour, the title and text, the time
                 visible: root.folded
-                anchors { fill: parent; leftMargin: 8; rightMargin: 14 }
-                spacing: 10
+                anchors { fill: parent; leftMargin: 11; rightMargin: 14 }
+                spacing: 12
                 HoverHandler { id: foldedHover }
                 NotificationAppIcon { // Their picture with the app's icon in its corner, else the app's icon
-                    implicitSize: 24
-                    radius: 12
-                    imageRadius: 12
+                    implicitSize: 26
+                    radius: 13
+                    imageRadius: 13
                     image: root.newest?.image ?? ""
                     appIcon: root.group?.appIcon || ""
                     appName: root.group?.appName || ""
@@ -348,36 +336,64 @@ MouseArea { // Notification group area
                     appIcon: root.group?.appIcon || ""
                     appName: root.group?.appName || ""
                     urgent: root.isUrgent
-                    RowLayout { // The title, the app · time chip, how many, then copy, open and ×
+                    RowLayout { // The title and the app · time, how many, then copy, open and ×
                         width: parent.width
                         spacing: 6
-                        StyledText { // The title (one that only names the app shows as the text instead)
-                            visible: !newestItem.titleIsApp
+                        // The title, then the app · time. Short of room, the app's name goes first, then the title is cut
+                        Item {
+                            id: titleLine
                             Layout.fillWidth: true
-                            Layout.maximumWidth: implicitWidth
-                            Layout.minimumWidth: Math.min(implicitWidth, 48) // Gives way before the chip and buttons are pushed off the card
-                            elide: Text.ElideRight
-                            text: newestItem.summary
-                            textFormat: Text.PlainText
-                            font.pixelSize: Appearance.font.pixelSize.normal
-                            font.weight: Font.Bold
-                            color: Appearance.colors.colOnSurface
-                        }
-                        Rectangle { // The app · time chip, lit in the app's colour
-                            Layout.alignment: Qt.AlignVCenter
-                            implicitWidth: chipText.implicitWidth + 16
-                            implicitHeight: 20
-                            radius: 10
-                            color: root.washTint(0.82)
-                            StyledText {
-                                id: chipText
-                                anchors.centerIn: parent
-                                readonly property string time: NotificationUtils.getFriendlyNotifTimeString(root.group?.time)
-                                text: (root.group?.appName || "") + (time !== "" ? "  ·  " + time : "")
+                            implicitHeight: Math.max(titleText.implicitHeight, 20)
+                            readonly property string app: root.group?.appName || ""
+                            readonly property string time: NotificationUtils.getFriendlyNotifTimeString(root.group?.time)
+                            readonly property real titleWidth: newestItem.titleIsApp ? 0 : titleText.implicitWidth + 6
+                            readonly property bool roomForApp: titleWidth + appTime.implicitWidth <= width
+                            readonly property real afterTitle: root.popup ? chip.width : roomForApp ? appTime.implicitWidth : timeOnly.implicitWidth
+                            readonly property real metaX: newestItem.titleIsApp ? 0 : titleText.width + 6
+                            StyledText { // The title (one that only names the app shows as the text instead)
+                                id: titleText
+                                visible: !newestItem.titleIsApp
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.max(0, Math.min(implicitWidth, titleLine.width - titleLine.afterTitle - 6))
+                                elide: Text.ElideRight
+                                text: newestItem.summary
                                 textFormat: Text.PlainText
-                                font.pixelSize: Appearance.font.pixelSize.smallest
-                                font.weight: Font.DemiBold
-                                color: root.wash
+                                font.pixelSize: Appearance.font.pixelSize.normal
+                                font.weight: Font.Bold
+                                color: Appearance.colors.colOnSurface
+                            }
+                            Rectangle { // On a pop-up, a chip lit in the app's colour
+                                id: chip
+                                visible: root.popup
+                                x: titleLine.metaX
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: chipText.implicitWidth + 16
+                                height: 20
+                                radius: 10
+                                color: root.washTint(0.82)
+                                StyledText {
+                                    id: chipText
+                                    anchors.centerIn: parent
+                                    text: [titleLine.app, titleLine.time].filter(t => t).join("  ·  ")
+                                    textFormat: Text.PlainText
+                                    font.pixelSize: Appearance.font.pixelSize.smallest
+                                    font.weight: Font.DemiBold
+                                    color: root.wash
+                                }
+                            }
+                            NotificationMeta {
+                                id: appTime
+                                wash: root.wash
+                                x: titleLine.metaX
+                                visible: !root.popup && titleLine.roomForApp
+                                text: [titleLine.app, titleLine.time].filter(t => t).join(" · ")
+                            }
+                            NotificationMeta {
+                                id: timeOnly
+                                wash: root.wash
+                                x: titleLine.metaX
+                                visible: !root.popup && !titleLine.roomForApp
+                                text: titleLine.time
                             }
                         }
                         NotificationGroupExpandButton { // How many, opening the older ones
@@ -388,7 +404,6 @@ MouseArea { // Notification group area
                             onClicked: root.toggleExpanded()
                             altAction: () => root.toggleExpanded()
                         }
-                        Item { Layout.fillWidth: true }
                         LineButton { // Copy, while the card is pointed at
                             id: copyButton
                             property bool copied: false
@@ -417,7 +432,7 @@ MouseArea { // Notification group area
                         }
                     }
                 }
-                // ── The sidebar's actions, joined pieces along the foot: the reply field and Mark read (an app that takes
+                // ── The sidebar's actions, capsules along the foot: the reply field and Mark read (an app that takes
                 //    replies) or the app's own actions, then Open. Only built for a card that has some ──
                 Loader {
                     id: actionLoader
@@ -429,15 +444,12 @@ MouseArea { // Notification group area
                             id: actionPieces
                             function takeFocus() { replyInput.forceActiveFocus(); }
                             readonly property bool showMarkRead: root.canReply && !!root.markReadAction
-                            spacing: 2
-                            Rectangle { // The reply field: the first piece
+                            spacing: 6
+                            Rectangle { // The reply field
                                 visible: root.canReply
                                 Layout.fillWidth: true
                                 implicitHeight: 34
-                                topLeftRadius: 10
-                                bottomLeftRadius: 10
-                                topRightRadius: actionPieces.showMarkRead || root.openable ? Appearance.rounding.joined : 10
-                                bottomRightRadius: topRightRadius
+                                radius: 17
                                 color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.45)
                                 border {
                                     width: replyInput.activeFocus ? 1.5 : 1
@@ -457,7 +469,8 @@ MouseArea { // Notification group area
                                 }
                                 StyledTextInput {
                                     id: replyInput
-                                    anchors { left: parent.left; right: sendButton.left; leftMargin: 36; rightMargin: 8; top: parent.top; bottom: parent.bottom } // All of the box's height takes a click
+                                    // All of the box's height takes a click
+                                    anchors { left: parent.left; right: sendButton.left; leftMargin: 36; rightMargin: 8; top: parent.top; bottom: parent.bottom }
                                     verticalAlignment: TextInput.AlignVCenter
                                     clip: true
                                     color: Appearance.colors.colOnSurface
@@ -517,25 +530,21 @@ MouseArea { // Notification group area
                                     symbol: root.actionSymbol(modelData.text)
                                     label: modelData.text
                                     lit: index === 0
-                                    roundLeft: index === 0
-                                    roundRight: index === root.chipActions.length - 1 && !root.openable
                                     onClicked: Notifications.attemptInvokeAction(root.newest?.notificationId, modelData.identifier)
                                 }
                             }
                             ActionPiece {
                                 visible: actionPieces.showMarkRead
-                                implicitWidth: 40
+                                implicitWidth: 34
                                 symbol: "done_all"
                                 tip: root.markReadAction?.text ?? ""
-                                roundRight: !root.openable
                                 onClicked: Notifications.attemptInvokeAction(root.newest?.notificationId, root.markReadAction.identifier)
                             }
                             ActionPiece {
                                 visible: root.openable
-                                implicitWidth: 40
+                                implicitWidth: 34
                                 symbol: "arrow_outward"
                                 tip: Translation.tr("Open")
-                                roundRight: true
                                 onClicked: root.openNewest()
                             }
                         }
@@ -596,7 +605,7 @@ MouseArea { // Notification group area
                         }
                     }
                 }
-                // ── The older ones, one line each under a hairline ──
+                // ── The older ones, one line each: under a hairline on a pop-up, lined up with the title in the sidebar ──
                 Repeater {
                     model: root.older
                     delegate: ColumnLayout {
@@ -605,7 +614,10 @@ MouseArea { // Notification group area
                         Layout.fillWidth: true
                         spacing: 6
                         readonly property int actions: modelData?.actions?.length ?? 0
+                        Layout.topMargin: root.popup ? 0 : -2
+                        Layout.leftMargin: root.olderInset
                         Rectangle {
+                            visible: root.popup
                             Layout.fillWidth: true
                             implicitHeight: 1
                             color: Appearance.ink(0.07)
@@ -666,6 +678,7 @@ MouseArea { // Notification group area
                     }
                 }
                 StyledText { // More than the rows show
+                    Layout.leftMargin: root.olderInset
                     visible: !root.expanded && root.notificationCount > 3
                     text: Translation.tr("+ %1 more").arg(root.notificationCount - 3)
                     font.pixelSize: Appearance.font.pixelSize.smallest
@@ -680,22 +693,17 @@ MouseArea { // Notification group area
         }
     }
 
-    // A piece of the sidebar's action row: an icon and its label (or just the icon), round at the row's ends, the
-    // first of the app's own actions lit in its colour
+    // A button of the sidebar's action row: an icon and its label (or just the icon) in a capsule, the first of the
+    // app's own actions lit in its colour
     component ActionPiece: RippleButton {
         id: actionPiece
         property string symbol
         property string label: ""
         property string tip: ""
         property bool lit: false
-        property bool roundLeft: false
-        property bool roundRight: false
         implicitHeight: 34
         padding: 0
-        buttonRadiusTopLeft: roundLeft ? 10 : Appearance.rounding.joined
-        buttonRadiusBottomLeft: roundLeft ? 10 : Appearance.rounding.joined
-        buttonRadiusTopRight: roundRight ? 10 : Appearance.rounding.joined
-        buttonRadiusBottomRight: roundRight ? 10 : Appearance.rounding.joined
+        buttonRadius: 17
         colBackground: lit ? root.washTint(0.78) : Appearance.ink(0.07)
         colBackgroundHover: lit ? root.washTint(0.68) : Appearance.ink(0.13)
         colRipple: root.washTint(0.55)

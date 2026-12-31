@@ -5,20 +5,22 @@ import qs.services
 import QtQuick
 import QtQuick.Layouts
 
-// The sidebar's notifications, in its well (SidebarRightContent): a header split into joined boxes like the
-// toggles ("Notifications" with how many in a small tinted chip | Do not disturb | Clear all), then joined 2 px under
-// it the groups as one stack of cards washed in their apps' colours, the newest open and the rest folded to a line (see NotificationGroup).
-// When there are none the header folds away and the well holds one line: the lit tick and All caught up | Do
-// not disturb
+// The sidebar's notifications, in their frame (SidebarRightContent): a header card ("Notifications", a round Do not
+// disturb and a Clear capsule that says how many), then the groups as separate cards washed in their apps' colours, the
+// newest open and the rest folded to a line (see NotificationGroup). When there are none the header folds away and the
+// frame holds one card: the lit tick and All caught up, with Do not disturb
 ColumnLayout {
     id: root
     readonly property bool empty: Notifications.list.length === 0
     spacing: 0
-    Item { // The header: joined pieces, 2 px apart, round at the top corners (the stack joins under it)
+    Rectangle { // The header
         Layout.fillWidth: true
-        implicitHeight: root.empty ? 0 : 36
+        implicitHeight: root.empty ? 0 : 44
+        radius: 16
+        color: Appearance.ink(0.045)
         clip: true
         opacity: root.empty ? 0 : 1
+        visible: opacity > 0
         Behavior on implicitHeight {
             animation: Appearance.animation.elementSettle.numberAnimation.createObject(this)
         }
@@ -26,48 +28,47 @@ ColumnLayout {
             animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
         }
         RowLayout {
-            anchors.fill: parent
-            spacing: 2
-            Rectangle {
+            anchors { fill: parent; leftMargin: 14; rightMargin: 8 }
+            spacing: 6
+            StyledText {
                 Layout.fillWidth: true
-                Layout.fillHeight: true
-                radius: Appearance.rounding.joined
-                topLeftRadius: Appearance.rounding.joinedEnd
-                color: Appearance.ink(0.045)
-                Row {
-                    anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
-                    spacing: 8
-                    StyledText {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: Translation.tr("Notifications")
-                        font.weight: Font.DemiBold
-                        font.pixelSize: Appearance.font.pixelSize.smallie
-                        color: Appearance.colors.colOnLayer3
-                    }
-                    Rectangle { // How many, in a flat chip as the folded cards' own
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Math.max(18, countText.implicitWidth + 10)
-                        height: 16
-                        radius: 8
-                        color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8)
+                elide: Text.ElideRight
+                text: Translation.tr("Notifications")
+                font.weight: Font.DemiBold
+                font.pixelSize: Appearance.font.pixelSize.smallie
+                color: Appearance.colors.colOnLayer3
+            }
+            DoNotDisturbButton {}
+            RippleButton { // Clear all, saying how many that is
+                implicitWidth: clearRow.implicitWidth + 22
+                implicitHeight: 28
+                buttonRadius: 14
+                padding: 0
+                colBackground: Appearance.ink(0.07)
+                colBackgroundHover: Appearance.ink(0.13)
+                colRipple: Appearance.ink(0.16)
+                onClicked: Notifications.discardAllNotifications()
+                contentItem: Item {
+                    Row {
+                        id: clearRow
+                        anchors.centerIn: parent
+                        spacing: 6
+                        MaterialSymbol {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "clear_all"
+                            iconSize: 17
+                            color: Appearance.colors.colOnSurfaceVariant
+                        }
                         StyledText {
-                            id: countText
-                            anchors.centerIn: parent
-                            text: Notifications.list.length
-                            font.pixelSize: Appearance.font.pixelSize.smallest
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Translation.tr("Clear %1").arg(Notifications.list.length)
+                            font.pixelSize: Appearance.font.pixelSize.smaller
                             font.weight: Font.DemiBold
-                            color: Appearance.colors.colPrimary
+                            color: Appearance.colors.colOnSurfaceVariant
                         }
                     }
                 }
-            }
-            DndPiece {}
-            PieceButton {
-                Layout.fillHeight: true
-                buttonRadiusTopRight: Appearance.rounding.joinedEnd
-                symbol: "clear_all"
-                tip: Translation.tr("Clear all")
-                onClicked: Notifications.discardAllNotifications()
+                StyledToolTip { text: Translation.tr("Clear all") }
             }
         }
     }
@@ -94,7 +95,6 @@ ColumnLayout {
             id: emptyCard
             anchors { left: parent.left; right: parent.right; top: parent.top }
             height: 48
-            spacing: 2
             visible: opacity > 0
             opacity: root.empty ? 1 : 0
             Behavior on opacity {
@@ -103,9 +103,7 @@ ColumnLayout {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                radius: Appearance.rounding.joined
-                topLeftRadius: Appearance.rounding.joinedEnd
-                bottomLeftRadius: Appearance.rounding.joinedEnd
+                radius: 16
                 color: Appearance.ink(0.045)
                 RowLayout {
                     anchors { fill: parent; leftMargin: 7; rightMargin: 10 }
@@ -152,21 +150,9 @@ ColumnLayout {
                             color: Appearance.colors.colSubtextGlass
                         }
                     }
+                    DoNotDisturbButton {}
                 }
             }
-            DndPiece {
-                buttonRadiusTopRight: Appearance.rounding.joinedEnd
-                buttonRadiusBottomRight: Appearance.rounding.joinedEnd
-            }
         }
-    }
-
-    component DndPiece: PieceButton { // Do not disturb, tinted while on
-        Layout.fillHeight: true
-        symbol: Notifications.silent ? "notifications_paused" : "notifications"
-        lit: Notifications.silent
-        tip: Notifications.silent ? Translation.tr("Do not disturb is on. Pop-ups are held back")
-            : Translation.tr("Do not disturb")
-        onClicked: Notifications.silent = !Notifications.silent
     }
 }
