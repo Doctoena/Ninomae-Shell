@@ -7,6 +7,11 @@ Text {
     property real animationDistanceY: 6
     renderType: Text.NativeRendering
     verticalAlignment: Text.AlignVCenter
+    // How many pixels lower than the font puts them its letters are drawn, in the same room. Small ones sat a pixel or
+    // more over the middle of a chip or a row, beside its icon
+    property int lower: font.pixelSize <= 12 ? 1 : 0
+    topPadding: lower
+    bottomPadding: -lower
     property bool shouldUseNumberFont: /^\d+$/.test(root.text)
     property var defaultFont: shouldUseNumberFont ? Appearance.font.family.numbers : Appearance.font.family.main
     font {

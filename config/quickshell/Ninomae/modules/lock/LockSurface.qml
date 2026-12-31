@@ -212,7 +212,7 @@ MouseArea {
                         id: statusRow
                         anchors.centerIn: parent
                         spacing: 8
-                        Glyph {
+                        MaterialSymbol {
                             anchors.verticalCenter: parent.verticalCenter
                             text: modelData.icon
                             iconSize: 19
@@ -295,7 +295,7 @@ MouseArea {
                 Row {
                     visible: Weather.enabled && (Weather.data.temp ?? "") !== ""
                     spacing: 7
-                    Glyph {
+                    MaterialSymbol {
                         anchors.verticalCenter: parent.verticalCenter
                         text: Weather.data.icon ?? "cloud"
                         iconSize: 18
@@ -376,7 +376,7 @@ MouseArea {
                 height: 72
                 tinted: root.failed
                 tone: root.accent
-                Glyph {
+                MaterialSymbol {
                     id: lockIcon
                     x: 20
                     anchors.verticalCenter: parent.verticalCenter
@@ -447,7 +447,7 @@ MouseArea {
                         implicitHeight: 30
                         radius: 15
                         color: ColorUtils.transparentize(Appearance.colors.colError, 0.82)
-                        Glyph {
+                        MaterialSymbol {
                             anchors.centerIn: parent
                             text: "keyboard_capslock"
                             iconSize: 17
@@ -468,7 +468,7 @@ MouseArea {
                             root.forceFieldFocus();
                         }
                         StyledToolTip { text: root.showPassword ? Translation.tr("Hide password") : Translation.tr("Show password") }
-                        contentItem: Glyph {
+                        contentItem: MaterialSymbol {
                             horizontalAlignment: Text.AlignHCenter
                             text: root.showPassword ? "visibility_off" : "visibility"
                             iconSize: 19
@@ -519,7 +519,7 @@ MouseArea {
                     height: 56
                     radius: 15
                     color: Appearance.colors.colLayer4
-                    Glyph {
+                    MaterialSymbol {
                         anchors.centerIn: parent
                         visible: music.artPath === ""
                         text: "music_note"
@@ -612,7 +612,6 @@ MouseArea {
     // ════════════════════════ Components ════════════════════════
     // Native rendering is sharpest, but breaks up when it's scaled
     component Words: StyledText { renderType: root.k < 1 ? Text.QtRendering : Text.NativeRendering }
-    component Glyph: MaterialSymbol { renderType: fill !== 0 || root.k < 1 ? Text.CurveRendering : Text.NativeRendering }
     component BigDigits: Words {
         font.family: Appearance.font.family.numbers
         font.variableAxes: Appearance.font.variableAxes.numbersLight
@@ -692,7 +691,7 @@ MouseArea {
             rl: pieceButton.rl
             rr: pieceButton.rr
         }
-        Glyph {
+        MaterialSymbol {
             id: pieceIcon
             anchors.centerIn: parent
             text: pieceButton.icon

@@ -56,10 +56,7 @@ Item {
             color: root.active ? root.accent : Appearance.ink(0.08)
             Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
             MaterialSymbol {
-                anchors {
-                    centerIn: parent
-                    alignWhenCentered: !root.rotateIcon
-                }
+                anchors.centerIn: parent
                 color: root.active ? Appearance.colors.colOnPrimary : root.sub
                 renderType: Text.QtRendering
                 text: root.icon

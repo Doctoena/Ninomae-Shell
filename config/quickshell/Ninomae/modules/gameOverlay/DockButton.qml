@@ -36,7 +36,7 @@ Item {
             anchors.centerIn: parent
             anchors.horizontalCenterOffset: root.nudge
             text: root.symbol
-            iconSize: 20 // Even, as the disc: an odd one sits half a pixel off its middle
+            iconSize: 20
             fill: 1
             color: root.solid ? (root.warns ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary)
                 : root.warns ? root.tone : Appearance.colors.colInk

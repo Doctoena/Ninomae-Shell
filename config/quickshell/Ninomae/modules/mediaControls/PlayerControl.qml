@@ -632,7 +632,7 @@ Item {
             }
             StyledText {
                 visible: tab.shown
-                anchors { verticalCenter: parent.verticalCenter; verticalCenterOffset: 1 } // The font's letters sit a little high
+                anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(implicitWidth, Math.max(40, tabs.nameRoom))
                 elide: Text.ElideRight
                 text: root.labelOf(tab.modelData)
@@ -645,7 +645,6 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.isPlaying ? "graphic_eq" : "pause"
                 fill: 1; iconSize: 14
-                renderType: Text.CurveRendering // Native text snaps it off the middle
                 color: ColorUtils.mix(root.accent, "white", 0.4)
                 // A new symbol (play ↔ pause) springs in from half size
                 onTextChanged: tabSymbolPop.restart()

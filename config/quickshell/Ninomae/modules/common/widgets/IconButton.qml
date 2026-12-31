@@ -27,7 +27,6 @@ RippleButton {
     contentItem: Item { // The button sizes this; the icon sits in its middle at its own size
         MaterialSymbol {
             anchors.centerIn: parent
-            renderType: Text.CurveRendering // Native snaps an outline icon to whole pixels, up to one off centre
             text: root.symbol
             iconSize: root.iconSize
             fill: root.toggled || root.filled ? 1 : 0

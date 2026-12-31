@@ -5,7 +5,11 @@ StyledText {
     property real iconSize: Appearance?.font.pixelSize.small ?? 16
     property real fill: 0
     property real truncatedFill: fill.toFixed(1) // Reduce memory consumption spikes from constant font remapping
-    renderType: fill !== 0 ? Text.CurveRendering : Text.NativeRendering
+    // In the exact middle of what it's centred in: native text snaps to whole pixels, up to one off, and centring one of an
+    // odd size rounds it half a pixel up and left
+    renderType: Text.CurveRendering
+    anchors.alignWhenCentered: false
+    lower: 0
     font {
         hintingPreference: Font.PreferFullHinting
         family: Appearance?.font.family.iconMaterial ?? "Material Symbols Rounded"
