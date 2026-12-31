@@ -4,9 +4,9 @@ import qs.services
 import QtQuick
 import Quickshell
 import Quickshell.Io
-// What's using power, in the battery drawer, only what's worth knowing now: the laptop's screen while it could run slower
+// What's using power, in the battery drawer, plain rows with only what's worth knowing now: the laptop's screen while it could run slower
 // (or is, with the way back), an NVIDIA card that's awake, and on battery the busiest app. Made only while the drawer's open
-BarSegment {
+Item {
     id: root
     property color accent: Appearance.colors.colPrimary
 
@@ -75,9 +75,6 @@ BarSegment {
     }
     visible: rows.length > 0
     height: rows.length * 36
-    roundStart: true
-    roundEnd: true
-    cap: 18
     Repeater {
         model: root.rows.length // By number: a new figure doesn't make the rows again
         Item {
@@ -89,22 +86,29 @@ BarSegment {
             height: 36
             Rectangle {
                 visible: row.index > 0
-                x: 14
-                width: parent.width - 28
+                x: 38 // From the names on
+                width: parent.width - 46
                 height: 1
                 color: Appearance.ink(0.07)
             }
-            MaterialSymbol {
-                id: glyph
-                x: 14
+            Rectangle {
+                id: disc
+                x: 5
                 anchors.verticalCenter: parent.verticalCenter
-                text: row.entry.symbol
-                iconSize: 16
-                fill: 1
-                color: root.accent
+                width: 26
+                height: 26
+                radius: 13
+                color: Appearance.ink(0.07)
+                MaterialSymbol {
+                    anchors.centerIn: parent
+                    text: row.entry.symbol
+                    iconSize: 16
+                    fill: 1
+                    color: root.accent
+                }
             }
             StyledText {
-                anchors { left: glyph.right; leftMargin: 9; right: row.entry.action !== "" ? button.left : value.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                anchors { left: disc.right; leftMargin: 8; right: row.entry.action !== "" ? button.left : value.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
                 text: row.entry.name
                 elide: Text.ElideRight
                 font.pixelSize: Appearance.font.pixelSize.smaller
@@ -112,7 +116,7 @@ BarSegment {
             }
             StyledText {
                 id: value
-                anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
                 width: Math.min(implicitWidth, 150)
                 text: row.entry.value
                 elide: Text.ElideRight
@@ -122,7 +126,7 @@ BarSegment {
             ClockChip {
                 id: button
                 visible: row.entry.action !== ""
-                anchors { right: parent.right; rightMargin: 7; verticalCenter: parent.verticalCenter }
+                anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
                 symbol: root.canSlow ? "eco" : "speed"
                 label: row.entry.action
                 onClicked: root.switchRate()

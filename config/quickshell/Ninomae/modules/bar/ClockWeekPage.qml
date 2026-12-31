@@ -3,8 +3,8 @@ import qs.modules.common.widgets
 import qs.services
 import QtQuick
 
-// The clock drawer's week: today and the six days after as joined rows, each with its weather, its temperatures on the
-// week's own scale (from icy to warm) and what's on. The chosen day is opened up: its hours and its events on them
+// The clock drawer's week: today and the six days after as plain rows with fine lines between, each with its weather, its temperatures on the
+// week's own scale (from icy to warm) and what's on. The chosen day is opened up on a card: its hours and its events on them
 // (ClockWeekGraph), and under those the picked event with what you can do with it. A click on its row goes back to
 // today. `clock`: the drawer (ClockWidgetTooltip)
 Item {
@@ -54,12 +54,16 @@ Item {
                 height: open ? root.openHeight : root.rowHeight
                 Behavior on height { NumberAnimation { duration: Appearance.durations.normal; easing.type: Easing.BezierSpline; easing.bezierCurve: Appearance.animationCurves.emphasizedDecel } }
                 clip: height !== root.rowHeight
-                topLeftRadius: index === 0 ? 16 : 5
-                topRightRadius: topLeftRadius
-                bottomLeftRadius: index === 6 ? 16 : 5
-                bottomRightRadius: bottomLeftRadius
-                color: open ? root.clock.tint(Appearance.m3colors.darkmode ? 0.18 : 0.12) : Appearance.ink(area.containsMouse ? 0.1 : 0.055)
-                border { width: 1; color: open ? root.clock.tint(0.3) : Appearance.ink(0.08) }
+                radius: Math.min(18, height / 2)
+                color: open ? root.clock.tint(Appearance.m3colors.darkmode ? 0.18 : 0.12) : Appearance.ink(area.containsMouse ? 0.06 : 0)
+                Rectangle { // Between two closed days
+                    visible: !day.open && day.index > 0 && root.days[day.index - 1].ms !== root.clock.chosenMs
+                    x: 14
+                    y: -2
+                    width: parent.width - 28
+                    height: 1
+                    color: Appearance.ink(0.07)
+                }
                 Item {
                     width: parent.width
                     height: root.rowHeight
@@ -182,8 +186,7 @@ Item {
                                 width: Math.min(most, pillName.implicitWidth + (pillTime.visible ? pillTime.width + 5 : 0) + 18)
                                 height: 22
                                 radius: 11
-                                color: Qt.alpha(modelData.colour, 0.3)
-                                border { width: 1; color: Qt.alpha(modelData.colour, 0.5) }
+                                color: Qt.alpha(modelData.colour, 0.28)
                                 StyledText {
                                     id: pillName
                                     x: 9
@@ -260,8 +263,7 @@ Item {
                             sourceComponent: ClockEventLine {
                                 clock: root.clock
                                 event: opened.picked
-                                bottomLeftRadius: 11
-                                bottomRightRadius: 11
+                                color: "transparent" // The day's card is round it already
                             }
                         }
                         Loader { // No forecast: the events alone

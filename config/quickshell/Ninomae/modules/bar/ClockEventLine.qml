@@ -5,7 +5,7 @@ import QtQuick
 
 // An event in one line in its calendar's colour: its name, when and where, and what you can do with it (Join a call or
 // Directions to its place, Remind me, Open in the calendar). With `away` ("In 3 days") it's one coming up on another day,
-// `day`: quieter, that in place of the buttons, and a click is `clicked`. `clock`: the drawer (ClockWidgetTooltip)
+// `day`: plain until it's pointed at, that in place of the buttons, and a click is `clicked`. `clock`: the drawer (ClockWidgetTooltip)
 Rectangle {
     id: root
     required property var clock
@@ -19,8 +19,8 @@ Rectangle {
     // Without a reminder of its own, and still far enough off for one
     readonly property bool remindable: !event.allDay && (event.alarm ?? -1) < 0 && event.start - clock.nowMs > CalendarService.remindLeast * 60000
     height: 30
-    radius: 5
-    color: Qt.alpha(event.colour, (Appearance.m3colors.darkmode ? 0.24 : 0.18) * (away === "" ? 1 : area.containsMouse ? 0.9 : 0.5))
+    radius: 15
+    color: Qt.alpha(event.colour, (Appearance.m3colors.darkmode ? 0.24 : 0.18) * (away === "" ? 1 : area.containsMouse ? 0.5 : 0))
     readonly property real room: away === "" ? chips.x : awayText.x // Up to what's on the right
     MouseArea {
         id: area

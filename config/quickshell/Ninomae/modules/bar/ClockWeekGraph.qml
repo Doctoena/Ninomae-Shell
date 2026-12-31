@@ -132,7 +132,7 @@ Item {
             y: root.foot + 12 + index * (root.trackHeight + 2)
             width: root.width - 12
             height: root.trackHeight
-            radius: 8
+            radius: height / 2
             color: Appearance.ink(0.05)
         }
     }
@@ -147,7 +147,7 @@ Item {
             y: root.foot + 12 + modelData.track * (root.trackHeight + 2)
             width: Math.max(8, (modelData.to >= 24 ? root.width - 6 : root.xAt(modelData.to)) - x)
             height: root.trackHeight
-            radius: Math.min(8, width / 2)
+            radius: Math.min(width, height) / 2
             color: Qt.alpha(tone, on ? 0.5 : area.containsMouse ? 0.34 : 0.24)
             border { width: 1; color: Qt.alpha(tone, on ? 0.95 : 0.4) }
             StyledText {
