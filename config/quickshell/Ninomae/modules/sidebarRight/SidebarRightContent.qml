@@ -62,9 +62,8 @@ Item {
             ColumnLayout {
                 id: controlsColumn
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 6 }
-                // Joined, but for the classic toggles (a bar of their own) and while editing
-                readonly property bool joined: Config.options.sidebar.quickToggles.style === "android" && !root.editMode
-                spacing: joined ? 2 : 10
+                // Further apart round the classic toggles (a bar of their own) and while editing
+                spacing: Config.options.sidebar.quickToggles.style === "android" && !root.editMode ? 6 : 10
                 LoaderedQuickPanelImplementation {
                     styleName: "classic"
                     sourceComponent: ClassicQuickPanel {}
@@ -73,13 +72,11 @@ Item {
                     styleName: "android"
                     sourceComponent: AndroidQuickPanel {
                         editMode: root.editMode
-                        joinedBelow: moreStrip.open || mainColumn.mediaShown || mainColumn.slidersShown
                     }
                 }
                 MoreStrip {
                     id: moreStrip
                     gap: controlsColumn.spacing
-                    joinedBelow: mainColumn.mediaShown || mainColumn.slidersShown
                 }
                 RowLayout { // Editing: how, and Done (the ⋯ that started it isn't there while editing)
                     visible: root.editMode
@@ -103,16 +100,13 @@ Item {
                     Layout.fillWidth: true
                     visible: active
                     active: mainColumn.mediaShown
-                    sourceComponent: SidebarMedia {
-                        joinedAbove: controlsColumn.joined
-                        joinedBelow: controlsColumn.joined && mainColumn.slidersShown
-                    }
+                    sourceComponent: SidebarMedia {}
                 }
                 Loader {
                     Layout.fillWidth: true
                     visible: active
                     active: mainColumn.slidersShown
-                    sourceComponent: QuickSliders { joinedAbove: controlsColumn.joined }
+                    sourceComponent: QuickSliders {}
                 }
             }
         }
@@ -167,8 +161,6 @@ Item {
         id: strip
         readonly property bool open: GlobalStates.sidebarMoreOpen
         property real gap: 0 // The column's spacing, taken back while it's closed
-        property bool joinedBelow: false
-        readonly property real endCorner: joinedBelow ? Appearance.rounding.joined : Appearance.rounding.joinedEnd
         readonly property real columnWidth: (width - 6) / 4
         Layout.fillWidth: true
         implicitHeight: open ? 58 : 0
@@ -184,7 +176,8 @@ Item {
             StripPart {
                 width: strip.columnWidth
                 height: 58
-                bottomLeftRadius: strip.endCorner
+                topLeftRadius: Appearance.rounding.joinedEnd
+                bottomLeftRadius: Appearance.rounding.joinedEnd
                 symbol: "tune"
                 label: Translation.tr("Control centre")
                 onClicked: {
@@ -216,6 +209,7 @@ Item {
                     width: strip.columnWidth
                     height: 28
                     side: true
+                    topRightRadius: Appearance.rounding.joinedEnd
                     symbol: "refresh"
                     label: Translation.tr("Shell")
                     tip: Translation.tr("Reload the shell")
@@ -228,7 +222,7 @@ Item {
                     width: strip.columnWidth
                     height: 28
                     side: true
-                    bottomRightRadius: strip.endCorner
+                    bottomRightRadius: Appearance.rounding.joinedEnd
                     colour: Appearance.colors.colTertiary
                     symbol: "restart_alt"
                     label: Translation.tr("Hyprland")
@@ -249,13 +243,16 @@ Item {
         property string tip: ""
         property bool side: false
         property color colour: Appearance.colors.colPrimary // Its icon's (and, pointed at, its name's and tint's)
+        property real topLeftRadius: Appearance.rounding.joined
+        property real topRightRadius: Appearance.rounding.joined
         property real bottomLeftRadius: Appearance.rounding.joined
         property real bottomRightRadius: Appearance.rounding.joined
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         Rectangle {
             anchors.fill: parent
-            radius: Appearance.rounding.joined
+            topLeftRadius: part.topLeftRadius
+            topRightRadius: part.topRightRadius
             bottomLeftRadius: part.bottomLeftRadius
             bottomRightRadius: part.bottomRightRadius
             color: part.containsMouse ? ColorUtils.transparentize(part.colour, 0.8) : Appearance.ink(0.045)

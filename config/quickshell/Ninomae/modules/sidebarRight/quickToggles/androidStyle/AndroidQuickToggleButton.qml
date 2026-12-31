@@ -5,11 +5,11 @@ import qs.modules.common
 import qs.modules.common.functions
 import qs.modules.common.widgets
 /**
- * A quick toggle in the sidebar (AndroidQuickPanel): a box joined to the ones beside it, round only at the block's
- * corners, a shade up when pointed at. Wide: a small round icon, the name over the state, and a small faded › at its
+ * A quick toggle in the sidebar (AndroidQuickPanel), a shade up when pointed at. Wide: a box joined to the one beside
+ * it, round at the row's ends, with a small round icon, the name over the state, and a small faded › at its
  * end that opens its page in the control centre. Tinted while in use, its icon on a solid accent with a soft glow; on
- * but idle, the icon on the accent tint; off, grey. Small: the icon alone, tinted with the icon filled in the accent
- * when on. Clicking toggles; a right click also opens the page (GroupButton's altAction), the › is the visible way.
+ * but idle, the icon on the accent tint; off, grey. Small: a capsule with the icon alone, tinted with the icon filled in
+ * the accent when on. Clicking toggles; a right click also opens the page (GroupButton's altAction), the › is the visible way.
  * In edit mode each stands apart, and a click turns it on or off, a right click changes its size, a drag moves it.
  */
 GroupButton {
@@ -26,10 +26,9 @@ GroupButton {
     property string statusText: toggled ? Translation.tr("On") : Translation.tr("Off")
     readonly property bool editMode: chooser.editMode
     readonly property var panel: chooser.panel
-    // Its corners: round at the block's own, small where it meets another, all round while editing
-    readonly property bool first: index === 0
-    readonly property bool last: index >= (parent?.items?.length ?? 0) - 1
-    function corner(atEnd, atEdge) { return editMode || (atEnd && atEdge) ? Appearance.rounding.joinedEnd : Appearance.rounding.joined; }
+    // Its corners: a small one is a capsule; a wide one's are round at the row's ends, small where it meets the next
+    readonly property real leftCorner: !expandedSize ? height / 2 : editMode || index === 0 ? Appearance.rounding.joinedEnd : Appearance.rounding.joined
+    readonly property real rightCorner: !expandedSize ? height / 2 : editMode || index >= (parent?.items?.length ?? 0) - 1 ? Appearance.rounding.joinedEnd : Appearance.rounding.joined
 
     // Dragged in edit mode: it follows the pointer, a little larger, over everything else; where it would land
     // shows as an accent line beside the tile there. Over the unused toggles it fades: let go to take it out
@@ -73,11 +72,12 @@ GroupButton {
 
     background: Rectangle {
         id: box
-        topLeftRadius: root.corner(root.first, root.parent?.atTop)
-        topRightRadius: root.corner(root.last, root.parent?.atTop)
-        bottomLeftRadius: root.corner(root.first, root.parent?.atBottom)
-        bottomRightRadius: root.corner(root.last, root.parent?.atBottom)
-        color: root.lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, 0.8) : Appearance.ink(0.045)
+        topLeftRadius: root.leftCorner
+        topRightRadius: root.rightCorner
+        bottomLeftRadius: root.leftCorner
+        bottomRightRadius: root.rightCorner
+        // A small one stands alone, so it's a little stronger both ways
+        color: root.lit ? ColorUtils.transparentize(Appearance.colors.colPrimary, root.expandedSize ? 0.8 : 0.72) : Appearance.ink(root.expandedSize ? 0.045 : 0.06)
         Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
         Rectangle { // The shade when pointed at or pressed
             anchors.fill: parent

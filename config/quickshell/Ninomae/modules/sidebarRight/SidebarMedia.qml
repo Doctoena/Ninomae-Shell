@@ -13,12 +13,9 @@ import Quickshell.Widgets
  * chosen result: where it plays (the player's icon and name), the title big and the artist, previous / play /
  * next, then the times with a scrubber between them. Clicking the card opens the full player.
  * No layers: the colour is the cover's average (ColorQuantizer, on the CPU), and only the cover is clipped.
- * A box in the controls' stack: small corners where it meets the next (joinedAbove, joinedBelow).
  */
 Rectangle {
     id: root
-    property bool joinedAbove: false
-    property bool joinedBelow: false
     readonly property MprisPlayer player: MprisController.activePlayer
     readonly property bool isPlaying: player?.isPlaying ?? false
     readonly property string title: StringUtils.cleanMusicTitle(player?.trackTitle, player?.trackArtist) || Translation.tr("Unknown title")
@@ -41,10 +38,7 @@ Rectangle {
 
     color: ColorUtils.mix(ColorUtils.transparentize(Appearance.m3colors.m3background, 0.45), tint, 0.86)
     Behavior on color { ColorAnimation { duration: 300 } }
-    topLeftRadius: joinedAbove ? Appearance.rounding.joined : Appearance.rounding.joinedEnd
-    topRightRadius: topLeftRadius
-    bottomLeftRadius: joinedBelow ? Appearance.rounding.joined : Appearance.rounding.joinedEnd
-    bottomRightRadius: bottomLeftRadius
+    radius: Appearance.rounding.joinedEnd
     implicitHeight: 92
     clip: true
 

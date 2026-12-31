@@ -7,21 +7,20 @@ import qs.modules.sidebarRight.quickToggles.androidStyle
 /**
  * The quick toggles, in the sidebar's controls well: the wide ones two to a row (a round icon, the name over the
  * state, a faded › at the end), then the small ones just their icons, as many to a row as fit (about 60 px apart),
- * ending with ⋯ for the sidebar's menu. All joined boxes 2 px apart, round only at the block's corners. Edit mode
- * sets them apart and lists the unused ones under a line, and tiles can be dragged: onto another tile to
+ * ending with ⋯ for the sidebar's menu. A wide row is two joined boxes, round at its ends; the small ones are
+ * capsules of their own. Edit mode sets them further apart and lists the unused ones under a line, and tiles can be dragged: onto another tile to
  * move next to it (taking that tile's size), below the line to take it out, from below the line into the block to
  * add it. ⋯ (the sidebar's menu) isn't there while editing: it isn't a toggle, so it can't be moved or taken out.
  */
 AbstractQuickPanel {
     id: root
     property bool editMode: false
-    property bool joinedBelow: false // Something in the stack right under them
     Layout.fillWidth: true
     implicitHeight: (editMode ? contentItem.implicitHeight : usedRows.implicitHeight)
     Behavior on implicitHeight {
         animation: Appearance.animation.elementSettle.numberAnimation.createObject(this)
     }
-    readonly property real spacing: editMode ? 10 : 2
+    readonly property real spacing: editMode ? 10 : 6 // Between the rows
     readonly property real wideHeight: 48
     readonly property real smallHeight: editMode ? 38 : 36
     readonly property int smallPerRow: Math.max(1, Math.floor(width / 60))
@@ -158,9 +157,7 @@ AbstractQuickPanel {
                 required property int index
                 readonly property var items: block.rows[index] ?? []
                 readonly property bool wide: (items[0]?.size ?? 1) > 1
-                readonly property bool atTop: index === 0
-                readonly property bool atBottom: index === block.rows.length - 1 && !root.joinedBelow
-                spacing: root.editMode ? 6 : 2
+                spacing: wide && !root.editMode ? 2 : 6
                 Repeater {
                     model: ScriptModel {
                         values: toggleRow.items

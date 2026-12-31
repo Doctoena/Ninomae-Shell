@@ -17,7 +17,6 @@ Item {
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
     readonly property var options: Config.options.sidebar.quickSliders
     readonly property bool showBrightness: options.showBrightness && !!brightnessMonitor
-    property bool joinedAbove: false // Something in the stack right over them
     implicitHeight: rows.implicitHeight
 
     ColumnLayout {
@@ -76,7 +75,7 @@ Item {
         }
         Rectangle { // Its box, round at the stack's ends
             anchors.fill: parent
-            topLeftRadius: line.first && !root.joinedAbove ? Appearance.rounding.joinedEnd : Appearance.rounding.joined
+            topLeftRadius: line.first ? Appearance.rounding.joinedEnd : Appearance.rounding.joined
             topRightRadius: topLeftRadius
             bottomLeftRadius: line.last ? Appearance.rounding.joinedEnd : Appearance.rounding.joined
             bottomRightRadius: bottomLeftRadius
