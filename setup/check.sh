@@ -30,7 +30,30 @@ qml_names() {
         name=${name##* on}; prop=${name,}
         grep -qE "property \S+ $prop\b" "$file" && { echo "$file: on$name, next to $prop"; bad=1; }
     done < <(git grep -oE 'property \S+ on[A-Z]\w*' -- '*.qml')
+    singletons || bad=1
     return $bad
+}
+# A singleton used without its folder's import: it compiles, and only fails once that line runs (a file moved out of its
+# folder left Settings' search finding nothing)
+singletons() {
+    python3 - <<'PY'
+import re, sys
+from pathlib import Path
+root = Path("config/quickshell/Ninomae")
+files = {f: f.read_text() for f in root.rglob("*.qml")}
+home = {f.stem: f.parent for f, text in files.items() if re.search(r"^pragma Singleton", text, re.M)}
+used = re.compile(r'^[^/*"\n]*?\b(' + "|".join(home) + r")\.[a-zA-Z]", re.M)
+bad = False
+for f, text in sorted(files.items()):
+    imports = set(re.findall(r"^import (qs[\w.]*)", text, re.M))
+    names = {n for line in text.splitlines() if used.match(line) for n in re.findall(r"\b(\w+)\.[a-zA-Z]", line.split("//")[0]) if n in home}
+    for name in sorted(names):
+        module = ".".join(["qs", *home[name].relative_to(root).parts])
+        if home[name] != f.parent and module not in imports:
+            print(f"{f}: uses {name} without import {module}")
+            bad = True
+sys.exit(bad)
+PY
 }
 # A script committed without its executable bit gets it from the installer (setup/components/configs.sh), and then
 # shows as a change of yours in git

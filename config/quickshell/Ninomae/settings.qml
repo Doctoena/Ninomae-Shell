@@ -275,7 +275,6 @@ ApplicationWindow {
                         width: Appearance.pageColumnWidth(parent.width - 40)
                         x: (parent.width - width) / 2
                         slim: pageHeader.slim
-                        joined: Math.min(1, resultsPanel.reveal)
                         found: root.results.length
                         foundInAll: root.results.total ?? 0
                         section: pageLoader.item?.section ?? ""
@@ -424,6 +423,7 @@ ApplicationWindow {
                     selected: root.selectedResult
                     open: root.query !== ""
                     onChosen: result => root.openResult(result)
+                    onPointedAt: index => root.selectedResult = index
                 }
             }
         }

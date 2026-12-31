@@ -21,15 +21,12 @@ Item {
     readonly property real fullHeight: 48
     readonly property real slimHeight: 38 // The tools'
     property alias searchField: field
-    // For the search results, which grow round the search and Close: where those are, how far they've joined on (0 to 1,
-    // the corners towards them square up) and how many there are
+    // For the search results, which grow round the search and Close: where those are and how many there are
     readonly property real searchTop: tools.y
     readonly property real searchWidth: searchBox.width + tools.spacing + closeButton.width
     readonly property real closeWidth: closeButton.width
-    property real joined: 0
     property int found: 0
     property int foundInAll: 0 // With those the list has no room for
-    readonly property real footRadius: slimHeight / 2 - (slimHeight / 2 - 5) * joined
     property bool searchable: true
     default property alias extras: extraRow.data
     signal closeClicked()
@@ -128,7 +125,6 @@ Item {
             Layout.fillHeight: true
             topRightRadius: 5
             bottomRightRadius: 5
-            bottomLeftRadius: header.footRadius
             hovered: searchHover.hovered
             active: field.activeFocus
             HoverHandler { id: searchHover; cursorShape: Qt.IBeamCursor }
@@ -227,7 +223,6 @@ Item {
                 anchors.fill: parent
                 topLeftRadius: header.searchable ? 5 : height / 2
                 bottomLeftRadius: topLeftRadius
-                bottomRightRadius: header.footRadius
                 hovered: closeButton.hovered
                 active: closeButton.down
             }
