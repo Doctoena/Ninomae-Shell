@@ -225,7 +225,7 @@ Item {
         edge: Qt.TopEdge
         out: root.panelsOut
         pad: 12
-        spacing: 3
+        spacing: 5
         anchors { top: parent.top; horizontalCenter: parent.horizontalCenter }
         width: Math.round(Math.max(480, Math.min(680, root.width * 0.33)))
         GameBanner {

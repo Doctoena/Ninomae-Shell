@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import QtQuick.Shapes
 
 // The in-game overlay's performance: the frame rate over its last few minutes, on a scale of its own with its worst drop
-// marked, and joined under it the CPU and GPU, each with its heat, red when it's at its limit. Without MangoHud there's no
+// marked, and under it the CPU and GPU, a card each with its heat, red when it's at its limit. Without MangoHud there's no
 // frame rate, and the GPU has the graph (the CPU when there's no GPU to read). Averages, peaks, memory and what holds the
 // game back are said when pointed at. The GPU is the one the game draws on (perf, from game_perf.py): on an integrated
 // one, the game's share of it, and a warning when there's a faster one it isn't using
@@ -44,14 +44,11 @@ EdgePanel {
     }
     ColumnLayout {
         Layout.fillWidth: true
-        spacing: 3
-        OverlayPiece {
+        spacing: 5
+        WashCard {
             id: graph
             Layout.fillWidth: true
             implicitHeight: 122
-            firstRow: true
-            firstCol: true
-            lastCol: true
             HoverHandler { id: graphHover }
             StyledToolTip {
                 extraVisibleCondition: graphHover.hovered && text !== ""
@@ -82,12 +79,15 @@ EdgePanel {
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 color: Appearance.colors.colSubtext
             }
-            Item { // Edge to edge, the newest on the right. One sample: a level line
+            // Edge to edge, the newest on the right. Zero is above the card's rounded corners, so a level line doesn't stick
+            // out of them
+            Item {
                 id: plot
-                anchors { fill: parent; margins: 1; topMargin: 46; bottomMargin: 1 }
+                anchors { fill: parent; topMargin: 46 }
                 readonly property var samples: root.history.length === 1 ? [root.history[0], root.history[0]] : root.history
+                readonly property real floor: height - graph.radius - 2
                 readonly property real most: root.graphed === "fps" ? Math.max(1, ...samples) * 1.05 : 1
-                readonly property var points: samples.map((v, i) => Qt.point(width * i / (samples.length - 1), 2 + (height - 4) * (1 - Math.max(0, Math.min(1, v / most)))))
+                readonly property var points: samples.map((v, i) => Qt.point(width * i / (samples.length - 1), 2 + (floor - 2) * (1 - Math.max(0, Math.min(1, v / most)))))
                 // The worst drop, when there's one worth the name: under three quarters of the usual
                 readonly property int worst: {
                     if (root.graphed !== "fps" || samples.length < 5) return -1;
@@ -139,10 +139,8 @@ EdgePanel {
         }
         RowLayout {
             Layout.fillWidth: true
-            spacing: 3
+            spacing: 5
             PerformanceTile {
-                firstCol: true
-                lastCol: !root.hasGpu
                 label: Translation.tr("CPU")
                 figure: root.percent(ResourceUsage.cpuUsage)
                 heat: ResourceUsage.cpuTemp
@@ -151,7 +149,6 @@ EdgePanel {
             }
             PerformanceTile {
                 visible: root.hasGpu
-                lastCol: true
                 label: Translation.tr("GPU")
                 figure: root.gpuOff ? Translation.tr("Off") : root.percent(root.gpuUsage)
                 heat: root.onIntegrated || root.gpuOff ? 0 : ResourceUsage.gpuTemp

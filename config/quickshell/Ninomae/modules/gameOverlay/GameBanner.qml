@@ -71,50 +71,21 @@ ClippingRectangle {
     Row { // The clock and battery, over a fullscreen game
         visible: root.showStatus
         anchors { right: parent.right; bottom: parent.bottom; margins: 12 }
-        spacing: 3
-        StatusPiece { first: true; last: !Battery.available; text: DateTime.time }
-        StatusPiece {
+        spacing: 5
+        OverlayTag {
+            implicitHeight: 28
+            textSize: 13
+            text: DateTime.time
+        }
+        OverlayTag {
             readonly property bool low: !Battery.isPluggedIn && Battery.percent <= 20
             visible: Battery.available
-            last: true
+            implicitHeight: 28
+            textSize: 13
             symbol: Battery.isPluggedIn ? "battery_charging_full" : low ? "battery_alert" : "battery_full"
             text: Battery.percent + "%"
-            ink: low ? Appearance.colors.colError : Appearance.colors.colOnLayer0
-        }
-    }
-    component StatusPiece: Rectangle {
-        id: piece
-        property string symbol
-        property string text
-        property bool first: false
-        property bool last: false
-        property color ink: Appearance.colors.colOnLayer0
-        width: pieceRow.implicitWidth + 22
-        height: 28
-        topLeftRadius: first ? 14 : 5
-        bottomLeftRadius: topLeftRadius
-        topRightRadius: last ? 14 : 5
-        bottomRightRadius: topRightRadius
-        color: ColorUtils.transparentize(Appearance.colors.colLayer0, 0.2)
-        border { width: 1; color: Appearance.ink(0.1) }
-        Row {
-            id: pieceRow
-            anchors.centerIn: parent
-            spacing: 4
-            MaterialSymbol {
-                visible: piece.symbol !== ""
-                anchors.verticalCenter: parent.verticalCenter
-                text: piece.symbol
-                iconSize: 15
-                color: piece.ink
-            }
-            StyledText {
-                anchors.verticalCenter: parent.verticalCenter
-                text: piece.text
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                font.weight: Font.DemiBold
-                color: piece.ink
-            }
+            colour: low ? Appearance.colors.colError : "white"
+            symbolColour: colour
         }
     }
 }

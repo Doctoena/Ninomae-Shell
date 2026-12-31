@@ -8,9 +8,9 @@ import Quickshell
 import Quickshell.Services.Pipewire
 
 // The in-game overlay's sound: the output and its volume (with more than one, a button after its name unfolds
-// them all under it: outputMenuOpen), then each app playing sound: the game first (its streams'
-// processes are among gamePids, or for a Flatpak game its app id is gameFlatpak: inside the sandbox its process ids are
-// its own), voice chat next, the rest after, and last the mic, for voice chat. Each icon mutes its row
+// them all under it: outputMenuOpen), then each app playing sound: the game first (its streams' processes are among
+// gamePids, or for a Flatpak game its app id is gameFlatpak: inside the sandbox its process ids are its own), voice chat
+// next, the rest after, and last the mic, for voice chat. Each icon mutes its row
 EdgePanel {
     id: root
     signal putAway()
@@ -60,10 +60,8 @@ EdgePanel {
     }
     ColumnLayout {
         Layout.fillWidth: true
-        spacing: 3
+        spacing: 5
         DeviceRow { // The output
-            firstRow: true
-            lastRow: root.apps.length === 0 && !root.hasMic
             muted: Audio.sink?.audio?.muted ?? false
             icon: muted ? "volume_off" : Audio.sink ? root.outputIcon(Audio.sink) : "volume_up"
             name: Audio.sink?.description || Audio.sink?.name || Translation.tr("Output")
@@ -82,19 +80,18 @@ EdgePanel {
         }
         Repeater { // The outputs, the one in use lit with a check: a click moves the sound there
             model: root.outputMenuOpen ? root.outputs : []
-            OverlayPiece {
+            WashCard {
                 id: output
                 required property var modelData
+                readonly property bool used: modelData === Pipewire.defaultAudioSink
                 Layout.fillWidth: true
-                implicitHeight: 34
-                firstCol: true
-                lastCol: true
-                lit: modelData === Pipewire.defaultAudioSink
+                implicitHeight: 36
+                wash: used ? 0.3 : 0
                 pointed: outputMouse.containsMouse
                 MaterialSymbol {
                     id: outputGlyph
-                    anchors { left: parent.left; leftMargin: 45; verticalCenter: parent.verticalCenter } // Under the name
-                    text: output.lit ? "check" : root.outputIcon(output.modelData)
+                    anchors { left: parent.left; leftMargin: 46; verticalCenter: parent.verticalCenter } // Under the name
+                    text: output.used ? "check" : root.outputIcon(output.modelData)
                     iconSize: 16
                     fill: 1
                     color: Appearance.colors.colPrimary
@@ -123,8 +120,6 @@ EdgePanel {
             model: ScriptModel { values: root.apps }
             AppVolume {
                 required property var modelData
-                required property int index
-                lastRow: index === root.apps.length - 1 && !root.hasMic
                 nodes: modelData.nodes
                 game: modelData.game
                 subtitle: modelData.game ? Translation.tr("The game") : modelData.voice ? Translation.tr("Voice chat") : ""
@@ -134,7 +129,6 @@ EdgePanel {
         }
         DeviceRow { // The mic
             visible: root.hasMic
-            lastRow: true
             muted: Audio.source?.audio?.muted ?? false
             icon: muted ? "mic_off" : "mic"
             warnWhenMuted: true

@@ -83,7 +83,7 @@ Item {
 
     Rectangle {
         anchors.centerIn: parent
-        width: 560
+        width: 600
         height: stack.implicitHeight + 32
         radius: 28
         color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.05)
@@ -102,43 +102,40 @@ Item {
             }
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 3
+                spacing: 5
                 Repeater {
-                    model: [{ look: "line", name: Translation.tr("Line"), icon: "horizontal_rule", tip: Translation.tr("A row on the top or bottom edge") },
-                        { look: "card", name: Translation.tr("Card"), icon: "featured_play_list", tip: Translation.tr("The frame rate big, with its last minutes") },
-                        { look: "side", name: Translation.tr("Side"), icon: "splitscreen_right", tip: Translation.tr("A slim column on the left or right") },
-                        { look: "quiet", name: Translation.tr("Quiet"), icon: "visibility_off", tip: Translation.tr("Only the frame rate. The rest shows in red once something's wrong") }]
-                    OverlayButton {
+                    model: [{ look: "line", name: Translation.tr("Line"), tip: Translation.tr("A row on the top or bottom edge") },
+                        { look: "card", name: Translation.tr("Card"), tip: Translation.tr("The frame rate big, with its last minutes") },
+                        { look: "side", name: Translation.tr("Side"), tip: Translation.tr("A slim column on the left or right") },
+                        { look: "quiet", name: Translation.tr("Quiet"), tip: Translation.tr("Only the frame rate. The rest shows in red once something's wrong") }]
+                    PinLook {
                         required property var modelData
-                        required property int index
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
-                        stacked: true
-                        firstRow: true
-                        lastRow: true
-                        firstCol: index === 0
-                        lastCol: index === 3
-                        solid: root.look === modelData.look
-                        symbol: modelData.icon
+                        look: modelData.look
+                        place: root.overlay.placeFor({ look: modelData.look, place: root.options.place })
+                        lit: root.look === modelData.look
                         label: modelData.name
                         tip: modelData.tip
                         onClicked: root.overlay.setPin({ look: modelData.look })
                     }
                 }
             }
-            Flow {
+            GridLayout { // What's on it
                 Layout.fillWidth: true
-                spacing: 6
+                columns: 5
+                columnSpacing: 5
+                rowSpacing: 5
+                uniformCellWidths: true
                 Repeater {
                     model: [["fps", Translation.tr("FPS")], ["cpu", Translation.tr("CPU")], ["gpu", Translation.tr("GPU")], ["memory", Translation.tr("Memory")],
                         ["controller", Translation.tr("Controller")], ["battery", Translation.tr("Battery")], ["clock", Translation.tr("Clock")],
                         ["played", Translation.tr("Time played")], ["music", Translation.tr("Music")], ["recording", Translation.tr("Recording")]]
                     OverlayButton {
                         required property var modelData
-                        firstRow: true
-                        lastRow: true
-                        firstCol: true
-                        lastCol: true
+                        Layout.fillWidth: true
+                        implicitHeight: 34
+                        inset: 8
                         lit: (root.options.items ?? []).includes(modelData[0])
                         symbol: lit ? "check" : ""
                         label: modelData[1]
@@ -149,41 +146,38 @@ Item {
                     }
                 }
             }
-            ColumnLayout {
+            WashCard {
                 Layout.fillWidth: true
-                spacing: 3
-                PinSlider {
-                    firstRow: true
-                    lastRow: !seeThrough.visible
-                    symbol: "photo_size_select_small"
-                    label: Translation.tr("Size")
-                    from: 0.5
-                    to: 1
-                    level: root.options.size ?? 1
-                    onMoved: value => root.overlay.setPin({ size: value })
-                }
-                PinSlider {
-                    id: seeThrough
-                    visible: root.look !== "quiet" // Nothing behind that one
-                    lastRow: true
-                    symbol: "opacity"
-                    label: Translation.tr("See-through")
-                    to: 0.9
-                    level: root.options.seeThrough ?? 0.3
-                    onMoved: value => root.overlay.setPin({ seeThrough: value })
+                implicitHeight: amounts.implicitHeight + 8
+                ColumnLayout {
+                    id: amounts
+                    anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 4 }
+                    spacing: 0
+                    PinSlider {
+                        symbol: "photo_size_select_small"
+                        label: Translation.tr("Size")
+                        from: 0.5
+                        to: 1
+                        level: root.options.size ?? 1
+                        onMoved: value => root.overlay.setPin({ size: value })
+                    }
+                    PinSlider {
+                        visible: root.look !== "quiet" // Nothing behind that one
+                        symbol: "opacity"
+                        label: Translation.tr("See-through")
+                        to: 0.9
+                        level: root.options.seeThrough ?? 0.3
+                        onMoved: value => root.overlay.setPin({ seeThrough: value })
+                    }
                 }
             }
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 3
-                OverlayButton {
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    firstRow: true
-                    lastRow: true
-                    firstCol: true
+                spacing: 5
+                OverlayButton { // Apart from the others, so it isn't hit by accident
                     visible: root.pinnedBefore
                     tone: Appearance.colors.colError
+                    lit: true
                     symbol: "keep_off"
                     label: Translation.tr("Unpin")
                     onClicked: {
@@ -191,23 +185,15 @@ Item {
                         root.overlay.unpin();
                     }
                 }
+                Item { Layout.fillWidth: true }
                 OverlayButton {
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    firstRow: true
-                    lastRow: true
-                    firstCol: !root.pinnedBefore
-                    symbol: "undo"
+                    Layout.minimumWidth: 92
                     label: Translation.tr("Cancel")
                     tip: root.pinnedBefore ? Translation.tr("Puts it back as it was (Esc)") : Translation.tr("Pins nothing (Esc)")
                     onClicked: root.cancelled()
                 }
                 OverlayButton {
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    firstRow: true
-                    lastRow: true
-                    lastCol: true
+                    Layout.minimumWidth: 108
                     solid: true
                     symbol: "check"
                     label: Translation.tr("Done")

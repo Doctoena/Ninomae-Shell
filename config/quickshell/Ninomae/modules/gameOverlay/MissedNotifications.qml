@@ -7,11 +7,11 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.Notifications
 
-// The in-game overlay's "While you played": notifications since the game started (since, ms), newest first. The newest
-// has its text in full and, joined under it, a field to answer in when its app takes one (a Discord message), or its
-// buttons named. If it goes while you're answering, what you wrote stays with it, to copy. The older ones are a line
-// each. A click on one with something to open (its app's default action, or the click command it brought) opens it and
-// the overlay closes (activated). × or Clear dismisses them (from the sidebar too). Hidden when there are none
+// The in-game overlay's "While you played": notifications since the game started (since, ms), newest first, a card
+// each in its app's colour, as in the sidebar. The newest has its text in full and, under it, a field to answer in when
+// its app takes one (a Discord message), or its buttons named. If it goes while you're answering, what you wrote stays
+// with it, to copy. The older ones are a line each. A click on one with something to open (its app's default action, or
+// the click command it brought) opens it and the overlay closes (activated). × or Clear dismisses them (from the sidebar too). Hidden when there are none
 EdgePanel {
     id: root
     property real since: 0
@@ -54,6 +54,9 @@ EdgePanel {
         root.activated();
     }
     function plain(text) { return (text ?? "").replace(/<[^>]*>/g, ""); }
+    // The icon it names, for its card's colour (red when it's urgent)
+    function iconOf(n) { return n?.appIcon || ((n?.image ?? "").startsWith("image://icon/") ? n.image : ""); }
+    function toneOf(n) { return n?.urgency === NotificationUrgency.Critical.toString() ? Appearance.colors.colError : IconColours.washFor(iconOf(n)); }
     function ago(n) {
         const minutes = Math.floor((now - n.time) / 60000);
         return minutes < 1 ? Translation.tr("now") : minutes < 60 ? Translation.tr("%1 min").arg(minutes) : Translation.tr("%1 h").arg(Math.floor(minutes / 60));
@@ -64,54 +67,52 @@ EdgePanel {
         Layout.fillWidth: true
         icon: "notifications"
         title: Translation.tr("While you played")
-        detail: String(root.items.length)
         onPutAway: root.putAway()
         HeadButton {
             symbol: "clear_all"
-            tip: Translation.tr("Clear")
+            label: Translation.tr("Clear %1").arg(root.items.length)
+            tip: Translation.tr("Clear all")
             onClicked: root.items.forEach(n => Notifications.discardNotification(n.notificationId))
         }
     }
     ColumnLayout {
         Layout.fillWidth: true
-        spacing: 3
+        spacing: 5
 
         // ── The one on top ──
-        OverlayPiece {
+        WashCard {
             id: featured
             readonly property var n: root.latest
-            readonly property bool urgent: n?.urgency === NotificationUrgency.Critical.toString()
             readonly property bool openable: n !== null && !root.gone && root.openable(n)
             readonly property bool canReply: !root.gone && root.answerable(n)
             readonly property var namedActions: canReply || root.gone ? [] : (n?.actions ?? []).filter(a => a.identifier !== "default" && a.text).slice(0, 2)
             readonly property bool hasFoot: canReply || root.gone || openable || namedActions.length > 0
             Layout.fillWidth: true
-            implicitHeight: Math.max(words.implicitHeight, 42) + 20
-            firstRow: true
-            lastRow: !hasFoot && root.older.length === 0
-            firstCol: true
-            lastCol: true
-            lit: urgent
-            tone: urgent ? Appearance.colors.colError : Appearance.colors.colPrimary
+            readonly property real headHeight: Math.max(words.implicitHeight, 42)
+            implicitHeight: 12 + headHeight + (hasFoot ? 10 + foot.implicitHeight : 0) + 12
+            wash: 0.26
+            tone: root.toneOf(n)
             pointed: openable && featuredMouse.containsMouse
             MouseArea {
                 id: featuredMouse
-                anchors.fill: parent
+                anchors { left: parent.left; right: parent.right; top: parent.top }
+                height: featured.hasFoot ? 12 + featured.headHeight + 5 : parent.height // Not round the buttons under it
                 hoverEnabled: true
                 cursorShape: featured.openable ? Qt.PointingHandCursor : Qt.ArrowCursor
                 onClicked: if (featured.openable) root.open(featured.n)
             }
-            AppPicture { id: face; x: 10; y: 10; size: 42; n: featured.n }
+            AppPicture { id: face; x: 13; y: 12; size: 42; n: featured.n }
             ColumnLayout {
                 id: words
-                anchors { left: face.right; leftMargin: 11; right: parent.right; rightMargin: 12; top: parent.top; topMargin: 10 }
+                anchors { left: face.right; leftMargin: 13; right: parent.right; rightMargin: 14; top: parent.top; topMargin: 13 }
                 spacing: 2
-                RowLayout {
+                Item { // Who, then the app · how long ago
                     Layout.fillWidth: true
                     Layout.rightMargin: 26 // The ×
-                    spacing: 8
+                    implicitHeight: who.implicitHeight
                     StyledText {
-                        Layout.fillWidth: true
+                        id: who
+                        width: Math.max(0, Math.min(implicitWidth, parent.width - from.width - 7))
                         elide: Text.ElideRight
                         text: featured.n?.summary ?? ""
                         textFormat: Text.PlainText
@@ -119,13 +120,13 @@ EdgePanel {
                         font.weight: Font.DemiBold
                         color: Appearance.colors.colInk
                     }
-                    StyledText {
-                        Layout.maximumWidth: words.width * 0.45
+                    NotificationMeta {
+                        id: from
+                        x: who.width + 7
+                        width: Math.min(implicitWidth, parent.width * 0.45)
                         elide: Text.ElideRight
+                        wash: featured.tone
                         text: featured.n ? [featured.n.appName, root.ago(featured.n)].filter(t => t).join(" · ") : ""
-                        textFormat: Text.PlainText
-                        font.pixelSize: 11
-                        color: Appearance.colors.colSubtext
                     }
                 }
                 StyledText {
@@ -141,120 +142,125 @@ EdgePanel {
                 }
             }
             DismissButton {
-                anchors { right: parent.right; top: parent.top; margins: 7 }
+                anchors { right: parent.right; top: parent.top; margins: 10 }
+                colBackground: Appearance.ink(0.08)
                 onClicked: {
                     const wasGone = root.gone;
                     Notifications.discardNotification(featured.n.notificationId);
                     if (wasGone) root.letGo();
                 }
             }
-        }
-        OverlayPiece {
-            Layout.fillWidth: true
-            visible: root.gone
-            implicitHeight: 34
-            firstCol: true
-            lastCol: true
-            lit: true
-            StyledText {
-                anchors { left: parent.left; leftMargin: 14; right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                elide: Text.ElideRight
-                text: Translation.tr("This message is gone, so it can't be answered")
-                font.pixelSize: Appearance.font.pixelSize.smaller
-                color: Appearance.colors.colInk
-            }
-        }
-        RowLayout { // Answer it, or keep what you wrote when it's gone
-            id: replyRow
-            readonly property bool ready: replyInput.text.trim() !== ""
-            Layout.fillWidth: true
-            visible: featured.canReply || root.gone
-            spacing: 3
-            function copy() {
-                Quickshell.clipboardText = replyInput.text;
-                root.letGo();
-            }
-            function send() {
-                if (!ready || !featured.canReply) return;
-                const n = featured.n;
-                n.notification.sendInlineReply(replyInput.text.trim());
-                replyInput.text = "";
-                Notifications.discardNotification(n.notificationId);
-                root.leftField();
-            }
-            OverlayPiece {
-                Layout.fillWidth: true
-                implicitHeight: 38
-                firstCol: true
-                lastRow: root.older.length === 0
-                border.color: replyInput.activeFocus ? Appearance.colors.colPrimary : Appearance.ink(0.08)
-                StyledTextInput {
-                    id: replyInput
-                    anchors { fill: parent; leftMargin: 14; rightMargin: 10 }
-                    verticalAlignment: TextInput.AlignVCenter
-                    clip: true
-                    color: Appearance.colors.colInk
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    onActiveFocusChanged: hold()
-                    onTextChanged: hold()
-                    function hold() {
-                        const n = activeFocus || text !== "" ? featured.n : null;
-                        if ((n?.notificationId ?? -1) === root.heldId) return;
-                        root.held = n === null ? null : { notificationId: n.notificationId, time: n.time, appName: n.appName, appIcon: n.appIcon,
-                            summary: n.summary, body: n.body, image: n.image, urgency: n.urgency, actions: [] };
-                        root.heldId = n?.notificationId ?? -1;
-                    }
-                    onAccepted: replyRow.send()
-                    Keys.onEscapePressed: { text = ""; root.leftField(); }
-                }
+            ColumnLayout { // What you can do with it
+                id: foot
+                visible: featured.hasFoot
+                anchors { left: parent.left; leftMargin: 12; right: parent.right; rightMargin: 12; top: parent.top; topMargin: 12 + featured.headHeight + 10 }
+                spacing: 8
                 StyledText {
-                    visible: replyInput.text === ""
-                    anchors { left: replyInput.left; right: replyInput.right; verticalCenter: parent.verticalCenter }
-                    elide: Text.ElideRight
-                    text: Translation.tr("Reply to %1").arg(featured.n?.summary || featured.n?.appName || "")
-                    textFormat: Text.PlainText
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: Appearance.colors.colSubtext
-                }
-            }
-            OverlayButton {
-                implicitHeight: 38
-                lastCol: true
-                lastRow: root.older.length === 0
-                solid: replyRow.ready
-                symbol: root.gone ? "content_copy" : "send"
-                label: root.gone ? Translation.tr("Copy") : Translation.tr("Send")
-                available: replyRow.ready
-                onClicked: root.gone ? replyRow.copy() : replyRow.send()
-            }
-        }
-        RowLayout { // Its buttons, named
-            Layout.fillWidth: true
-            visible: !featured.canReply && !root.gone && featured.hasFoot
-            spacing: 3
-            OverlayButton {
-                Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                visible: featured.openable
-                firstCol: true
-                lastCol: featured.namedActions.length === 0
-                lastRow: root.older.length === 0
-                symbol: "open_in_new"
-                label: Translation.tr("Open")
-                onClicked: root.open(featured.n)
-            }
-            Repeater {
-                model: featured.namedActions
-                OverlayButton {
-                    required property var modelData
-                    required property int index
                     Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    firstCol: !featured.openable && index === 0
-                    lastCol: index === featured.namedActions.length - 1
-                    lastRow: root.older.length === 0
-                    label: modelData.text
-                    onClicked: Notifications.attemptInvokeAction(featured.n.notificationId, modelData.identifier)
+                    Layout.leftMargin: 2
+                    visible: root.gone
+                    elide: Text.ElideRight
+                    text: Translation.tr("This message is gone, so it can't be answered")
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    color: Appearance.colors.colInk
+                }
+                RowLayout { // Answer it, or keep what you wrote when it's gone
+                    id: replyRow
+                    readonly property bool ready: replyInput.text.trim() !== ""
+                    Layout.fillWidth: true
+                    visible: featured.canReply || root.gone
+                    spacing: 6
+                    function copy() {
+                        Quickshell.clipboardText = replyInput.text;
+                        root.letGo();
+                    }
+                    function send() {
+                        if (!ready || !featured.canReply) return;
+                        const n = featured.n;
+                        n.notification.sendInlineReply(replyInput.text.trim());
+                        replyInput.text = "";
+                        Notifications.discardNotification(n.notificationId);
+                        root.leftField();
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 34
+                        radius: 17
+                        color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.45)
+                        border { width: 1; color: replyInput.activeFocus ? featured.tone : ColorUtils.transparentize(featured.tone, 0.7) }
+                        StyledTextInput {
+                            id: replyInput
+                            anchors { fill: parent; leftMargin: 14; rightMargin: 10 }
+                            verticalAlignment: TextInput.AlignVCenter
+                            clip: true
+                            color: Appearance.colors.colInk
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            onActiveFocusChanged: hold()
+                            onTextChanged: hold()
+                            function hold() {
+                                const n = activeFocus || text !== "" ? featured.n : null;
+                                if ((n?.notificationId ?? -1) === root.heldId) return;
+                                root.held = n === null ? null : { notificationId: n.notificationId, time: n.time, appName: n.appName, appIcon: n.appIcon,
+                                    summary: n.summary, body: n.body, image: n.image, urgency: n.urgency, actions: [] };
+                                root.heldId = n?.notificationId ?? -1;
+                            }
+                            onAccepted: replyRow.send()
+                            Keys.onEscapePressed: { text = ""; root.leftField(); }
+                        }
+                        StyledText {
+                            visible: replyInput.text === ""
+                            anchors { left: replyInput.left; right: replyInput.right; verticalCenter: parent.verticalCenter }
+                            elide: Text.ElideRight
+                            text: Translation.tr("Reply to %1").arg(featured.n?.summary || featured.n?.appName || "")
+                            textFormat: Text.PlainText
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            color: Appearance.colors.colSubtext
+                        }
+                    }
+                    HeadButton { // Send, or copy it
+                        size: 34
+                        solid: replyRow.ready
+                        tone: featured.tone
+                        colBackground: replyRow.ready ? featured.tone : ColorUtils.transparentize(featured.tone, 0.8)
+                        colSymbol: replyRow.ready ? Appearance.m3colors.m3background : featured.tone
+                        symbol: root.gone ? "content_copy" : "send"
+                        tip: root.gone ? Translation.tr("Copy") : Translation.tr("Send")
+                        onClicked: {
+                            if (!replyRow.ready) replyInput.forceActiveFocus();
+                            else if (root.gone) replyRow.copy();
+                            else replyRow.send();
+                        }
+                    }
+                }
+                RowLayout { // Its buttons, named
+                    Layout.fillWidth: true
+                    visible: !featured.canReply && !root.gone && featured.hasFoot
+                    spacing: 6
+                    OverlayButton {
+                        implicitHeight: 34
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        visible: featured.openable
+                        tone: featured.tone
+                        lit: true
+                        symbol: "open_in_new"
+                        label: Translation.tr("Open")
+                        onClicked: root.open(featured.n)
+                    }
+                    Repeater {
+                        model: featured.namedActions
+                        OverlayButton {
+                            implicitHeight: 34
+                            required property var modelData
+                            required property int index
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            tone: featured.tone
+                            lit: !featured.openable && index === 0
+                            label: modelData.text
+                            onClicked: Notifications.attemptInvokeAction(featured.n.notificationId, modelData.identifier)
+                        }
+                    }
                 }
             }
         }
@@ -262,16 +268,14 @@ EdgePanel {
         // ── The older ones, a line each ──
         Repeater {
             model: root.showAll ? root.older : root.older.slice(0, root.olderShown)
-            OverlayPiece {
+            WashCard {
                 id: row
                 required property var modelData
-                required property int index
                 readonly property bool openable: root.openable(modelData)
                 Layout.fillWidth: true
-                implicitHeight: 40
-                firstCol: true
-                lastCol: true
-                lastRow: index === root.older.length - 1
+                implicitHeight: 44
+                wash: 0.13
+                tone: root.toneOf(modelData)
                 pointed: openable && rowMouse.containsMouse
                 MouseArea {
                     id: rowMouse
@@ -280,33 +284,33 @@ EdgePanel {
                     cursorShape: row.openable ? Qt.PointingHandCursor : Qt.ArrowCursor
                     onClicked: if (row.openable) root.open(row.modelData)
                 }
+                HoverHandler { id: rowHover }
                 RowLayout {
-                    anchors { fill: parent; leftMargin: 10; rightMargin: 7 }
-                    spacing: 10
-                    AppPicture { size: 24; n: row.modelData }
+                    anchors { fill: parent; leftMargin: 11; rightMargin: rowHover.hovered ? 10 : 14 }
+                    spacing: 12
+                    AppPicture { size: 26; n: row.modelData }
                     StyledText {
                         Layout.fillWidth: true
                         elide: Text.ElideRight
-                        text: [row.modelData.summary, root.plain(row.modelData.body).split("\n")[0]].filter(t => t).join("  ·  ")
-                        textFormat: Text.PlainText
+                        text: `<b>${StringUtils.escapeHtml(row.modelData.summary ?? "")}</b>&nbsp;&nbsp;${StringUtils.escapeHtml(root.plain(row.modelData.body).split("\n")[0])}`
+                        textFormat: Text.StyledText
                         font.pixelSize: Appearance.font.pixelSize.smaller
                         color: Appearance.colors.colOnLayer0
                     }
-                    StyledText {
+                    StyledText { // Pointed at, it gives way to the ×
+                        visible: !rowHover.hovered
                         text: root.ago(row.modelData)
                         font.pixelSize: 11
                         color: Appearance.colors.colSubtext
                     }
-                    DismissButton { onClicked: Notifications.discardNotification(row.modelData.notificationId) }
+                    DismissButton { visible: rowHover.hovered; onClicked: Notifications.discardNotification(row.modelData.notificationId) }
                 }
             }
         }
         OverlayButton { // The rest of them
+            implicitHeight: 34
             Layout.fillWidth: true
             visible: root.older.length > root.olderShown && !root.showAll
-            firstCol: true
-            lastCol: true
-            lastRow: true
             symbol: "expand_more"
             label: Translation.tr("%1 more").arg(root.older.length - root.olderShown)
             onClicked: root.showAll = true
@@ -324,6 +328,15 @@ EdgePanel {
         summary: n?.summary ?? ""
         body: n?.body ?? ""
         image: n?.image ?? ""
+        color: ColorUtils.transparentize(root.toneOf(n), 0.82)
+        Component.onCompleted: IconColours.request(root.iconOf(n))
+        onNChanged: IconColours.request(root.iconOf(n))
+        Rectangle { // Its ring
+            anchors { fill: parent; margins: -2.5 }
+            radius: width / 2
+            color: "transparent"
+            border { width: 1.5; color: root.toneOf(parent.n) }
+        }
         urgency: n?.urgency === NotificationUrgency.Critical.toString() ? NotificationUrgency.Critical : NotificationUrgency.Normal
     }
     component DismissButton: HeadButton {

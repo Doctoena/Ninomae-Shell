@@ -5,9 +5,9 @@ import QtQuick
 import QtQuick.Layouts
 
 // The in-game overlay's dock, out of the bottom edge: everything you press, a key each (trigger, from the overlay), in
-// joined groups: what captures (a clip, a recording, a screenshot), what's on or off (the crosshair, do not disturb, game
-// mode), then what stays on the game, which panels show and quitting the game; and what's playing. Panels opens a row
-// above them with each panel's switch
+// a card per group: what captures (a clip, a recording, a screenshot), what's on or off (the crosshair, do not disturb,
+// game mode), then what stays on the game, which panels show and quitting the game; and what's playing. Panels opens a
+// row above them with each panel's switch
 EdgePanel {
     id: root
     property var hidden: [] // The panels put away, by key
@@ -45,18 +45,13 @@ EdgePanel {
     RowLayout { // Which panels show
         Layout.fillWidth: true
         visible: root.panelsOpen
-        spacing: 3
+        spacing: 5
         Repeater {
             model: root.panels
             OverlayButton {
                 required property var modelData
-                required property int index
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
-                firstRow: true
-                lastRow: true
-                firstCol: index === 0
-                lastCol: index === root.panels.length - 1
                 lit: !root.hidden.includes(modelData.key)
                 symbol: lit ? "check" : modelData.symbol
                 label: modelData.name
@@ -65,89 +60,82 @@ EdgePanel {
         }
     }
     RowLayout {
-        spacing: 12
-        Row {
-            spacing: 3
-            Tool {
+        spacing: 8
+        DockCard {
+            DockButton {
                 id: clip
-                firstCol: true
-                symbol: "movie"; key: "C"
+                symbol: "movie"
                 label: Translation.tr("Save clip")
                 tip: GameClips.recording ? Translation.tr("The last %1 s").arg(GameClips.seconds)
                     : GameClips.enabled ? Translation.tr("Records once a game is running") : Translation.tr("Clips are off in Settings → Captures")
                 available: GameClips.recording
                 onClicked: root.capture("clip")
             }
-            Tool {
+            DockButton {
                 id: record
-                symbol: root.recordingNow ? "stop" : "fiber_manual_record"; key: "R"
-                label: root.recordingNow ? Translation.tr("Stop") : Translation.tr("Record")
+                symbol: root.recordingNow ? "stop" : "fiber_manual_record"
+                label: root.recordingNow ? (root.recording === "recording" && ScreenRecorder.service?.clock(ScreenRecorder.service.seconds)) || Translation.tr("Stop")
+                    : Translation.tr("Record")
                 tip: root.recordingNow ? Translation.tr("Ends the recording") : Translation.tr("Records the screen until you stop it")
                 solid: root.recordingNow
                 tone: root.recordingNow ? Appearance.colors.colError : Appearance.colors.colPrimary
                 onClicked: root.capture("record")
             }
-            Tool {
+            DockButton {
                 id: shot
-                lastCol: true
-                symbol: "screenshot_monitor"; key: "S"
+                symbol: "screenshot_monitor"
                 label: Translation.tr("Screenshot")
                 tip: Translation.tr("Saved with the game's screenshots")
                 onClicked: root.capture("screenshot")
             }
         }
-        Row {
-            spacing: 3
-            Tool {
+        DockCard {
+            DockButton {
                 id: crosshair
-                firstCol: true
-                symbol: "my_location"; key: "X"
+                symbol: "my_location"
                 label: Translation.tr("Crosshair")
                 tip: Translation.tr("Its look is in Settings → Crosshair")
                 solid: Crosshair.manual ?? Crosshair.automatic // What it does once the overlay closes
                 onClicked: Crosshair.toggleOutsideOverlay()
             }
-            Tool {
+            DockButton {
                 id: silence
-                symbol: "notifications_paused"; key: "D"
+                symbol: "notifications_paused"
                 label: Translation.tr("Silence")
                 tip: Translation.tr("Do not disturb: no pop-ups. They still wait in the sidebar")
                 solid: Notifications.silent
                 onClicked: Notifications.silent = !Notifications.silent
             }
-            Tool {
+            DockButton {
                 id: gameMode
-                lastCol: true
-                symbol: "speed"; key: "G"
+                symbol: "speed"
                 label: Translation.tr("Game mode")
                 tip: Translation.tr("No animations, blur or gaps")
                 solid: GameModeService.active
                 onClicked: GameModeService.toggle()
             }
         }
-        Row {
-            spacing: 3
-            Tool {
+        DockCard {
+            DockButton {
                 id: pinButton
-                firstCol: true
-                symbol: "keep"; key: "N"
+                symbol: "keep"
                 label: Translation.tr("Pin")
                 tip: root.pinned ? Translation.tr("Change what stays on the game") : Translation.tr("Keep the frame rate and more on the game while you play")
                 solid: root.pinned
                 onClicked: root.pin()
             }
-            Tool {
+            DockButton {
                 id: panelsButton
-                symbol: "dashboard"; key: "P"
+                symbol: "dashboard"
                 label: Translation.tr("Panels")
                 tip: Translation.tr("Which panels show")
                 solid: root.panelsOpen
                 onClicked: root.panelsOpen = !root.panelsOpen
             }
-            Tool {
+            DockButton {
                 id: quitButton
-                lastCol: true
-                symbol: root.quitAsked ? "dangerous" : "logout"; key: "Q"
+                symbol: root.quitAsked ? "dangerous" : "logout"
+                nudge: root.quitAsked ? 0 : 0.5
                 label: root.quitArmed ? Translation.tr("Sure?") : root.quitAsked ? Translation.tr("Force quit") : Translation.tr("Quit game")
                 tip: root.quitAsked ? Translation.tr("It didn't close when asked. This ends it at once, and what isn't saved is lost")
                     : Translation.tr("Asks the game to close. What isn't saved may be lost")
@@ -157,12 +145,5 @@ EdgePanel {
             }
         }
         NowPlaying {}
-    }
-
-    component Tool: OverlayButton {
-        stacked: true
-        cap: 20
-        firstRow: true
-        lastRow: true
     }
 }

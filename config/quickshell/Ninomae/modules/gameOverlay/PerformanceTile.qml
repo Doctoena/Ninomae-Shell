@@ -5,7 +5,7 @@ import QtQuick.Layouts
 
 // The CPU or the GPU on the in-game overlay's performance panel, in one line: what it is, how busy, and its heat. Red when
 // it's at its limit (warning). More when pointed at (tip)
-OverlayPiece {
+WashCard {
     id: tile
     property string label
     property string figure
@@ -15,8 +15,7 @@ OverlayPiece {
     Layout.fillWidth: true
     Layout.preferredWidth: 1
     implicitHeight: 44
-    lastRow: true
-    lit: warning
+    wash: warning ? 0.3 : 0
     tone: warning ? Appearance.colors.colError : Appearance.colors.colPrimary
     pointed: tileHover.hovered && tip !== ""
     HoverHandler { id: tileHover }

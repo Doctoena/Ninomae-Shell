@@ -227,13 +227,25 @@ Item {
         Row {
             id: detailsRow
             anchors.centerIn: parent
-            spacing: 8
-            OverlayTag {
+            spacing: 12
+            Row {
                 anchors.verticalCenter: parent.verticalCenter
-                lit: true
-                symbol: root.isClip ? "movie" : "photo_camera"
-                text: !root.current ? "" : root.isClip ? Translation.tr("Clip at %1").arg(root.timeLabel(root.current.time))
-                    : Translation.tr("Screenshot at %1").arg(root.timeLabel(root.current.time))
+                leftPadding: 6
+                spacing: 7
+                MaterialSymbol {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.isClip ? "movie" : "photo_camera"
+                    iconSize: 18
+                    fill: 1
+                    color: Appearance.colors.colPrimary
+                }
+                StyledText {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.current ? root.timeLabel(root.current.time) : ""
+                    font.pixelSize: Appearance.font.pixelSize.smaller
+                    font.weight: Font.DemiBold
+                    color: Appearance.colors.colInk
+                }
             }
             StyledText {
                 anchors.verticalCenter: parent.verticalCenter
@@ -242,28 +254,32 @@ Item {
                     root.current.width > 0 ? `${root.current.width} × ${root.current.height}` : "",
                     Translation.tr("%1 of %2").arg(root.index + 1).arg(root.captures.length)
                 ].filter(t => t).join("  ·  ")
-                font.pixelSize: Appearance.font.pixelSize.smallie
-                color: Appearance.colors.colOnLayer0
+                font.pixelSize: Appearance.font.pixelSize.smaller
+                color: Appearance.colors.colSubtext
             }
             Row {
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 3
+                spacing: 5
                 OverlayButton {
                     readonly property bool copied: actions.copiedPath !== "" && actions.copiedPath === root.current?.path
-                    firstRow: true; lastRow: true; firstCol: true
+                    implicitHeight: 34
+                    symbolColour: ink
                     symbol: copied ? "check" : "content_copy"
                     label: copied ? Translation.tr("Copied") : Translation.tr("Copy")
                     tip: root.isClip ? Translation.tr("Copy the clip (Ctrl+C)") : Translation.tr("Copy the screenshot (Ctrl+C)")
                     onClicked: root.copyCurrent()
                 }
                 OverlayButton {
+                    implicitHeight: 34
+                    symbolColour: ink
                     symbol: "open_in_new"
                     label: Translation.tr("Open")
                     tip: root.isClip ? Translation.tr("Open in the video player") : Translation.tr("Open in the image viewer")
                     onClicked: root.openCurrent()
                 }
                 OverlayButton {
-                    firstRow: true; lastRow: true; lastCol: true
+                    implicitHeight: 34
+                    lit: true
                     solid: root.trashArmed
                     tone: Appearance.colors.colError
                     symbol: root.trashArmed ? "delete_forever" : "delete"

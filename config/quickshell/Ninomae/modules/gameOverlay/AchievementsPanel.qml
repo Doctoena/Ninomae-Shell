@@ -1,7 +1,6 @@
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Widgets
@@ -30,33 +29,28 @@ EdgePanel {
     }
     ColumnLayout {
         Layout.fillWidth: true
-        spacing: 3
+        spacing: 5
         Repeater {
             model: root.rows
-            OverlayPiece {
+            WashCard {
                 id: row
                 required property var modelData
-                required property int index
                 readonly property bool counted: !modelData.unlocked && (modelData.max ?? 0) > 0
                 Layout.fillWidth: true
-                implicitHeight: 54
-                firstRow: index === 0
-                lastRow: index === root.rows.length - 1
-                firstCol: true
-                lastCol: true
-                lit: modelData.unlocked
+                implicitHeight: 56
+                wash: modelData.unlocked ? 0.3 : 0
                 ClippingRectangle {
                     id: badge
-                    x: 9
-                    y: 9
+                    x: 10
+                    y: 10
                     width: 36
                     height: 36
-                    radius: 10
+                    radius: 18
                     color: Appearance.ink(0.08)
                     MaterialSymbol {
                         anchors.centerIn: parent
                         text: row.modelData.unlocked ? "trophy" : "lock"
-                        iconSize: 19
+                        iconSize: 20
                         color: Appearance.colors.colSubtext
                     }
                     Image {

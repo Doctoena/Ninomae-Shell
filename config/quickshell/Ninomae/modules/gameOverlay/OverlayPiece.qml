@@ -11,6 +11,7 @@ Rectangle {
     property bool lastRow: false
     property bool firstCol: false
     property bool lastCol: false
+    property bool alone: false // Joined to nothing: round all round
     property real cap: 18
     property bool lit: false
     property bool solid: false
@@ -19,10 +20,10 @@ Rectangle {
     readonly property real tint: (Appearance.m3colors.darkmode ? 0.21 : 0.15) + (pointed ? 0.07 : 0)
     readonly property color ink: !solid ? Appearance.colors.colOnLayer0
         : Qt.colorEqual(tone, Appearance.colors.colError) ? Appearance.colors.colOnError : Appearance.colors.colOnPrimary
-    topLeftRadius: firstRow && firstCol ? cap : 5
-    topRightRadius: firstRow && lastCol ? cap : 5
-    bottomLeftRadius: lastRow && firstCol ? cap : 5
-    bottomRightRadius: lastRow && lastCol ? cap : 5
+    topLeftRadius: alone || firstRow && firstCol ? cap : 5
+    topRightRadius: alone || firstRow && lastCol ? cap : 5
+    bottomLeftRadius: alone || lastRow && firstCol ? cap : 5
+    bottomRightRadius: alone || lastRow && lastCol ? cap : 5
     color: solid ? (pointed ? ColorUtils.mix(tone, Appearance.colors.colInk, 0.88) : tone)
         : lit ? ColorUtils.transparentize(tone, 1 - tint) : Appearance.ink(pointed ? 0.11 : 0.055)
     border { width: solid ? 0 : 1; color: lit ? ColorUtils.transparentize(tone, 1 - tint * 1.4) : Appearance.ink(0.08) }

@@ -1,13 +1,12 @@
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
-import qs.modules.common.functions
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Widgets
 
 // The in-game overlay's clips and screenshots from this session: how many of each and buttons to their folders, then the
-// newest with the next two small beside it, joined to its Open, Trim (a clip), Copy and Trash. With more than three, the
+// newest with the next two small beside it, over its Open, Trim (a clip), Copy and Trash. With more than three, the
 // last of those shows them all under it, three to a row. A picture opens the overlay's viewer (openCapture). None yet:
 // what the keys do
 EdgePanel {
@@ -28,7 +27,7 @@ EdgePanel {
     readonly property var rest: captures.slice(1)
     readonly property bool hasMore: rest.length > 2
     onCapturesChanged: if (!hasMore) showAll = false
-    readonly property real smallWidth: Math.floor((width - pad * 2 - 12) / 3)
+    readonly property real smallWidth: Math.floor((width - pad * 2 - 10) / 3)
 
     function lengthText(c) {
         return `${Math.floor(c.duration / 60)}:${String(Math.floor(c.duration % 60)).padStart(2, "0")}`;
@@ -73,10 +72,8 @@ EdgePanel {
     ColumnLayout {
         Layout.fillWidth: true
         visible: root.newest === null || !GameClips.recording
-        spacing: 3
+        spacing: 5
         KeyRow {
-            firstRow: true
-            lastRow: root.newest !== null
             symbol: "movie"
             text: GameClips.recording ? Translation.tr("Save the last %1 s").arg(GameClips.seconds) : Translation.tr("Replay off: %1")
                 .arg(GameClips.enabled ? Translation.tr("records once a game is running") : Translation.tr("clips are off in Settings → Captures"))
@@ -84,7 +81,6 @@ EdgePanel {
         }
         KeyRow {
             visible: root.newest === null
-            lastRow: true
             symbol: "photo_camera"
             text: Translation.tr("Take a screenshot")
             key: "F12"
@@ -95,20 +91,17 @@ EdgePanel {
     ColumnLayout {
         Layout.fillWidth: true
         visible: root.newest !== null
-        spacing: 3
+        spacing: 5
         RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.round(root.rest.length > 0 ? (root.width - root.pad * 2 - root.smallWidth - 3) * 9 / 16
+            Layout.preferredHeight: Math.round(root.rest.length > 0 ? (root.width - root.pad * 2 - root.smallWidth - 5) * 9 / 16
                 : (root.width - root.pad * 2) * 0.52)
-            spacing: 3
+            spacing: 5
             ClippingRectangle {
                 id: big
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                topLeftRadius: 18
-                topRightRadius: root.rest.length > 0 ? 5 : 18
-                bottomLeftRadius: 5
-                bottomRightRadius: 5
+                radius: 14
                 color: Appearance.ink(0.05)
                 readonly property bool isClip: root.newest?.kind === "clip"
                 readonly property bool armed: root.newest !== null && root.trashArmedPath === root.newest.path
@@ -119,7 +112,7 @@ EdgePanel {
                     asynchronous: true
                     sourceSize.width: 512
                 }
-                Rim { topLeftRadius: 18; topRightRadius: big.topRightRadius; radius: 5; pointed: bigMouse.containsMouse }
+                Rim { pointed: bigMouse.containsMouse }
                 MouseArea {
                     id: bigMouse
                     anchors.fill: parent
@@ -162,13 +155,11 @@ EdgePanel {
                 Layout.fillWidth: false // Its tiles would have it take the newest's room
                 Layout.preferredWidth: root.smallWidth
                 Layout.fillHeight: true
-                spacing: 3
+                spacing: 5
                 Tile {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredHeight: 1
-                    radius: 5
-                    topRightRadius: 18
                     modelData: root.rest[0] ?? null
                     onClicked: root.openCapture(1)
                 }
@@ -177,7 +168,6 @@ EdgePanel {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredHeight: 1
-                    radius: 5
                     modelData: root.rest[1] ?? null
                     tagged: !root.hasMore
                     onClicked: if (root.hasMore) root.showAll = !root.showAll; else root.openCapture(2)
@@ -198,9 +188,8 @@ EdgePanel {
         }
         RowLayout {
             Layout.fillWidth: true
-            spacing: 3
+            spacing: 5
             Action {
-                firstCol: true
                 symbol: "open_in_new"
                 label: Translation.tr("Open")
                 tip: big.isClip ? Translation.tr("Open in the video player") : Translation.tr("Open in the image viewer")
@@ -222,9 +211,10 @@ EdgePanel {
                 onClicked: actions.copy(root.newest)
             }
             Action {
-                lastCol: true
+                lit: true
                 solid: big.armed
                 tone: Appearance.colors.colError
+                symbolColour: solid ? ink : tone
                 symbol: big.armed ? "delete_forever" : "delete"
                 label: big.armed ? Translation.tr("Sure?") : Translation.tr("Trash")
                 tip: big.armed ? Translation.tr("Click again to move to the Trash") : Translation.tr("Move to the Trash")
@@ -246,7 +236,7 @@ EdgePanel {
         Layout.fillWidth: true
         visible: root.showAll
         columns: 3
-        spacing: 6
+        spacing: 5
         Repeater {
             model: root.showAll ? root.rest.slice(1) : []
             Tile {
@@ -254,7 +244,6 @@ EdgePanel {
                 required modelData
                 width: root.smallWidth
                 height: Math.round(width * 9 / 16)
-                radius: 12
                 onClicked: root.openCapture(index + 2)
             }
         }
@@ -265,6 +254,7 @@ EdgePanel {
         property var modelData
         property bool tagged: true
         signal clicked()
+        radius: 14
         color: Appearance.ink(0.05)
         Image {
             anchors.fill: parent
@@ -274,11 +264,7 @@ EdgePanel {
             asynchronous: true
             sourceSize.width: 256
         }
-        Rim {
-            topLeftRadius: tile.topLeftRadius; topRightRadius: tile.topRightRadius
-            bottomLeftRadius: tile.bottomLeftRadius; bottomRightRadius: tile.bottomRightRadius
-            pointed: tileMouse.containsMouse
-        }
+        Rim { pointed: tileMouse.containsMouse }
         OverlayTag {
             anchors { left: parent.left; bottom: parent.bottom; margins: 5 }
             visible: tile.tagged && !!tile.modelData
@@ -297,22 +283,22 @@ EdgePanel {
     component Rim: Rectangle { // A picture's fine rim, in the accent while pointed at
         property bool pointed: false
         anchors.fill: parent
+        radius: 14
         color: "transparent"
         border { width: pointed ? 2 : 1; color: pointed ? Appearance.colors.colPrimary : Qt.rgba(1, 1, 1, 0.14) }
     }
     component Action: OverlayButton {
         Layout.fillWidth: true
-        lastRow: true
+        implicitHeight: 34
+        symbolColour: ink
     }
-    component KeyRow: OverlayPiece {
+    component KeyRow: WashCard {
         id: keyRow
         property string symbol
         property string text
         property string key
         Layout.fillWidth: true
         implicitHeight: 42
-        firstCol: true
-        lastCol: true
         MaterialSymbol {
             id: glyph
             anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
