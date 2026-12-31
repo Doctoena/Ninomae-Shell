@@ -171,7 +171,7 @@ Item {
                     font.pixelSize: 26
                     font.weight: Font.Bold
                     color: head.isToday ? Appearance.colors.colOnPrimary : head.isPicked ? Appearance.colors.colPrimary
-                        : head.past ? Appearance.colors.colFaded : Appearance.colors.colOnLayer0
+                        : head.past ? Appearance.colors.colSubtextGlass : Appearance.colors.colOnLayer0
                 }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
@@ -182,7 +182,7 @@ Item {
                         text: head.isToday ? Translation.tr("Today") : Qt.locale().dayName(head.day.getDay(), root.colW > 150 ? Locale.LongFormat : Locale.ShortFormat)
                         font.pixelSize: Appearance.font.pixelSize.small
                         font.weight: Font.DemiBold
-                        color: head.isToday ? Appearance.colors.colOnPrimary : head.past ? Appearance.colors.colFaded : Appearance.colors.colOnLayer0
+                        color: head.isToday ? Appearance.colors.colOnPrimary : head.past ? Appearance.colors.colSubtextGlass : Appearance.colors.colOnLayer0
                     }
                     StyledText {
                         width: parent.width
@@ -227,13 +227,15 @@ Item {
             width: (modelData.b - modelData.a + 1) * root.colW - (modelData.before ? 0 : 3) - (modelData.after ? 0 : 3)
             height: 22
             clip: modelData.before || modelData.after
-            opacity: (event.last < root.today.getTime() ? Appearance.fadePast : 1) * (root.opened !== "" && !isOpen ? 0.55 : 1)
+            readonly property bool past: event.last < root.today.getTime()
+            opacity: root.opened !== "" && !isOpen ? Appearance.fadeOff : 1
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: root.open(event)
             Rectangle { // Square where it goes on into the week before or after
                 anchors { fill: parent; leftMargin: bar.modelData.before ? -14 : 0; rightMargin: bar.modelData.after ? -14 : 0 }
                 radius: 7
+                opacity: bar.past && !bar.isOpen ? Appearance.fadeOff : 1
                 color: ColorUtils.transparentize(bar.event.colour, bar.isOpen ? 0.45 : bar.containsMouse ? 0.7 : bar.event.waiting ? 0.88 : 0.78)
             }
             Rectangle {
@@ -241,6 +243,7 @@ Item {
                 width: 5
                 height: parent.height
                 radius: 2.5
+                opacity: bar.past && !bar.isOpen ? Appearance.fadeOff : 1
                 color: bar.event.waiting ? "transparent" : bar.event.colour
                 border { width: bar.event.waiting ? 1 : 0; color: bar.event.colour }
             }
@@ -257,9 +260,9 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 elide: Text.ElideRight
                 text: bar.event.label ?? bar.event.title
-                font.pixelSize: 12
+                font.pixelSize: 13
                 font.weight: Font.DemiBold
-                color: Appearance.colors.colOnLayer0
+                color: bar.past && !bar.isOpen ? Appearance.colors.colSubtextGlass : Appearance.colors.colOnLayer0
             }
         }
     }
@@ -412,7 +415,8 @@ Item {
             y: root.yOf(root.hourOf(event.start)) + 1
             width: inner - modelData.col * setIn
             height: Math.max(20, (root.endHour(event) - root.hourOf(event.start)) * root.hourH - 2)
-            opacity: (event.end <= root.now ? Appearance.fadePast : 1) * (root.opened !== "" && !isOpen ? 0.55 : 1)
+            readonly property bool past: event.end <= root.now // Its colours quieter, its words still easy to read
+            opacity: root.opened !== "" && !isOpen ? Appearance.fadeOff : 1
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: root.open(event)
@@ -425,6 +429,7 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 radius: 8
+                opacity: block.past && !block.over && !block.isOpen ? Appearance.fadeOff : 1
                 color: block.isOpen ? ColorUtils.transparentize(block.event.colour, 0.35)
                     : block.over ? Qt.tint(Appearance.colors.colWindowGlass, ColorUtils.transparentize(block.event.colour, block.containsMouse ? 0.5 : 0.6))
                     : ColorUtils.transparentize(block.event.colour, block.lit ? 0.45 : block.containsMouse ? 0.65 : block.event.waiting ? 0.88 : 0.75)
@@ -434,6 +439,7 @@ Item {
                 width: 4
                 height: parent.height
                 radius: 2
+                opacity: block.past && !block.isOpen ? Appearance.fadeOff : 1
                 color: block.event.waiting ? "transparent" : block.event.colour
                 border { width: block.event.waiting ? 1 : 0; color: block.event.colour }
             }
@@ -448,16 +454,16 @@ Item {
                     wrapMode: block.height > 50 ? Text.Wrap : Text.NoWrap
                     maximumLineCount: block.height > 50 ? 2 : 1
                     text: block.event.label ?? block.event.title
-                    font.pixelSize: 12
+                    font.pixelSize: 13
                     font.weight: Font.DemiBold
-                    color: Appearance.colors.colOnLayer0
+                    color: block.past && !block.isOpen ? Appearance.colors.colSubtextGlass : Appearance.colors.colOnLayer0
                 }
                 StyledText {
                     visible: block.height > 34
                     width: parent.width
                     elide: Text.ElideRight
                     text: root.range(block.event.start, block.event.end)
-                    font.pixelSize: 11
+                    font.pixelSize: 12
                     color: Appearance.colors.colSubtextGlass
                 }
                 StyledText {

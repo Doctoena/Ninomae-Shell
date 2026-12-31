@@ -8,6 +8,6 @@ import QtQuick
  */
 Rectangle {
     radius: 18
-    color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.4)
+    color: ColorUtils.transparentize(Appearance.m3colors.m3background, 0.15)
     border { width: 1; color: Appearance.ink(0.08) }
 }

@@ -27,7 +27,7 @@ Item {
     property real now
     property var events: []
     property var nextEvent: null
-    readonly property color cardFill: Appearance.ink(0.06) // Every card's, but what's next
+    readonly property color cardFill: Appearance.ink(0.08) // Every card's, but what's next
     property string query: "" // Searching: what was found (CalendarService.found) in place of the day and what's after it
     property string opened: "" // The event that's open (keyOf), one at a time
     signal dayPicked(var day)
@@ -529,8 +529,8 @@ Item {
                         StyledText {
                             anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
                             text: section.modelData.span
-                            font.pixelSize: 11
-                            color: Appearance.colors.colFaded
+                            font.pixelSize: Appearance.font.pixelSize.smaller
+                            color: Appearance.colors.colSubtextGlass
                         }
                     }
                     Repeater {
@@ -855,7 +855,6 @@ Item {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: root.opened = open ? "" : root.keyOf(event)
-        opacity: over && !open ? Appearance.fadePast : 1
 
         Rectangle { // Open: tinted in the accent, its rim in it; under the pointer, washed
             anchors.fill: parent
@@ -875,6 +874,7 @@ Item {
                 width: 8
                 height: 8
                 radius: 4
+                opacity: row.over && !row.open ? Appearance.fadeOff : 1
                 color: row.event.waiting ? "transparent" : row.event.colour
                 border { width: row.event.waiting ? 1.5 : 0; color: row.event.colour }
             }
@@ -888,7 +888,7 @@ Item {
                     text: row.event.label ?? row.event.title
                     font.pixelSize: Appearance.font.pixelSize.small
                     font.weight: row.next || row.open ? Font.DemiBold : Font.Normal
-                    color: row.open ? Appearance.colors.colPrimary : Appearance.colors.colOnLayer0
+                    color: row.open ? Appearance.colors.colPrimary : row.over ? Appearance.colors.colSubtextGlass : Appearance.colors.colOnLayer0
                 }
                 StyledText {
                     width: parent.width
@@ -903,7 +903,7 @@ Item {
                 id: whenText
                 anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
                 text: row.when
-                font.pixelSize: Appearance.font.pixelSize.smaller
+                font.pixelSize: 13
                 color: row.next ? ColorUtils.mix(Appearance.readable(row.event.colour), Appearance.colors.colInk, 0.5) : Appearance.colors.colSubtextGlass
             }
         }

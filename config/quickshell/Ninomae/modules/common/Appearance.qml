@@ -275,7 +275,7 @@ Singleton {
             property int title: huge
         }
     }
-    // How far things fade: over (a past event), and off (a row or button that can't be used now).
+    // How far things fade: quieter (paused, gone by), and off (a row or button that can't be used now).
     // Still readable
     readonly property real fadePast: 0.7
     readonly property real fadeOff: 0.55

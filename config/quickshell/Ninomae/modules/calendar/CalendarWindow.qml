@@ -2,6 +2,7 @@ import qs
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
+import qs.modules.common.functions
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -23,7 +24,8 @@ Scope {
         implicitHeight: openSize.height
         minimumSize: Qt.size(760, 500)
         readonly property bool glass: true // As the control centre's: the buttons read it
-        color: Appearance.colors.colWindowGlass
+        // More solid than the other glass windows: small text all over it
+        color: ColorUtils.transparentize(Appearance.colors.colLayer0, Appearance.colors.glassOn ? 0.04 : 0)
         onClosed: GlobalStates.calendarOpen = false // Closed by Hyprland (Super+Q…)
         CalendarContent {
             anchors.fill: parent

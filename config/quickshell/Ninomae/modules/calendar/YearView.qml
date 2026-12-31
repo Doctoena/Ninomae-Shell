@@ -54,7 +54,7 @@ Item {
                 height: root.monthHeight
                 readonly property bool gone: new Date(root.year, index + 1, 1) <= root.today
                 readonly property int count: { CalendarService.shown; const a = first.getTime(), b = new Date(root.year, index + 1, 1).getTime(); return CalendarService.shown.filter(e => e.first < b && e.last >= a).length; }
-                opacity: gone ? 0.55 : 1
+                opacity: gone ? 0.8 : 1
                 Rectangle { // A flat piece a month, this one tinted and rimmed in the accent; months gone by quieter
                     anchors.fill: parent
                     radius: 16
@@ -93,7 +93,7 @@ Item {
                             text: Qt.locale().dayName(wd, Locale.ShortFormat).charAt(0) // Narrow names came out as numbers
                             font.pixelSize: Appearance.font.pixelSize.smallest
                             font.weight: Font.DemiBold
-                            color: wd === 0 || wd === 6 ? Appearance.colors.colFaded : Appearance.colors.colSubtextGlass
+                            color: Appearance.colors.colSubtextGlass
                         }
                     }
                 }
