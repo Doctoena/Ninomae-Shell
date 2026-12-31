@@ -1,6 +1,6 @@
 <div align="center">
 
-<p><img src="assets/readme/banner-4.webp" alt="Ninomae: a Fedora + Hyprland desktop that colours itself from your wallpaper" width="100%"></p>
+<p><img src="assets/readme/banner-5.webp" alt="Ninomae: a Fedora + Hyprland desktop that colours itself from your wallpaper" width="100%"></p>
 
 A frosted-glass shell built on [Quickshell](https://quickshell.org), a game launcher that can take over from Steam,<br>
 and not one config file to edit.
@@ -13,7 +13,7 @@ and not one config file to edit.
 
 ## Tour
 
-<img align="left" width="54%" src="assets/readme/desktop.webp" alt="Terminals over the wallpaper: fastfetch, and cava in the theme's colours">
+<img align="left" width="54%" src="assets/readme/desktop.webp" alt="Two terminals over the wallpaper: fastfetch and cava">
 
 <br>
 
