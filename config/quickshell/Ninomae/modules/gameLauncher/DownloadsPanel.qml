@@ -11,13 +11,13 @@ import Quickshell.Widgets
  * from the toolbar's download button or a game's Play button while it downloads.
  *  - On top, the download that's going (or the one Steam stopped or holds): a banner of its art, the last
  *    minute's speed drawn along its foot over what's done, its state as a tinted pill. On the right the
- *    percentage over the speed, then one dark capsule: pause or resume in a ring that fills as it goes (pause solid
- *    with a glow while it downloads), with off the queue over Steam's own page joined on as its end. Nothing going: one line says so (and what waits), with the drive and
- *    Steam's page.
- *  - Under it, always, one well in two halves: Waiting (the queue in Steam's order with Download now, Steam's
- *    "Move to top"; then stopped ones, in the theme's second colour with their progress, and unscheduled updates) |
- *    Done today (with Play; ✕ or Clear all takes them off the panel, GameLauncherService.clearFinishedDownloads,
- *    until they finish again). The drive in its header.
+ *    percentage over the speed, then pause or resume in a ring that fills as it goes (pause solid with a glow while
+ *    it downloads), with off the queue over Steam's own page beside it, round. Nothing going: one line says so (and
+ *    what waits), with the drive and Steam's page.
+ *  - Under it, always, one well in two halves, a card each, 6 px apart: Waiting (the queue in Steam's order with
+ *    Download now, Steam's "Move to top"; then stopped ones, in the theme's second colour with their progress, and
+ *    unscheduled updates) | Done today (with Play; ✕ or Clear all takes them off the panel,
+ *    GameLauncherService.clearFinishedDownloads, until they finish again). The drive in its header.
  *  - The ✕ beside an update takes it off the queue, as Steam's: it updates later, or when it's played. A row
  *    opens its game's page.
  * The buttons go through the shell's Millennium plugin in Steam (GameLauncherService.controlDownload), else
@@ -40,6 +40,7 @@ LauncherTopPanel {
         return true;
     }
 
+    readonly property real cardRadius: 16
     readonly property var feed: GameLauncherService.steamDownloads
     readonly property var items: GameLauncherService.downloadItems // The feed's, with what was removed here as waiting
     // The banner's: the one downloading (the feed's current: a game's redistributables can run beside it), else the
@@ -267,7 +268,7 @@ LauncherTopPanel {
                         border { width: 1; color: ColorUtils.transparentize(banner.tint, 0.6) }
                     }
 
-                    Column { // The name, then what's known as one capsule of joined pieces: the state, then the facts
+                    Column { // The name, then what's known, a capsule each: the state, then the facts
                         anchors { left: parent.left; leftMargin: 20; right: bannerSide.left; rightMargin: 18; verticalCenter: parent.verticalCenter }
                         spacing: 7
                         StyledText {
@@ -281,10 +282,9 @@ LauncherTopPanel {
                         Row {
                             id: bannerFacts
                             readonly property var facts: banner.row ? root.factsFor(banner.row) : []
-                            spacing: 2
+                            spacing: 6
                             BannerPiece { // The state: tinted, its disc solid with a glow while it goes
                                 visible: stateText.text !== ""
-                                first: true; last: bannerFacts.facts.length === 0
                                 width: stateRow.implicitWidth + 16
                                 color: ColorUtils.transparentize(banner.tint, 0.72)
                                 Row {
@@ -320,8 +320,6 @@ LauncherTopPanel {
                                 model: bannerFacts.facts
                                 BannerPiece {
                                     required property var modelData
-                                    required property int index
-                                    first: !stateText.text && index === 0; last: index === bannerFacts.facts.length - 1
                                     width: factRow.implicitWidth + 22
                                     Row { // Its icon, the figure bold, the words dim, then anything after quieter still
                                         id: factRow
@@ -389,14 +387,12 @@ LauncherTopPanel {
                                 }
                             }
                         }
-                        Row { // One dark capsule: the ring with its button, then × over Steam's page joined on as its end
+                        Row { // The ring with its button, then × over Steam's page
                             anchors.verticalCenter: parent.verticalCenter
-                            spacing: 2
+                            spacing: 8
                             Rectangle { // Pause or resume, in a ring that fills as it goes
-                                id: ringPiece
                                 width: 72; height: 72
-                                topLeftRadius: height / 2; bottomLeftRadius: height / 2
-                                topRightRadius: 5; bottomRightRadius: 5
+                                radius: height / 2
                                 color: ColorUtils.transparentize("black", 0.45)
                                 visible: root.actionFor(banner.row) !== null // (Not the button's own: it reads hidden while this is)
                                 Canvas {
@@ -428,22 +424,17 @@ LauncherTopPanel {
                             }
                             Column {
                                 anchors.verticalCenter: parent.verticalCenter
-                                spacing: 2
+                                spacing: 6
                                 RemoveButton {
-                                    id: bannerRemove
                                     anchors.verticalCenter: undefined // (Its own centring is for rows)
-                                    implicitWidth: 40
-                                    size: 35
+                                    size: 32
                                     row: banner.row; headOfQueue: true
                                     dark: true
-                                    joinLeft: ringPiece.visible; joinBottom: true
                                 }
-                                CapsuleButton { // Alone (no ×), the capsule's whole end
+                                CapsuleButton {
                                     anchors.verticalCenter: undefined
-                                    implicitWidth: 40
-                                    size: bannerRemove.visible || !ringPiece.visible ? 35 : 72
+                                    size: 32
                                     dark: true
-                                    joinLeft: ringPiece.visible; joinTop: bannerRemove.visible
                                     symbol: "open_in_new"
                                     tip: Translation.tr("Open Steam's Downloads page")
                                     onClicked: GameLauncherService.openDownloads()
@@ -476,12 +467,11 @@ LauncherTopPanel {
                         color: Appearance.colors.colSubtextGlass
                     }
                 }
-                Row { // The drive | Steam's page, joined
+                Row { // The drive, then Steam's page
                     anchors { right: parent.right; rightMargin: 2; verticalCenter: parent.verticalCenter }
-                    spacing: 2
-                    DriveChip { id: idleDrive; joinRight: true; brief: true; height: 30 }
+                    spacing: 6
+                    DriveChip { brief: true; height: 30 }
                     CapsuleButton {
-                        joinLeft: idleDrive.visible
                         symbol: "open_in_new"
                         label: Translation.tr("Steam's Downloads")
                         tip: Translation.tr("Open Steam's Downloads page")
@@ -492,18 +482,18 @@ LauncherTopPanel {
 
             // ── One well, two halves: Waiting (the queue in Steam's order, then stopped and unscheduled ones) | Done
             //    today. Always there, so the panel keeps its shape as rows come and go. Nothing done today: Waiting
-            //    takes the width, and Done today folds to one line, the last of its stack ──
+            //    takes the width, and Done today folds to one line, its last card ──
             Item {
-                readonly property real pad: 8
+                readonly property real pad: 6
                 width: parent.width
                 height: halves.height + pad * 2
-                GlassWell { anchors.fill: parent }
+                GlassWell { anchors.fill: parent; radius: root.cardRadius + parent.pad }
                 Row {
                     id: halves
                     x: parent.pad; y: parent.pad
-                    spacing: 10
+                    spacing: 6
                     readonly property bool noneDone: root.finished.length === 0
-                    readonly property real half: (parent.width - parent.pad * 2 - spacing * 2 - 1) / 2
+                    readonly property real half: (parent.width - parent.pad * 2 - spacing) / 2
                     Half {
                         width: halves.noneDone ? parent.parent.width - parent.parent.pad * 2 : halves.half
                         title: Translation.tr("Waiting")
@@ -511,13 +501,6 @@ LauncherTopPanel {
                         colour: Appearance.colors.colTertiary
                         rows: root.upNext.concat(root.notInTurn)
                         foldedDone: halves.noneDone
-                    }
-                    Rectangle { // Hairline between the halves
-                        visible: !halves.noneDone
-                        anchors.bottom: parent.bottom
-                        width: 1
-                        height: parent.height - 6
-                        color: Appearance.ink(0.08)
                     }
                     Half {
                         visible: !halves.noneDone
@@ -545,7 +528,6 @@ LauncherTopPanel {
     // Room left where Steam installs: each drive once, how full they are
     component DriveChip: Item {
         id: drive
-        property bool joinRight: false // The first of a joined pair: its right end squared
         property bool brief: false // Just how much is free (its size in the tooltip)
         readonly property var drives: {
             const seen = {};
@@ -560,8 +542,7 @@ LauncherTopPanel {
         height: 28
         Rectangle {
             anchors.fill: parent
-            topLeftRadius: height / 2; bottomLeftRadius: height / 2
-            topRightRadius: drive.joinRight ? 5 : height / 2; bottomRightRadius: topRightRadius
+            radius: height / 2
             color: Appearance.ink(0.05)
             border { width: 1; color: Appearance.ink(0.1) }
         }
@@ -593,9 +574,8 @@ LauncherTopPanel {
         }
     }
 
-    // A half of the well: its name with an icon in its colour (Clear all on Done today), then its one-line rows as one
-    // stack (2 px apart, round only at its top and bottom), or "Nothing yet". foldedDone: nothing done today, so Done
-    // today is one line, the stack's last
+    // A half of the well: its name with an icon in its colour (Clear all on Done today), then its cards, or
+    // "Nothing yet". foldedDone: nothing done today, so Done today is one line, the last card
     component Half: Column {
         id: half
         property string title
@@ -646,17 +626,14 @@ LauncherTopPanel {
         }
         Column {
             width: half.width
-            spacing: 2
+            spacing: 6
             Repeater {
                 model: half.rows
                 delegate: LineRow {
                     required property var modelData
-                    required property int index
                     width: half.width
                     row: modelData
                     finishedRow: half.finishedRows
-                    first: index === 0
-                    last: index === half.rows.length - 1 && !half.foldedDone
                 }
             }
             Item {
@@ -668,14 +645,11 @@ LauncherTopPanel {
                     color: Appearance.colors.colSubtextGlass
                 }
             }
-            Rectangle { // Nothing done today, folded to a line: the stack's last
+            Rectangle { // Nothing done today, folded to a line
                 visible: half.foldedDone
                 width: half.width; height: 34
-                readonly property bool alone: half.rows.length === 0
-                topLeftRadius: alone ? height / 2 : 5; topRightRadius: topLeftRadius
-                bottomLeftRadius: height / 2; bottomRightRadius: height / 2
+                radius: root.cardRadius
                 color: Appearance.ink(0.035)
-                border { width: 1; color: Appearance.ink(0.08) }
                 Row {
                     anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
                     spacing: 8
@@ -697,33 +671,29 @@ LauncherTopPanel {
         }
     }
 
-    // A one-line row: a glass capsule (tinted in the theme's second colour while it's stopped), the cover, the name,
+    // A download's card, one line (tinted in the theme's second colour while it's stopped): the cover, the name,
     // its state as a lit chip and the rest, then its buttons; a stopped one's progress along its foot
     component LineRow: Item {
         id: rowItem
         property var row: ({})
         property bool finishedRow: false
-        property bool first: true // Round at the top: the stack's first
-        property bool last: true // Round at the bottom: its last
         readonly property var game: root.gameFor(row.appid)
         readonly property string cover: GameLauncherService.localArt(game, "boxArt")
         readonly property bool stopped: ["paused", "suspended", "stopped", "error"].includes(row.state)
         readonly property color tint: finishedRow ? root.readyColour : root.stateColour(row)
-        height: 42
-        Rectangle { // The capsule: a piece of the stack, round only at its ends
+        height: 46
+        Rectangle { // The card
             anchors.fill: parent
-            topLeftRadius: rowItem.first ? height / 2 : 5; topRightRadius: topLeftRadius
-            bottomLeftRadius: rowItem.last ? height / 2 : 5; bottomRightRadius: bottomLeftRadius
-            color: rowItem.stopped ? ColorUtils.transparentize(rowItem.tint, rowHover.hovered ? 0.88 : 0.93)
-                : Appearance.ink(rowHover.hovered && rowItem.game ? 0.07 : 0.035)
-            border { width: 1; color: rowItem.stopped ? ColorUtils.transparentize(rowItem.tint, 0.7) : Appearance.ink(0.08) }
+            radius: root.cardRadius
+            color: rowItem.stopped ? ColorUtils.transparentize(rowItem.tint, rowHover.hovered ? 0.82 : 0.87)
+                : Appearance.ink(rowHover.hovered && rowItem.game ? 0.09 : 0.055)
             Behavior on color { ColorAnimation { duration: 120 } }
         }
         HoverHandler { id: rowHover; cursorShape: rowItem.game ? Qt.PointingHandCursor : Qt.ArrowCursor }
         TapHandler { enabled: !!rowItem.game; onTapped: root.openGame(rowItem.game) }
         ClippingRectangle { // The cover, else a tile with an icon (Steam's runtimes and Proton have no art)
             id: rowCover
-            anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
+            anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
             width: 22; height: 31
             radius: 5
             color: ColorUtils.transparentize(Appearance.colors.colOnLayer3, 0.9)
@@ -748,7 +718,9 @@ LauncherTopPanel {
             StyledText {
                 id: rowName
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, parent.width * 0.5)
+                // All the room its state and the rest leave, and never under 40% (a long error gives way)
+                width: Math.min(implicitWidth, Math.max(parent.width * 0.4, parent.width - rowRest - rowDetail.implicitWidth))
+                readonly property real rowRest: (rowState.visible ? rowState.width + 8 : 0) + 8
                 text: rowItem.game?.name ?? rowItem.row.name ?? ""
                 elide: Text.ElideRight
                 font.pixelSize: Appearance.font.pixelSize.small; font.weight: Font.Medium
@@ -761,8 +733,9 @@ LauncherTopPanel {
                 ready: rowItem.finishedRow
             }
             StyledText {
+                id: rowDetail
                 anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - rowName.width - (rowState.visible ? rowState.width + 8 : 0) - 8
+                width: parent.width - rowName.width - rowName.rowRest
                 text: rowItem.finishedRow ? root.ago(rowItem.row.at) : root.detailText(rowItem.row)
                 elide: Text.ElideRight
                 font.pixelSize: Appearance.font.pixelSize.smaller
@@ -782,13 +755,11 @@ LauncherTopPanel {
         }
         Row {
             id: rowSide
-            anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
-            spacing: 2 // Joined: one split capsule
-            ActionButton { id: rowAction; visible: !rowItem.finishedRow && act !== null; row: rowItem.row; joinRight: rowRemove.visible }
+            anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+            spacing: 5
+            ActionButton { visible: !rowItem.finishedRow && act !== null; row: rowItem.row }
             CapsuleButton {
-                id: rowPlay
                 visible: rowItem.finishedRow && !!rowItem.game?.launchCommand
-                joinRight: true
                 symbol: "play_arrow"
                 label: Translation.tr("Play")
                 lit: true
@@ -798,10 +769,9 @@ LauncherTopPanel {
                     GlobalStates.gameLauncherOpen = false;
                 }
             }
-            RemoveButton { id: rowRemove; visible: !rowItem.finishedRow && removable; row: rowItem.row; joinLeft: rowAction.visible }
+            RemoveButton { visible: !rowItem.finishedRow && removable; row: rowItem.row }
             CapsuleButton { // Off the panel (not Steam's: only the launcher's list)
                 visible: rowItem.finishedRow
-                joinLeft: rowPlay.visible
                 symbol: "close"
                 danger: true
                 tip: Translation.tr("Clear from the list")
@@ -830,13 +800,10 @@ LauncherTopPanel {
         }
     }
 
-    // A dark piece of the banner's facts capsule: round only at its ends
+    // A dark capsule for one of the banner's facts
     component BannerPiece: Rectangle {
-        property bool first: false
-        property bool last: false
         height: 28
-        topLeftRadius: first ? height / 2 : 5; bottomLeftRadius: first ? height / 2 : 5
-        topRightRadius: last ? height / 2 : 5; bottomRightRadius: last ? height / 2 : 5
+        radius: height / 2
         color: ColorUtils.transparentize("black", 0.5)
     }
 
@@ -857,8 +824,8 @@ LauncherTopPanel {
     }
 
     // A button piece: plain with its icon on a disc, or tinted in its colour with the disc solid and glowing (lit);
-    // dark on the banner's art. Joined on any side (5 px there, round elsewhere), as split capsules and pairs. A lone
-    // one without a word is round (on the banner, big: solid in its colour when lit). Red on hover when it removes
+    // dark on the banner's art. One without a word is round (on the banner, big: solid in its colour when lit). Red on
+    // hover when it removes
     component CapsuleButton: RippleButton {
         id: capsule
         property string symbol
@@ -869,26 +836,14 @@ LauncherTopPanel {
         property bool danger: false
         property bool dark: false // On the banner's art
         property color colour: Appearance.colors.colPrimary
-        property bool joinLeft: false
-        property bool joinRight: false
-        property bool joinTop: false
-        property bool joinBottom: false
         readonly property bool worded: label !== ""
-        readonly property bool solo: !worded && !(joinLeft || joinRight || joinTop || joinBottom)
-        readonly property bool big: solo && size >= 40 // The banner's, in its ring: no disc, the icon large
-        readonly property real round: Math.min(width, height) / 2 // A tall narrow end (the banner's ↗ alone) too: more than that and none is drawn
-        readonly property real tl: joinLeft || joinTop ? 5 : round
-        readonly property real tr: joinRight || joinTop ? 5 : round
-        readonly property real bl: joinLeft || joinBottom ? 5 : round
-        readonly property real br: joinRight || joinBottom ? 5 : round
+        readonly property bool big: !worded && size >= 40 // The banner's, in its ring: no disc, the icon large
         anchors.verticalCenter: parent?.verticalCenter
         implicitHeight: size
-        implicitWidth: worded ? capsuleRow.implicitWidth + 16 : solo ? size : size + 4
+        implicitWidth: worded ? capsuleRow.implicitWidth + 16 : size
         padding: 0
         horizontalPadding: 0 // The style adds 2 to padding at the sides
-        buttonRadius: round
-        buttonRadiusTopLeft: tl; buttonRadiusTopRight: tr
-        buttonRadiusBottomLeft: bl; buttonRadiusBottomRight: br
+        buttonRadius: height / 2
         colBackground: "transparent" // The piece draws it
         colBackgroundHover: "transparent"
         colRipple: danger ? ColorUtils.transparentize(Appearance.colors.colError, 0.7) : ColorUtils.transparentize(lit ? colour : Appearance.colors.colOnLayer3, 0.8)
@@ -901,8 +856,7 @@ LauncherTopPanel {
             }
             Rectangle { // The piece
                 anchors.fill: parent
-                topLeftRadius: capsule.tl; topRightRadius: capsule.tr
-                bottomLeftRadius: capsule.bl; bottomRightRadius: capsule.br
+                radius: height / 2
                 color: capsule.big && capsule.dark ? ColorUtils.transparentize("white", capsule.hovered ? 0.72 : 0.8) // In the ring's dark capsule
                     : capsule.dark ? ColorUtils.transparentize("black", capsule.hovered ? 0.3 : 0.45)
                     : capsule.big && capsule.lit ? capsule.colour
