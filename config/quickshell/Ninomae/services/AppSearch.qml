@@ -167,10 +167,13 @@ Singleton {
     // The launcher entry behind those names, null when none: the first name that matches one, by Quickshell's
     // lookup or as the end of an entry's id (the program youtube-music is com.github.th-ch.youtube-music)
     function appEntry(names) {
+        // Read first, so names are worked out again once the apps are in: just after a reload an app's packaged entry
+        // is there before your own one that replaces it, and the lookup alone doesn't tell of changes
+        const apps = DesktopEntries.applications.values;
         for (const n of (names ?? []).filter(n => n)) {
             const tail = "." + String(n).toLowerCase();
             const entry = DesktopEntries.heuristicLookup(n)
-                ?? DesktopEntries.applications.values.find(e => e.id.toLowerCase().endsWith(tail));
+                ?? apps.find(e => e.id.toLowerCase().endsWith(tail));
             if (entry) return entry;
         }
         return null;
