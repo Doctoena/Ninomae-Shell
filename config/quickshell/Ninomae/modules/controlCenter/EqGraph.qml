@@ -97,6 +97,13 @@ Item {
         border.width: 1
         border.color: ColorUtils.transparentize(Appearance.colors.colOnLayer1, 0.92)
     }
+    EqSound { // What's playing, behind it all
+        graph: root
+        x: 6
+        y: 6
+        width: parent.width - 12
+        height: root.plotHeight - 12
+    }
     Canvas {
         id: canvas
         anchors.fill: parent

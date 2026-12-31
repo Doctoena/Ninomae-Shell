@@ -60,6 +60,7 @@ Singleton {
     property bool sidebarMoreOpen: false // The sidebar's ⋯ menu: its ⋯ lit while it's open
     // Quick settings window (modules/controlCenter): Sound, Wi-Fi, Bluetooth, Display. The sidebar tiles open it at theirs
     property bool controlCenterOpen: false
+    readonly property string controlCenterTitle: "Control centre" // Its window's: the rule in window-rules.default.json matches it
     property string controlCenterSection: "sound"
     signal controlCenterRaiseRequested() // Asked to open while it's open: its window comes forward
     function openControlCenter(section) {

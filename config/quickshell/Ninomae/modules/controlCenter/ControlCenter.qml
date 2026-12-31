@@ -11,11 +11,8 @@ import Quickshell.Io
  * its title), so it can be dragged and resized like any app. Esc, the ✕ or closing the window shuts it.
  */
 Scope {
-    id: root
-    readonly property string title: "Control centre" // The window rule in window-rules.default.json matches this
-
     FloatingWindow { // Built with the shell and hidden, so opening only shows it (building it each time took ~80 ms)
-        title: root.title
+        title: GlobalStates.controlCenterTitle
         visible: GlobalStates.controlCenterOpen
         // As the window rule "control-centre" floats it: 56 % × 59 % of the screen
         readonly property size openSize: Appearance.screenShare(screen?.width ?? 1920, screen?.height ?? 1080, 0.56, 0.59)
@@ -45,7 +42,7 @@ Scope {
     Connections {
         target: GlobalStates
         function onControlCenterRaiseRequested() {
-            Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.focus({ window = "title:^${root.title}$" })`]);
+            Quickshell.execDetached(["hyprctl", "dispatch", `hl.dsp.focus({ window = "title:^${GlobalStates.controlCenterTitle}$" })`]);
         }
     }
 
