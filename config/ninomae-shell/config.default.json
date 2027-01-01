@@ -152,7 +152,6 @@
     "immichEnabled": true,
     "immichUrl": "",
     "launchAnimation": true,
-    "newsUpdatesOnly": false,
     "newsVideoVolume": 1,
     "overlayEnabled": true,
     "particleDepth": true,

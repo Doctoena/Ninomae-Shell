@@ -7,20 +7,20 @@ import Quickshell.Widgets
 
 /**
  * A Steam game's official news (patch notes, updates, events) in a panel growing up out of the launcher
- * (LauncherTopPanel). Across the top, the selected post's picture (the game's art without one) with its title, date
- * and author on it, on a smooth edge (GlassEdge, as Captures'); click it for the whole picture. In its corners, one
- * glass capsule with the newspaper and All / Updates (the feed narrowed to patch notes, offered when it has both, the
- * pick lit), and the post on Steam and close, a joined pair. On the banner, an update's kind (tinted, a solid disc),
- * the date and who wrote it as one capsule of joined pieces. A post without a picture shows its video's thumbnail
- * instead (▶ Watch video on the banner). Under it, each in a well (GlassWell, as Captures'), the posts as one joined
- * stack (a post with a picture as a wide art piece, the chosen one lit along its foot; patch notes without one as
- * slim rows, the chosen one tinted with a lit edge; each with a dot while New and its date) and the post itself, laid out from blocks
- * (scripts/game-launcher/steam_news.py): its opening paragraph a size up, videos across, headings written in capitals
- * drawn in accent small caps. Its videos play in place (YouTubePlayer: yt-dlp + QtMultimedia; the banner's ▶ Watch video
- * puts its video back at the post's start and plays it there). A long post's sections fold out under it: a timeline filled down to the one being read, each a click away (8
- * rows at most, the rest scrolling to follow). The post is a ListView, so its images load as they scroll into view
- * rather than all at once (some posts have dozens); images that can span the article become banners like Steam's own
- * headers (cropped from the centre; click for the whole one).
+ * (LauncherTopPanel). Across the top, the selected post's picture (the game's art without one) with its title, date and
+ * author on it, on a smooth edge (GlassEdge, as Captures'); click it for the whole picture. In its corners, as separate
+ * round buttons: All / Updates (the feed narrowed to patch notes, offered when it has both, the pick tinted), and the
+ * post on Steam and close. On the banner, an update's kind (tinted, a solid disc), the date and who wrote it, each its
+ * own capsule. A post without a picture shows its video's thumbnail instead (▶ Watch video on the banner). Under it,
+ * each in a well (GlassWell, as Captures'), the posts as separate cards (a post with a picture as a wide art card, the
+ * chosen one outlined; patch notes without one as slim cards, the chosen one tinted; each with a dot while New and its
+ * date) and the post itself, laid out from blocks (scripts/game-launcher/steam_news.py): its opening paragraph a size
+ * up, videos across, headings written in capitals drawn in accent small caps. Its videos play in place (YouTubePlayer:
+ * yt-dlp + QtMultimedia; the banner's ▶ Watch video puts its video back at the post's start and plays it there). A long
+ * post's sections fold out under it, on one soft card with it: a timeline filled down to the one being read, each a
+ * click away (8 rows at most, the rest scrolling to follow). The post is a ListView, so its images load as they scroll
+ * into view rather than all at once (some posts have dozens); images that can span the article become banners like
+ * Steam's own headers (cropped from the centre; click for the whole one).
  * Posts newer than the last visit are marked New (seen once the panel closes, which also clears the News button's
  * count). ↑/↓ change post, Page Up/Down and Space scroll it, [ / ] the previous / next section, Esc closes.
  */
@@ -34,9 +34,11 @@ LauncherTopPanel {
     readonly property var allPosts: GameLauncherService.newsFor === (game?.id ?? "") ? GameLauncherService.news : []
     // "Updates" narrows to patch notes; offered only when the feed has both kinds
     readonly property bool canFilter: allPosts.some(p => p.update) && allPosts.some(p => !p.update)
-    readonly property bool updatesOnly: canFilter && (Config.options.gameLauncher.newsUpdatesOnly ?? false)
+    property bool updatesPicked: false // Until the panel closes: it always opens on All
+    readonly property bool updatesOnly: canFilter && updatesPicked
     readonly property var posts: updatesOnly ? allPosts.filter(p => p.update) : allPosts
     property int selected: 0
+    readonly property int cardRadius: 16 // The posts': their well's is this and its margin
     readonly property var post: posts[selected] ?? null
     property real seenAtOpen: 0 // Posts after this are New (newsSeenFor, as it was when the panel opened)
     // Where a picture will be: faint in its well (a solid box showed as a dark patch)
@@ -103,10 +105,14 @@ LauncherTopPanel {
         const depth = heads.filter(b => b.level === top).length >= 3 ? top : top + 1;
         const out = [];
         articleModel.forEach((b, i) => {
-            if (b.type === "heading" && b.level <= depth) out.push({ name: b.html.replace(/<[^>]+>/g, ""), index: i, count: 0 });
+            if (b.type === "heading" && b.level <= depth) out.push({ name: headingName(b.html), index: i, count: 0 });
             else if (out.length > 0) out[out.length - 1].count += changesIn(b);
         });
         return out.length >= 3 ? out : [];
+    }
+    // A heading's words on one line: written over several, commas between them
+    function headingName(html) {
+        return html.split(/<br\s*\/?>|\n/).map(l => l.replace(/<[^>]+>/g, "").trim()).filter(l => l).join(", ");
     }
     function changesIn(block) {
         if (block.type === "list") return block.items.length;
@@ -193,6 +199,7 @@ LauncherTopPanel {
     onShownChanged: {
         if (shown) {
             seenAtOpen = GameLauncherService.newsSeenFor(game?.id ?? "");
+            updatesPicked = false;
             selected = 0;
             GameLauncherService.loadNews(game);
         } else {
@@ -289,17 +296,16 @@ LauncherTopPanel {
             Row {
                 spacing: 8
                 NewDot { visible: (root.post?.date ?? 0) > root.seenAtOpen; color: Appearance.colors.colArtAccent }
-                Row { // The kind (an update: tinted, its disc solid), the date and who wrote it: one capsule of joined pieces
+                Row { // The kind (an update: tinted, its disc solid), the date and who wrote it: each its own capsule
                     id: postFacts
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: 2
+                    spacing: 6
                     readonly property bool isUpdate: root.post?.update ?? false
                     readonly property var words: [root.formatDate(root.post?.date ?? 0), root.post?.author ?? ""].filter(s => s)
                     Rectangle {
                         visible: postFacts.isUpdate
                         width: kindRow.implicitWidth + 16; height: 28
-                        topLeftRadius: height / 2; bottomLeftRadius: height / 2
-                        topRightRadius: postFacts.words.length > 0 ? 5 : height / 2; bottomRightRadius: topRightRadius
+                        radius: height / 2
                         color: ColorUtils.transparentize(Appearance.colors.colArtAccent, 0.75)
                         Row {
                             id: kindRow
@@ -323,13 +329,11 @@ LauncherTopPanel {
                     }
                     Repeater {
                         model: postFacts.words
-                        Rectangle { // Dark pieces on the art: the date bold, who wrote it quieter
+                        Rectangle { // Dark on the art: the date bold, who wrote it quieter
                             required property string modelData
                             required property int index
-                            readonly property real leftR: index === 0 && !postFacts.isUpdate ? height / 2 : 5
-                            readonly property real rightR: index === postFacts.words.length - 1 ? height / 2 : 5
                             width: factText.implicitWidth + 20; height: 28
-                            topLeftRadius: leftR; bottomLeftRadius: leftR; topRightRadius: rightR; bottomRightRadius: rightR
+                            radius: height / 2
                             color: ColorUtils.transparentize("black", 0.55)
                             StyledText {
                                 id: factText
@@ -360,7 +364,7 @@ LauncherTopPanel {
             focusPolicy: Qt.NoFocus // The page keeps the keys
             height: 36
             width: watchRow.implicitWidth + 26
-            buttonRadius: Appearance.rounding.segment + 4
+            buttonRadius: height / 2
             colBackground: root.glassOverArt
             colBackgroundHover: root.glassOverArtHover
             colRipple: Appearance.colors.colLayer3Active
@@ -383,31 +387,22 @@ LauncherTopPanel {
         }
     }
     GlassEdge { anchors.fill: postBanner; radius: postBanner.radius; visible: postBanner.visible }
-    // Over its top-left corner, when the feed has both kinds: the newspaper, then All / Updates, joined as the pieces
-    // on the art's other corner (on its own, the newspaper was only a decoration over the art)
+    // Over its top-left corner, when the feed has both kinds: All / Updates
     Row {
         anchors { top: postBanner.top; topMargin: 10; left: postBanner.left; leftMargin: 10 }
         visible: postBanner.visible && root.canFilter
-        spacing: 2
-        Rectangle {
-            width: 42; height: 38
-            topLeftRadius: height / 2; bottomLeftRadius: height / 2; topRightRadius: 5; bottomRightRadius: 5
-            color: root.glassOverArt
-            MaterialSymbol { anchors.centerIn: parent; text: "newspaper"; iconSize: 20; fill: 1; color: Appearance.colors.colOnLayer0 }
-        }
-        FilterTab { label: Translation.tr("All"); on: !root.updatesOnly; onClicked: Config.options.gameLauncher.newsUpdatesOnly = false }
-        FilterTab { last: true; label: Translation.tr("Updates"); on: root.updatesOnly; onClicked: Config.options.gameLauncher.newsUpdatesOnly = true }
+        spacing: 6
+        FilterTab { label: Translation.tr("All"); on: !root.updatesOnly; onClicked: root.updatesPicked = false }
+        FilterTab { label: Translation.tr("Updates"); on: root.updatesOnly; onClicked: root.updatesPicked = true }
     }
     // Over its top-right corner: the post on Steam and close
-    Row { // Joined, as dark pieces on the art (as the Downloads banner's)
+    Row {
         anchors { top: postBanner.top; topMargin: 10; right: postBanner.right; rightMargin: 10 }
-        spacing: 2
+        spacing: 6
         SheetIconButton {
-            id: openOnSteam
             grouped: false
-            width: 42; height: 38
+            width: 38; height: 38
             buttonRadius: height / 2
-            buttonRadiusRight: 5
             visible: (root.post?.url ?? "") !== ""
             iconName: "open_in_new"
             tip: Translation.tr("Open on Steam")
@@ -417,9 +412,8 @@ LauncherTopPanel {
         }
         SheetIconButton {
             grouped: false
-            width: 42; height: 38
+            width: 38; height: 38
             buttonRadius: height / 2
-            buttonRadiusLeft: openOnSteam.visible ? 5 : -1
             iconName: "close"
             tip: Translation.tr("Close")
             colBackground: root.glassOverArt
@@ -430,17 +424,19 @@ LauncherTopPanel {
     // ── The wells: the posts on the left, the post on the right ──
     GlassWell {
         id: listWell
+        radius: root.cardRadius + 6
         anchors { top: postBanner.bottom; topMargin: 10; bottom: parent.bottom; bottomMargin: 12; left: parent.left; leftMargin: 12 }
         width: 280 + 12
         visible: root.post !== null
     }
     GlassWell {
         id: articleWell
+        radius: listWell.radius
         anchors { top: listWell.top; bottom: listWell.bottom; left: listWell.right; leftMargin: 12; right: parent.right; rightMargin: 12 }
         visible: root.post !== null
     }
 
-    // ── Posts: one-line glass capsules in their well, the chosen one lit ──
+    // ── Posts: separate cards in their well, the chosen one outlined or tinted ──
     ListView {
         id: postList
         anchors { fill: listWell; margins: 6 }
@@ -449,7 +445,7 @@ LauncherTopPanel {
         // Only while it can scroll: a list that fits needs no layer
         layer.enabled: !(atYBeginning && atYEnd)
         layer.effect: ScrollFadeMask { topActive: !postList.atYBeginning; bottomActive: !postList.atYEnd }
-        spacing: 2 // One joined stack, round only at its top and foot
+        spacing: 6
         boundsBehavior: Flickable.StopAtBounds
         model: root.posts
         delegate: Column {
@@ -457,43 +453,39 @@ LauncherTopPanel {
             required property var modelData
             required property int index
             width: postList.width
-            spacing: 2
-            Item { // A piece of the stack: a post with a picture as a wide art piece, the rest (patch notes) slim rows
+            Item { // A post with a picture as a wide art card, the rest (patch notes) slim ones
                 id: postRow
                 readonly property var modelData: postItem.modelData
                 readonly property int index: postItem.index
                 readonly property bool current: root.selected === index
-                readonly property bool joined: current && root.sections.length > 0 // Its sections under it
+                readonly property bool unfolded: current && root.sections.length > 0 // Its sections under it
                 readonly property bool isNew: modelData.date > root.seenAtOpen
                 readonly property string art: root.firstImage(modelData)
                 readonly property string picture: art !== "" ? GameLauncherService.newsPicture(art, "large")
                     : root.videoThumb(root.firstVideo(modelData), current ? "hqdefault" : "mqdefault")
-                readonly property bool pictured: picture !== ""
-                readonly property real topR: index === 0 ? 14 : 5
-                readonly property real footR: index === postList.count - 1 && !joined ? 14 : 5
+                readonly property bool pictured: art !== "" || picture !== "" // Also while its picture is made: the list doesn't shift
                 width: postList.width
                 height: pictured ? 78 : 44
                 HoverHandler { id: postHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: root.selected = postRow.index }
-                Rectangle { // Slim: plain, the chosen one tinted with a lit edge
+                Rectangle { // The soft card it shares with its sections
+                    visible: postRow.unfolded
+                    width: parent.width; height: parent.height + nest.height
+                    radius: root.cardRadius
+                    color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.9)
+                }
+                Rectangle { // Slim: plain, the chosen one tinted
                     visible: !postRow.pictured
                     anchors.fill: parent
-                    topLeftRadius: postRow.topR; topRightRadius: postRow.topR
-                    bottomLeftRadius: postRow.footR; bottomRightRadius: postRow.footR
+                    radius: root.cardRadius
                     color: postRow.current ? ColorUtils.transparentize(Appearance.colors.colPrimary, postHover.hovered ? 0.74 : 0.8)
-                        : Appearance.ink(postHover.hovered ? 0.09 : 0.05)
+                        : Appearance.ink(postHover.hovered ? 0.09 : 0.055)
                     Behavior on color { ColorAnimation { duration: 120 } }
-                    Rectangle {
-                        visible: postRow.current
-                        y: 10; width: 3; height: parent.height - 20; radius: 1.5
-                        color: Appearance.colors.colPrimary
-                    }
                 }
-                ClippingRectangle { // Pictured: its picture across, darkened under the words; the chosen one lit at its foot
+                ClippingRectangle { // Pictured: its picture across, darkened under the words; the chosen one outlined
                     visible: postRow.pictured
                     anchors.fill: parent
-                    topLeftRadius: postRow.topR; topRightRadius: postRow.topR
-                    bottomLeftRadius: postRow.footR; bottomRightRadius: postRow.footR
+                    radius: root.cardRadius
                     color: "#100e14"
                     Image {
                         anchors.fill: parent
@@ -513,9 +505,10 @@ LauncherTopPanel {
                     }
                     Rectangle {
                         visible: postRow.current
-                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                        height: 3
-                        color: Appearance.colors.colPrimary
+                        anchors.fill: parent
+                        radius: root.cardRadius
+                        color: "transparent"
+                        border { width: 2; color: Appearance.colors.colPrimary }
                     }
                 }
                 Row { // The title, a dot before it while it's New; its date at the right end
@@ -551,12 +544,12 @@ LauncherTopPanel {
                     color: postRow.pictured ? "#c9c2d6" : postRow.current ? Appearance.colors.colPrimary : Appearance.colors.colSubtext
                 }
             }
-            Item { // A long post's sections, in a card under it while it's shown: a timeline filled down to the one being read
+            Item { // A long post's sections, on its card under it while it's shown: a timeline filled down to the one being read
                 id: nest
                 readonly property real rowStep: 30 // A row and the gap under it
                 readonly property real lineX: 23
                 readonly property int maxRows: 8 // More scroll, following the one being read
-                visible: postRow.joined
+                visible: postRow.unfolded
                 width: postList.width
                 height: visible ? sectionList.height + 8 : 0
                 ListView {
@@ -926,18 +919,16 @@ LauncherTopPanel {
         onLinkActivated: link => StringUtils.openWebLink(link)
         HoverHandler { cursorShape: parent.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
     }
-    // All / Updates over the art: a joined piece, tinted in the accent while it's the one showing
+    // All / Updates over the art: a round button, tinted in the accent while it's the one showing
     component FilterTab: RippleButton {
         id: tab
-        property bool last: false
         property string label
         property bool on: false
         focusPolicy: Qt.NoFocus // The page keeps the keys
         implicitWidth: tabText.implicitWidth + 30
         implicitHeight: 38
         padding: 0; horizontalPadding: 0
-        buttonRadius: 5
-        buttonRadiusRight: last ? height / 2 : 5
+        buttonRadius: height / 2
         colBackground: on ? ColorUtils.mix(Appearance.colors.colPrimary, root.glassOverArt, 0.36) : root.glassOverArt
         colBackgroundHover: on ? ColorUtils.mix(Appearance.colors.colPrimary, root.glassOverArt, 0.44) : root.glassOverArtHover
         colRipple: Appearance.colors.colLayer3Active

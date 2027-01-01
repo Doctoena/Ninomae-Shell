@@ -232,7 +232,6 @@ Singleton {
                 // A game's way to start that Play uses without asking, as Steam's default launch option:
                 // "<game id>:<option>", the option one of its Steam launch options (GameDetailsPanel's launchMenu)
                 property list<string> launchDefaults: []
-                property bool newsUpdatesOnly: false // News sheet: only game updates (patch notes), not events and promos
                 property real newsVideoVolume: 1 // News sheet: its videos' volume (YouTubePlayer)
                 property string steamApiKey: ""
                 property string steamGridDbApiKey: ""
