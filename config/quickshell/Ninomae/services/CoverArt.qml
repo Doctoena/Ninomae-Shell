@@ -48,6 +48,8 @@ Singleton {
         return `${player?.trackTitle ?? ""}\n${player?.trackArtist ?? ""}`;
     }
     function pageSharpUrl(player): string {
+        // A cover from the web is the player's own full-size one (Ninomae Music's): browsers always hand over a file
+        if (/^https?:/.test(player?.trackArtUrl ?? "")) return "";
         const page = player?.metadata?.["xesam:url"] ?? "";
         const id = page.match(/^https?:\/\/(?:music\.|www\.|m\.)?youtube\.com\/watch\?(?:.*&)?v=([\w-]{11})/)?.[1]
             ?? page.match(/^https?:\/\/youtu\.be\/([\w-]{11})/)?.[1];
